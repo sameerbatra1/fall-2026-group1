@@ -230,5 +230,5 @@ runs/
 # macOS
 .DS_Store
 
-# src/docs/decisions.md
+src/docs/
 
