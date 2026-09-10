@@ -1,0 +1,148 @@
+"""Config loading: composition, overrides, and the rule that a typo must raise."""
+
+from __future__ import annotations
+
+import dataclasses
+
+import pytest
+import yaml
+from factagent_bench.config import (
+    ConfigError,
+    ExperimentConfig,
+    LoggingConfig,
+    RunConfig,
+    apply_overrides,
+    load_config,
+    to_dict,
+)
+
+
+def _write(tmp_path, name, data):
+    path = tmp_path / f"{name}.yaml"
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+class TestShippedBaseConfig:
+    def test_base_yaml_needs_an_owner_and_says_so(self, base_config_path):
+        with pytest.raises(ConfigError, match="run.owner"):
+            load_config(base_config_path)
+
+    def test_base_yaml_loads_once_an_owner_is_supplied(self, base_config_path):
+        cfg = load_config(base_config_path, ["run.owner=sameer"])
+        assert cfg.run.owner == "sameer"
+        assert cfg.run.seed == 0
+        assert cfg.run.output_root == "runs"
+        assert cfg.logging.console_level == "INFO"
+        assert cfg.logging.file_level == "DEBUG"
+        assert cfg.logging.flush_metrics_every == 1
+        assert cfg.seeding.deterministic is False
+
+
+class TestUnknownKeys:
+    def test_unknown_top_level_key_raises(self, tmp_path):
+        path = _write(tmp_path, "bad", {"run": {"owner": "sameer"}, "tempreature": 0.7})
+        with pytest.raises(ConfigError, match="unknown config key"):
+            load_config(path)
+
+    def test_unknown_nested_key_raises_with_its_path(self, tmp_path):
+        path = _write(tmp_path, "bad", {"run": {"owner": "sameer", "seeed": 3}})
+        with pytest.raises(ConfigError, match="run.seeed"):
+            load_config(path)
+
+    def test_error_lists_the_valid_keys(self, tmp_path):
+        path = _write(tmp_path, "bad", {"run": {"owner": "sameer", "seeed": 3}})
+        with pytest.raises(ConfigError, match="seed"):
+            load_config(path)
+
+
+class TestComposition:
+    def test_defaults_compose_and_child_overlays_parent(self, tmp_path):
+        _write(tmp_path, "base", {"name": "base", "run": {"owner": "sameer", "seed": 0}})
+        child = _write(
+            tmp_path, "child", {"defaults": ["base"], "name": "child", "run": {"seed": 7}}
+        )
+        cfg = load_config(child)
+        assert cfg.name == "child"
+        assert cfg.run.seed == 7
+        assert cfg.run.owner == "sameer"
+
+    def test_circular_defaults_raise(self, tmp_path):
+        _write(tmp_path, "a", {"defaults": ["b"], "run": {"owner": "sameer"}})
+        b = _write(tmp_path, "b", {"defaults": ["a"], "run": {"owner": "sameer"}})
+        with pytest.raises(ConfigError, match="circular"):
+            load_config(b)
+
+    def test_missing_file_raises(self, tmp_path):
+        with pytest.raises(ConfigError, match="not found"):
+            load_config(tmp_path / "nope.yaml")
+
+
+class TestOverrides:
+    def test_override_coerces_string_to_int(self, base_config_path):
+        cfg = load_config(base_config_path, ["run.owner=sameer", "run.seed=2"])
+        assert cfg.run.seed == 2 and isinstance(cfg.run.seed, int)
+
+    def test_override_coerces_string_to_bool(self, base_config_path):
+        cfg = load_config(base_config_path, ["run.owner=sameer", "seeding.deterministic=true"])
+        assert cfg.seeding.deterministic is True
+
+    def test_override_without_equals_raises(self):
+        with pytest.raises(ConfigError, match="key.path=value"):
+            apply_overrides({}, ["run.seed"])
+
+    def test_uncoercible_value_raises(self, base_config_path):
+        with pytest.raises(ConfigError, match="cannot read"):
+            load_config(base_config_path, ["run.owner=sameer", "run.seed=abc"])
+
+
+class TestValidation:
+    def test_negative_seed_rejected(self, base_config_path):
+        with pytest.raises(ConfigError, match="non-negative"):
+            load_config(base_config_path, ["run.owner=sameer", "run.seed=-1"])
+
+    def test_unknown_owner_rejected(self, base_config_path):
+        with pytest.raises(ConfigError, match="not a known owner"):
+            load_config(base_config_path, ["run.owner=sameerr"])
+
+    def test_bad_log_level_rejected(self):
+        with pytest.raises(ConfigError, match="console_level"):
+            LoggingConfig(console_level="CHATTY")
+
+    def test_zero_flush_interval_rejected(self):
+        with pytest.raises(ConfigError, match="flush_metrics_every"):
+            LoggingConfig(flush_metrics_every=0)
+
+
+class TestImmutabilityAndRoundTrip:
+    def test_config_is_frozen(self, cfg):
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            cfg.run.seed = 99
+
+    def test_to_dict_round_trips_through_yaml(self, cfg, tmp_path):
+        path = tmp_path / "resolved.yaml"
+        path.write_text(yaml.safe_dump(to_dict(cfg), sort_keys=False))
+        reloaded = load_config(path)
+        assert reloaded == cfg
+
+    def test_resolved_config_alone_is_enough_to_rerun(self, base_config_path, tmp_path):
+        original = load_config(base_config_path, ["run.owner=kartik", "run.seed=2"])
+        path = tmp_path / "resolved.yaml"
+        path.write_text(yaml.safe_dump(to_dict(original), sort_keys=False))
+        assert load_config(path) == original
+
+
+class TestDefaultsAreTheApprovedValues:
+    """The infrastructure parameter table approved 2026-09-10."""
+
+    def test_approved_defaults(self):
+        run = RunConfig(owner="sameer")
+        logging_cfg = LoggingConfig()
+        cfg = ExperimentConfig(run=run)
+        assert run.seed == 0
+        assert run.output_root == "runs"
+        assert run.known_owners == ("sameer", "kartik", "siddhanth")
+        assert logging_cfg.console_level == "INFO"
+        assert logging_cfg.file_level == "DEBUG"
+        assert logging_cfg.flush_metrics_every == 1
+        assert cfg.seeding.deterministic is False

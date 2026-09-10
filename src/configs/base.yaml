@@ -1,0 +1,40 @@
+# Base configuration. Every other config composes from this via `defaults: [base]`.
+#
+# This is the ONLY place experiment parameters live. Every field has a dataclass default and a
+# comment giving what it controls and its safe range. A key not defined in the dataclasses
+# raises on load rather than being silently ignored.
+#
+# Groups for backbone, dataset, topology, metric and reward arrive with their modules, each with
+# the parameter table approved for it. Nothing is added here speculatively.
+
+name: base
+
+run:
+  # `owner` is deliberately absent. It has no default, so loading this file alone raises and an
+  # unattributed run cannot start. Supply it in your own config or with
+  # `--set run.owner=<name>`. How this field is handled for anonymous review is still open.
+  #
+  # This run's seed. The reporting protocol is three seeds -- 0, 1, 2 -- reported as mean and
+  # standard deviation; the sweep driver supplies one per run.
+  seed: 0
+  # Where run directories are created, relative to the repository root. Git-ignored.
+  output_root: runs
+  # Accepted values for `owner`. An unknown name raises, so a typo or an agent-invented value
+  # fails loudly instead of being recorded as provenance.
+  known_owners: [sameer, kartik, siddhanth]
+
+logging:
+  # Level for the stream a human is watching.
+  console_level: INFO
+  # Level for run.log. More verbose than the console on purpose: it is the forensic record for a
+  # run that failed unattended.
+  file_level: DEBUG
+  # Flush metrics.jsonl every N records. 1 means every record, so a crashed or OOM run keeps its
+  # partial evidence -- which are exactly the runs the evidence is needed for. Safe range: >= 1.
+  flush_metrics_every: 1
+
+seeding:
+  # Request bitwise-deterministic torch kernels. Off pending a team decision: it does nothing
+  # for vLLM-served inference, which runs in a separate process, and may raise rather than
+  # merely slow down on 4-bit QLoRA kernels.
+  deterministic: false
