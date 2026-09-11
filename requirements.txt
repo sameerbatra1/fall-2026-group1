@@ -1,0 +1,30 @@
+# FactAgent-Bench pinned dependencies.
+#
+# Exact pins only. Every version below is one that is actually installed and imported in the
+# project venv -- nothing here is a version anyone guessed at. Resolved against Python 3.14.4
+# on Linux x86_64 (AWS g5.2xlarge, A10G, driver 595.84 / CUDA 13.2).
+#
+#   python -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt && pip install -e .
+
+# --- runtime -----------------------------------------------------------------------------------
+# torch resolves to the default PyPI wheel, which on this platform is the CUDA 13 build
+# (2.14.0+cu130, bundling nvidia-cublas 13.1.1.3 / cudnn-cu13 9.24.0.43 / nccl-cu13 2.30.7).
+# It matches the instance driver, so no --index-url is needed. On a CPU-only host the same pin
+# resolves to a CPU wheel and gpu_info() correctly reports available=false.
+torch==2.14.0
+datasets==5.0.1
+numpy==2.5.3
+PyYAML==6.0.3
+
+# --- development -------------------------------------------------------------------------------
+pytest==9.1.1
+ruff==0.16.7
+black==26.5.1
+
+# --- not yet installed ---------------------------------------------------------------------------
+# These are tracked by the manifest builder in run.py and will be needed by serving/, agents/ and
+# rl/. They are deliberately left unpinned rather than guessed: a pin is added here at the moment
+# the package is actually installed and its version read off the venv.
+#
+#   transformers, vllm, trl, peft, bitsandbytes, accelerate
