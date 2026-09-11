@@ -53,6 +53,25 @@ class TestExample:
     def test_question_defaults_to_none_for_summarization(self):
         assert Example("id", 1, "summarization", "s", "e", "r").question is None
 
+    def test_source_words_use_whitespace_and_support_empty_unicode(self):
+        assert Example("id", 1, "summarization", "", "", "r").source_words == 0
+        example = Example("id", 1, "summarization", "café\t東京\nhello", "e", "r")
+        assert example.source_words == 3
+        assert example.truncated is False
+
+    def test_serving_can_replace_evidence_without_losing_original_length(self):
+        original = Example("id", 1, "summarization", "one two three", "one two three", "r")
+        shortened = dataclasses.replace(original, evidence="one", truncated=True)
+        assert shortened.source == original.source
+        assert shortened.source_words == original.source_words
+        assert shortened.evidence == "one" and shortened.truncated
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            shortened.source_words = 1
+
+    def test_truncated_flag_is_not_a_truthy_string(self):
+        with pytest.raises(TypeError, match="boolean"):
+            Example("id", 1, "summarization", "s", "e", "r", truncated="false")
+
 
 class TestTopologyResult:
     def test_single_pass_result_is_valid(self, result):
