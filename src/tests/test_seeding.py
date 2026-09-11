@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 import pytest
-from factagent_bench.seeding import MAX_SEED, set_seed
+from factagent_bench.seeding import MAX_SEED, make_sampling_rng, set_seed
 
 
 def _draws(seed: int) -> list[float]:
@@ -33,6 +33,20 @@ class TestValidation:
     @pytest.mark.parametrize("seed", [0, 1, 2, MAX_SEED])
     def test_in_range_seeds_accepted(self, seed):
         assert set_seed(seed)["seed"] == seed
+
+
+class TestSamplingStream:
+    def test_private_factory_is_repeatable_and_preserves_global_state(self):
+        before = random.getstate()
+        first = make_sampling_rng(123)
+        second = make_sampling_rng(123)
+        assert first.sample(range(20), 8) == second.sample(range(20), 8)
+        assert random.getstate() == before
+
+    @pytest.mark.parametrize("seed", [-1, MAX_SEED + 1, True, 1.5])
+    def test_invalid_sampling_seed_raises(self, seed):
+        with pytest.raises(ValueError, match="seed"):
+            make_sampling_rng(seed)
 
 
 class TestManifestRecord:

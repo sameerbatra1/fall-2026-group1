@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from .config import (
     ConfigError,
+    DataConfig,
     ExperimentConfig,
     LoggingConfig,
     RunConfig,
@@ -16,6 +17,7 @@ from .config import (
     load_config,
     to_dict,
 )
+from .datasets import DatasetAdapter, DatasetError
 from .logging_utils import configure_logging, get_logger
 from .registry import (
     AGENTS,
@@ -37,6 +39,9 @@ __all__ = [
     "AgentState",
     "ConfigError",
     "DATASETS",
+    "DataConfig",
+    "DatasetAdapter",
+    "DatasetError",
     "Example",
     "ExperimentConfig",
     "LoggingConfig",

@@ -8,6 +8,7 @@ import pytest
 import yaml
 from factagent_bench.config import (
     ConfigError,
+    DataConfig,
     ExperimentConfig,
     LoggingConfig,
     RunConfig,
@@ -146,3 +147,125 @@ class TestDefaultsAreTheApprovedValues:
         assert logging_cfg.file_level == "DEBUG"
         assert logging_cfg.flush_metrics_every == 1
         assert cfg.seeding.deterministic is False
+
+
+class TestDataConfig:
+    def test_infrastructure_config_does_not_select_a_dataset(self, cfg):
+        assert cfg.data is None
+
+    def test_xsum_config_composes_and_preserves_owner_requirement(self, base_config_path):
+        path = base_config_path.parent / "data" / "tier1_xsum.yaml"
+        with pytest.raises(ConfigError, match="run.owner"):
+            load_config(path)
+        cfg = load_config(path, ["run.owner=sameer"])
+        assert isinstance(cfg.data, DataConfig)
+        assert cfg.data.name == "tier1_xsum"
+        assert cfg.data.n_samples == 500
+        assert cfg.data.n_strata == 3
+        assert cfg.data.min_source_words == 20
+        assert cfg.data.max_source_words is None
+        assert cfg.data.sample_seed == 123
+        assert cfg.run.seed == 0
+
+    def test_optional_data_group_loads_and_round_trips(self, tmp_path):
+        path = _write(
+            tmp_path,
+            "data",
+            {
+                "run": {"owner": "sameer"},
+                "data": {
+                    "n_samples": 3,
+                    "sample_ids": ["FAKE_EXAMPLE_a", "FAKE_EXAMPLE_b", "FAKE_EXAMPLE_c"],
+                },
+            },
+        )
+        cfg = load_config(path)
+        assert isinstance(cfg.data, DataConfig)
+        assert isinstance(cfg.data.sample_ids, tuple)
+        path = _write(tmp_path, "resolved", to_dict(cfg))
+        assert load_config(path) == cfg
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            cfg.data.sample_seed = 0
+
+    @pytest.mark.parametrize("value", [None, "null", "none"])
+    def test_optional_data_group_can_be_null(self, tmp_path, value):
+        path = _write(tmp_path, "data", {"run": {"owner": "sameer"}, "data": value})
+        assert load_config(path).data is None
+
+    def test_data_overrides_and_explicit_null(self, tmp_path):
+        path = _write(tmp_path, "data", {"run": {"owner": "sameer"}, "data": {}})
+        cfg = load_config(path, ["data.max_source_words=100", "data.sample_ids=null"])
+        assert cfg.data.max_source_words == 100
+        assert cfg.data.sample_ids is None
+        cfg = load_config(path, ["data.n_samples=3", "data.sample_ids=a,b,c"])
+        assert cfg.data.sample_ids == ("a", "b", "c")
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"sample_sead": 123},
+            {"tier": 1},
+            {"task": "summarization"},
+        ],
+    )
+    def test_unknown_data_keys_raise(self, tmp_path, values):
+        path = _write(tmp_path, "data", {"run": {"owner": "sameer"}, "data": values})
+        with pytest.raises(ConfigError, match="unknown config key"):
+            load_config(path)
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"n_samples": 0},
+            {"n_strata": 0},
+            {"n_samples": 2},
+            {"sample_seed": -1},
+            {"sample_seed": 2**32},
+            {"min_source_words": -1},
+            {"max_source_words": 19},
+            {"hf_revision": None},
+            {"hf_revision": "main"},
+            {"hf_path": ""},
+            {"split": ""},
+            {"stratify_by": "tokens"},
+            {"n_samples": True},
+            {"max_source_words": True},
+        ],
+    )
+    def test_invalid_parameters_raise(self, values):
+        with pytest.raises(ConfigError):
+            DataConfig(**values)
+
+    @pytest.mark.parametrize(
+        "ids",
+        [
+            ["a", "b", "c"],
+            ("a", "a", "c"),
+            ("a", "b"),
+            ("a", "", "c"),
+            ("a", 2, "c"),
+        ],
+    )
+    def test_invalid_frozen_id_contract_raises(self, ids):
+        with pytest.raises(ConfigError, match="sample_ids"):
+            DataConfig(n_samples=3, sample_ids=ids)
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"n_samples": 3.5},
+            {"sample_seed": True},
+            {"sample_ids": 123},
+            {"sample_ids": [1, 2, 3]},
+        ],
+    )
+    def test_parser_rejects_invalid_types_before_coercion(self, tmp_path, values):
+        path = _write(tmp_path, "data", {"run": {"owner": "sameer"}, "data": values})
+        with pytest.raises(ConfigError):
+            load_config(path)
+
+    @pytest.mark.parametrize("value", [[], "xsum", 1])
+    def test_data_group_must_be_a_mapping(self, tmp_path, value):
+        path = _write(tmp_path, "data", {"run": {"owner": "sameer"}, "data": value})
+        with pytest.raises(ConfigError, match="mapping"):
+            load_config(path)

@@ -16,10 +16,27 @@ import os
 import random
 from typing import Any
 
-__all__ = ["set_seed", "MAX_SEED"]
+__all__ = ["set_seed", "make_sampling_rng", "MAX_SEED"]
 
 #: Upper bound for a seed, the widest value accepted by every library we seed.
 MAX_SEED = 2**32 - 1
+
+
+def make_sampling_rng(seed: int) -> random.Random:
+    """Create a private sampling stream without altering any global generation RNG.
+
+    Args:
+        seed: Dataset sampling seed, in [0, MAX_SEED].
+
+    Returns:
+        A new independent random generator, reset to the supplied seed on every call.
+
+    Raises:
+        ValueError: If the seed is not an integer in range.
+    """
+    if type(seed) is not int or not 0 <= seed <= MAX_SEED:
+        raise ValueError(f"seed must be an integer in [0, {MAX_SEED}], got {seed!r}")
+    return random.Random(seed)
 
 
 def set_seed(seed: int, deterministic: bool = False) -> dict[str, Any]:
