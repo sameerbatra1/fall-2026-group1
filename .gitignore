@@ -216,3 +216,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# FactAgent-Bench: agent rule files — shared with the team out of band, never committed
+AGENTS.md
+CLAUDE.md
+rules.md
+questions_to_ask.md
+
+# FactAgent-Bench: run outputs are evidence, not source (AGENTS.md §3)
+runs/
+*.jsonl
+
+# macOS
+.DS_Store
+
+src/docs/
+
