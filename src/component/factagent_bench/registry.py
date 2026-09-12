@@ -12,7 +12,8 @@ Each subpackage's ``__init__`` must therefore import its implementations explici
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from typing import Generic, TypeVar
 
 __all__ = [
@@ -117,6 +118,30 @@ class Registry(Generic[T]):
             RegistryError: If nothing is registered under ``name``.
         """
         return self.get(name)(*args, **kwargs)
+
+    @contextmanager
+    def temporary(self, name: str, cls: type[T]) -> Iterator[type[T]]:
+        """Register ``cls`` for the duration of a ``with`` block, then remove it.
+
+        Exists so a test can exercise registry-driven code against a stub without leaving the
+        stub in a process-wide registry. Nothing in the package should register temporarily:
+        a real implementation registers at import time and stays.
+
+        Args:
+            name: The name to register under, which must be free.
+            cls: The class to register.
+
+        Yields:
+            ``cls`` unchanged.
+
+        Raises:
+            RegistryError: If ``name`` is already registered.
+        """
+        self.register(name)(cls)
+        try:
+            yield cls
+        finally:
+            self._entries.pop(name, None)
 
     def names(self) -> tuple[str, ...]:
         """Every registered name, sorted."""

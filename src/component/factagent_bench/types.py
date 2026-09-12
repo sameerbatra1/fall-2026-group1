@@ -11,7 +11,7 @@ and evidence that analysis code can quietly edit is not evidence.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
 
 __all__ = [
@@ -95,6 +95,8 @@ class Example:
         evidence: The grounding text every factuality check runs against.
         reference: The gold summary or answer.
         question: The question, for grounded QA. None for summarization.
+        source_words: Whitespace word count of the original source, computed on construction.
+        truncated: Whether serving shortened the evidence. Source retains the original text.
     """
 
     id: str
@@ -104,12 +106,19 @@ class Example:
     evidence: str
     reference: str
     question: str | None = None
+    source_words: int = field(init=False)
+    truncated: bool = False
 
     def __post_init__(self) -> None:
         if self.tier not in (1, 2, 3):
             raise ValueError(f"tier must be 1, 2 or 3, got {self.tier!r}")
         if not self.id:
             raise ValueError("example id must be non-empty")
+        if not isinstance(self.source, str):
+            raise TypeError("example source must be a string")
+        if not isinstance(self.truncated, bool):
+            raise TypeError("example truncated flag must be a boolean")
+        object.__setattr__(self, "source_words", len(self.source.split()))
 
 
 @dataclass(frozen=True, slots=True)
