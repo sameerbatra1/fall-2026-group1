@@ -1,0 +1,250 @@
+"""Shared evidence schema, length sampling, and training eligibility for dataset adapters."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from bisect import bisect_left
+from collections.abc import Mapping
+from dataclasses import asdict, fields
+from operator import itemgetter
+from typing import Any, ClassVar
+
+import numpy as np
+from datasets import Dataset, Features, Value
+
+from ..config import DataConfig
+from ..logging_utils import get_logger
+from ..seeding import make_sampling_rng
+from ..types import Example
+
+logger = get_logger(__name__)
+
+
+class DatasetError(ValueError):
+    """Raised when a dataset, frozen sample, or training request violates the contract."""
+
+
+class DatasetAdapter(ABC):
+    """Base for all tiers; dataset-specific classes implement raw loading and column mapping.
+
+    Args:
+        cfg: Immutable dataset configuration. Parameters bind once at construction.
+
+    ``build`` is concrete and shared by every tier; subclasses supply only ``_load_raw`` and
+    ``_map_row``. ``_partition`` is the customization point for later stratification policies.
+    """
+
+    TIER: ClassVar[int]
+    TASK: ClassVar[str]
+    TRAINABLE_SPLITS: ClassVar[frozenset[str]] = frozenset()
+    TRAINABLE_TRACKS: ClassVar[frozenset[str]] = frozenset()
+    SCHEMA: ClassVar[tuple[str, ...]] = tuple(field.name for field in fields(Example))
+    _TEXT_FIELDS: ClassVar[tuple[str, ...]] = ("id", "task", "source", "evidence", "reference")
+
+    def __init__(self, cfg: DataConfig) -> None:
+        self._name = cfg.name
+        self._hf_path = cfg.hf_path
+        self._hf_revision = cfg.hf_revision
+        self._split = cfg.split
+        self._n_samples = cfg.n_samples
+        self._n_strata = cfg.n_strata
+        self._sample_seed = cfg.sample_seed
+        self._minimum = cfg.min_source_words
+        self._maximum = cfg.max_source_words
+        self._sample_ids = cfg.sample_ids
+        self._tier = self.TIER
+        self._task = self.TASK
+        if type(self._tier) is not int or self._tier not in (1, 2, 3) or not self._task:
+            raise DatasetError("adapter must declare a valid TIER and TASK")
+        self._features = Features(
+            {
+                name: Value(
+                    "int64"
+                    if name in ("tier", "source_words")
+                    else "bool" if name == "truncated" else "string"
+                )
+                for name in self.SCHEMA
+            }
+        )
+
+    def build(self) -> Dataset:
+        """Replay the frozen evaluation IDs, preserving their order and the common schema.
+
+        Shared by every tier: subclasses customise loading and column mapping through
+        ``_load_raw`` and ``_map_row``, not by overriding this.
+
+        Returns:
+            An evidence-paired HuggingFace Dataset with exactly the configured sample size.
+
+        Raises:
+            DatasetError: If IDs are unfrozen, absent, duplicated, or no longer eligible.
+        """
+        if self._sample_ids is None:
+            raise DatasetError(
+                "evaluation sample has not been frozen; explicitly prepare sample IDs and "
+                "store them in data.sample_ids before building"
+            )
+        pool = self._prepare_pool()
+        positions = {identifier: index for index, identifier in enumerate(pool["id"])}
+        missing = set(self._sample_ids) - positions.keys()
+        if missing:
+            raise DatasetError(
+                f"frozen sample IDs are missing or excluded by filtering: {sorted(missing)}"
+            )
+        selected = pool.select([positions[identifier] for identifier in self._sample_ids])
+        logger.info(
+            "%s replayed %s frozen IDs from revision %s",
+            self._name,
+            len(selected),
+            self._hf_revision,
+        )
+        return selected
+
+    def draw_sample_ids(self) -> tuple[str, ...]:
+        """Prepare ordered IDs explicitly, without saving configuration or changing global seeds.
+
+        Returns:
+            Unique IDs drawn without replacement, in stratum order. Freeze these in YAML.
+
+        Raises:
+            DatasetError: If already frozen, or a stratum cannot supply its allocated quota.
+        """
+        if self._sample_ids is not None:
+            raise DatasetError("sample IDs are already frozen; refusing to redraw")
+        pool = self._prepare_pool()
+        buckets = self._partition(pool)
+        quotient, remainder = divmod(self._n_samples, self._n_strata)
+        rng = make_sampling_rng(self._sample_seed)
+        indices: list[int] = []
+        for index, bucket in enumerate(buckets):
+            quota = quotient + (index < remainder)
+            if len(bucket) < quota:
+                raise DatasetError(
+                    f"stratum {index + 1} has {len(bucket)} rows but requires {quota}; "
+                    "refusing to reduce the sample or change strata"
+                )
+            indices.extend(rng.sample(bucket, quota))
+        identifiers = pool["id"]
+        return tuple(identifiers[index] for index in indices)
+
+    def assert_trainable(self, split: str, track: str) -> None:
+        """Reject training outside the adapter's declared split and track permissions.
+
+        Args:
+            split: Requested training split; must match the split bound to this adapter.
+            track: Backbone track, such as deep or shallow.
+
+        Returns:
+            None when eligible. Future RL entrypoints must call this gate before training.
+
+        Raises:
+            DatasetError: For Tier 3, evaluation-only datasets, or disallowed split/track pairs.
+        """
+        if self._tier == 3:
+            raise DatasetError("Tier 3 is never trainable")
+        if split != self._split:
+            raise DatasetError(
+                f"requested split {split!r} differs from loaded split {self._split!r}"
+            )
+        if split not in self.TRAINABLE_SPLITS or track not in self.TRAINABLE_TRACKS:
+            raise DatasetError(f"{self._name} split={split!r}, track={track!r} is not trainable")
+
+    def as_example(self, row: Mapping[str, Any]) -> Example:
+        """Validate and convert one row from the common dataset schema.
+
+        Args:
+            row: A complete evidence-paired row, including source length and truncation flag.
+
+        Returns:
+            The immutable Example, preserving evidence and original source length.
+
+        Raises:
+            DatasetError: On schema, tier/task, text, or recorded length mismatch.
+        """
+        if set(row) != set(self.SCHEMA):
+            raise DatasetError(f"expected exactly the common schema: {self.SCHEMA}")
+        self._validate_text(row)
+        if type(row["tier"]) is not int or row["tier"] != self._tier or row["task"] != self._task:
+            raise DatasetError("row tier/task must match its adapter")
+        example = Example(
+            **{field.name: row[field.name] for field in fields(Example) if field.init}
+        )
+        if type(row["source_words"]) is not int or row["source_words"] != example.source_words:
+            raise DatasetError("source_words must match the original source whitespace word count")
+        return example
+
+    def _prepare_pool(self) -> Dataset:
+        raw = self._load_raw()
+        seen: set[str] = set()
+        rows: list[dict[str, Any]] = []
+        for raw_row in raw:
+            row = self._normalize(raw_row)
+            if row["id"] in seen:
+                raise DatasetError(f"duplicate raw example id: {row['id']!r}")
+            seen.add(row["id"])
+            if row["source_words"] < self._minimum:
+                continue
+            if self._maximum is not None and row["source_words"] > self._maximum:
+                continue
+            rows.append(row)
+        logger.info(
+            "%s/%s source-word filtering: %s → %s (min=%s, max=%s)",
+            self._name,
+            self._split,
+            len(raw),
+            len(rows),
+            self._minimum,
+            self._maximum,
+        )
+        if not rows:
+            raise DatasetError("no examples remain after source-word filtering")
+        rows.sort(key=itemgetter("id"))
+        return Dataset.from_list(rows, features=self._features)
+
+    def _normalize(self, raw_row: Mapping[str, Any]) -> dict[str, Any]:
+        mapped = dict(self._map_row(raw_row))
+        mapped.update(tier=self._tier, task=self._task)
+        self._validate_text(mapped)
+        example = Example(
+            id=mapped["id"],
+            tier=self._tier,
+            task=self._task,
+            source=mapped["source"],
+            evidence=mapped["evidence"],
+            reference=mapped["reference"],
+            question=mapped.get("question"),
+        )
+        return asdict(example)
+
+    def _validate_text(self, row: Mapping[str, Any]) -> None:
+        for name in self._TEXT_FIELDS:
+            if not isinstance(row.get(name), str):
+                raise DatasetError(f"{name} must be a string")
+        if not row["id"].strip():
+            raise DatasetError("example id must be non-empty")
+        if row.get("question") is not None and not isinstance(row["question"], str):
+            raise DatasetError("question must be a string or None")
+
+    def _partition(self, pool: Dataset) -> tuple[tuple[int, ...], ...]:
+        """Partition the filtered pool by linear empirical quantiles; boundary ties go lower."""
+        lengths = pool["source_words"]
+        fractions = np.arange(1, self._n_strata) / self._n_strata
+        boundaries = np.quantile(lengths, fractions, method="linear").tolist()
+        buckets: list[list[int]] = [[] for _ in range(self._n_strata)]
+        for index, length in enumerate(lengths):
+            buckets[bisect_left(boundaries, length)].append(index)
+        logger.info(
+            "%s filtered length boundaries=%s; stratum sizes=%s",
+            self._name,
+            boundaries,
+            [len(bucket) for bucket in buckets],
+        )
+        return tuple(tuple(bucket) for bucket in buckets)
+
+    @abstractmethod
+    def _load_raw(self) -> Dataset:
+        """Load the configured raw split; tests override this hook with an offline fixture."""
+
+    @abstractmethod
+    def _map_row(self, row: Mapping[str, Any]) -> Mapping[str, Any]:
+        """Map source columns onto id/source/evidence/reference/question, before stamping."""

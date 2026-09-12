@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import pytest
-from factagent_bench.registry import ALL_REGISTRIES, Registry, RegistryError
+from factagent_bench.datasets import XSumAdapter
+from factagent_bench.registry import ALL_REGISTRIES, DATASETS, Registry, RegistryError
 
 
 class _Thing:
@@ -67,6 +68,31 @@ class TestIntrospection:
         assert len(registry) == 1
 
 
+class TestTemporary:
+    def test_entry_is_visible_inside_and_gone_after(self, registry):
+        with registry.temporary("thing", _Thing):
+            assert registry.get("thing") is _Thing
+        assert "thing" not in registry
+
+    def test_entry_is_removed_even_when_the_block_raises(self, registry):
+        with pytest.raises(RuntimeError), registry.temporary("thing", _Thing):
+            raise RuntimeError("boom")
+        assert "thing" not in registry
+
+    def test_cannot_shadow_a_registered_name(self, registry):
+        registry.register("thing")(_Thing)
+        with (
+            pytest.raises(RegistryError, match="already registered"),
+            registry.temporary("thing", _Thing),
+        ):
+            pass
+
+    def test_a_permanent_entry_registered_inside_survives(self, registry):
+        with registry.temporary("temp", _Thing):
+            registry.register("permanent")(_Thing)
+        assert registry.names() == ("permanent",)
+
+
 class TestTheSixRegistries:
     def test_there_are_exactly_six(self):
         assert len(ALL_REGISTRIES) == 6
@@ -75,8 +101,6 @@ class TestTheSixRegistries:
         kinds = [r.kind for r in ALL_REGISTRIES]
         assert len(set(kinds)) == 6
 
-    def test_all_start_empty_until_implementations_are_imported(self):
-        # This is the guard against the silent-empty-registry bug. As T0-T5, metrics, datasets
-        # and rewards land, this test is replaced by one asserting the expected names ARE present.
-        for registry in ALL_REGISTRIES:
-            assert isinstance(registry.names(), tuple)
+    def test_shipped_implementations_are_registered(self):
+        assert DATASETS.names() == ("tier1_xsum",)
+        assert DATASETS.get("tier1_xsum") is XSumAdapter
