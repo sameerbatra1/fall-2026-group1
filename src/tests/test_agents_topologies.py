@@ -70,6 +70,19 @@ class TestGenerator:
             "The council voted to close the {old} library in Zürich."
         )
 
+    def test_cnndm_prompt_is_exactly_the_d037_wording_then_the_article(self):
+        client = CannedClient()
+        generator = Generator(AgentConfig(dataset="tier1_cnndm", seed=0), client)
+        generator.act(AgentState(example=_example(), history=(), round_index=0))
+        prompt, _ = client.calls[0]
+        assert prompt == (
+            "Summarize the following article in three sentences:\n\n"
+            "The council voted to close the {old} library in Zürich."
+        )
+        assert dict(generator.prompt_templates) == {
+            "cnndm_three_sentences": "cnndm_three_sentences@v1"
+        }
+
     def test_every_call_carries_the_run_seed(self):
         client = CannedClient()
         generator = _generator(client, seed=2)

@@ -64,10 +64,14 @@ class TestRender:
         assert parsed["data"]["sample_ids"] == ["27701195"]
 
     def test_header_records_the_draw_provenance(self):
-        cfg = DataConfig(sample_seed=123, min_source_words=20)
+        cfg = DataConfig(
+            sample_seed=123, min_source_words=20, hf_config="FAKE_config", dedupe_sources=True
+        )
         text = render_sample_yaml(cfg, ("x",), "2026-09-11")
         for expected in (cfg.hf_revision, cfg.split, "123", "20", "2026-09-11"):
             assert expected in text
+        assert "# hf_config:        FAKE_config" in text
+        assert "# dedupe_sources:   True" in text
 
 
 class TestFreeze:

@@ -10,7 +10,7 @@ from operator import itemgetter
 from typing import Any, ClassVar
 
 import numpy as np
-from datasets import Dataset, Features, Value
+from datasets import Dataset, Features, Value, load_dataset
 
 from ..config import DataConfig
 from ..logging_utils import get_logger
@@ -30,8 +30,9 @@ class DatasetAdapter(ABC):
     Args:
         cfg: Immutable dataset configuration. Parameters bind once at construction.
 
-    ``build`` is concrete and shared by every tier; subclasses supply only ``_load_raw`` and
-    ``_map_row``. ``_partition`` is the customization point for later stratification policies.
+    ``build`` is concrete and shared by every tier; subclasses supply only ``_map_row``.
+    ``_load_raw`` loads the pinned Hub split and is overridden by tests with offline fixtures.
+    ``_partition`` is the customization point for later stratification policies.
     """
 
     TIER: ClassVar[int]
@@ -45,6 +46,8 @@ class DatasetAdapter(ABC):
         self._name = cfg.name
         self._hf_path = cfg.hf_path
         self._hf_revision = cfg.hf_revision
+        self._hf_config = cfg.hf_config
+        self._dedupe_sources = cfg.dedupe_sources
         self._split = cfg.split
         self._n_samples = cfg.n_samples
         self._n_strata = cfg.n_strata
@@ -174,32 +177,52 @@ class DatasetAdapter(ABC):
         return example
 
     def _prepare_pool(self) -> Dataset:
-        raw = self._load_raw()
         seen: set[str] = set()
         rows: list[dict[str, Any]] = []
-        for raw_row in raw:
+        for raw_row in self._load_raw():
             row = self._normalize(raw_row)
             if row["id"] in seen:
                 raise DatasetError(f"duplicate raw example id: {row['id']!r}")
             seen.add(row["id"])
-            if row["source_words"] < self._minimum:
-                continue
-            if self._maximum is not None and row["source_words"] > self._maximum:
-                continue
             rows.append(row)
+        rows.sort(key=itemgetter("id"))
+        if self._dedupe_sources:
+            rows = self._drop_duplicate_sources(rows)
+        kept = [
+            row
+            for row in rows
+            if row["source_words"] >= self._minimum
+            and (self._maximum is None or row["source_words"] <= self._maximum)
+        ]
         logger.info(
             "%s/%s source-word filtering: %s → %s (min=%s, max=%s)",
             self._name,
             self._split,
-            len(raw),
             len(rows),
+            len(kept),
             self._minimum,
             self._maximum,
         )
-        if not rows:
+        if not kept:
             raise DatasetError("no examples remain after source-word filtering")
-        rows.sort(key=itemgetter("id"))
-        return Dataset.from_list(rows, features=self._features)
+        return Dataset.from_list(kept, features=self._features)
+
+    def _drop_duplicate_sources(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Keep the first row per identical source text; rows arrive sorted by id (D-035)."""
+        sources: set[str] = set()
+        unique = []
+        for row in rows:
+            if row["source"] not in sources:
+                sources.add(row["source"])
+                unique.append(row)
+        logger.info(
+            "%s/%s duplicate-source removal: %s → %s",
+            self._name,
+            self._split,
+            len(rows),
+            len(unique),
+        )
+        return unique
 
     def _normalize(self, raw_row: Mapping[str, Any]) -> dict[str, Any]:
         mapped = dict(self._map_row(raw_row))
@@ -241,9 +264,25 @@ class DatasetAdapter(ABC):
         )
         return tuple(tuple(bucket) for bucket in buckets)
 
-    @abstractmethod
     def _load_raw(self) -> Dataset:
-        """Load the configured raw split; tests override this hook with an offline fixture."""
+        """Load the pinned raw split from the Hub; tests override this hook with an offline fixture.
+
+        Returns:
+            The configured split at the pinned revision, loaded without credentials.
+
+        Raises:
+            DatasetError: If the loader does not return one non-streaming split.
+        """
+        raw = load_dataset(
+            self._hf_path,
+            name=self._hf_config,
+            revision=self._hf_revision,
+            split=self._split,
+            token=False,
+        )
+        if not isinstance(raw, Dataset):
+            raise DatasetError(f"{self._name} requires one non-streaming dataset split")
+        return raw
 
     @abstractmethod
     def _map_row(self, row: Mapping[str, Any]) -> Mapping[str, Any]:
