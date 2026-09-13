@@ -1,12 +1,12 @@
 """Run directories, manifests and the metrics writer -- the reproducibility contract in code.
 
-Every run produces ``runs/<run_id>/`` holding exactly five files:
+Every run produces ``results/<run_id>/`` holding exactly five files:
 
 ===========================  =========================================================
 ``config.resolved.yaml``     the merged config, enough to re-run from alone
 ``manifest.json``            git SHA, dirty flag, seed, GPU, versions, owner, timing
 ``run.log``                  the human-readable log
-``metrics.jsonl``            one JSON object per example or per step, append-only
+``metrics.csv``              one row per example or per step, append-only
 ``summary.json``             terminal state: status, wall time, cost, latency, peak VRAM
 ===========================  =========================================================
 
@@ -17,6 +17,7 @@ OOM is a recorded outcome with a status of its own, not a crash.
 
 from __future__ import annotations
 
+import csv
 import json
 import platform
 import socket
@@ -24,6 +25,7 @@ import subprocess
 import sys
 import time
 import traceback
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from types import TracebackType
@@ -56,6 +58,37 @@ RUN_ID_FORMAT = "%Y%m%d_%H%M%S"
 STATUS_SUCCESS = "success"
 STATUS_FAILED = "failed"
 STATUS_OOM = "oom"
+
+#: Keys ``RunDirectory`` writes itself; callers may add fields but never replace these.
+_MANIFEST_KEYS = frozenset(
+    {
+        "run_id",
+        "owner",
+        "config_name",
+        "started_at",
+        "git",
+        "seeding",
+        "gpu",
+        "libraries",
+        "python",
+        "platform",
+        "hostname",
+    }
+)
+_SUMMARY_KEYS = frozenset(
+    {
+        "run_id",
+        "status",
+        "owner",
+        "seed",
+        "started_at",
+        "ended_at",
+        "wall_clock_s",
+        "records_written",
+        "peak_vram_gib",
+        "error",
+    }
+)
 
 #: Libraries whose versions change results and therefore belong in every manifest.
 _TRACKED_LIBRARIES = (
@@ -218,16 +251,26 @@ def _is_oom(exc: BaseException) -> bool:
     return "out of memory" in message or "cuda oom" in message
 
 
-class MetricsWriter:
-    """Append-only JSONL writer for per-example or per-step records.
+_CSV_SCALARS = (str, int, float, bool, type(None))
 
-    Structured numbers go here, never into log text, so ``analysis/`` reads JSON rather than
-    parsing prose.
+
+class MetricsWriter:
+    """Append-only CSV writer: one row per example (inference) or per step (training).
+
+    Structured numbers go here, never into log text, so ``analysis/`` reads a table rather than
+    parsing prose. The first record fixes the columns. Every later record must carry the same keys,
+    in any order: a column that appears, disappears or is renamed mid-file breaks every table built
+    from the rows before it. Values must be scalars, since a nested object has no faithful CSV
+    cell. ``None`` is written as an empty cell.
 
     Args:
-        path: Destination file, normally ``runs/<run_id>/metrics.jsonl``.
+        path: Destination file, normally ``results/<run_id>/metrics.csv``. It must not exist yet:
+            an existing file is evidence and is never appended to or overwritten.
         flush_every: Flush after this many records. 1 means every record, so a run killed by OOM
             keeps the evidence written up to that point.
+
+    Raises:
+        FileExistsError: If ``path`` already exists.
     """
 
     def __init__(self, path: Path, flush_every: int = 1) -> None:
@@ -235,8 +278,10 @@ class MetricsWriter:
         self._flush_every = max(1, flush_every)
         self._since_flush = 0
         self._count = 0
+        self._columns: tuple[str, ...] | None = None
         path.parent.mkdir(parents=True, exist_ok=True)
-        self._handle = path.open("a", encoding="utf-8")
+        self._handle = path.open("x", encoding="utf-8", newline="")
+        self._writer = csv.writer(self._handle)
 
     @property
     def count(self) -> int:
@@ -247,10 +292,24 @@ class MetricsWriter:
         """Append one record.
 
         Args:
-            record: A JSON-serializable mapping. Keys are stable forever once a run has used
-                them -- renaming one invalidates every earlier run.
+            record: Flat mapping of column name to scalar. Keys are stable forever once a run has
+                used them -- renaming one invalidates every earlier run.
+
+        Raises:
+            TypeError: If a value is not a str, int, float, bool or None.
+            ValueError: If the keys differ from the columns the first record fixed.
         """
-        self._handle.write(json.dumps(record, default=str) + "\n")
+        nested = sorted(k for k, v in record.items() if not isinstance(v, _CSV_SCALARS))
+        if nested:
+            raise TypeError(f"metrics columns {nested} are not scalars; flatten them first")
+        if self._columns is None:
+            self._columns = tuple(record)
+            self._writer.writerow(self._columns)
+        elif set(record) != set(self._columns):
+            raise ValueError(
+                f"record columns {sorted(record)} differ from the file's {sorted(self._columns)}"
+            )
+        self._writer.writerow(["" if record[c] is None else record[c] for c in self._columns])
         self._count += 1
         self._since_flush += 1
         if self._since_flush >= self._flush_every:
@@ -265,7 +324,7 @@ class MetricsWriter:
 
 
 class RunDirectory:
-    """Creates and owns one ``runs/<run_id>/`` directory.
+    """Creates and owns one ``results/<run_id>/`` directory.
 
     Used as a context manager so that every exit path -- success, failure, or OOM -- writes a
     ``summary.json``. Entering seeds the process, configures logging into the run directory, and
@@ -276,6 +335,11 @@ class RunDirectory:
         repo_root: Repository root, used for git provenance and to resolve ``output_root``.
             Defaults to the repository this package lives in.
         now: Timestamp for the run id. Injectable for tests.
+        manifest_extra: Fields added to ``manifest.json``, such as the backbone and prompt-template
+            versions. They may not replace a field the manifest already records.
+
+    Raises:
+        ValueError: If ``manifest_extra`` repeats a built-in manifest key.
 
     Attributes:
         run_id: The generated run id.
@@ -287,7 +351,13 @@ class RunDirectory:
         cfg: ExperimentConfig,
         repo_root: Path | None = None,
         now: datetime | None = None,
+        manifest_extra: Mapping[str, Any] | None = None,
     ) -> None:
+        clash = sorted(_MANIFEST_KEYS.intersection(manifest_extra or {}))
+        if clash:
+            raise ValueError(f"manifest_extra may not replace built-in manifest keys: {clash}")
+        self._manifest_extra = dict(manifest_extra or {})
+        self._summary_extra: dict[str, Any] = {}
         self._cfg = cfg
         self._repo_root = repo_root or Path(__file__).resolve().parents[3]
         self.run_id = make_run_id(cfg.name, cfg.run.seed, now)
@@ -319,7 +389,7 @@ class RunDirectory:
             json.dumps(self._build_manifest(), indent=2, default=str), encoding="utf-8"
         )
         self._metrics = MetricsWriter(
-            self.path / "metrics.jsonl", self._cfg.logging.flush_metrics_every
+            self.path / "metrics.csv", self._cfg.logging.flush_metrics_every
         )
 
         logger.info("run %s started, owner=%s", self.run_id, self._cfg.run.owner)
@@ -367,6 +437,7 @@ class RunDirectory:
             "records_written": records,
             "peak_vram_gib": _peak_vram_gib(),
             "error": error,
+            **self._summary_extra,
         }
         (self.path / "summary.json").write_text(
             json.dumps(summary, indent=2, default=str), encoding="utf-8"
@@ -375,8 +446,24 @@ class RunDirectory:
         reset_logging()
         return False
 
+    def add_summary(self, **fields: Any) -> None:
+        """Add run-level results, such as token totals and metric means, to ``summary.json``.
+
+        Written on exit whatever the status, so call it once the values exist.
+
+        Args:
+            **fields: JSON-serializable values to record.
+
+        Raises:
+            ValueError: If a field would replace one ``summary.json`` already records.
+        """
+        clash = sorted(_SUMMARY_KEYS.intersection(fields))
+        if clash:
+            raise ValueError(f"add_summary may not replace built-in summary keys: {clash}")
+        self._summary_extra.update(fields)
+
     def record_result(self, result: TopologyResult, **extra: Any) -> None:
-        """Write one topology result to ``metrics.jsonl``.
+        """Write one topology result to ``metrics.csv``.
 
         Cost and latency are reported results, not telemetry, so a result missing them is
         rejected rather than stored as a null. ``TopologyResult`` already validates
@@ -425,4 +512,5 @@ class RunDirectory:
             "python": sys.version.split()[0],
             "platform": platform.platform(),
             "hostname": socket.gethostname(),
+            **self._manifest_extra,
         }

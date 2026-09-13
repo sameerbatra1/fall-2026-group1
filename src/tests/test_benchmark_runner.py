@@ -1,0 +1,234 @@
+"""The benchmark runner end to end with a stub dataset, client, server and metric. CPU, offline."""
+
+from __future__ import annotations
+
+import csv
+import json
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+from datasets import Dataset
+from factagent_bench.agents import generator as generator_module
+from factagent_bench.benchmarks import BenchmarkCell, BenchmarkError, BenchmarkRunner
+from factagent_bench.benchmarks.runner import main
+from factagent_bench.config import (
+    DataConfig,
+    ExperimentConfig,
+    MetricsConfig,
+    RunConfig,
+    ServingConfig,
+)
+from factagent_bench.datasets import DatasetAdapter
+from factagent_bench.metrics import Metric
+from factagent_bench.registry import DATASETS, METRICS, SERVING
+from factagent_bench.run import RunDirectory
+from factagent_bench.serving import ChatClient, Completion, VLLMServer
+from factagent_bench.types import TokenCost
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+FIVE_FILES = {"config.resolved.yaml", "manifest.json", "run.log", "metrics.csv", "summary.json"}
+ARTICLES = {
+    "a": "The council voted to close the library in March after repairs were costed.",
+    "b": "Blank me: the model returns nothing for this article about a football match.",
+    "c": "Long one: the model runs into the completion cap on this article about rainfall.",
+}
+
+
+class StubAdapter(DatasetAdapter):
+    TIER = 1
+    TASK = "summarization"
+
+    def _load_raw(self):
+        return Dataset.from_list(
+            [{"id": k, "document": v, "summary": f"Reference {k}."} for k, v in ARTICLES.items()]
+        )
+
+    def _map_row(self, row):
+        return {
+            "id": row["id"],
+            "source": row["document"],
+            "evidence": row["document"],
+            "reference": row["summary"],
+            "question": None,
+        }
+
+
+class StubClient(ChatClient):
+    calls: list[tuple[str, int | None]] = []
+
+    def complete(self, prompt, seed=None):
+        StubClient.calls.append((prompt, seed))
+        text, finish = "A short summary, with a comma.", "stop"
+        if "Blank me" in prompt:
+            text = "   "
+        if "Long one" in prompt:
+            finish = "length"
+        return Completion(text, TokenCost(100, 10), 0.25, finish)
+
+
+class NoServer(VLLMServer):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+
+class CharCount(Metric):
+    KEYS = ("stub_chars",)
+
+    def _score_examples(self, predictions, references, evidence):
+        return [{"stub_chars": float(len(p))} for p in predictions]
+
+
+@pytest.fixture
+def stubs(monkeypatch, tmp_path):
+    StubClient.calls = []
+    monkeypatch.setattr(BenchmarkRunner, "server_class", NoServer)
+    monkeypatch.setitem(generator_module.TEMPLATES, "stub_task", generator_module.XSUM_ONE_SENTENCE)
+    (tmp_path / "model_registry.csv").write_text(
+        "name,hf_path,hf_revision,gated,quantization,max_model_len\n"
+        f"stub-backbone,org/stub,{'a' * 40},false,bitsandbytes,2809\n",
+        encoding="utf-8",
+    )
+    with (
+        DATASETS.temporary("stub_task", StubAdapter),
+        SERVING.temporary("stub_client", StubClient),
+        METRICS.temporary("stub_metric", CharCount),
+    ):
+        yield tmp_path
+
+
+def _cfg(seed=1):
+    return ExperimentConfig(
+        name="unittest",
+        run=RunConfig(owner="sameer", seed=seed),
+        data=DataConfig(
+            name="stub_task",
+            n_samples=3,
+            n_strata=1,
+            min_source_words=0,
+            sample_ids=("a", "b", "c"),
+        ),
+        metrics=MetricsConfig(device="cpu", suite=("stub_metric",)),
+        serving=ServingConfig(client="stub_client", model_registry="model_registry.csv"),
+    )
+
+
+CELL = BenchmarkCell(topology="t0_single_agent", backbone="stub-backbone", task="stub_task")
+
+
+def _rows(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
+class TestRunnerEndToEnd:
+    def test_writes_the_five_files_under_results(self, stubs):
+        path = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        assert path.parent == stubs / "results"
+        assert {p.name for p in path.iterdir()} == FIVE_FILES
+        assert path.name.endswith("_t0_single_agent_stub_task_stub-backbone_seed1")
+
+    def test_one_row_per_example_in_frozen_order_with_every_column(self, stubs):
+        rows = _rows(BenchmarkRunner(_cfg(), stubs).run(CELL) / "metrics.csv")
+        assert [row["example_id"] for row in rows] == ["a", "b", "c"]
+        for column in (
+            "run_id",
+            "output",
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+            "wall_clock_s",
+            "n_rounds",
+            "converged",
+            "source_words",
+            "finish_reason",
+            "hit_length_cap",
+            "blank_output",
+            "stub_chars",
+        ):
+            assert column in rows[0], column
+        assert rows[0]["output"] == "A short summary, with a comma."
+
+    def test_blank_output_is_recorded_but_not_scored(self, stubs):
+        rows = {
+            r["example_id"]: r
+            for r in _rows(BenchmarkRunner(_cfg(), stubs).run(CELL) / "metrics.csv")
+        }
+        assert rows["b"]["blank_output"] == "True"
+        assert rows["b"]["stub_chars"] == ""
+        assert rows["a"]["stub_chars"] == str(float(len("A short summary, with a comma.")))
+
+    def test_length_cap_is_recorded_per_row(self, stubs):
+        rows = {
+            r["example_id"]: r
+            for r in _rows(BenchmarkRunner(_cfg(), stubs).run(CELL) / "metrics.csv")
+        }
+        assert rows["c"]["finish_reason"] == "length"
+        assert rows["c"]["hit_length_cap"] == "True"
+        assert rows["a"]["hit_length_cap"] == "False"
+
+    def test_every_request_carries_the_run_seed_and_the_d016_prompt(self, stubs):
+        BenchmarkRunner(_cfg(seed=2), stubs).run(CELL)
+        assert len(StubClient.calls) == 3
+        assert {seed for _, seed in StubClient.calls} == {2}
+        assert all(
+            p.startswith("Summarize the following article in one sentence:\n\n")
+            for p, _ in StubClient.calls
+        )
+
+    def test_manifest_records_cell_backbone_and_prompt_version(self, stubs):
+        path = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        manifest = json.loads((path / "manifest.json").read_text())
+        assert manifest["cell"] == {
+            "topology": "t0_single_agent",
+            "backbone": "stub-backbone",
+            "task": "stub_task",
+        }
+        assert manifest["backbone"]["hf_revision"] == "a" * 40
+        assert manifest["prompt_templates"] == {
+            "generator": {"xsum_one_sentence": "xsum_one_sentence@v1"}
+        }
+        assert manifest["metric_keys"] == ["stub_chars"]
+
+    def test_summary_carries_totals_rates_and_metric_means(self, stubs):
+        summary = json.loads(
+            (BenchmarkRunner(_cfg(), stubs).run(CELL) / "summary.json").read_text()
+        )
+        assert summary["status"] == "success"
+        assert summary["n_examples"] == 3
+        assert summary["n_blank_outputs"] == 1
+        assert summary["length_cap_rate"] == pytest.approx(1 / 3)
+        assert summary["total_tokens"] == 330
+        assert summary["metric_means"]["stub_chars"] == pytest.approx(
+            float(len("A short summary, with a comma."))
+        )
+
+    def test_config_for_another_task_is_refused(self, stubs):
+        other = BenchmarkCell(topology="t0_single_agent", backbone="stub-backbone", task="other")
+        with pytest.raises(BenchmarkError, match="task"):
+            BenchmarkRunner(_cfg(), stubs).run(other)
+
+
+class TestRunDirectoryExtras:
+    def test_manifest_extra_and_summary_fields_are_written(self, cfg, tmp_path):
+        run = RunDirectory(cfg, tmp_path, datetime(2026, 9, 13), manifest_extra={"cell": "x"})
+        with run:
+            run.add_summary(n_examples=3)
+        assert json.loads((run.path / "manifest.json").read_text())["cell"] == "x"
+        assert json.loads((run.path / "summary.json").read_text())["n_examples"] == 3
+
+    def test_built_in_keys_cannot_be_replaced(self, cfg, tmp_path):
+        with pytest.raises(ValueError, match="manifest"):
+            RunDirectory(cfg, tmp_path, manifest_extra={"git": "fake"})
+        with RunDirectory(cfg, tmp_path) as run, pytest.raises(ValueError, match="summary"):
+            run.add_summary(status="success")
+
+
+def test_unknown_selector_fails_before_anything_runs():
+    configs = REPO_ROOT / "src" / "configs"
+    assert (
+        main(["--topology", "nope", "--backbone", "all", "--task", "all"], REPO_ROOT, configs) == 1
+    )

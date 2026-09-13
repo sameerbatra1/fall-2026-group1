@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import pytest
 from factagent_bench.datasets import XSumAdapter
-from factagent_bench.registry import ALL_REGISTRIES, DATASETS, Registry, RegistryError
+from factagent_bench.registry import ALL_REGISTRIES, DATASETS, SERVING, Registry, RegistryError
+from factagent_bench.serving import VLLMChatClient
 
 
 class _Thing:
@@ -104,3 +105,5 @@ class TestTheSixRegistries:
     def test_shipped_implementations_are_registered(self):
         assert DATASETS.names() == ("tier1_xsum",)
         assert DATASETS.get("tier1_xsum") is XSumAdapter
+        assert SERVING.names() == ("vllm_openai",)
+        assert SERVING.get("vllm_openai") is VLLMChatClient
