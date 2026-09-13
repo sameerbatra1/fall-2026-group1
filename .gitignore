@@ -223,9 +223,6 @@ CLAUDE.md
 rules.md
 questions_to_ask.md
 
-# FactAgent-Bench: run outputs are evidence, not source (AGENTS.md §3)
-runs/
-*.jsonl
 
 # macOS
 .DS_Store

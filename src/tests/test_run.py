@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import csv
 import json
 import re
 from datetime import datetime
@@ -25,13 +26,18 @@ FIVE_FILES = {
     "config.resolved.yaml",
     "manifest.json",
     "run.log",
-    "metrics.jsonl",
+    "metrics.csv",
     "summary.json",
 }
 
 
 def _summary(run):
     return json.loads((run.path / "summary.json").read_text())
+
+
+def _rows(path):
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
 
 
 class TestRunId:
@@ -52,7 +58,7 @@ class TestRunDirectoryOnSuccess:
     def test_directory_lands_under_the_configured_output_root(self, cfg, tmp_path):
         with RunDirectory(cfg, repo_root=tmp_path) as run:
             pass
-        assert run.path.parent == tmp_path / "runs"
+        assert run.path.parent == tmp_path / "results"
 
     def test_status_is_success(self, cfg, tmp_path):
         with RunDirectory(cfg, repo_root=tmp_path) as run:
@@ -139,9 +145,8 @@ class TestFailurePaths:
             run.metrics.write({"example_id": "a"})
             run.metrics.write({"example_id": "b"})
             raise RuntimeError("boom")
-        lines = (run.path / "metrics.jsonl").read_text().strip().splitlines()
-        assert len(lines) == 2
-        assert json.loads(lines[0])["example_id"] == "a"
+        rows = _rows(run.path / "metrics.csv")
+        assert [row["example_id"] for row in rows] == ["a", "b"]
         assert _summary(run)["records_written"] == 2
 
 
@@ -149,12 +154,12 @@ class TestResultGate:
     def test_records_a_valid_result(self, cfg, tmp_path, result):
         with RunDirectory(cfg, repo_root=tmp_path) as run:
             run.record_result(result, example_id="x")
-        record = json.loads((run.path / "metrics.jsonl").read_text().strip())
+        (record,) = _rows(run.path / "metrics.csv")
         assert record["example_id"] == "x"
-        assert record["prompt_tokens"] == 800
-        assert record["completion_tokens"] == 60
-        assert record["total_tokens"] == 860
-        assert record["wall_clock_s"] == 1.25
+        assert record["prompt_tokens"] == "800"
+        assert record["completion_tokens"] == "60"
+        assert record["total_tokens"] == "860"
+        assert record["wall_clock_s"] == "1.25"
 
     def test_rejects_anything_that_is_not_a_topology_result(self, cfg, tmp_path):
         with (
@@ -170,32 +175,51 @@ class TestResultGate:
 
 
 class TestMetricsWriter:
-    def test_appends_one_json_object_per_line(self, tmp_path):
-        writer = MetricsWriter(tmp_path / "metrics.jsonl")
-        writer.write({"a": 1})
-        writer.write({"b": 2})
+    def test_first_record_fixes_the_header_and_later_key_order_is_free(self, tmp_path):
+        writer = MetricsWriter(tmp_path / "metrics.csv")
+        writer.write({"example_id": "a", "score": 0.5})
+        writer.write({"score": 0.25, "example_id": "b"})
         writer.close()
-        lines = (tmp_path / "metrics.jsonl").read_text().strip().splitlines()
-        assert [json.loads(line) for line in lines] == [{"a": 1}, {"b": 2}]
+        lines = (tmp_path / "metrics.csv").read_text().splitlines()
+        assert lines == ["example_id,score", "a,0.5", "b,0.25"]
 
     def test_counts_records(self, tmp_path):
-        writer = MetricsWriter(tmp_path / "metrics.jsonl")
+        writer = MetricsWriter(tmp_path / "metrics.csv")
         for i in range(3):
             writer.write({"i": i})
         assert writer.count == 3
         writer.close()
 
     def test_flush_every_record_means_data_is_on_disk_immediately(self, tmp_path):
-        writer = MetricsWriter(tmp_path / "metrics.jsonl", flush_every=1)
+        writer = MetricsWriter(tmp_path / "metrics.csv", flush_every=1)
         writer.write({"a": 1})
-        assert (tmp_path / "metrics.jsonl").read_text().strip() != ""
+        assert (tmp_path / "metrics.csv").read_text().strip() != ""
         writer.close()
 
-    def test_serializes_unexpected_types_rather_than_losing_the_record(self, tmp_path):
-        writer = MetricsWriter(tmp_path / "metrics.jsonl")
-        writer.write({"cost": TokenCost(1, 2)})
+    def test_changed_columns_are_rejected(self, tmp_path):
+        writer = MetricsWriter(tmp_path / "metrics.csv")
+        writer.write({"a": 1})
+        with pytest.raises(ValueError, match="columns"):
+            writer.write({"a": 1, "b": 2})
         writer.close()
-        assert "TokenCost" in (tmp_path / "metrics.jsonl").read_text()
+
+    def test_nested_values_are_rejected_rather_than_stringified(self, tmp_path):
+        writer = MetricsWriter(tmp_path / "metrics.csv")
+        with pytest.raises(TypeError, match="cost"):
+            writer.write({"cost": TokenCost(1, 2)})
+        writer.close()
+
+    def test_commas_quotes_newlines_unicode_and_none_survive(self, tmp_path):
+        text = 'Zürich, "quoted"\nsecond line – €'
+        writer = MetricsWriter(tmp_path / "metrics.csv")
+        writer.write({"output": text, "missing": None})
+        writer.close()
+        assert _rows(tmp_path / "metrics.csv") == [{"output": text, "missing": ""}]
+
+    def test_never_overwrites_an_existing_file(self, tmp_path):
+        (tmp_path / "metrics.csv").write_text("evidence")
+        with pytest.raises(FileExistsError):
+            MetricsWriter(tmp_path / "metrics.csv")
 
 
 class TestLogging:

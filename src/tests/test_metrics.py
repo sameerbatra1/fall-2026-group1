@@ -1,0 +1,211 @@
+"""Metric contract, ROUGE-L, artifact fetching, and the validation statistics. CPU, no network."""
+
+from __future__ import annotations
+
+import hashlib
+import math
+
+import pytest
+from factagent_bench.config import ConfigError, MetricsConfig, SummaCConfig, load_group
+from factagent_bench.metrics import Metric, MetricError, RougeL
+from factagent_bench.metrics.artifacts import fetch_pinned, sha256_file
+from factagent_bench.metrics.validation import (
+    balanced_accuracy,
+    build_xsumfaith,
+    choose_best_threshold,
+    roc_auc,
+)
+from factagent_bench.registry import METRICS
+
+
+class StubMetric(Metric):
+    """Returns scripted rows so the base-class contract can be tested without a model."""
+
+    KEYS = ("stub",)
+
+    def __init__(self, rows=None):
+        super().__init__(MetricsConfig(device="cpu"))
+        self.rows = rows
+
+    def _score_examples(self, predictions, references, evidence):
+        if self.rows is not None:
+            return self.rows
+        return [{"stub": float(len(p))} for p in predictions]
+
+
+class TestMetricContract:
+    def test_scores_every_example_and_averages(self):
+        metric = StubMetric()
+        inputs = (["ab", "abcd"], ["r", "r"], ["e", "e"])
+        assert metric.score(*inputs) == [{"stub": 2.0}, {"stub": 4.0}]
+        assert metric.compute(*inputs) == {"stub": 3.0}
+
+    @pytest.mark.parametrize(
+        ("predictions", "references", "evidence", "message"),
+        [
+            ([], [], [], "no examples"),
+            (["a"], ["r", "r"], ["e"], "misaligned"),
+            (["a"], ["r"], [None], "must all be strings"),
+            (["fine", "   "], ["r", "r"], ["e", "e"], "blank prediction"),
+            (["fine", ""], ["r", "r"], ["e", "e"], "blank prediction"),
+        ],
+    )
+    def test_invalid_inputs_are_rejected(self, predictions, references, evidence, message):
+        with pytest.raises(MetricError, match=message):
+            StubMetric().score(predictions, references, evidence)
+
+    @pytest.mark.parametrize(
+        "rows",
+        [
+            [{"stub": math.nan}],
+            [{"stub": math.inf}],
+            [{"stub": 1}],
+            [{"other": 1.0}],
+            [{"stub": 1.0}, {"stub": 2.0}],
+        ],
+    )
+    def test_invalid_outputs_are_rejected(self, rows):
+        with pytest.raises(MetricError):
+            StubMetric(rows).score(["a"], ["r"], ["e"])
+
+
+class TestRougeL:
+    def test_hand_computed_scores(self):
+        # LCS of the two sentences is "the cat on the mat": 5 of 6 tokens on each side.
+        row = RougeL(MetricsConfig(device="cpu")).score(
+            ["the cat sat on the mat"], ["the cat is on the mat"], ["unused"]
+        )[0]
+        for key in RougeL.KEYS:
+            assert row[key] == pytest.approx(5 / 6)
+
+    def test_identical_and_disjoint_texts(self):
+        rows = RougeL(MetricsConfig(device="cpu")).score(
+            ["alpha beta", "alpha beta"], ["alpha beta", "gamma delta"], ["e", "e"]
+        )
+        assert rows[0]["rouge_l_f1"] == pytest.approx(1.0)
+        assert rows[1]["rouge_l_f1"] == 0.0
+
+    def test_unicode_output_is_scored(self):
+        row = RougeL(MetricsConfig(device="cpu")).score(["café Zürich"], ["café Zürich"], ["e"])[0]
+        assert 0.0 <= row["rouge_l_f1"] <= 1.0
+
+    def test_registered_under_its_name(self):
+        assert METRICS.get("rouge_l") is RougeL
+
+
+class TestFetchPinned:
+    """Uses ``file://`` URLs, which ``urllib`` serves locally, so no network is touched."""
+
+    def _source(self, tmp_path, payload=b"weights"):
+        source = tmp_path / "src" / "weights.bin"
+        source.parent.mkdir()
+        source.write_bytes(payload)
+        return source.as_uri(), hashlib.sha256(payload).hexdigest()
+
+    def test_downloads_verifies_and_reuses_cache(self, tmp_path):
+        url, digest = self._source(tmp_path)
+        cache = tmp_path / "cache"
+        path = fetch_pinned(url, digest, cache)
+        assert path.read_bytes() == b"weights"
+        assert sha256_file(path) == digest
+        (tmp_path / "src" / "weights.bin").unlink()
+        assert fetch_pinned(url, digest, cache) == path
+
+    def test_digest_mismatch_leaves_nothing_behind(self, tmp_path):
+        url, _ = self._source(tmp_path)
+        cache = tmp_path / "cache"
+        with pytest.raises(MetricError, match="sha256"):
+            fetch_pinned(url, "0" * 64, cache)
+        assert list(cache.iterdir()) == []
+
+    def test_corrupt_cache_is_replaced(self, tmp_path):
+        url, digest = self._source(tmp_path)
+        cache = tmp_path / "cache"
+        cache.mkdir()
+        (cache / "weights.bin").write_bytes(b"corrupt")
+        assert fetch_pinned(url, digest, cache).read_bytes() == b"weights"
+
+    def test_missing_source_is_a_metric_error(self, tmp_path):
+        with pytest.raises(MetricError, match="could not download"):
+            fetch_pinned((tmp_path / "absent.bin").as_uri(), "0" * 64, tmp_path / "cache")
+
+
+class TestBalancedAccuracy:
+    def test_matches_mean_recall(self):
+        # class 1 recall 2/3, class 0 recall 1/1
+        assert balanced_accuracy([1, 1, 1, 0], [1, 1, 0, 0]) == pytest.approx((2 / 3 + 1) / 2)
+
+    def test_misaligned_inputs_rejected(self):
+        with pytest.raises(MetricError):
+            balanced_accuracy([1, 0], [1])
+
+
+class TestRocAuc:
+    def test_perfect_and_inverted_rankings(self):
+        assert roc_auc([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9]) == 1.0
+        assert roc_auc([0, 0, 1, 1], [0.9, 0.8, 0.2, 0.1]) == 0.0
+
+    def test_ties_count_half(self):
+        # one positive and one negative tie at 0.5, one clean separation: (1 + 0.5) / 2
+        assert roc_auc([0, 1, 0, 1], [0.5, 0.5, 0.1, 0.9]) == pytest.approx(0.875)
+
+    def test_single_class_rejected(self):
+        with pytest.raises(MetricError, match="both classes"):
+            roc_auc([1, 1], [0.2, 0.3])
+
+
+class TestThresholdSearch:
+    def test_separable_scores_reach_perfect_balanced_accuracy(self):
+        threshold, accuracy = choose_best_threshold([0, 0, 1, 1], [0.1, 0.2, 0.8, 0.9], 0.2)
+        assert accuracy == 1.0
+        assert 0.2 <= threshold < 0.8
+
+    def test_prediction_is_strictly_above_threshold(self):
+        # All scores equal: every threshold equals the score, so nothing is strictly above it.
+        _, accuracy = choose_best_threshold([0, 1], [0.5, 0.5], 0.2)
+        assert accuracy == 0.5
+
+
+class TestXSumFaithBuilder:
+    ROWS = [
+        {"bbcid": "1", "system": "A", "summary": "s1", "hallucination_type": "NULL"},
+        {"bbcid": "1", "system": "A", "summary": "s1", "hallucination_type": "intrinsic"},
+        {"bbcid": "1", "system": "A", "summary": "s1", "hallucination_type": "NULL"},
+        {"bbcid": "1", "system": "B", "summary": "s2", "hallucination_type": "extrinsic"},
+        {"bbcid": "2", "system": "A", "summary": "s3", "hallucination_type": "NULL"},
+    ]
+    DOCUMENTS = {"1": "doc one", "2": "doc two"}
+
+    def test_groups_alternate_between_validation_and_test(self):
+        split = build_xsumfaith(self.ROWS, self.DOCUMENTS)
+        assert [item["summary"] for item in split["val"]] == ["s1", "s3"]
+        assert [item["summary"] for item in split["test"]] == ["s2"]
+
+    def test_majority_null_is_consistent(self):
+        split = build_xsumfaith(self.ROWS, self.DOCUMENTS)
+        assert split["val"][0]["label"] == 1
+        assert split["test"][0]["label"] == 0
+        assert split["val"][0]["document"] == "doc one"
+
+    def test_missing_article_is_an_error(self):
+        with pytest.raises(MetricError, match="missing"):
+            build_xsumfaith(self.ROWS, {"1": "doc one"})
+
+
+class TestMetricsConfig:
+    def test_base_yaml_matches_dataclass_defaults(self, base_config_path):
+        assert load_group(base_config_path, "metrics", MetricsConfig) == MetricsConfig()
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [
+            {"nli_revision": "not-a-sha"},
+            {"conv_checkpoint_sha256": "abc"},
+            {"conv_bins": (0.0, 0.5, 0.4, 1.0)},
+            {"entailment_index": 1, "contradiction_index": 1},
+            {"truncation": "sideways"},
+        ],
+    )
+    def test_invalid_summac_values_rejected(self, kwargs):
+        with pytest.raises(ConfigError):
+            SummaCConfig(**kwargs)

@@ -1,7 +1,7 @@
 """The only logger factory in the package.
 
 ``print()`` is never used in the package. Log lines are for humans; structured numbers go to
-``metrics.jsonl`` through the writer in ``run.py`` so that ``analysis/`` never has to parse prose.
+``metrics.csv`` through the writer in ``run.py`` so that ``analysis/`` never has to parse prose.
 
 Handlers are attached to the package's root logger exactly once. Module loggers are children of
 it, so ``get_logger(__name__)`` works before or after configuration.
