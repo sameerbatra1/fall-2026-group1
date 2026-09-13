@@ -1,0 +1,132 @@
+"""The Generator's prompt and message contract, and T0 end to end against a canned client."""
+
+from __future__ import annotations
+
+import pytest
+from factagent_bench.agents import TEMPLATES, AgentError, Generator
+from factagent_bench.config import (
+    AgentConfig,
+    ConfigError,
+    SamplingConfig,
+    ServingConfig,
+    TopologyConfig,
+)
+from factagent_bench.registry import AGENTS, TOPOLOGIES
+from factagent_bench.serving import BackboneSpec, ChatClient, Completion
+from factagent_bench.topologies import SingleAgent, TopologyError
+from factagent_bench.types import AgentState, Example, TokenCost, TopologyResult
+
+BACKBONE = BackboneSpec(
+    name="fake-backbone",
+    hf_path="org/fake",
+    hf_revision="a" * 40,
+    gated=False,
+    quantization="bitsandbytes",
+    max_model_len=2809,
+)
+
+
+class CannedClient(ChatClient):
+    """Returns one scripted completion and records every prompt and seed it was sent."""
+
+    def __init__(self, text="A one-sentence summary.", finish_reason="stop"):
+        super().__init__(ServingConfig(), SamplingConfig(), BACKBONE)
+        self.text = text
+        self.finish_reason = finish_reason
+        self.calls: list[tuple[str, int | None]] = []
+
+    def complete(self, prompt, seed=None):
+        self.calls.append((prompt, seed))
+        return Completion(
+            text=self.text,
+            token_cost=TokenCost(prompt_tokens=120, completion_tokens=18),
+            latency_s=0.5,
+            finish_reason=self.finish_reason,
+        )
+
+
+def _example(source="The council voted to close the {old} library in Zürich."):
+    return Example(
+        id="x1",
+        tier=1,
+        task="summarization",
+        source=source,
+        evidence=source,
+        reference="The library will close.",
+    )
+
+
+def _generator(client, seed=2):
+    return Generator(AgentConfig(dataset="tier1_xsum", seed=seed), client)
+
+
+class TestGenerator:
+    def test_prompt_is_exactly_the_d016_wording_then_the_article(self):
+        client = CannedClient()
+        _generator(client).act(AgentState(example=_example(), history=(), round_index=0))
+        prompt, _ = client.calls[0]
+        assert prompt == (
+            "Summarize the following article in one sentence:\n\n"
+            "The council voted to close the {old} library in Zürich."
+        )
+
+    def test_every_call_carries_the_run_seed(self):
+        client = CannedClient()
+        generator = _generator(client, seed=2)
+        for _ in range(2):
+            generator.act(AgentState(example=_example(), history=(), round_index=0))
+        assert [seed for _, seed in client.calls] == [2, 2]
+
+    def test_message_carries_text_cost_latency_and_finish_reason(self):
+        message = _generator(CannedClient(finish_reason="length")).act(
+            AgentState(example=_example(), history=(), round_index=0)
+        )
+        assert message.role == "generator"
+        assert message.content == "A one-sentence summary."
+        assert message.token_cost == TokenCost(120, 18)
+        assert message.latency_s == 0.5
+        assert message.finish_reason == "length"
+
+    def test_blank_model_output_is_passed_through_not_hidden(self):
+        message = _generator(CannedClient(text="")).act(
+            AgentState(example=_example(), history=(), round_index=0)
+        )
+        assert message.content == ""
+
+    def test_template_version_is_reported(self):
+        assert dict(_generator(CannedClient()).prompt_templates) == {
+            "xsum_one_sentence": "xsum_one_sentence@v1"
+        }
+        assert TEMPLATES["tier1_xsum"].version == "v1"
+
+    def test_dataset_without_a_template_is_refused(self):
+        with pytest.raises(AgentError, match="no Generator prompt template"):
+            Generator(AgentConfig(dataset="cnn_dailymail", seed=0), CannedClient())
+
+    @pytest.mark.parametrize("kwargs", [{"dataset": "", "seed": 0}, {"dataset": "x", "seed": -1}])
+    def test_agent_config_is_validated(self, kwargs):
+        with pytest.raises(ConfigError):
+            AgentConfig(**kwargs)
+
+
+class TestSingleAgent:
+    def test_one_call_one_round_and_a_complete_result(self):
+        client = CannedClient()
+        topology = SingleAgent(TopologyConfig(name="t0_single_agent"))
+        result = topology.run(_example(), {"generator": _generator(client)})
+        assert isinstance(result, TopologyResult)
+        assert len(client.calls) == 1
+        assert result.output == "A one-sentence summary."
+        assert result.token_cost == TokenCost(120, 18)
+        assert result.n_rounds == 1 and result.converged is True
+        assert len(result.trace) == 1 and result.trace[0].role == "generator"
+        assert result.wall_clock_s >= 0
+
+    def test_missing_generator_is_an_error(self):
+        with pytest.raises(TopologyError, match="generator"):
+            SingleAgent(TopologyConfig(name="t0_single_agent")).run(_example(), {})
+
+
+def test_generator_and_t0_are_registered():
+    assert AGENTS.get("generator") is Generator
+    assert TOPOLOGIES.get("t0_single_agent") is SingleAgent
