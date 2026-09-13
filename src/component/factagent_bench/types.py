@@ -4,7 +4,7 @@ These are the objects that cross module boundaries: examples in, messages betwee
 a single result shape out. They live here rather than inside any one module because all six
 extension points depend on them and none of them owns them.
 
-Everything here is a frozen dataclass. A result that has been written to ``runs/`` is evidence,
+Everything here is a frozen dataclass. A result that has been written to ``results/`` is evidence,
 and evidence that analysis code can quietly edit is not evidence.
 """
 
@@ -134,6 +134,8 @@ class Message:
         round_index: Which round of the topology loop this belongs to. 0 for single-pass.
         token_cost: Tokens consumed and produced by this call.
         latency_s: Wall-clock seconds for this call. Non-negative.
+        finish_reason: Why the model stopped, as the server reported it. ``"length"`` means the
+            completion cap cut it off (D-012). None for a message no model call produced.
     """
 
     role: str
@@ -141,6 +143,7 @@ class Message:
     round_index: int
     token_cost: TokenCost
     latency_s: float
+    finish_reason: str | None = None
 
     def __post_init__(self) -> None:
         if self.round_index < 0:

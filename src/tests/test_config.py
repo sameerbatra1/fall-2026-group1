@@ -33,7 +33,7 @@ class TestShippedBaseConfig:
         cfg = load_config(base_config_path, ["run.owner=sameer"])
         assert cfg.run.owner == "sameer"
         assert cfg.run.seed == 0
-        assert cfg.run.output_root == "runs"
+        assert cfg.run.output_root == "results"
         assert cfg.logging.console_level == "INFO"
         assert cfg.logging.file_level == "DEBUG"
         assert cfg.logging.flush_metrics_every == 1
@@ -141,7 +141,7 @@ class TestDefaultsAreTheApprovedValues:
         logging_cfg = LoggingConfig()
         cfg = ExperimentConfig(run=run)
         assert run.seed == 0
-        assert run.output_root == "runs"
+        assert run.output_root == "results"
         assert run.known_owners == ("sameer", "kartik", "siddhanth")
         assert logging_cfg.console_level == "INFO"
         assert logging_cfg.file_level == "DEBUG"
