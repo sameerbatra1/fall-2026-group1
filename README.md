@@ -1,11 +1,11 @@
 # FactAgent-Bench
 
-A proposed single-GPU benchmark to study whether multi-agent critique/debate pipelines improve factual consistency in small (7–8B) open-weight LLMs, and whether reinforcement learning (GRPO) is a better place to spend compute than orchestration.
+A single-GPU benchmark studying whether multi-agent critique/debate pipelines improve factual consistency in small (7–8B) open-weight LLMs, and whether reinforcement learning (GRPO) is a better place to spend compute than orchestration.
 
 **Team:** Sameer Batra, Kartik Pruthi, Siddhanth Saxena · **Advisor:** Dr. Amir Jafari · GWU Data Science Program
 **Contact:** [ajafari@gwu.edu](mailto:ajafari@gwu.edu) · **Repo:** [sameerbatra1/fall-2026-group1](https://github.com/sameerbatra1/fall-2026-group1)
 
-*This README summarizes the proposed scope. Many of the finer methodological details (reward-function design, specific configs, hyperparameters) are starting points that still need to be researched and tested — see the full proposal for caveats and planned fallbacks.*
+*This README tracks progress against the proposed scope. See [`docs/proposal.md`](./docs/proposal.md) for the full objectives, datasets, methodology, timeline, team roles, and risk mitigation.*
 
 ## What this project does
 
@@ -23,4 +23,54 @@ Most evidence that multi-agent LLM pipelines (self-refine, critique-revise, deba
 - **Timeline**: 16 weeks, 3 students
 - **Deliverable**: open-source, config-driven benchmark repository + trained adapter weights + 8–10 page paper
 
-See [`proposal.md`](./proposal.md) for the full proposal (objectives, datasets, methodology, timeline, team roles, and risk mitigation).
+## Progress
+
+Checkpoints below are grouped by proposal phase (see [`docs/proposal.md`](./docs/proposal.md), Section 4). A checkpoint is marked done once its deliverable is implemented, merged to `main`, and runnable end-to-end — not per-commit and not merely open as a PR.
+
+### Phase 1 — Foundations & Infrastructure (Weeks 1–2)
+
+- [x] Repo scaffolding & `factagent_bench` package (config, registry, seeding, logging, pinned `requirements.txt`)
+- [x] Tier 1 dataset pipeline: `DatasetAdapter` base + XSum adapter, frozen 500-doc evaluation sample, stratification/trainability gate
+- [x] EDA for XSum and CNN/DailyMail (merged)
+- [ ] Tier 1 CNN/DailyMail dataset adapter, config, and tests (`datasets-tier1-cnndm` branch — implemented, not yet merged to `main`)
+- [x] Three backbones (Llama-3.1-8B, Mistral-7B-v0.3, Qwen2.5-7B) served locally via vLLM (4-bit/bitsandbytes) with `model_registry.csv`
+- [ ] `run_matrix.csv` experiment tracker
+- [ ] GRPO/RL feasibility gate — blocked on the T5/RL scope decision below before infra work starts
+
+### Phase 2 — Single-Agent Baseline & Metric Validation (Weeks 3–4)
+
+- [x] Factuality/NLG metric pipeline implemented (FactCC, SummaC, BERTScore, ROUGE-L, AlignScore, MiniCheck) with reproduction checks against each metric's published numbers
+- [ ] Metric pipeline validated against AggreFact human labels
+- [x] T0 single-agent topology + `run_benchmark.py`, run across all 3 backbones on the frozen XSum 500 (3 seeds each)
+- [ ] T1 Self-Refine topology
+- [ ] GRPO reward function built from the metric pipeline
+
+### Phase 3+ — Not yet started
+
+- [ ] T2 Critique-Revise with tool-augmented NLI fact-checking
+- [ ] Tier 2 grounded QA integration (ASQA, ELI5) with ALCE citation-attribution metrics
+- [ ] T5 RL track: GRPO fine-tuning (deep track + shallow track), standalone evaluation
+- [ ] T3 Multi-Agent Debate (homogeneous + heterogeneous)
+- [ ] T4 Planner-Executor-Verifier
+- [ ] Train+orchestrate re-integration (RL-tuned backbones run back through T1–T4)
+- [ ] Tier 3 held-out hallucination stress test (HaluEval, RAGTruth)
+- [ ] Master benchmarking DataFrame and hypothesis testing (H1–H5c)
+- [ ] Statistical analysis (bootstrapped CIs, regression, multiple-comparisons correction)
+- [ ] Human evaluation and inter-annotator agreement
+- [ ] Research paper draft
+- [ ] Public code release, adapter weights, and reproduction notebooks
+
+## Process checklist (Instructor Review #1, 2026-09-20)
+
+Course/process requirements are tracked separately from research progress above, since they're graded independently and on their own deadlines. Grouped by theme, not by individual review bullet.
+
+- [ ] **T5/RL scope decision** — decide this week whether T5 stays in scope as originally proposed or gets cut down (topology/backbone grid) to pay for it; write the decision into `docs/proposal.md`
+- [ ] **Governance** — branch protection ruleset on `main` (require PR + 1 approval, block force-push, restrict deletions); every PR reviewed by a teammate before merge (0/7 so far); PRs reference `Closes #N` so merges auto-close tickets
+- [ ] **Project management** — milestones created for 2026-10-20 and 2026-12-08 with open tickets attached; reviewer given board access so future reviews land as tickets, not issues
+- [ ] **Commit attribution** — `git config --global user.name/user.email` set on every machine (EC2 box included) so no more commits land under an unlinked `Ubuntu <ubuntu@ip-...>` identity
+- [ ] **CI** — GitHub Action running `pytest` on every PR; longer-term, `mypy`/`pyright` in strict mode over `src/component/`
+- [ ] **Figures & diagrams** — centralized `figure_format: svg` config + shared plotting helper (no more raster results figures); a `.drawio` + `.drawio.svg` pipeline diagram for the T0–T5 topology design
+- [ ] **Literature review & bibliography** — `references.bib` populated with the works already cited in the proposal (10+); formal report doc drafted in `reports/Latex_report/` or `reports/Word_Report/` with a written literature review (draft due 2026-10-06, complete by 2026-10-20)
+- [ ] **Progress reports** — one entry per working session going forward in `reports/Progress_Report/`
+
+See [`docs/proposal.md`](./docs/proposal.md) for the full proposal.
