@@ -13,12 +13,19 @@ import pytest
 import torch
 from datasets import Dataset
 from factagent_bench.config import DataConfig, LoggingConfig
-from factagent_bench.datasets import DatasetAdapter, DatasetError, XSumAdapter
+from factagent_bench.datasets import (
+    CnnDailyMailAdapter,
+    DatasetAdapter,
+    DatasetError,
+    XSumAdapter,
+)
+from factagent_bench.datasets import base as base_module
 from factagent_bench.logging_utils import configure_logging
 from factagent_bench.registry import DATASETS
 from factagent_bench.seeding import set_seed
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "xsum.json"
+CNNDM_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "cnndm.json"
 
 
 class FixtureXSum(XSumAdapter):
@@ -45,6 +52,17 @@ class FixtureDeepOnly(FixtureXSum):
 class FixtureEvaluationOnly(FixtureXSum):
     TRAINABLE_SPLITS = frozenset()
     TRAINABLE_TRACKS = frozenset()
+
+
+class FixtureCnnDm(CnnDailyMailAdapter):
+    """CNN/DailyMail's mapping over an offline raw split."""
+
+    def __init__(self, cfg: DataConfig, raw: Dataset) -> None:
+        super().__init__(cfg)
+        self._raw = raw
+
+    def _load_raw(self) -> Dataset:
+        return self._raw
 
 
 @pytest.fixture
@@ -283,3 +301,113 @@ class TestTrainability:
         adapter = FixtureEvaluationOnly(replace(data_cfg, split="train"), raw)
         with pytest.raises(DatasetError, match="not trainable"):
             adapter.assert_trainable("train", track)
+
+
+@pytest.fixture
+def cnndm_raw():
+    return Dataset.from_list(json.loads(CNNDM_FIXTURE_PATH.read_text(encoding="utf-8")))
+
+
+@pytest.fixture
+def cnndm_cfg():
+    return DataConfig(name="tier1_cnndm", n_samples=7, n_strata=1, min_source_words=1)
+
+
+class TestCnnDailyMail:
+    def test_registered_on_package_import(self):
+        assert DATASETS.get("tier1_cnndm") is CnnDailyMailAdapter
+
+    def test_mapping_keeps_highlights_verbatim(self, cnndm_cfg, cnndm_raw):
+        cfg = replace(cnndm_cfg, n_samples=8)
+        ids = FixtureCnnDm(cfg, cnndm_raw).draw_sample_ids()
+        adapter = FixtureCnnDm(replace(cfg, sample_ids=ids), cnndm_raw)
+        original = {row["id"]: row for row in cnndm_raw}
+        rows = adapter.build()
+        assert len(rows) == 8
+        for row in rows:
+            assert row["tier"] == 1 and row["task"] == "summarization"
+            assert row["source"] == row["evidence"] == original[row["id"]]["article"]
+            assert row["reference"] == original[row["id"]]["highlights"]
+            assert row["question"] is None and row["truncated"] is False
+            assert row == asdict(adapter.as_example(row))
+        by_id = {row["id"]: row for row in rows}
+        assert by_id["FAKE_EXAMPLE_cnn_c"]["reference"] == "Unicode words.\nCafé in 東京."
+
+    @pytest.mark.parametrize("track", ["deep", "shallow"])
+    @pytest.mark.parametrize("split", ["train", "validation", "test"])
+    def test_no_split_is_trainable(self, cnndm_cfg, cnndm_raw, split, track):
+        adapter = FixtureCnnDm(replace(cnndm_cfg, split=split), cnndm_raw)
+        with pytest.raises(DatasetError, match="not trainable"):
+            adapter.assert_trainable(split, track)
+
+
+class TestDuplicateSources:
+    def test_lowest_id_kept_whatever_the_raw_order(self, cnndm_cfg, cnndm_raw):
+        cfg = replace(cnndm_cfg, dedupe_sources=True)
+        reversed_raw = cnndm_raw.select(list(reversed(range(len(cnndm_raw)))))
+        for raw_split in (cnndm_raw, reversed_raw):
+            ids = FixtureCnnDm(cfg, raw_split).draw_sample_ids()
+            assert "FAKE_EXAMPLE_cnn_b" in ids and "FAKE_EXAMPLE_cnn_d" not in ids
+            assert len(ids) == 7
+
+    def test_removal_is_logged_and_precedes_length_filter(self, cnndm_cfg, cnndm_raw, capsys):
+        cfg = replace(cnndm_cfg, dedupe_sources=True, min_source_words=2, n_samples=6)
+        configure_logging(LoggingConfig())
+        FixtureCnnDm(cfg, cnndm_raw).draw_sample_ids()
+        log = capsys.readouterr().err
+        removal = log.index("duplicate-source removal: 8 → 7")
+        assert removal < log.index("source-word filtering: 7 → 6")
+
+    def test_duplicates_kept_when_disabled(self, cnndm_cfg, cnndm_raw, capsys):
+        cfg = replace(cnndm_cfg, n_samples=8)
+        configure_logging(LoggingConfig())
+        ids = FixtureCnnDm(cfg, cnndm_raw).draw_sample_ids()
+        assert {"FAKE_EXAMPLE_cnn_b", "FAKE_EXAMPLE_cnn_d"} <= set(ids)
+        assert "duplicate-source removal" not in capsys.readouterr().err
+
+    def test_frozen_duplicate_id_fails_once_removal_is_enabled(self, cnndm_cfg, cnndm_raw):
+        ids = ("FAKE_EXAMPLE_cnn_d",)
+        cfg = replace(cnndm_cfg, dedupe_sources=True, n_samples=1, sample_ids=ids)
+        with pytest.raises(DatasetError, match="missing or excluded"):
+            FixtureCnnDm(cfg, cnndm_raw).build()
+
+
+class TestHubLoading:
+    """The shared Hub loader, with ``load_dataset`` replaced so no test reaches the network."""
+
+    @pytest.fixture
+    def calls(self, monkeypatch, cnndm_raw):
+        recorded = []
+
+        def fake_load_dataset(path, **kwargs):
+            recorded.append((path, kwargs))
+            return cnndm_raw
+
+        monkeypatch.setattr(base_module, "load_dataset", fake_load_dataset)
+        return recorded
+
+    def test_pinned_arguments_and_config_name_are_passed(self, cnndm_cfg, calls):
+        cfg = replace(cnndm_cfg, hf_path="FAKE_EXAMPLE/repo", hf_config="FAKE_config")
+        CnnDailyMailAdapter(cfg).draw_sample_ids()
+        assert calls == [
+            (
+                "FAKE_EXAMPLE/repo",
+                {
+                    "name": "FAKE_config",
+                    "revision": cfg.hf_revision,
+                    "split": "test",
+                    "token": False,
+                },
+            )
+        ]
+
+    def test_single_config_repositories_pass_no_config_name(self, data_cfg, calls):
+        cfg = replace(data_cfg, n_samples=3, n_strata=1)
+        with pytest.raises(KeyError):  # The CNN/DM fixture lacks XSum's columns.
+            XSumAdapter(cfg).draw_sample_ids()
+        assert calls[0][1]["name"] is None
+
+    def test_non_dataset_result_rejected(self, cnndm_cfg, monkeypatch):
+        monkeypatch.setattr(base_module, "load_dataset", lambda path, **kwargs: {"test": None})
+        with pytest.raises(DatasetError, match="non-streaming"):
+            CnnDailyMailAdapter(cnndm_cfg).draw_sample_ids()

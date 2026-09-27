@@ -11,7 +11,7 @@ from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError
 
-__all__ = ["TEMPLATES", "XSUM_ONE_SENTENCE", "Generator", "PromptTemplate"]
+__all__ = ["CNNDM_THREE_SENTENCES", "TEMPLATES", "XSUM_ONE_SENTENCE", "Generator", "PromptTemplate"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,9 +54,19 @@ XSUM_ONE_SENTENCE = PromptTemplate(
     instruction="Summarize the following article in one sentence:",
 )
 
+#: D-037: the same layout as D-016, with the three-sentence count of the cited CNN/DM prompts.
+CNNDM_THREE_SENTENCES = PromptTemplate(
+    name="cnndm_three_sentences",
+    version="v1",
+    instruction="Summarize the following article in three sentences:",
+)
+
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
 #: its wording is decided when its loader arrives (D-016).
-TEMPLATES: dict[str, PromptTemplate] = {"tier1_xsum": XSUM_ONE_SENTENCE}
+TEMPLATES: dict[str, PromptTemplate] = {
+    "tier1_xsum": XSUM_ONE_SENTENCE,
+    "tier1_cnndm": CNNDM_THREE_SENTENCES,
+}
 
 
 @AGENTS.register("generator")

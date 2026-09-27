@@ -165,7 +165,23 @@ class TestDataConfig:
         assert cfg.data.min_source_words == 20
         assert cfg.data.max_source_words is None
         assert cfg.data.sample_seed == 123
+        assert cfg.data.hf_config is None
+        assert cfg.data.dedupe_sources is False
         assert cfg.run.seed == 0
+
+    def test_cnndm_config_composes_the_approved_values(self, base_config_path):
+        path = base_config_path.parent / "data" / "tier1_cnndm.yaml"
+        cfg = load_config(path, ["run.owner=sameer"])
+        assert cfg.data.name == "tier1_cnndm"
+        assert cfg.data.hf_path == "abisee/cnn_dailymail"
+        assert cfg.data.hf_revision == "96df5e686bee6baa90b8bee7c28b81fa3fa6223d"
+        assert cfg.data.hf_config == "3.0.0"
+        assert cfg.data.split == "test"
+        assert cfg.data.dedupe_sources is True
+        assert (cfg.data.n_samples, cfg.data.n_strata) == (500, 3)
+        assert cfg.data.sample_seed == 123
+        assert cfg.data.min_source_words == 20
+        assert cfg.data.max_source_words is None
 
     def test_optional_data_group_loads_and_round_trips(self, tmp_path):
         path = _write(
@@ -230,6 +246,10 @@ class TestDataConfig:
             {"stratify_by": "tokens"},
             {"n_samples": True},
             {"max_source_words": True},
+            {"hf_config": ""},
+            {"hf_config": 3},
+            {"dedupe_sources": 1},
+            {"dedupe_sources": None},
         ],
     )
     def test_invalid_parameters_raise(self, values):

@@ -141,6 +141,8 @@ class DataConfig:
     hf_path: str = "EdinburghNLP/xsum"  # Public dataset repository; non-empty.
     hf_revision: str = "7d4d486c2f8ef850b1a11aead99b894ff3dd7da9"  # Immutable commit SHA.
     split: str = "test"  # Raw split to load; non-empty, with training separately gated.
+    hf_config: str | None = None  # Hub dataset config name; None or non-empty (D-035).
+    dedupe_sources: bool = False  # Keep only the lowest id among identical sources (D-035).
     n_samples: int = 500  # Frozen evaluation size; >= n_strata.
     n_strata: int = 3  # Within-dataset length quantiles; >= 1.
     stratify_by: str = "whitespace_words"  # Tokenizer-independent length measure.
@@ -158,6 +160,12 @@ class DataConfig:
             r"[0-9a-f]{40}", self.hf_revision
         ):
             raise ConfigError("data.hf_revision must be an immutable 40-character commit SHA")
+        if self.hf_config is not None and (
+            not isinstance(self.hf_config, str) or not self.hf_config.strip()
+        ):
+            raise ConfigError("data.hf_config must be None or a non-empty string")
+        if type(self.dedupe_sources) is not bool:
+            raise ConfigError("data.dedupe_sources must be a boolean")
         for name in ("n_samples", "n_strata", "sample_seed", "min_source_words"):
             if type(getattr(self, name)) is not int:
                 raise ConfigError(f"data.{name} must be an integer")
