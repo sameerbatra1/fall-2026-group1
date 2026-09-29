@@ -2,5 +2,6 @@
 
 from .base import Topology, TopologyError
 from .t0_single_agent import SingleAgent
+from .t1_self_refine import SelfRefine
 
-__all__ = ["SingleAgent", "Topology", "TopologyError"]
+__all__ = ["SelfRefine", "SingleAgent", "Topology", "TopologyError"]

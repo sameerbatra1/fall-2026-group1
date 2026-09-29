@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 from factagent_bench.agents import TEMPLATES, AgentError, Generator
+from factagent_bench.agents.generator import REFINE_TEMPLATES
 from factagent_bench.config import (
     AgentConfig,
     ConfigError,
@@ -13,8 +14,8 @@ from factagent_bench.config import (
 )
 from factagent_bench.registry import AGENTS, TOPOLOGIES
 from factagent_bench.serving import BackboneSpec, ChatClient, Completion
-from factagent_bench.topologies import SingleAgent, TopologyError
-from factagent_bench.types import AgentState, Example, TokenCost, TopologyResult
+from factagent_bench.topologies import SelfRefine, SingleAgent, TopologyError
+from factagent_bench.types import AgentState, Example, Message, TokenCost, TopologyResult
 
 BACKBONE = BackboneSpec(
     name="fake-backbone",
@@ -107,9 +108,6 @@ class TestGenerator:
         assert message.content == ""
 
     def test_template_version_is_reported(self):
-        assert dict(_generator(CannedClient()).prompt_templates) == {
-            "xsum_one_sentence": "xsum_one_sentence@v1"
-        }
         assert TEMPLATES["tier1_xsum"].version == "v1"
 
     def test_dataset_without_a_template_is_refused(self):
@@ -120,6 +118,63 @@ class TestGenerator:
     def test_agent_config_is_validated(self, kwargs):
         with pytest.raises(ConfigError):
             AgentConfig(**kwargs)
+
+    def test_round_zero_ignores_history_and_uses_the_initial_template(self):
+        client = CannedClient()
+        draft = Message(
+            role="generator",
+            content="stale draft",
+            round_index=0,
+            token_cost=TokenCost(1, 1),
+            latency_s=0.0,
+        )
+        _generator(client).act(AgentState(example=_example(), history=(draft,), round_index=0))
+        prompt, _ = client.calls[0]
+        assert "Check the summary" not in prompt
+
+    def test_refine_prompt_is_the_d042_wording_with_article_and_previous_output(self):
+        client = CannedClient()
+        draft = Message(
+            role="generator",
+            content="A flawed one-sentence summary.",
+            round_index=0,
+            token_cost=TokenCost(120, 18),
+            latency_s=0.5,
+        )
+        _generator(client).act(AgentState(example=_example(), history=(draft,), round_index=1))
+        prompt, _ = client.calls[0]
+        assert prompt == (
+            "Check the summary below against the article for factual errors, then give a "
+            "corrected one-sentence summary. Reply with only the corrected summary.\n\n"
+            "Article:\n"
+            "The council voted to close the {old} library in Zürich.\n\n"
+            "Summary:\n"
+            "A flawed one-sentence summary."
+        )
+
+    def test_refine_round_without_history_is_an_error(self):
+        with pytest.raises(AgentError, match="previous message"):
+            _generator(CannedClient()).act(
+                AgentState(example=_example(), history=(), round_index=1)
+            )
+
+    def test_refine_round_without_a_template_for_the_dataset_is_an_error(self):
+        assert "tier1_xsum_no_refine" not in REFINE_TEMPLATES
+        generator = Generator(AgentConfig(dataset="tier1_xsum", seed=0), CannedClient())
+        generator._dataset = "tier1_xsum_no_refine"
+        generator._refine_template = None
+        draft = Message(
+            role="generator", content="x", round_index=0, token_cost=TokenCost(1, 1), latency_s=0.0
+        )
+        with pytest.raises(AgentError, match="no Generator refine template"):
+            generator.act(AgentState(example=_example(), history=(draft,), round_index=1))
+
+    def test_refine_template_version_is_reported_alongside_the_initial_one(self):
+        assert dict(_generator(CannedClient()).prompt_templates) == {
+            "xsum_one_sentence": "xsum_one_sentence@v1",
+            "xsum_self_check_revise": "xsum_self_check_revise@v1",
+        }
+        assert REFINE_TEMPLATES["tier1_xsum"].version == "v1"
 
 
 class TestSingleAgent:
@@ -140,6 +195,33 @@ class TestSingleAgent:
             SingleAgent(TopologyConfig(name="t0_single_agent")).run(_example(), {})
 
 
-def test_generator_and_t0_are_registered():
+class TestSelfRefine:
+    def test_two_calls_two_rounds_summed_cost_and_ordered_trace(self):
+        client = CannedClient()
+        topology = SelfRefine(TopologyConfig(name="t1_self_refine"))
+        result = topology.run(_example(), {"generator": _generator(client)})
+        assert isinstance(result, TopologyResult)
+        assert len(client.calls) == 2
+        assert result.output == "A one-sentence summary."
+        assert result.token_cost == TokenCost(240, 36)
+        assert result.n_rounds == 2 and result.converged is True
+        assert [m.round_index for m in result.trace] == [0, 1]
+        assert result.wall_clock_s >= 0
+
+    def test_second_call_sends_the_first_calls_output_back(self):
+        client = CannedClient(text="draft summary")
+        SelfRefine(TopologyConfig(name="t1_self_refine")).run(
+            _example(), {"generator": _generator(client)}
+        )
+        second_prompt, _ = client.calls[1]
+        assert "draft summary" in second_prompt
+
+    def test_missing_generator_is_an_error(self):
+        with pytest.raises(TopologyError, match="generator"):
+            SelfRefine(TopologyConfig(name="t1_self_refine")).run(_example(), {})
+
+
+def test_generator_and_topologies_are_registered():
     assert AGENTS.get("generator") is Generator
     assert TOPOLOGIES.get("t0_single_agent") is SingleAgent
+    assert TOPOLOGIES.get("t1_self_refine") is SelfRefine
