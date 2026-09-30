@@ -183,6 +183,21 @@ class TestDataConfig:
         assert cfg.data.min_source_words == 20
         assert cfg.data.max_source_words is None
 
+    def test_samsum_config_composes_the_approved_values(self, base_config_path):
+        path = base_config_path.parent / "data" / "tier1_samsum.yaml"
+        cfg = load_config(path, ["run.owner=sameer"])
+        assert cfg.data.name == "tier1_samsum"
+        assert cfg.data.hf_path == "knkarthick/samsum"
+        assert cfg.data.hf_revision == "6b929ff10edec703164e3ddb2e94aae058c9ab5f"
+        assert cfg.data.hf_config is None
+        assert cfg.data.split == "test"
+        assert cfg.data.dedupe_sources is True
+        assert (cfg.data.n_samples, cfg.data.n_strata) == (500, 3)
+        assert cfg.data.sample_seed == 123
+        assert cfg.data.min_source_words == 20
+        assert cfg.data.max_source_words is None
+        assert cfg.data.sample_ids is not None and len(cfg.data.sample_ids) == 500
+
     def test_optional_data_group_loads_and_round_trips(self, tmp_path):
         path = _write(
             tmp_path,

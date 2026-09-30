@@ -83,6 +83,19 @@ class TestGenerator:
             "cnndm_three_sentences": "cnndm_three_sentences@v1"
         }
 
+    def test_samsum_prompt_is_exactly_the_d043_wording_then_the_dialogue(self):
+        client = CannedClient()
+        generator = Generator(AgentConfig(dataset="tier1_samsum", seed=0), client)
+        generator.act(AgentState(example=_example(), history=(), round_index=0))
+        prompt, _ = client.calls[0]
+        assert prompt == (
+            "Generate a summary of the following dialogue snippet:\n\n"
+            "The council voted to close the {old} library in Zürich."
+        )
+        assert dict(generator.prompt_templates) == {
+            "samsum_dialogue_snippet": "samsum_dialogue_snippet@v1"
+        }
+
     def test_every_call_carries_the_run_seed(self):
         client = CannedClient()
         generator = _generator(client, seed=2)
