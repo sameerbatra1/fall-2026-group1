@@ -15,7 +15,8 @@ __all__ = ["SingleAgent"]
 class SingleAgent(Topology):
     """The zero-shot baseline every multi-agent topology is compared against.
 
-    ``n_rounds`` is 1 and ``converged`` is True: it runs one round and is done.
+    ``n_rounds`` is 1 and ``converged`` is True: it runs one round and is done. Its Generator
+    call sends no system message (D-016, restored by D-045): T1 and T2 use one, T0 does not.
     """
 
     ROLES = ("generator",)
@@ -36,7 +37,9 @@ class SingleAgent(Topology):
         """
         self._require_roles(agents)
         started = time.perf_counter()
-        message = agents["generator"].act(AgentState(example=example, history=(), round_index=0))
+        message = agents["generator"].act(
+            AgentState(example=example, history=(), round_index=0, use_system_prompt=False)
+        )
         elapsed = time.perf_counter() - started
         return TopologyResult(
             output=message.content,

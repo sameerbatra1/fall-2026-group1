@@ -160,11 +160,17 @@ class AgentState:
         example: The item under work.
         history: Messages so far, oldest first. A tuple, so an agent cannot mutate the record.
         round_index: The round the topology is currently on.
+        use_system_prompt: Whether the calling topology wants a system message sent this round
+            (D-045). Defaults to True; T0 is the one exception (D-016's original zero-shot
+            baseline, restored) and sets it False. Set by the topology, not the agent, since it
+            is a policy choice about which protocol is running, not something a role decides
+            about itself.
     """
 
     example: Example
     history: tuple[Message, ...]
     round_index: int
+    use_system_prompt: bool = True
 
 
 @runtime_checkable

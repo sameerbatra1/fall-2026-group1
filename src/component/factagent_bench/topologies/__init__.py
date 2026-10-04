@@ -2,5 +2,6 @@
 
 from .base import Topology, TopologyError
 from .t0_single_agent import SingleAgent
+from .t2_critique_revise import CritiqueRevise
 
-__all__ = ["SingleAgent", "Topology", "TopologyError"]
+__all__ = ["CritiqueRevise", "SingleAgent", "Topology", "TopologyError"]

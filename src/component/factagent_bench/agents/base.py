@@ -29,6 +29,10 @@ class Agent(ABC):
 
     ROLE: ClassVar[str]
 
+    #: Fixed system message every call from this role sends (D-044). Defines who the role is;
+    #: what to do right now is the per-call user message a prompt template renders.
+    SYSTEM_PROMPT: ClassVar[str]
+
     def __init__(self, cfg: AgentConfig, client: ChatClient) -> None:
         self._client = client
         self._seed = cfg.seed
