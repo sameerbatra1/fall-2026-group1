@@ -127,7 +127,12 @@ class Critic(Agent):
                 f"no Critic prompt template for dataset {cfg.dataset!r}; available: "
                 f"{', '.join(sorted(CRITIQUE_TEMPLATES))}"
             ) from None
-        self._tool = tool if tool is not None else NLIFactCheckTool()
+        # D-047: forced to CPU, not auto-detected. Measured on the real A10G (2026-10-05): the
+        # tool loading onto CUDA before vLLM starts left only 20.03/22.06 GiB free, under vLLM's
+        # own 0.92 utilization target (20.3 GiB) -- vLLM refused to start. CPU avoids the two
+        # models competing for the same GPU memory at all; the cost is latency on the critique
+        # step, not correctness.
+        self._tool = tool if tool is not None else NLIFactCheckTool(device="cpu")
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:
