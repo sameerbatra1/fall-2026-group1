@@ -156,9 +156,11 @@ class TestModelRegistry:
             "llama-3.1-8b-instruct",
         )
         assert all(len(spec.hf_revision) == 40 for spec in registry.values())
-        assert registry["qwen2.5-7b-instruct"].max_model_len == 2809
-        assert registry["mistral-7b-instruct-v0.3"].max_model_len == 3189
-        assert registry["llama-3.1-8b-instruct"].max_model_len == 2738
+        # D-039/D-040: 32,768 for every backbone, verified on the real A10G -- leaves room for
+        # multi-round (T1-T4) prompts without per-dataset re-measurement.
+        assert registry["qwen2.5-7b-instruct"].max_model_len == 32768
+        assert registry["mistral-7b-instruct-v0.3"].max_model_len == 32768
+        assert registry["llama-3.1-8b-instruct"].max_model_len == 32768
         assert registry["llama-3.1-8b-instruct"].gated is True
         assert registry["mistral-7b-instruct-v0.3"].gated is False
 
