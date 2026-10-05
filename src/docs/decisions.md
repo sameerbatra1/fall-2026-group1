@@ -1735,3 +1735,53 @@ provisional. No setting changes.
 **Approved:** Dr. Jafari; recorded by Sameer, 2026-09-27
 **Config:** `requirements.txt`; `src/model_registry.csv` (`quantization`)
 **Supersedes:** D-008 — only its provisional status
+
+---
+
+### D-045 · 2026-10-05 · XSum primary factuality metrics: AlignScore and MiniCheck
+
+**Decision:**
+On XSum, AlignScore (large checkpoint, D-023) and MiniCheck (Flan-T5-Large, D-024) are the primary
+factuality metrics for every topology comparison and for the confirmatory hypothesis tests.
+SummaC-ZS, SummaC-Conv and FactCC are still computed for every run and are reported as secondary.
+ROUGE-L and BERTScore remain NLG-quality metrics and are not read as factuality. This entry covers
+XSum only; primary metrics for CNN/DailyMail and SAMSum are not decided here.
+
+**Reason:**
+The two primary metrics separate faithful from unfaithful XSum summaries best, in both our
+validation (D-032) and the published evaluations:
+
+| Metric | Data | Statistic | Ours (D-032) | Published |
+| --- | --- | --- | --- | --- |
+| AlignScore-large | XSumFaith test | ROC AUC | 78.1 | 75.8 (Zha T2) |
+| MiniCheck-FT5 | AggreFact-XSum test (LLM-AggreFact) | balanced accuracy | 74.3 | 74.3 (Tang 2024 T2) |
+| SummaC-Conv | XSumFaith test | ROC AUC | 70.4 | 70.3 (Zha T2) |
+| SummaC-ZS | XSumFaith test | ROC AUC | 56.9 | 58.0 (Zha T2) |
+| FactCC | XSumFaith test | ROC AUC | 57.4 | 55.1 (Zha T2) |
+
+SummaC-ZS and FactCC are within 8 AUC points of chance (50) on XSum. SummaC-Conv discriminates,
+but less well than either primary metric. Two primary metrics also keep the confirmatory set small
+for the multiple-comparisons correction (proposal, Week 13).
+
+**Timing:** Recorded on 2026-10-05. The first T1 runs on XSum (Mistral-7B-Instruct-v0.3, seeds 0-2:
+`20261004_184105_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed0`,
+`20261004_191342_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed1`,
+`20261004_194653_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed2`) were committed on
+2026-10-04, before this entry. No T0-vs-T1 comparison had been computed when this decision was
+made, and the decision uses only the validation evidence above, all of which predates those runs.
+
+**Consequences:**
+- Tables, figures and slides for XSum lead with AlignScore and MiniCheck; the secondary metrics
+  appear alongside them, labelled as secondary.
+- Confirmatory hypothesis tests on XSum use the two primary metrics; tests on the secondary
+  metrics are exploratory.
+- If T5 stays in scope, its XSum reward is built on a primary metric, not on SummaC-ZS or FactCC,
+  since optimizing a near-chance metric invites reward hacking (Instructor Review #3).
+- Metric keys and the per-run metric suite are unchanged (AGENTS.md §4.5).
+
+**Source:** D-032 validation table; Zha et al. 2023 Table 2; Tang et al. 2024 Table 2; Instructor
+Review #3 (issue #33): "Pre-register AlignScore and MiniCheck as primary for XSum"; proposal,
+Week 13 (confirmatory vs. exploratory tests, multiple-comparisons correction)
+**Approved:** Sameer, 2026-10-05
+**Config:** none (analysis and reporting rule; no run parameter changes)
+**Supersedes:** -
