@@ -17,6 +17,7 @@ from factagent_bench.datasets import (
     CnnDailyMailAdapter,
     DatasetAdapter,
     DatasetError,
+    SAMSumAdapter,
     XSumAdapter,
 )
 from factagent_bench.datasets import base as base_module
@@ -26,6 +27,7 @@ from factagent_bench.seeding import set_seed
 
 FIXTURE_PATH = Path(__file__).parent / "fixtures" / "xsum.json"
 CNNDM_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "cnndm.json"
+SAMSUM_FIXTURE_PATH = Path(__file__).parent / "fixtures" / "samsum.json"
 
 
 class FixtureXSum(XSumAdapter):
@@ -56,6 +58,17 @@ class FixtureEvaluationOnly(FixtureXSum):
 
 class FixtureCnnDm(CnnDailyMailAdapter):
     """CNN/DailyMail's mapping over an offline raw split."""
+
+    def __init__(self, cfg: DataConfig, raw: Dataset) -> None:
+        super().__init__(cfg)
+        self._raw = raw
+
+    def _load_raw(self) -> Dataset:
+        return self._raw
+
+
+class FixtureSAMSum(SAMSumAdapter):
+    """SAMSum's mapping over an offline raw split."""
 
     def __init__(self, cfg: DataConfig, raw: Dataset) -> None:
         super().__init__(cfg)
@@ -337,6 +350,52 @@ class TestCnnDailyMail:
     @pytest.mark.parametrize("split", ["train", "validation", "test"])
     def test_no_split_is_trainable(self, cnndm_cfg, cnndm_raw, split, track):
         adapter = FixtureCnnDm(replace(cnndm_cfg, split=split), cnndm_raw)
+        with pytest.raises(DatasetError, match="not trainable"):
+            adapter.assert_trainable(split, track)
+
+
+@pytest.fixture
+def samsum_raw():
+    return Dataset.from_list(json.loads(SAMSUM_FIXTURE_PATH.read_text(encoding="utf-8")))
+
+
+@pytest.fixture
+def samsum_cfg():
+    return DataConfig(name="tier1_samsum", n_samples=8, n_strata=1, min_source_words=1)
+
+
+class TestSAMSum:
+    def test_registered_on_package_import(self):
+        assert DATASETS.get("tier1_samsum") is SAMSumAdapter
+
+    def test_mapping_keeps_dialogue_and_summary_verbatim(self, samsum_cfg, samsum_raw):
+        ids = FixtureSAMSum(samsum_cfg, samsum_raw).draw_sample_ids()
+        adapter = FixtureSAMSum(replace(samsum_cfg, sample_ids=ids), samsum_raw)
+        original = {row["id"]: row for row in samsum_raw}
+        rows = adapter.build()
+        assert len(rows) == 8
+        for row in rows:
+            assert row["tier"] == 1 and row["task"] == "summarization"
+            assert row["source"] == row["evidence"] == original[row["id"]]["dialogue"]
+            assert row["reference"] == original[row["id"]]["summary"]
+            assert row["question"] is None and row["truncated"] is False
+            assert row == asdict(adapter.as_example(row))
+        by_id = {row["id"]: row for row in rows}
+        assert (
+            by_id["FAKE_EXAMPLE_sam_c"]["source"]
+            == "Gus: Café at noon?\nHal: Ja, 東京 time or ours? 🙂"
+        )
+        assert by_id["FAKE_EXAMPLE_sam_d"]["source"].count("<file_gif>") == 1
+
+    def test_suffixed_ids_stay_strings(self, samsum_cfg, samsum_raw):
+        ids = FixtureSAMSum(samsum_cfg, samsum_raw).draw_sample_ids()
+        assert "FAKE_EXAMPLE_sam_b-1" in ids
+        assert all(isinstance(identifier, str) for identifier in ids)
+
+    @pytest.mark.parametrize("track", ["deep", "shallow"])
+    @pytest.mark.parametrize("split", ["train", "validation", "test"])
+    def test_no_split_is_trainable(self, samsum_cfg, samsum_raw, split, track):
+        adapter = FixtureSAMSum(replace(samsum_cfg, split=split), samsum_raw)
         with pytest.raises(DatasetError, match="not trainable"):
             adapter.assert_trainable(split, track)
 
