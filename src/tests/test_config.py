@@ -11,6 +11,7 @@ from factagent_bench.config import (
     DataConfig,
     ExperimentConfig,
     LoggingConfig,
+    RewardConfig,
     RunConfig,
     apply_overrides,
     load_config,
@@ -289,3 +290,41 @@ class TestDataConfig:
         path = _write(tmp_path, "data", {"run": {"owner": "sameer"}, "data": value})
         with pytest.raises(ConfigError, match="mapping"):
             load_config(path)
+
+
+class TestRewardConfig:
+    def test_runs_that_do_not_train_have_no_reward(self, cfg):
+        assert cfg.reward is None
+
+    def test_approved_defaults(self):
+        reward = RewardConfig()
+        assert reward.name == "alignscore"  # D-048
+        assert reward.blank_reward == 0.0  # D-050
+
+    def test_reward_group_loads_and_round_trips(self, tmp_path):
+        path = _write(tmp_path, "reward", {"run": {"owner": "sameer"}, "reward": {}})
+        cfg = load_config(path)
+        assert cfg.reward == RewardConfig()
+        path = _write(tmp_path, "resolved", to_dict(cfg))
+        assert load_config(path) == cfg
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            cfg.reward.blank_reward = 0.5
+
+    def test_override_coerces_blank_reward_to_float(self, tmp_path):
+        path = _write(tmp_path, "reward", {"run": {"owner": "sameer"}, "reward": {}})
+        cfg = load_config(path, ["reward.blank_reward=0"])
+        assert cfg.reward.blank_reward == 0.0
+        assert isinstance(cfg.reward.blank_reward, float)
+
+    def test_unknown_reward_key_raises(self, tmp_path):
+        path = _write(tmp_path, "reward", {"run": {"owner": "sameer"}, "reward": {"weight": 1}})
+        with pytest.raises(ConfigError, match="reward.weight"):
+            load_config(path)
+
+    @pytest.mark.parametrize(
+        "values",
+        [{"name": ""}, {"blank_reward": float("nan")}, {"blank_reward": True}, {"name": 3}],
+    )
+    def test_invalid_values_raise(self, values):
+        with pytest.raises(ConfigError):
+            RewardConfig(**values)

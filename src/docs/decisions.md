@@ -1735,3 +1735,33 @@ provisional. No setting changes.
 **Approved:** Dr. Jafari; recorded by Sameer, 2026-09-27
 **Config:** `requirements.txt`; `src/model_registry.csv` (`quantization`)
 **Supersedes:** D-008 — only its provisional status
+
+---
+
+### D-050 · 2026-10-06 · A blank completion receives GRPO reward 0.0
+
+**Decision:**
+During T5's GRPO training, a completion that is empty or whitespace-only receives a reward of
+**0.0** and is never passed to the reward's metric. Every other completion is scored by the
+metric as usual (D-048).
+
+**Reason:** `Metric.score()` refuses blank predictions: "A blank generated output is never
+scored" (`metrics/base.py`). The reward still needs one value per completion. AGENTS.md §4.6
+requires one float per completion and no `None`, which rules out the alternative TRL 1.14.1
+offers: a reward of `None`, which leaves the completion out of its group's mean and gives it zero
+advantage (`trl/trainer/grpo_trainer.py`, `_calculate_rewards` and the unscorable mask). 0.0 is
+the bottom of AlignScore's [0, 1] output range (D-023), so GRPO never prefers a blank to a real
+summary, and the policy is pushed away from blanks. No paper found sets this value; it is a
+deliberate default (AGENTS.md §12.1, reason 4).
+
+**Trade-off:** a blank ties with a completely unsupported summary rather than ranking below it,
+and the constructed value enters its group's mean and standard deviation. The blank rate is to be
+logged at every training step (training-monitor question) so its effect is visible.
+
+**Source:** `src/component/factagent_bench/metrics/base.py` (module docstring and
+`_check_inputs`); TRL 1.14.1 `trl/trainer/grpo_trainer.py`, read 2026-10-06; AGENTS.md §4.6,
+§12.1; D-023; D-048
+**Approved:** Sameer, 2026-10-06
+**Config:** `reward.blank_reward` (`src/component/factagent_bench/config/reward.py`, dataclass
+default); `src/configs/rl/grpo_xsum.yaml` once created
+**Supersedes:** —
