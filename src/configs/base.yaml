@@ -39,6 +39,15 @@ seeding:
   # merely slow down on 4-bit QLoRA kernels.
   deterministic: false
 
+topology:
+  # `name` is deliberately absent: run_benchmark.py's --topology sets it per cell, and the
+  # resolved config records which topology ran.
+  #
+  # Most feedback-and-refine rounds for T1 Self-Refine (D-051): the paper's general cap of 4
+  # (Madaan et al. 2023, §3.1). One round is one feedback call plus one refine call, so at most
+  # 9 model calls per example. Single-pass topologies ignore it. Safe range: >= 1.
+  max_rounds: 4
+
 sampling:
   # Completion cap per model call (D-012). The share of outputs stopped by it is reported per run.
   # Temperature, top-p, top-k and repetition penalty are deliberately absent: every backbone

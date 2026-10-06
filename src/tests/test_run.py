@@ -1,4 +1,4 @@
-"""The reproducibility contract: five files, every exit path, and the cost/latency gate."""
+"""The reproducibility contract: six files, every exit path, and the cost/latency gate."""
 
 from __future__ import annotations
 
@@ -20,13 +20,14 @@ from factagent_bench.run import (
     gpu_info,
     make_run_id,
 )
-from factagent_bench.types import TokenCost
+from factagent_bench.types import Message, TokenCost, TopologyResult
 
-FIVE_FILES = {
+SIX_FILES = {
     "config.resolved.yaml",
     "manifest.json",
     "run.log",
     "metrics.csv",
+    "traces.jsonl",
     "summary.json",
 }
 
@@ -50,10 +51,10 @@ class TestRunId:
 
 
 class TestRunDirectoryOnSuccess:
-    def test_writes_exactly_the_five_contract_files(self, cfg, tmp_path):
+    def test_writes_exactly_the_six_contract_files(self, cfg, tmp_path):
         with RunDirectory(cfg, repo_root=tmp_path) as run:
             run.metrics.write({"example_id": "x", "score": 1.0})
-        assert {p.name for p in run.path.iterdir()} == FIVE_FILES
+        assert {p.name for p in run.path.iterdir()} == SIX_FILES
 
     def test_directory_lands_under_the_configured_output_root(self, cfg, tmp_path):
         with RunDirectory(cfg, repo_root=tmp_path) as run:
@@ -116,10 +117,10 @@ class TestManifest:
 
 
 class TestFailurePaths:
-    def test_failure_still_writes_all_five_files(self, cfg, tmp_path):
+    def test_failure_still_writes_all_six_files(self, cfg, tmp_path):
         with pytest.raises(RuntimeError), RunDirectory(cfg, repo_root=tmp_path) as run:
             raise RuntimeError("boom")
-        assert {p.name for p in run.path.iterdir()} == FIVE_FILES
+        assert {p.name for p in run.path.iterdir()} == SIX_FILES
 
     def test_failure_records_status_and_traceback(self, cfg, tmp_path):
         with pytest.raises(RuntimeError), RunDirectory(cfg, repo_root=tmp_path) as run:
@@ -160,6 +161,39 @@ class TestResultGate:
         assert record["completion_tokens"] == "60"
         assert record["total_tokens"] == "860"
         assert record["wall_clock_s"] == "1.25"
+
+    def test_every_message_of_the_trace_is_saved_not_only_the_output(self, cfg, tmp_path):
+        draft = Message("generator", "a draft", 0, TokenCost(100, 10), 0.5, "stop")
+        feedback = Message("feedback", '- "draft"', 1, TokenCost(200, 5), 0.25, "stop")
+        final = Message("refiner", "a summary", 1, TokenCost(300, 12), 0.75, "length")
+        multi = TopologyResult(
+            output="a summary",
+            token_cost=TokenCost(600, 27),
+            wall_clock_s=1.5,
+            n_rounds=1,
+            converged=False,
+            trace=(draft, feedback, final),
+        )
+        with RunDirectory(cfg, repo_root=tmp_path) as run:
+            run.record_result(multi, example_id="x")
+        (line,) = (run.path / "traces.jsonl").read_text(encoding="utf-8").splitlines()
+        record = json.loads(line)
+        assert record["run_id"] == run.run_id and record["example_id"] == "x"
+        assert [(m["role"], m["round_index"], m["content"]) for m in record["messages"]] == [
+            ("generator", 0, "a draft"),
+            ("feedback", 1, '- "draft"'),
+            ("refiner", 1, "a summary"),
+        ]
+        assert record["messages"][2] == {
+            "role": "refiner",
+            "round_index": 1,
+            "content": "a summary",
+            "prompt_tokens": 300,
+            "completion_tokens": 12,
+            "total_tokens": 312,
+            "latency_s": 0.75,
+            "finish_reason": "length",
+        }
 
     def test_rejects_anything_that_is_not_a_topology_result(self, cfg, tmp_path):
         with (

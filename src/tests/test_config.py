@@ -12,6 +12,7 @@ from factagent_bench.config import (
     ExperimentConfig,
     LoggingConfig,
     RunConfig,
+    TopologyConfig,
     apply_overrides,
     load_config,
     to_dict,
@@ -147,6 +148,22 @@ class TestDefaultsAreTheApprovedValues:
         assert logging_cfg.file_level == "DEBUG"
         assert logging_cfg.flush_metrics_every == 1
         assert cfg.seeding.deterministic is False
+
+
+class TestTopologyConfig:
+    def test_max_rounds_is_set_in_base_yaml_not_defaulted_in_code(self, base_config_path):
+        assert TopologyConfig().max_rounds is None
+        cfg = load_config(base_config_path, ["run.owner=sameer"])
+        assert cfg.topology == TopologyConfig(name=None, max_rounds=4)
+
+    def test_max_rounds_can_be_overridden(self, base_config_path):
+        cfg = load_config(base_config_path, ["run.owner=sameer", "topology.max_rounds=2"])
+        assert cfg.topology.max_rounds == 2
+
+    @pytest.mark.parametrize("values", [{"max_rounds": 0}, {"max_rounds": True}, {"name": " "}])
+    def test_invalid_values_raise(self, values):
+        with pytest.raises(ConfigError):
+            TopologyConfig(**values)
 
 
 class TestDataConfig:

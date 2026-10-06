@@ -621,15 +621,24 @@ class TopologyConfig:
     """What a topology binds at construction.
 
     Attributes:
-        name: Registered topology name, as selected by ``--topology``. Round budgets and early
-            stopping join this group with the first multi-round topology.
+        name: Registered topology name. Selected per cell by ``--topology`` rather than in YAML,
+            so it is None in a config file and the runner fills it in before the run is recorded.
+        max_rounds: Most feedback-and-refine rounds an iterating topology may run (D-051). Set in
+            ``base.yaml``, never defaulted in code; None leaves it unset, which a single-pass
+            topology accepts and an iterating one refuses. Safe range: >= 1.
     """
 
-    name: str
+    name: str | None = None
+    max_rounds: int | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.name, str) or not self.name.strip():
-            raise ConfigError("topology name must be a non-empty string")
+        if self.name is not None and (not isinstance(self.name, str) or not self.name.strip()):
+            raise ConfigError("topology name must be None or a non-empty string")
+        rounds = self.max_rounds
+        if rounds is not None and (type(rounds) is not int or rounds < 1):
+            raise ConfigError(
+                f"topology.max_rounds must be None or an integer >= 1, got {rounds!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -644,6 +653,7 @@ class ExperimentConfig:
         sampling: Generation limits shared by every topology and backbone.
         serving: How backbones are served and reached.
         metrics: Every metric's configuration.
+        topology: Topology parameters; the runner sets ``topology.name`` per cell.
         data: Dataset configuration, or None for infrastructure-only runs.
     """
 
@@ -654,6 +664,7 @@ class ExperimentConfig:
     sampling: SamplingConfig = field(default_factory=SamplingConfig)
     serving: ServingConfig = field(default_factory=ServingConfig)
     metrics: MetricsConfig = field(default_factory=MetricsConfig)
+    topology: TopologyConfig = field(default_factory=TopologyConfig)
     data: DataConfig | None = None
 
 

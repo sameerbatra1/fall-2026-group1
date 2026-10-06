@@ -11,17 +11,7 @@ from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError
 
-__all__ = [
-    "CNNDM_SELF_CHECK_REVISE",
-    "CNNDM_THREE_SENTENCES",
-    "REFINE_TEMPLATES",
-    "TEMPLATES",
-    "XSUM_ONE_SENTENCE",
-    "XSUM_SELF_CHECK_REVISE",
-    "Generator",
-    "PromptTemplate",
-    "RefinePromptTemplate",
-]
+__all__ = ["CNNDM_THREE_SENTENCES", "TEMPLATES", "XSUM_ONE_SENTENCE", "Generator", "PromptTemplate"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,96 +69,22 @@ TEMPLATES: dict[str, PromptTemplate] = {
 }
 
 
-@dataclass(frozen=True, slots=True)
-class RefinePromptTemplate:
-    """A versioned instruction for the T1 self-check-and-revise turn (D-042).
-
-    Unlike :class:`PromptTemplate`, this renders both the article and the Generator's own
-    previous-round output, so the model can check what it wrote against the source.
-
-    Attributes:
-        name: Stable template name.
-        version: Version string recorded in the run manifest.
-        instruction: The line sent before the article and the previous output.
-    """
-
-    name: str
-    version: str
-    instruction: str
-
-    def render(self, example: Example, previous_output: str) -> str:
-        """The full user message for one self-check-and-revise call.
-
-        Args:
-            example: The item under work; its ``source`` is the text to check against.
-            previous_output: The Generator's own output from the prior round.
-
-        Returns:
-            The instruction, the article, and the previous output, with nothing else added.
-        """
-        return (
-            f"{self.instruction}\n\n"
-            f"Article:\n{example.source}\n\n"
-            f"Summary:\n{previous_output}"
-        )
-
-    @property
-    def label(self) -> str:
-        """``name@version``, as recorded in the manifest."""
-        return f"{self.name}@{self.version}"
-
-
-#: D-042: same one-sentence length as D-016's initial XSum prompt, zero-shot, task-only wording
-#: sized for small 7-8B models.
-XSUM_SELF_CHECK_REVISE = RefinePromptTemplate(
-    name="xsum_self_check_revise",
-    version="v1",
-    instruction=(
-        "Check the summary below against the article for factual errors, then give a corrected "
-        "one-sentence summary. Reply with only the corrected summary."
-    ),
-)
-
-#: D-042: same layout as XSUM_SELF_CHECK_REVISE, with the three-sentence count of D-037's
-#: CNN/DM prompt.
-CNNDM_SELF_CHECK_REVISE = RefinePromptTemplate(
-    name="cnndm_self_check_revise",
-    version="v1",
-    instruction=(
-        "Check the summary below against the article for factual errors, then give a corrected "
-        "three-sentence summary. Reply with only the corrected summary."
-    ),
-)
-
-#: Dataset name -> the Generator's T1 refine template. Mirrors TEMPLATES' per-dataset sentence
-#: counts (D-016, D-037); a dataset without an entry cannot be self-refined for.
-REFINE_TEMPLATES: dict[str, RefinePromptTemplate] = {
-    "tier1_xsum": XSUM_SELF_CHECK_REVISE,
-    "tier1_cnndm": CNNDM_SELF_CHECK_REVISE,
-}
-
-
 @AGENTS.register("generator")
 class Generator(Agent):
-    """Writes the output for an example, and can self-check and revise it for T1.
-
-    Round 0 is the plain T0 generation call. Any later round sends the article again together
-    with the Generator's own previous-round output and asks it to check and correct itself
-    (D-042) -- the only difference from T0, per topology, not per role.
+    """Writes the output for an example with one model call.
 
     Args:
-        cfg: Selects the prompt templates by dataset and supplies the request seed.
+        cfg: Selects the prompt template by dataset and supplies the request seed.
         client: The serving client.
 
     Raises:
-        AgentError: If no initial-generation template exists for the dataset.
+        AgentError: If no template exists for the dataset.
     """
 
     ROLE = "generator"
 
     def __init__(self, cfg: AgentConfig, client: ChatClient) -> None:
         super().__init__(cfg, client)
-        self._dataset = cfg.dataset
         try:
             self._template = TEMPLATES[cfg.dataset]
         except KeyError:
@@ -176,40 +92,25 @@ class Generator(Agent):
                 f"no Generator prompt template for dataset {cfg.dataset!r}; available: "
                 f"{', '.join(sorted(TEMPLATES))}"
             ) from None
-        self._refine_template = REFINE_TEMPLATES.get(cfg.dataset)
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:
-        """Every template this role may send: the initial one, and the refine one if it exists."""
-        templates = {self._template.name: self._template.label}
-        if self._refine_template is not None:
-            templates[self._refine_template.name] = self._refine_template.label
-        return templates
+        """The one template this role sends."""
+        return {self._template.name: self._template.label}
 
     def act(self, state: AgentState) -> Message:
-        """Generate, or self-check-and-revise, the output for ``state.example``.
+        """Generate the output for ``state.example``.
 
         Args:
-            state: The example and round. Round 0 ignores history. A later round reads the
-                Generator's own previous message from ``state.history``.
+            state: The example and round; the Generator ignores the history.
 
         Returns:
-            The generated (or revised) text as a message, with cost, latency and finish reason.
+            The generated text as a message, with cost, latency and finish reason.
 
         Raises:
-            AgentError: If a later round is requested but no refine template exists for the
-                dataset, or history is empty.
             ServingError: If the model call fails.
         """
-        if state.round_index == 0:
-            prompt = self._template.render(state.example)
-        else:
-            if self._refine_template is None:
-                raise AgentError(f"no Generator refine template for dataset {self._dataset!r}")
-            if not state.history:
-                raise AgentError("a refine round needs the Generator's previous message")
-            prompt = self._refine_template.render(state.example, state.history[-1].content)
-        completion = self._client.complete(prompt, seed=self._seed)
+        completion = self._client.complete(self._template.render(state.example), seed=self._seed)
         return Message(
             role=self.ROLE,
             content=completion.text,

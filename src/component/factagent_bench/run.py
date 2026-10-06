@@ -1,12 +1,13 @@
 """Run directories, manifests and the metrics writer -- the reproducibility contract in code.
 
-Every run produces ``results/<run_id>/`` holding exactly five files:
+Every run produces ``results/<run_id>/`` holding exactly six files:
 
 ===========================  =========================================================
 ``config.resolved.yaml``     the merged config, enough to re-run from alone
 ``manifest.json``            git SHA, dirty flag, seed, GPU, versions, owner, timing
 ``run.log``                  the human-readable log
 ``metrics.csv``              one row per example or per step, append-only
+``traces.jsonl``             every message of every result, one JSON line per row
 ``summary.json``             terminal state: status, wall time, cost, latency, peak VRAM
 ===========================  =========================================================
 
@@ -41,6 +42,7 @@ from .types import TopologyResult
 __all__ = [
     "RunDirectory",
     "MetricsWriter",
+    "TraceWriter",
     "make_run_id",
     "git_info",
     "gpu_info",
@@ -323,6 +325,63 @@ class MetricsWriter:
             self._handle.close()
 
 
+class TraceWriter:
+    """Append-only JSON Lines writer: every message of one topology result per line.
+
+    ``metrics.csv`` holds one final output per example; a multi-round topology's drafts, feedback
+    and critiques would otherwise be lost. Each line names the example and lists the trace oldest
+    first, with each message's role, round, text, token cost, latency and finish reason.
+
+    Args:
+        path: Destination file, normally ``results/<run_id>/traces.jsonl``. It must not exist yet.
+        flush_every: Flush after this many lines, as for :class:`MetricsWriter`.
+
+    Raises:
+        FileExistsError: If ``path`` already exists.
+    """
+
+    def __init__(self, path: Path, flush_every: int = 1) -> None:
+        self._flush_every = max(1, flush_every)
+        self._since_flush = 0
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self._handle = path.open("x", encoding="utf-8")
+
+    def write(self, run_id: str, example_id: Any, result: TopologyResult) -> None:
+        """Append one result's trace.
+
+        Args:
+            run_id: The run this result belongs to.
+            example_id: The example's ID, or None if the caller did not give one.
+            result: The result whose trace is written.
+        """
+        record = {
+            "run_id": run_id,
+            "example_id": example_id,
+            "messages": [
+                {
+                    "role": m.role,
+                    "round_index": m.round_index,
+                    "content": m.content,
+                    **m.token_cost.as_dict(),
+                    "latency_s": m.latency_s,
+                    "finish_reason": m.finish_reason,
+                }
+                for m in result.trace
+            ],
+        }
+        self._handle.write(json.dumps(record, ensure_ascii=False) + "\n")
+        self._since_flush += 1
+        if self._since_flush >= self._flush_every:
+            self._handle.flush()
+            self._since_flush = 0
+
+    def close(self) -> None:
+        """Flush and close the file."""
+        if not self._handle.closed:
+            self._handle.flush()
+            self._handle.close()
+
+
 class RunDirectory:
     """Creates and owns one ``results/<run_id>/`` directory.
 
@@ -363,6 +422,7 @@ class RunDirectory:
         self.run_id = make_run_id(cfg.name, cfg.run.seed, now)
         self.path = self._repo_root / cfg.run.output_root / self.run_id
         self._metrics: MetricsWriter | None = None
+        self._traces: TraceWriter | None = None
         self._start_monotonic = 0.0
         self._start_iso = ""
         self._seed_record: dict[str, Any] = {}
@@ -390,6 +450,9 @@ class RunDirectory:
         )
         self._metrics = MetricsWriter(
             self.path / "metrics.csv", self._cfg.logging.flush_metrics_every
+        )
+        self._traces = TraceWriter(
+            self.path / "traces.jsonl", self._cfg.logging.flush_metrics_every
         )
 
         logger.info("run %s started, owner=%s", self.run_id, self._cfg.run.owner)
@@ -425,6 +488,8 @@ class RunDirectory:
         records = self._metrics.count if self._metrics else 0
         if self._metrics is not None:
             self._metrics.close()
+        if self._traces is not None:
+            self._traces.close()
 
         summary = {
             "run_id": self.run_id,
@@ -463,7 +528,7 @@ class RunDirectory:
         self._summary_extra.update(fields)
 
     def record_result(self, result: TopologyResult, **extra: Any) -> None:
-        """Write one topology result to ``metrics.csv``.
+        """Write one topology result to ``metrics.csv``, and its full trace to ``traces.jsonl``.
 
         Cost and latency are reported results, not telemetry, so a result missing them is
         rejected rather than stored as a null. ``TopologyResult`` already validates
@@ -472,7 +537,8 @@ class RunDirectory:
 
         Args:
             result: The topology result to record.
-            **extra: Additional fields to merge into the record, e.g. ``example_id``.
+            **extra: Additional fields to merge into the record, e.g. ``example_id``, which also
+                labels the trace line.
 
         Raises:
             TypeError: If ``result`` is not a TopologyResult.
@@ -498,6 +564,8 @@ class RunDirectory:
                 **extra,
             }
         )
+        if self._traces is not None:
+            self._traces.write(self.run_id, extra.get("example_id"), result)
 
     def _build_manifest(self) -> dict[str, Any]:
         return {

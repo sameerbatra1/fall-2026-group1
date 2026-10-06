@@ -8,26 +8,37 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
+import yaml
 from datasets import Dataset
 from factagent_bench.agents import generator as generator_module
+from factagent_bench.agents import self_refine as self_refine_module
 from factagent_bench.benchmarks import BenchmarkCell, BenchmarkError, BenchmarkRunner
-from factagent_bench.benchmarks.runner import main
+from factagent_bench.benchmarks.runner import _output_message, main
 from factagent_bench.config import (
     DataConfig,
     ExperimentConfig,
     MetricsConfig,
     RunConfig,
     ServingConfig,
+    TopologyConfig,
 )
 from factagent_bench.datasets import DatasetAdapter
 from factagent_bench.metrics import Metric
 from factagent_bench.registry import DATASETS, METRICS, SERVING
 from factagent_bench.run import RunDirectory
 from factagent_bench.serving import ChatClient, Completion, VLLMServer
-from factagent_bench.types import TokenCost
+from factagent_bench.topologies import TopologyError
+from factagent_bench.types import Message, TokenCost, TopologyResult
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FIVE_FILES = {"config.resolved.yaml", "manifest.json", "run.log", "metrics.csv", "summary.json"}
+SIX_FILES = {
+    "config.resolved.yaml",
+    "manifest.json",
+    "run.log",
+    "metrics.csv",
+    "traces.jsonl",
+    "summary.json",
+}
 ARTICLES = {
     "a": "The council voted to close the library in March after repairs were costed.",
     "b": "Blank me: the model returns nothing for this article about a football match.",
@@ -62,6 +73,8 @@ class StubClient(ChatClient):
         text, finish = "A short summary, with a comma.", "stop"
         if "Blank me" in prompt:
             text = "   "
+        if prompt.startswith(self_refine_module.XSUM_SELF_FEEDBACK.instruction):
+            text = "NONE"
         if "Long one" in prompt:
             finish = "length"
         return Completion(text, TokenCost(100, 10), 0.25, finish)
@@ -87,6 +100,12 @@ def stubs(monkeypatch, tmp_path):
     StubClient.calls = []
     monkeypatch.setattr(BenchmarkRunner, "server_class", NoServer)
     monkeypatch.setitem(generator_module.TEMPLATES, "stub_task", generator_module.XSUM_ONE_SENTENCE)
+    monkeypatch.setitem(
+        self_refine_module.FEEDBACK_TEMPLATES, "stub_task", self_refine_module.XSUM_SELF_FEEDBACK
+    )
+    monkeypatch.setitem(
+        self_refine_module.REFINE_TEMPLATES, "stub_task", self_refine_module.XSUM_REFINE
+    )
     (tmp_path / "model_registry.csv").write_text(
         "name,hf_path,hf_revision,gated,quantization,max_model_len\n"
         f"stub-backbone,org/stub,{'a' * 40},false,bitsandbytes,2809\n",
@@ -100,8 +119,9 @@ def stubs(monkeypatch, tmp_path):
         yield tmp_path
 
 
-def _cfg(seed=1):
+def _cfg(seed=1, max_rounds=None):
     return ExperimentConfig(
+        topology=TopologyConfig(max_rounds=max_rounds),
         name="unittest",
         run=RunConfig(owner="sameer", seed=seed),
         data=DataConfig(
@@ -125,10 +145,10 @@ def _rows(path):
 
 
 class TestRunnerEndToEnd:
-    def test_writes_the_five_files_under_results(self, stubs):
+    def test_writes_the_six_files_under_results(self, stubs):
         path = BenchmarkRunner(_cfg(), stubs).run(CELL)
         assert path.parent == stubs / "results"
-        assert {p.name for p in path.iterdir()} == FIVE_FILES
+        assert {p.name for p in path.iterdir()} == SIX_FILES
         assert path.name.endswith("_t0_single_agent_stub_task_stub-backbone_seed1")
 
     def test_one_row_per_example_in_frozen_order_with_every_column(self, stubs):
@@ -212,6 +232,32 @@ class TestRunnerEndToEnd:
             BenchmarkRunner(_cfg(), stubs).run(other)
 
 
+class TestSelfRefineCell:
+    T1 = BenchmarkCell(topology="t1_self_refine", backbone="stub-backbone", task="stub_task")
+
+    def test_max_rounds_comes_from_the_config_and_is_recorded_with_the_topology(self, stubs):
+        path = BenchmarkRunner(_cfg(max_rounds=4), stubs).run(self.T1)
+        resolved = yaml.safe_load((path / "config.resolved.yaml").read_text())
+        assert resolved["topology"] == {"name": "t1_self_refine", "max_rounds": 4}
+        manifest = json.loads((path / "manifest.json").read_text())
+        assert manifest["prompt_templates"] == {
+            "generator": {"xsum_one_sentence": "xsum_one_sentence@v1"},
+            "feedback": {"xsum_self_feedback": "xsum_self_feedback@v1"},
+            "refiner": {"xsum_self_check_revise": "xsum_self_check_revise@v2"},
+        }
+
+    def test_stopping_on_none_keeps_the_draft_as_the_output(self, stubs):
+        rows = _rows(BenchmarkRunner(_cfg(max_rounds=4), stubs).run(self.T1) / "metrics.csv")
+        assert len(StubClient.calls) == 6
+        assert {r["n_rounds"] for r in rows} == {"1"}
+        assert {r["converged"] for r in rows} == {"True"}
+        assert rows[0]["output"] == "A short summary, with a comma."
+
+    def test_without_max_rounds_the_cell_is_refused(self, stubs):
+        with pytest.raises(TopologyError, match="max_rounds"):
+            BenchmarkRunner(_cfg(), stubs).run(self.T1)
+
+
 class TestRunDirectoryExtras:
     def test_manifest_extra_and_summary_fields_are_written(self, cfg, tmp_path):
         run = RunDirectory(cfg, tmp_path, datetime(2026, 9, 13), manifest_extra={"cell": "x"})
@@ -225,6 +271,13 @@ class TestRunDirectoryExtras:
             RunDirectory(cfg, tmp_path, manifest_extra={"git": "fake"})
         with RunDirectory(cfg, tmp_path) as run, pytest.raises(ValueError, match="summary"):
             run.add_summary(status="success")
+
+
+def test_output_message_is_the_one_that_produced_the_output_not_the_last():
+    draft = Message("generator", "the draft", 0, TokenCost(1, 1), 0.0, "length")
+    stop = Message("feedback", "NONE", 1, TokenCost(1, 1), 0.0, "stop")
+    result = TopologyResult("the draft", TokenCost(2, 2), 0.0, 1, True, (draft, stop))
+    assert _output_message(result) is draft
 
 
 def test_unknown_selector_fails_before_anything_runs():

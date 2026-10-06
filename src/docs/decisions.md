@@ -1735,3 +1735,113 @@ provisional. No setting changes.
 **Approved:** Dr. Jafari; recorded by Sameer, 2026-09-27
 **Config:** `requirements.txt`; `src/model_registry.csv` (`quantization`)
 **Supersedes:** D-008 — only its provisional status
+
+---
+
+### D-051 · 2026-10-06 · T1 Self-Refine follows Madaan et al. (2023): up to 4 rounds, few-shot feedback and refine, no system prompt
+
+**Decision:**
+
+1. **Up to 4 rounds.** One round is one feedback step plus one refine step. This adopts Self-Refine's
+   general limit ("up to a maximum of 4 iterations", Madaan et al. 2023, §3.1). The paper never
+   evaluated summarization, so this is its general cap carried over, not a summarization-specific
+   finding. It replaces the proposal's "up to 3 rounds".
+2. **Few-shot feedback and refine prompts**, as in the paper (§3.1, App. S). Every demonstration
+   comes from the XSum **train** split, never the evaluation sample (which is drawn from the test
+   split, D-002, D-006).
+3. **No system prompt for T1.** Every T1 call is a single user message, as T0's is (D-016).
+
+| Item | Value |
+| --- | --- |
+| Draft (round 0) | the Generator's T0 call, unchanged: `xsum_one_sentence@v1` (D-016). The first draft is the T0 baseline, matching the paper's comparison against the same model without refinement |
+| Feedback | role `feedback`, template `xsum_self_feedback@v1`: "List each phrase in the summary that the article does not support, quoting it exactly, one per line. If the article supports the whole summary, reply with only NONE." Sees the article and the latest summary |
+| Refine | role `refiner`, template `xsum_self_check_revise@v2`: "Rewrite the summary using the feedback. Reply with only the rewritten one-sentence summary." Sees the article and every earlier summary with its feedback, oldest first (paper §2). v1's "check … then give a corrected summary" wording is dropped |
+| Loop | draft → feedback → stop if NONE → otherwise refine → repeat; stops after the 4th refine with no further feedback call. At most 9 model calls per example |
+| Stop signal | the whole feedback reply is `NONE`, ignoring case, surrounding whitespace, a trailing full stop, and quote or emphasis marks; anything else is feedback |
+| Output | the latest summary: the draft or the last rewrite (never the feedback) |
+| `converged` | true only when the loop stopped on NONE; false when it reached 4 rounds |
+| `n_rounds` | rounds actually run, counted as feedback calls made (1 to 4); a round that ended on NONE counts |
+| Token cost | summed over every call |
+| Demonstrations | 3, provisional (see Open): XSum train IDs `32549602`, `38537239`, `36133214`. The feedback prompt sends all three; the refine prompt sends the two with a rewrite. For `32549602` and `36133214` the summary under review is XSum's own reference summary, which contains unsupported phrases; the feedback quotes them and the rewrite uses only the article. For `38537239` the summary is written by us to be fully supported, and the feedback is NONE |
+| Roles and backbone | the three roles share one serving client: this is self-refinement. The topology decides which role speaks; no role chooses its prompt from `round_index` |
+| Datasets | XSum only. CNN/DailyMail has no T1 templates until its demonstrations are chosen from its own train split; building T1 for it fails with an `AgentError` |
+
+**Reason:** T1 previously ran a fixed second call with a zero-shot "check and correct" prompt and
+no feedback step, which is not Self-Refine as published. A reviewer comparing T1 to Madaan et al.
+would flag the missing feedback step, the missing history, the fixed round count and the zero-shot
+prompts. Keeping round 0 identical to T0 makes the draft the T0 baseline, so any T1 gain is
+attributable to the refinement loop.
+
+**Open:**
+- How many demonstrations to use. The paper used 2–6 depending on the task. Three is provisional;
+  changing the set is a new template version.
+- The demonstration summaries, feedback and rewrites need a second reader before the first cited
+  run.
+- Numbering, to confirm with Kartik before merge. As of 2026-10-06 the remote branches already
+  use D-042–D-043 (`datasets-tier1-samsum`), D-045 (`primary-metrics-xsum`), D-046–D-049
+  (`t5-rl-decisions`) and D-050 (`rl-reward`), so T1 takes D-051 and D-052. T2's code
+  (`T2Script`) cites D-043, D-044 and D-047, which clash with those entries and with nothing here;
+  T2 needs numbers from D-053 on.
+
+**Source:** Madaan et al. (2023), *Self-Refine: Iterative Refinement with Self-Feedback*, §2, §3.1,
+App. S; D-002, D-006, D-016
+**Approved:** — (pending team review)
+**Config:** `src/configs/base.yaml` (`topology.max_rounds: 4`); prompts in
+`src/component/factagent_bench/agents/self_refine.py`
+**Supersedes:** the proposal's "up to 3 rounds" for T1. Earlier T1 code cited D-042 for its prompt,
+but D-042 is the SAMSum entry; no logged entry is superseded.
+
+---
+
+### D-052 · 2026-10-06 · The nine T1 runs made before D-051 are superseded, kept as a possible one-step ablation
+
+**Decision:**
+The nine T1 XSum runs below used the design D-051 replaces, and are **superseded**. They are
+**not deleted**, and no T1 result in the paper is cited from them. We may keep them as a
+**one-step ablation**: a single zero-shot "check and correct" call after the T0 draft, with no
+feedback step and no loop.
+
+The old design, as these runs recorded it in `manifest.json`:
+
+| Item | Old design (these runs) | D-051 |
+| --- | --- | --- |
+| Roles | `generator` only | `generator`, `feedback`, `refiner` |
+| Templates | `xsum_one_sentence@v1`, `xsum_self_check_revise@v1` | `xsum_one_sentence@v1`, `xsum_self_feedback@v1`, `xsum_self_check_revise@v2` |
+| Calls per example | 2: draft, then one zero-shot check-and-correct | 2 to 9: draft, then feedback and refine until NONE or 4 rounds |
+| Prompts | zero-shot | few-shot (XSum train split) |
+| Saved per example | final output only | every message, in `traces.jsonl` |
+
+| Run ID | Backbone | Seed | Code commit | Committed on |
+| --- | --- | --- | --- | --- |
+| `20261004_184105_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `c7c4df7` | `feature/T1-topology-libraries` (`d1709f4`) |
+| `20261004_191342_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `c7c4df7` | `feature/T1-topology-libraries` (`d1709f4`) |
+| `20261004_194653_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `c7c4df7` | `feature/T1-topology-libraries` (`d1709f4`) |
+| `20261004_223847_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `d1709f4` | `feature/T1-topology-benchmarks` (`4b2b383`) |
+| `20261004_230131_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `d1709f4` | `feature/T1-topology-benchmarks` (`4b2b383`) |
+| `20261004_232343_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `d1709f4` | `feature/T1-topology-benchmarks` (`4b2b383`) |
+| `20261004_235811_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `d1709f4` | `feature/T1-topology-benchmarks` (`4b2b383`) |
+| `20261005_002103_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `d1709f4` | `feature/T1-topology-benchmarks` (`4b2b383`) |
+| `20261005_004221_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `d1709f4` | `feature/T1-topology-benchmarks` (`4b2b383`) |
+
+All nine finished with `status=success` on the full 500-example XSum sample. `d1709f4` only adds
+result files, so all nine ran the same T1 code.
+
+**Telling old runs from new:** rerunning T1 does not overwrite these. Every run gets a new
+`results/<run_id>/` folder, and the run writers refuse to replace an existing file. But a rerun's
+folder name differs from these only in its time stamp. Select T1 runs by the run IDs above or by
+`manifest.json` → `prompt_templates`, never by name pattern or "latest run": a D-051 run lists
+the `feedback` and `refiner` roles and `xsum_self_check_revise@v2`.
+
+**Reason:** D-051 changed T1 from one fixed check-and-correct call to Self-Refine as published, so
+these runs no longer measure T1. They still measure a real and cheaper variant, and rerunning it
+later would cost the same GPU time again, so they are kept rather than deleted.
+
+**Open:** whether the one-step variant is reported as an ablation. If it is, it needs a name
+distinct from T1 in every table, and the D-051 runs must use the same 500 examples and seeds.
+
+**Source:** D-051; the runs' `manifest.json` and `summary.json`
+**Approved:** — (pending team review)
+**Config:** none changed; the old design is recorded in each run's `config.resolved.yaml` and
+`manifest.json`
+**Supersedes:** the nine runs above as T1 results. It corrects D-051's note that "no logged entry
+is superseded": no *decision* is superseded, but these runs are.
