@@ -93,7 +93,8 @@ class TestGenerator:
             "The council voted to close the {old} library in Zürich."
         )
         assert dict(generator.prompt_templates) == {
-            "cnndm_three_sentences": "cnndm_three_sentences@v1"
+            "cnndm_three_sentences": "cnndm_three_sentences@v1",
+            "cnndm_self_check_revise": "cnndm_self_check_revise@v1",
         }
 
     def test_every_call_carries_the_run_seed(self):
