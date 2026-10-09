@@ -2183,3 +2183,86 @@ D-055, D-056, D-057, D-058; AGENTS.md §10, §12.6
 `src/configs/rl/grpo_xsum_memory.yaml` (`measurement.forced_cap`);
 `training.force_full_completions` (`src/component/factagent_bench/config/training.py`)
 **Supersedes:** —
+
+---
+
+### D-060 · 2026-10-09 · T5 is the final checkpoint; each fine-tune is trained once; no automatic stop
+
+**Decision:**
+
+| Item | Decision |
+| --- | --- |
+| Which checkpoint is T5 | the final checkpoint, step 625. The MiniCheck scores of the five checkpoints (D-058) are reported as analysis and never used to choose |
+| Training runs per fine-tune | one, at seed 0. T5 is evaluated on the frozen evaluation sample at inference seeds 0, 1 and 2, like every topology |
+| Stopping | every run trains all 625 steps; there is no automatic stop. Reward, KL and summary length, logged every step, are watched by hand. If summaries shorten, the run is stopped and D-049's length floor is switched on through a new entry |
+
+**Reason:**
+- *Final checkpoint.* Choosing among checkpoints after seeing their held-out scores would select on
+  held-out data. Fixing the final checkpoint before training removes that choice.
+- *One training run.* AGENTS.md §3 asks for three seeds per reported result. Three training seeds
+  for six fine-tunes would be 18 runs of one to two and a half days each (D-058), which the
+  schedule cannot hold. Inference seeds still give three runs per reported T5 result; the
+  variance between training runs is not measured, and the paper states it as a limitation.
+- *No automatic stop.* No cited source gives a threshold for halting on KL, reward or length
+  (Q-009; proposal §7 item 8 names the pattern only). A threshold chosen now could not be argued;
+  stopping by hand, with each intervention logged, keeps every decision on record.
+
+**Source:** AGENTS.md §3; proposal §7 item 8; D-049; D-058; Q-009; Q-011
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml` (`training.max_steps`, `run.seed`)
+**Supersedes:** —
+
+---
+
+### D-061 · 2026-10-09 · Deterministic torch kernels stay off for T5 training (answers Q-002)
+
+**Decision:** `seeding.deterministic` stays false, its default in `src/configs/base.yaml`, for every
+T5 run: `torch.use_deterministic_algorithms` is not enabled.
+
+**Reason:** Operations without a deterministic implementation raise once the switch is on, and
+`seeding.py` records that 4-bit QLoRA training may reach one; the switch also needs
+`CUBLAS_WORKSPACE_CONFIG` set before the process starts, and slows some operations by an amount
+not measured here. It governs PyTorch's own operations; whether custom kernels such as
+bitsandbytes' 4-bit matmuls honour it is not established. Each fine-tune is trained once (D-060),
+so a bit-exact rerun would not change what the paper claims: a run is reproducible from its
+config, seed and data up to GPU floating-point differences, and the variance between training
+seeds remains the limitation D-060 states.
+
+**Source:** `src/component/factagent_bench/seeding.py` (`set_seed`) and the `SeedingConfig`
+docstring; Q-002; D-060
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/base.yaml` (`seeding.deterministic`)
+**Supersedes:** —
+
+---
+
+### D-062 · 2026-10-09 · Forced-length cells did not run out of memory; G = 8 and the 1,536-token cap stand
+
+**Decision:** D-057's group size and prompt cap stand. The forced-length cells of D-059 ran on all
+three backbones without running out of memory.
+
+| Backbone | Forced-length run | Peak reserved memory | Same articles, unforced (D-057) |
+| --- | --- | --- | --- |
+| Llama | `20261009_210316_grpo_xsum_memory_1536_forced_llama-3.1-8b-instruct_seed0` | 17.99 GiB | 15.5 GiB |
+| Mistral | `20261009_211351_grpo_xsum_memory_1536_forced_mistral-7b-instruct-v0.3_seed0` | 13.51 GiB | 16.0 GiB |
+| Qwen | `20261009_212439_grpo_xsum_memory_1536_forced_qwen2.5-7b-instruct_seed0` | 15.01 GiB | 17.79 GiB |
+
+**Reason:**
+- *Worst case.* Each cell trained 10 steps on the 10 longest 1,536-token articles at G = 8, and all
+  80 summaries per cell were exactly 256 tokens, the completion cap. No training step at this cap
+  and group size holds longer sequences.
+- *Headroom.* The highest peak of either kind, 17.99 GiB, leaves 4.07 GiB of the 22.06 GiB PyTorch
+  can use on the A10G. D-057 compared against 22.49 GiB, the total `nvidia-smi` reports; the
+  driver reserves 439 MiB of it.
+- *Lower forced peaks.* The figure is the memory PyTorch's allocator holds, its cache included.
+  Summaries of one fixed length can reuse the same blocks, while summaries of varying length
+  leave cached blocks of many sizes; this is the likely reason Mistral and Qwen peaked lower when
+  forced, and it was not measured. Training summaries vary in length, so planning uses the higher
+  figure per backbone.
+- *If memory still runs out.* The run is resumed from its latest checkpoint (D-059).
+
+**Source:** the three run directories above; `src/run_matrix.csv` rows `q004_*_1536_g8_forced`;
+D-057; D-059
+**Approved:** Sameer, 2026-10-09
+**Config:** none changed; `src/configs/rl/grpo_xsum.yaml` keeps G = 8 and the 1,536-token pool
+**Supersedes:** —
