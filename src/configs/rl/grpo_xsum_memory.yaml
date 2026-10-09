@@ -50,3 +50,6 @@ measurement:
   # above time the longest one (D-056).
   typical_within_cap: 1536
   typical_group_size: 8
+  # Forced-length cells: the longest 1,536-token articles at G = 8 with every summary forced to
+  # the 256-token completion cap, the most memory any training step can need (D-059).
+  forced_cap: 1536

@@ -2148,3 +2148,38 @@ Schulman / Thinking Machines 2025, "LoRA Without Regret"; D-054; D-055; D-056; D
 **Approved:** Sameer, 2026-10-09
 **Config:** `src/configs/rl/grpo_xsum.yaml` (to be written)
 **Supersedes:** —
+
+---
+
+### D-059 · 2026-10-09 · T5 training pool frozen; runs resume from checkpoints; forced-length worst-case cells; Sameer runs all six fine-tunes
+
+**Decision:**
+
+| Item | Decision |
+| --- | --- |
+| Training pool | frozen once, by `python -m factagent_bench.rl.pool`, into `src/configs/rl/grpo_xsum_pool.yaml`: the eligible XSum training articles (D-055), those whose T0 prompt is within 1,536 tokens under all three tokenizers, then 10,000 drawn at random with seed 123 through the project's isolated sampler (D-057, D-058). Training replays the IDs; it never re-filters or redraws |
+| Training config | `src/configs/rl/grpo_xsum.yaml`, one config for the three backbones |
+| Resume | `run_training.py --resume results/<run_id>` continues an interrupted run from its latest checkpoint, with that run's own resolved config. The continuation writes checkpoints into the same adapter directory and is recorded as a new run directory whose manifest names the first run (`resumed_from`) and the checkpoint used; no earlier run directory is changed. A run's GPU-hours are the sum over its continuations |
+| Forced-length cells | before the first fine-tune, the 10 longest 1,536-token articles (D-055) run once per backbone at G = 8 with every completion forced to the 256-token cap (`training.force_full_completions`, measurement only). An out-of-memory cell is recorded as a result |
+| Owner | Sameer runs all six T5 fine-tunes, one after another on his instance |
+
+**Reason:**
+- *Pool.* The filter needs three tokenizers, so it runs once at freeze time and the frozen list is
+  the evidence, as for the evaluation samples (D-006). The freeze measured 203,679 eligible
+  articles, 197,582 of them within 1,536 tokens.
+- *Resume.* A fine-tune runs for one to two and a half days (D-058). An interruption without
+  resume restarts it from zero; resuming within the same run directory would rewrite evidence,
+  which AGENTS.md §12.6 forbids. Lowering G after an out-of-memory error cannot be resumed
+  either: the run would mix two group sizes.
+- *Forced-length cells.* The grid's summaries were 50–130 tokens (D-055); training can lengthen
+  them up to the 256-token cap, and memory grows with summary length. These cells measure the
+  most memory any training step can need, before a day-long run depends on it.
+- *Owner.* Sameer owns the RL track (AGENTS.md §10) and chose to run it on his instance alone.
+
+**Source:** the pool freeze of 2026-10-09 (`src/configs/rl/grpo_xsum_pool.yaml` header); D-006,
+D-055, D-056, D-057, D-058; AGENTS.md §10, §12.6
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml`; `src/configs/rl/grpo_xsum_pool.yaml`;
+`src/configs/rl/grpo_xsum_memory.yaml` (`measurement.forced_cap`);
+`training.force_full_completions` (`src/component/factagent_bench/config/training.py`)
+**Supersedes:** —

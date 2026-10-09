@@ -11,7 +11,9 @@ Two steps, both started by a human:
 
 A second pair of steps times a typical step rather than the worst one: ``select-typical`` freezes
 the articles whose prompt is closest to the median of the training pool, and ``sweep-typical``
-runs one cell per backbone on them at the training group size.
+runs one cell per backbone on them at the training group size. ``sweep-forced`` reruns the
+longest articles of one cap with every completion forced to the completion cap, the most memory
+a training step can need.
 
 Each cell writes an ordinary ``results/<run_id>/``: peak VRAM in ``summary.json`` and seconds
 per step in ``metrics.csv``. Usage::
@@ -60,6 +62,7 @@ __all__ = [
     "PromptLengths",
     "cap_config_path",
     "closest_to_median",
+    "load_tokenizers",
     "longest_under_cap",
     "main",
     "render_cap_config",
@@ -222,6 +225,30 @@ def _article_config(
         "  sample_ids:\n"
     )
     return header + "".join(f'    - "{identifier}"\n' for identifier in ids)
+
+
+def load_tokenizers(
+    cfg: ExperimentConfig, backbones: Sequence[str], repo_root: Path
+) -> dict[str, Any]:
+    """Each named backbone's tokenizer, at the revision ``model_registry.csv`` pins.
+
+    Args:
+        cfg: A resolved config; supplies the registry path and the ``.env`` file.
+        backbones: Registry names.
+        repo_root: Repository root the registry and ``.env`` resolve against.
+
+    Returns:
+        Backbone name to tokenizer.
+    """
+    from transformers import AutoTokenizer
+
+    load_env_file(repo_root / cfg.serving.env_file)
+    registry = load_model_registry(repo_root / cfg.serving.model_registry)
+    tokenizers = {}
+    for name in backbones:
+        spec = select_backbone(registry, name)
+        tokenizers[name] = AutoTokenizer.from_pretrained(spec.hf_path, revision=spec.hf_revision)
+    return tokenizers
 
 
 def render_cap_config(
@@ -404,17 +431,7 @@ class MeasurementArticles:
 
     def _load_tokenizers(self) -> dict[str, Any]:
         """Each measured backbone's tokenizer at its pinned revision. Tests use tiny ones."""
-        from transformers import AutoTokenizer
-
-        load_env_file(self._repo_root / self._cfg.serving.env_file)
-        registry = load_model_registry(self._repo_root / self._cfg.serving.model_registry)
-        tokenizers = {}
-        for name in self._cfg.measurement.backbones:
-            spec = select_backbone(registry, name)
-            tokenizers[name] = AutoTokenizer.from_pretrained(
-                spec.hf_path, revision=spec.hf_revision
-            )
-        return tokenizers
+        return load_tokenizers(self._cfg, self._cfg.measurement.backbones, self._repo_root)
 
 
 @dataclass(frozen=True, slots=True)
@@ -524,13 +541,50 @@ class MemorySweep:
                 raise MeasurementError(f"timing cell did not succeed ({status}): {run_dir}")
         return results
 
-    def _run_cell(self, config: Path, backbone: str, group_size: int) -> tuple[str, Path]:
+    def run_forced(self) -> list[CellResult]:
+        """Rerun the longest articles of ``forced_cap`` with every completion at the cap.
+
+        An out-of-memory cell is a result here, the answer the cells exist for, so the sweep
+        records it and goes on to the next backbone.
+
+        Returns:
+            Every cell run, in backbone order.
+
+        Raises:
+            MeasurementError: If the forced cells are not configured, their article list is
+                missing, or a cell fails for a reason other than running out of memory.
+        """
+        grid = self._cfg.measurement
+        if grid.forced_cap is None:
+            raise MeasurementError("set measurement.forced_cap to run forced-length cells")
+        config = cap_config_path(self._base_config, grid.forced_cap)
+        if not config.is_file():
+            raise MeasurementError(f"run `select` first; missing {config}")
+        extra = (
+            "training.force_full_completions=true",
+            f"name={self._base_config.stem}_{grid.forced_cap}_forced",
+        )
+        results: list[CellResult] = []
+        for backbone in grid.backbones:
+            status, run_dir = self._run_cell(config, backbone, grid.typical_group_size, extra)
+            results.append(
+                CellResult(backbone, grid.forced_cap, grid.typical_group_size, status, run_dir)
+            )
+            logger.info("forced-length cell %s: %s (%s)", backbone, status, run_dir)
+            if status not in (STATUS_SUCCESS, STATUS_OOM):
+                raise MeasurementError(f"cell failed without running out of memory: {run_dir}")
+        return results
+
+    def _run_cell(
+        self, config: Path, backbone: str, group_size: int, extra: Sequence[str] = ()
+    ) -> tuple[str, Path]:
         """Run one cell in a fresh process and return its status and run directory."""
         results_root = self._repo_root / self._cfg.run.output_root
         before = set(results_root.iterdir()) if results_root.is_dir() else set()
         adapter_root = Path(tempfile.mkdtemp(prefix="factagent_memory_"))
         try:
-            subprocess.run(self._command(config, backbone, group_size, adapter_root), check=False)
+            command = self._command(config, backbone, group_size, adapter_root, extra)
+            subprocess.run(command, check=False)
         finally:
             shutil.rmtree(adapter_root, ignore_errors=True)
         created = sorted(set(results_root.iterdir()) - before) if results_root.is_dir() else []
@@ -540,7 +594,12 @@ class MemorySweep:
         return summary["status"], created[0]
 
     def _command(
-        self, config: Path, backbone: str, group_size: int, adapter_root: Path
+        self,
+        config: Path,
+        backbone: str,
+        group_size: int,
+        adapter_root: Path,
+        extra: Sequence[str] = (),
     ) -> list[str]:
         """The training command for one cell: G completions per prompt, one prompt per pass."""
         command = [sys.executable, str(self._repo_root / "src" / "run_training.py")]
@@ -550,6 +609,7 @@ class MemorySweep:
             f"training.num_generations={group_size}",
             f"training.per_device_train_batch_size={group_size}",
             f"training.adapter_root={adapter_root}",
+            *extra,
         ):
             command += ["--set", override]
         return command
@@ -566,7 +626,9 @@ def main(argv: list[str] | None, repo_root: Path) -> int:
         0 on success, 1 otherwise.
     """
     parser = argparse.ArgumentParser(description="GRPO memory measurement (Q-004).")
-    parser.add_argument("step", choices=("select", "sweep", "select-typical", "sweep-typical"))
+    parser.add_argument(
+        "step", choices=("select", "sweep", "select-typical", "sweep-typical", "sweep-forced")
+    )
     parser.add_argument("--config", required=True, type=Path, help="base measurement config")
     parser.add_argument("--set", dest="overrides", action="append", help="key.path=value")
     args = parser.parse_args(argv)
@@ -580,8 +642,10 @@ def main(argv: list[str] | None, repo_root: Path) -> int:
             MeasurementArticles(cfg, args.config, repo_root).select_typical()
         elif args.step == "sweep":
             MemorySweep(cfg, args.config, repo_root, overrides).run()
-        else:
+        elif args.step == "sweep-typical":
             MemorySweep(cfg, args.config, repo_root, overrides).run_typical()
+        else:
+            MemorySweep(cfg, args.config, repo_root, overrides).run_forced()
     except Exception:  # the one top-level catch (AGENTS.md §6)
         configure_logging(LoggingConfig())
         logger.exception("measurement step %s did not complete", args.step)

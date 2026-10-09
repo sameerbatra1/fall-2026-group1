@@ -77,6 +77,9 @@ class TrainingConfig:
         adapter_root: Where adapters and checkpoints are written, one folder per run id. Outside
             the repository: weights never go into the committed ``results/`` (D-053). ``~`` is
             expanded.
+        force_full_completions: Measurement only: no completion may end before
+            ``sampling.max_tokens``, so every step holds the longest completions training can
+            produce (D-059). Off for training.
     """
 
     num_generations: int
@@ -108,6 +111,7 @@ class TrainingConfig:
     quant_type: str = "nf4"
     double_quant: bool = True
     adapter_root: str = "~/.cache/factagent_bench/adapters"
+    force_full_completions: bool = False
 
     def __post_init__(self) -> None:
         group = "training"
@@ -171,6 +175,11 @@ class TrainingConfig:
                 f"{group}.compute_dtype must be one of {', '.join(_COMPUTE_DTYPES)}, "
                 f"got {self.compute_dtype!r}"
             )
-        for name in ("gradient_checkpointing", "mask_truncated_completions", "double_quant"):
+        for name in (
+            "gradient_checkpointing",
+            "mask_truncated_completions",
+            "double_quant",
+            "force_full_completions",
+        ):
             if type(getattr(self, name)) is not bool:
                 raise ConfigError(f"{group}.{name} must be a boolean")

@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from .data import DataConfig
 from .measurement import MeasurementConfig
 from .metrics import MetricsConfig
+from .pool import PoolConfig
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .training import TrainingConfig
@@ -107,6 +108,7 @@ class ExperimentConfig:
         reward: GRPO reward configuration, or None for runs that do not train.
         training: GRPO training configuration, or None for runs that do not train.
         measurement: The GRPO memory measurement grid, or None outside that measurement.
+        pool: The training pool's prompt-length filter, or None for runs that do not freeze one.
     """
 
     run: RunConfig
@@ -120,3 +122,4 @@ class ExperimentConfig:
     reward: RewardConfig | None = None
     training: TrainingConfig | None = None
     measurement: MeasurementConfig | None = None
+    pool: PoolConfig | None = None
