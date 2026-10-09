@@ -213,6 +213,15 @@ class TestTrlWiring:
             assert row["reference"] == example.reference
             assert row["id"] == example.id
 
+    def test_completions_are_generated_one_forward_pass_at_a_time(self, tmp_path):
+        cfg = _config(tmp_path)
+        cfg = dataclasses.replace(
+            cfg, training=dataclasses.replace(cfg.training, gradient_accumulation_steps=4)
+        )
+        args = grpo_args(cfg, tmp_path / "out")
+        assert args.generation_batch_size == cfg.training.per_device_train_batch_size
+        assert args.steps_per_generation == 1
+
     def test_grpo_args_take_every_value_from_the_config(self, tmp_path):
         cfg = dataclasses.replace(_config(tmp_path), run=RunConfig(owner="sameer", seed=2))
         args = grpo_args(cfg, tmp_path / "out")

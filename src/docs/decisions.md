@@ -2266,3 +2266,36 @@ D-057; D-059
 **Approved:** Sameer, 2026-10-09
 **Config:** none changed; `src/configs/rl/grpo_xsum.yaml` keeps G = 8 and the 1,536-token pool
 **Supersedes:** —
+
+---
+
+### D-063 · 2026-10-09 · T5 generates one article's group at a time
+
+**Decision:** During T5 training, completions are generated one forward pass at a time:
+`generation_batch_size` equals `per_device_train_batch_size`, so each generation call holds one
+article's group of G = 8. TRL's default, which generates all 16 articles of an optimizer step at
+once (128 completions), is not used. `grpo_args` derives the setting, and every manifest records it
+under `grpo_args`.
+
+**Reason:**
+- *The failure.* The first Qwen fine-tune, `20261009_213948_grpo_xsum_qwen2.5-7b-instruct_seed0`,
+  ran out of memory before step 1. TRL 1.14.1 sets `generation_batch_size` to
+  `per_device_train_batch_size × gradient_accumulation_steps`, here 128, unless told otherwise. The
+  Q-004 cells ran with gradient accumulation 1, so they generated 8 completions at a time; their
+  peaks (D-057, D-062) hold for that setting only.
+- *Same training.* With `num_iterations` 1 the policy does not change within an optimizer step, so
+  every completion of the step comes from the same model either way, and TRL applies no importance
+  correction in either case. The Dr. GRPO loss of each forward pass is divided by a constant and by
+  the accumulation steps, not by the generation batch, so a step's gradient is the same sum.
+  Advantages are computed within each article's group, which one call holds whole. Only the order
+  in which random samples are drawn changes.
+- *Time.* The timing cells (D-056) also generated 8 completions at a time, so D-058's estimates
+  stand.
+
+**Source:** run `20261009_213948_grpo_xsum_qwen2.5-7b-instruct_seed0`; TRL 1.14.1 `GRPOConfig`
+(`generation_batch_size`, `steps_per_generation`) and `GRPOTrainer` (`_prepare_inputs`, the
+`dr_grpo` loss); D-056; D-057; D-058; D-062
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/component/factagent_bench/rl/trainer.py` (`grpo_args`);
+`training.per_device_train_batch_size` in `src/configs/rl/grpo_xsum.yaml`
+**Supersedes:** —

@@ -33,7 +33,8 @@ class TrainingConfig:
 
     Attributes:
         num_generations: Group size G, completions sampled per prompt. Safe range: >= 2.
-        per_device_train_batch_size: Completions per forward pass. Safe range: >= 1.
+        per_device_train_batch_size: Completions per forward pass, and per generation call
+            (D-063). Safe range: >= 1.
         gradient_accumulation_steps: Forward passes per optimizer step. Safe range: >= 1.
         max_steps: Optimizer steps in the run. Safe range: >= 1.
         save_steps: Save an adapter checkpoint every N steps. Safe range: >= 1.

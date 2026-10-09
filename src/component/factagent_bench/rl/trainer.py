@@ -167,6 +167,9 @@ def grpo_args(cfg: ExperimentConfig, output_dir: Path) -> GRPOConfig:
     Returns:
         The GRPO arguments. The run's seed is passed through, so the seed TRL sets matches the
         one ``seeding.py`` already set; the completion cap is ``sampling.max_tokens`` (D-012).
+        Completions are generated one forward pass at a time, ``per_device_train_batch_size`` of
+        them, as the Q-004 cells measured: TRL's default generates a whole optimizer step's
+        completions at once, which ran out of memory (D-063).
 
     Raises:
         TrainingError: If the config has no ``training`` group.
@@ -182,6 +185,7 @@ def grpo_args(cfg: ExperimentConfig, output_dir: Path) -> GRPOConfig:
         num_iterations=t.num_iterations,
         num_generations=t.num_generations,
         per_device_train_batch_size=t.per_device_train_batch_size,
+        generation_batch_size=t.per_device_train_batch_size,
         gradient_accumulation_steps=t.gradient_accumulation_steps,
         max_steps=t.max_steps,
         save_strategy="steps",
