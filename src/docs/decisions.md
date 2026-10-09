@@ -2075,3 +2075,76 @@ Q-011; D-054; D-055
 **Config:** `src/configs/rl/grpo_xsum_memory.yaml` (`measurement.typical_within_cap`,
 `measurement.typical_group_size`); `src/configs/rl/grpo_xsum_memory_typical.yaml`
 **Supersedes:** —
+
+---
+
+### D-057 · 2026-10-09 · T5 group size 8; training prompts capped at 1,536 tokens by a token filter; pool seed 123
+
+**Decision:**
+
+| Setting | Value |
+| --- | --- |
+| `training.num_generations` (G) | 8 |
+| `training.per_device_train_batch_size` | 8: one article's whole group per forward pass |
+| Length cap | an article is eligible for training only if its T0 prompt, chat template included, is at most 1,536 tokens under all three backbones' tokenizers. Applied once, when the 10,000-article pool is frozen. This replaces D-055's cap in words |
+| Pool draw seed | 123 |
+
+**Reason:**
+- *Memory.* No cell of the Q-004 grid ran out of memory (D-055). At 1,536 tokens and G = 8, on
+  the longest articles that fit, peak reserved memory was 15.5 GiB (Llama,
+  `20261009_173514_grpo_xsum_memory_1536_llama-3.1-8b-instruct_seed0`), 16.0 GiB (Mistral,
+  `20261009_181902_grpo_xsum_memory_1536_mistral-7b-instruct-v0.3_seed0`) and 17.79 GiB (Qwen,
+  `20261009_190413_grpo_xsum_memory_1536_qwen2.5-7b-instruct_seed0`), against the A10G's
+  22.49 GiB. That leaves at least 4.7 GiB for the CUDA context, which the figure excludes, and for
+  summaries longer than the 50–130 tokens measured. At 2,048 tokens, G = 8 peaked at 21.2–21.3 GiB,
+  too close to the limit; 1,024 tokens would keep only 87.7% of articles.
+- *Group size.* 8 is the largest group measured, and the group size Liu et al. 2025 use (Table 6).
+  A larger group gives a steadier group mean (Q-004).
+- *Token filter, not word cap.* Tokens per word vary between articles: one 552-word article needs
+  2,117 prompt tokens. Over the 203,679 eligible training articles, a word cap that guarantees
+  1,536 tokens (548 words) keeps 79.3% of them; filtering on tokens keeps 97.0%. Filtering on the
+  longest of the three prompts gives every backbone the same articles, which was D-055's reason
+  for counting words.
+- *Seed.* 123 is the seed the project's frozen samples already use (D-035).
+
+**Source:** the Q-004 grid (D-055) and timing cells (D-056), run IDs in `src/run_matrix.csv`;
+prompt lengths of the eligible training pool under the three tokenizers, measured 2026-10-09;
+Liu et al. 2025 (arXiv 2503.20783) Table 6; Q-004; D-035; D-055; D-056
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml` and the frozen training pool, both to be written
+**Supersedes:** D-055 — only its "Long articles" row (a cap in words)
+
+---
+
+### D-058 · 2026-10-09 · T5 XSum training length: 10,000 articles, 16 per step, 625 steps; checkpoints scored with MiniCheck
+
+**Decision:**
+
+| Setting | Value |
+| --- | --- |
+| Articles per fine-tune | 10,000: the whole frozen pool (D-057), each article used once |
+| Articles per optimizer step | 16: `per_device_train_batch_size` 8 (one article's group, D-057) × `gradient_accumulation_steps` 16, i.e. 128 summaries per update |
+| `training.max_steps` | 625 |
+| `training.save_steps` | 125: a checkpoint every 2,000 articles, five per fine-tune |
+| Checkpoint evaluation | every checkpoint is scored with MiniCheck on a held-out set of training-split articles, disjoint from the pool; the set's size is decided once its evaluation cost is measured (Q-009) |
+
+**Reason:**
+- *Size.* 10,000 is the training-set size of SCRPO, the closest prior work (Hu et al. 2025 §4.2).
+  One pass over the frozen pool keeps D-055's rule that no article repeats.
+- *Articles per step.* Shao et al. 2024 §4.2 train on 1,024 outputs per batch with 64 outputs per
+  question, i.e. 16 questions per step; at G = 8 that is 128 summaries per update. Gradient
+  accumulation adds no memory, so the measured per-step memory of D-057 still applies.
+- *Cost.* At the per-article cost of D-056 (12.0, 19.7 and 11.0 s for Llama, Mistral and Qwen,
+  interpolated to the pool's mean prompt of 517 tokens), one pass costs about 33, 55 and 31
+  GPU-hours. Sameer approved up to three to four days per fine-tune.
+- *Learning rate.* At 625 steps the approved 1e-5 (D-054) stands: the larger LoRA factor of
+  Schulman / Thinking Machines 2025 applies to runs under about 100 steps.
+- *Checkpoint evaluation.* Scoring each checkpoint on held-out articles shows whether 10,000
+  articles were enough: a plateau before 10,000 supports the size, a rising curve is reported as
+  a limitation. The same checkpoints give a training-size analysis without extra training.
+
+**Source:** Hu et al. 2025 (arXiv 2512.05387) §4.2; Shao et al. 2024 (arXiv 2402.03300) §4.2;
+Schulman / Thinking Machines 2025, "LoRA Without Regret"; D-054; D-055; D-056; D-057; Q-009; Q-011
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be written)
+**Supersedes:** —
