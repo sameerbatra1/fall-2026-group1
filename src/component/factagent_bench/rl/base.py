@@ -162,8 +162,9 @@ class Reward(ABC):
 class MetricReward(Reward):
     """A reward that is one key of a metric, scored against each example's evidence.
 
-    Reads the ``evidence`` and ``reference`` columns of the evidence-paired schema (AGENTS.md
-    §4.2), which TRL passes as keyword arguments aligned with the completions.
+    Subclasses declare ``METRIC``, the registered metric they wrap, and ``KEY``, the one key of
+    it they return. Reads the ``evidence`` and ``reference`` columns of the evidence-paired schema
+    (AGENTS.md §4.2), which TRL passes as keyword arguments aligned with the completions.
 
     Args:
         cfg: Reward configuration.
@@ -174,6 +175,7 @@ class MetricReward(Reward):
         RewardError: If ``metric`` does not emit ``KEY``, or as for :class:`Reward`.
     """
 
+    METRIC: ClassVar[str]
     KEY: ClassVar[str]
     COLUMNS = ("evidence", "reference")
 

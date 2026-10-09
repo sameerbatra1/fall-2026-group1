@@ -1877,3 +1877,114 @@ logged at every training step (training-monitor question) so its effect is visib
 **Config:** `reward.blank_reward` (`src/component/factagent_bench/config/reward.py`, dataclass
 default); `src/configs/rl/grpo_xsum.yaml` once created
 **Supersedes:** —
+
+---
+
+### D-053 · 2026-10-09 · T5 training code: TRL's GRPOTrainer, transformers rollouts, adapters outside results/
+
+**Decision:**
+
+| Item | Decision |
+| --- | --- |
+| Trainer | TRL 1.14.1 `GRPOTrainer` on a LoRA adapter over the 4-bit base (D-046), in `rl/trainer.py`; entry point `src/run_training.py` |
+| Rollout generation | TRL's built-in transformers `generate`, not vLLM inside training |
+| KL weight | `training.beta` must be > 0 |
+| Prompt | the dataset's T0 Generator template (D-016), sent as one user message, as T0 sends it |
+| Completion cap | `sampling.max_tokens` (D-012), the same cap as inference |
+| LoRA targets | all linear layers |
+| 4-bit base | NF4 with double quantization, loaded in `serving/` (D-008, D-041) |
+| Adapters | written to `training.adapter_root/<run_id>/`, default `~/.cache/factagent_bench/adapters`, outside the repository; the path is recorded in `summary.json` |
+| Unapproved values | group size, batch size, learning rate, KL weight, loss type, LoRA rank and alpha, rollout sampling, step count and the other GRPO settings are required config fields with no default |
+| Step log | one `metrics.csv` row per optimizer step from TRL's log, including reward and KL |
+| Training gate | `assert_trainable(split)`; the deep/shallow tracks are removed (D-047) |
+
+**Reason:**
+- *KL weight.* TRL 1.14.1 defaults `beta` to 0.0, and then neither builds a reference nor logs KL
+  (`grpo_trainer.py`: `ref_model = None` and the `kl` metric only when `beta != 0`). AGENTS.md
+  §4.6 requires KL every step, and D-049 relies on the KL penalty.
+- *Loss type.* TRL's default `loss_type` is `dapo`, not the original GRPO loss of Shao et al.
+  2024, so it is left to an explicit decision rather than inherited.
+- *Rollouts.* The transformers path needs no vLLM engine reserving part of the 24 GB beside the
+  policy and the reward model. Whether it is fast enough is not yet measured (Q-004).
+- *Prompt and cap.* T5 is T0 plus the adapter, so H5a compares like with like.
+- *LoRA targets.* LoRA on query and value only underperforms (Dettmers et al. 2023 §4; AGENTS.md
+  §12.1).
+- *Adapters.* `results/<run_id>/` holds exactly the five run files (`run.py`), and AGENTS.md §10.1
+  warns against committing adapter weights.
+- *Required fields.* The same mechanism as `run.owner`: the code can merge before the values are
+  approved, and a run cannot start until each is set in `src/configs/rl/` with a decision-log
+  entry behind it.
+- *Seed.* TRL's trainer calls transformers' `set_seed(args.seed)` when constructed; `args.seed` is
+  the run's seed, so it matches what `seeding.py` set.
+
+**Source:** TRL 1.14.1 `trl/trainer/grpo_config.py` and `trl/trainer/grpo_trainer.py`, read
+2026-10-09; AGENTS.md §4.6, §10.1, §12.1; `src/component/factagent_bench/run.py`; D-008, D-012,
+D-016, D-041, D-046, D-047, D-049
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/component/factagent_bench/config/training.py`; `src/configs/rl/grpo_xsum.yaml`
+once its values are approved
+**Supersedes:** —
+
+---
+
+### D-054 · 2026-10-09 · T5 GRPO settings: Dr. GRPO loss, KL 0.04, LR 1e-5, LoRA r16/α32, unmodified sampling
+
+**Decision:** These values are the defaults in `TrainingConfig`. Group size, batch size, gradient
+accumulation, step count and checkpoint interval stay undecided (Q-004, Q-011).
+
+| Setting | Value | Source |
+| --- | --- | --- |
+| `beta` (KL weight) | 0.04 | Shao et al. 2024 §4.2 |
+| `loss_type` / `scale_rewards` | `dr_grpo` / `none` | Liu et al. 2025 (Dr. GRPO) |
+| `epsilon` (ratio clipping) | 0.2 | Schulman et al. 2017 Table 1 |
+| `num_iterations` | 1 | Shao et al. 2024 §4.2 |
+| `learning_rate` | 1e-5 | Shao et al. 2024 §4.2 (1e-6, full fine-tuning) × ~10 for LoRA (Schulman / Thinking Machines 2025) |
+| `lr_scheduler_type` / `warmup_steps` | constant / 0 | Dettmers et al. 2023 App. B.2 (constant); no warmup is stated |
+| `optim` | `paged_adamw_32bit` | Dettmers et al. 2023 §3, App. B.2 |
+| `max_grad_norm` | 0.3 | Dettmers et al. 2023 App. B.2 |
+| `gradient_checkpointing` | true | Dettmers et al. 2023 §3 |
+| `mask_truncated_completions` | false | this decision |
+| `temperature` / `top_p` / `top_k` / `repetition_penalty` | 1.0 / 1.0 / 0 / 1.0 | Liu et al. 2025 (temperature 1.0); TRL 1.14.1 |
+| `lora_rank` / `lora_alpha` / `lora_dropout` | 16 / 32 / 0.0 | Hu et al. 2025 (SCRPO) §4.2; TRL 1.14.1 |
+| `compute_dtype` | bfloat16 | Dettmers et al. 2023 App. B.2 |
+
+**Reason:**
+- *Loss.* GRPO as published averages each completion's loss over its own length, so a short
+  completion with a positive advantage gets a larger per-token update and a long one with a
+  negative advantage a smaller one (Liu et al. 2025). Shortening is the main reward-hacking risk
+  for an entailment reward (Roit et al. 2023 §5), so the loss is divided by a constant instead
+  (`dr_grpo`). Advantages are not divided by the group's standard deviation (`none`), which would
+  enlarge small score differences in groups whose completions score alike. This is a departure
+  from GRPO as published in Shao et al. 2024 (D-046); Liu et al.'s evidence is on math reasoning
+  only, which the paper states.
+- *KL weight.* GRPO's own value. Liu et al. 2025 use 0, but T5 needs the KL penalty (D-049) and KL
+  logged (D-053).
+- *Learning rate.* Shao et al.'s 1e-6 is for full fine-tuning. Schulman / Thinking Machines 2025
+  find the best LoRA rate about 10 times the full fine-tuning rate, in RL as in supervised
+  learning (about 15 times for runs under ~100 steps). The value is derived, not taken from a
+  paper directly.
+- *LoRA.* SCRPO is the closest setup: Qwen2.5-7B-Instruct, LoRA, faithful summarization. Alpha 32
+  is also the value Schulman / Thinking Machines 2025 use. No source fits dropout for RL: TRL
+  notes that dropout makes the same input give different log-probabilities, which adds noise to
+  GRPO's probability ratio, so it is 0. Dettmers et al.'s 0.05 and 0.1 are for supervised
+  fine-tuning and disagree within that paper (App. A.1 and App. B.2).
+- *Sampling.* TRL 1.14.1 applies temperature both when sampling and when computing
+  log-probabilities, but top-p, top-k and repetition penalty only when sampling. Any other value
+  of those three would make the samples come from a different distribution than the one the
+  loss assumes. Temperature 1.0 samples the policy unchanged. Rollouts therefore differ from
+  T5's evaluation sampling, which uses each backbone's defaults (D-011).
+- *Optimizer and clipping.* Paged AdamW absorbs memory spikes under gradient checkpointing on the
+  24 GB card; QLoRA's gradient-clipping norm comes with it.
+- *Truncated completions.* A one-sentence summary that runs to the cap is a failure; leaving it in
+  the loss lets the reward score it.
+
+**Source:** Shao et al. 2024 (arXiv 2402.03300) §4.1–4.2; Liu et al. 2025 (arXiv 2503.20783) and
+its Table 6; Schulman et al. 2017 (arXiv 1707.06347) §6.1, Table 1; Schulman / Thinking Machines
+2025, "LoRA Without Regret" (thinkingmachines.ai/blog/lora); Dettmers et al. 2023 (arXiv
+2305.14314) §3, App. A.1 and B.2; Hu et al. 2025 (arXiv 2512.05387) §4.2; TRL 1.14.1
+`grpo_config.py` and `grpo_trainer.py`; all read 2026-10-09. Roit et al. 2023 §5; D-011, D-046,
+D-049, D-053
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/component/factagent_bench/config/training.py` (dataclass defaults);
+`src/configs/rl/grpo_xsum.yaml` once the undecided values exist
+**Supersedes:** — (refines D-046: GRPO with the Dr. GRPO loss aggregation)

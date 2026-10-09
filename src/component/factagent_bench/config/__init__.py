@@ -29,6 +29,7 @@ from .metrics import (
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
+from .training import TrainingConfig
 from .validation import ConfigError
 
 __all__ = [
@@ -50,6 +51,7 @@ __all__ = [
     "ServingConfig",
     "SummaCConfig",
     "TopologyConfig",
+    "TrainingConfig",
     "ExperimentConfig",
     "load_config",
     "load_group",

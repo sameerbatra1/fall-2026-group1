@@ -8,6 +8,7 @@ from .data import DataConfig
 from .metrics import MetricsConfig
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
+from .training import TrainingConfig
 from .validation import ConfigError
 
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
@@ -103,6 +104,7 @@ class ExperimentConfig:
         metrics: Every metric's configuration.
         data: Dataset configuration, or None for infrastructure-only runs.
         reward: GRPO reward configuration, or None for runs that do not train.
+        training: GRPO training configuration, or None for runs that do not train.
     """
 
     run: RunConfig
@@ -114,3 +116,4 @@ class ExperimentConfig:
     metrics: MetricsConfig = field(default_factory=MetricsConfig)
     data: DataConfig | None = None
     reward: RewardConfig | None = None
+    training: TrainingConfig | None = None

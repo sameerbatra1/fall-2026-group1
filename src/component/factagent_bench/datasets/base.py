@@ -38,7 +38,6 @@ class DatasetAdapter(ABC):
     TIER: ClassVar[int]
     TASK: ClassVar[str]
     TRAINABLE_SPLITS: ClassVar[frozenset[str]] = frozenset()
-    TRAINABLE_TRACKS: ClassVar[frozenset[str]] = frozenset()
     SCHEMA: ClassVar[tuple[str, ...]] = tuple(field.name for field in fields(Example))
     _TEXT_FIELDS: ClassVar[tuple[str, ...]] = ("id", "task", "source", "evidence", "reference")
 
@@ -130,18 +129,20 @@ class DatasetAdapter(ABC):
         identifiers = pool["id"]
         return tuple(identifiers[index] for index in indices)
 
-    def assert_trainable(self, split: str, track: str) -> None:
-        """Reject training outside the adapter's declared split and track permissions.
+    def assert_trainable(self, split: str) -> None:
+        """Reject training outside the adapter's declared split permissions.
+
+        Every backbone is trained the same way (D-047), so eligibility depends on the dataset and
+        split alone.
 
         Args:
             split: Requested training split; must match the split bound to this adapter.
-            track: Backbone track, such as deep or shallow.
 
         Returns:
-            None when eligible. Future RL entrypoints must call this gate before training.
+            None when eligible. The RL training entrypoint calls this gate before loading a model.
 
         Raises:
-            DatasetError: For Tier 3, evaluation-only datasets, or disallowed split/track pairs.
+            DatasetError: For Tier 3, evaluation-only datasets, or a split not declared trainable.
         """
         if self._tier == 3:
             raise DatasetError("Tier 3 is never trainable")
@@ -149,8 +150,8 @@ class DatasetAdapter(ABC):
             raise DatasetError(
                 f"requested split {split!r} differs from loaded split {self._split!r}"
             )
-        if split not in self.TRAINABLE_SPLITS or track not in self.TRAINABLE_TRACKS:
-            raise DatasetError(f"{self._name} split={split!r}, track={track!r} is not trainable")
+        if split not in self.TRAINABLE_SPLITS:
+            raise DatasetError(f"{self._name} split={split!r} is not trainable")
 
     def as_example(self, row: Mapping[str, Any]) -> Example:
         """Validate and convert one row from the common dataset schema.

@@ -13,6 +13,7 @@ from factagent_bench.config import (
     LoggingConfig,
     RewardConfig,
     RunConfig,
+    TrainingConfig,
     apply_overrides,
     load_config,
     to_dict,
@@ -343,3 +344,114 @@ class TestRewardConfig:
     def test_invalid_values_raise(self, values):
         with pytest.raises(ConfigError):
             RewardConfig(**values)
+
+
+#: A complete training group. Test values only: they check validation, they are not proposals.
+_TRAINING = {
+    "beta": 0.1,
+    "loss_type": "grpo",
+    "scale_rewards": "group",
+    "epsilon": 0.2,
+    "num_iterations": 1,
+    "num_generations": 2,
+    "per_device_train_batch_size": 2,
+    "gradient_accumulation_steps": 1,
+    "max_steps": 2,
+    "save_steps": 2,
+    "learning_rate": 0.001,
+    "lr_scheduler_type": "constant",
+    "warmup_steps": 0,
+    "optim": "adamw_torch",
+    "gradient_checkpointing": False,
+    "mask_truncated_completions": False,
+    "temperature": 1.0,
+    "top_p": 1.0,
+    "top_k": 0,
+    "repetition_penalty": 1.0,
+    "lora_rank": 2,
+    "lora_alpha": 4,
+    "lora_dropout": 0.0,
+    "compute_dtype": "float32",
+}
+
+
+class TestTrainingConfig:
+    def test_runs_that_do_not_train_have_no_training_group(self, cfg):
+        assert cfg.training is None
+
+    @pytest.mark.parametrize(
+        "name",
+        [
+            "num_generations",
+            "per_device_train_batch_size",
+            "gradient_accumulation_steps",
+            "max_steps",
+            "save_steps",
+        ],
+    )
+    def test_undecided_values_have_no_default(self, tmp_path, name):
+        values = {key: value for key, value in _TRAINING.items() if key != name}
+        path = _write(tmp_path, "train", {"run": {"owner": "sameer"}, "training": values})
+        with pytest.raises(ConfigError, match=f"missing required config key 'training.{name}'"):
+            load_config(path)
+
+    def test_approved_defaults(self):
+        undecided = (
+            "num_generations",
+            "per_device_train_batch_size",
+            "gradient_accumulation_steps",
+            "max_steps",
+            "save_steps",
+        )
+        training = TrainingConfig(**{key: _TRAINING[key] for key in undecided})
+        assert training.beta == 0.04  # D-054, Shao et al. 2024 §4.2
+        assert (training.loss_type, training.scale_rewards) == ("dr_grpo", "none")  # D-054
+        assert training.epsilon == 0.2 and training.num_iterations == 1  # D-054
+        assert training.learning_rate == 1e-5  # D-054
+        assert (training.lr_scheduler_type, training.warmup_steps) == ("constant", 0.0)  # D-054
+        assert training.optim == "paged_adamw_32bit" and training.max_grad_norm == 0.3  # D-054
+        assert training.gradient_checkpointing is True  # D-054
+        assert training.mask_truncated_completions is False  # D-054
+        sampling = (training.temperature, training.top_p, training.top_k)
+        assert sampling == (1.0, 1.0, 0) and training.repetition_penalty == 1.0  # D-054
+        lora = (training.lora_rank, training.lora_alpha, training.lora_dropout)
+        assert lora == (16, 32, 0.0)  # D-054
+        assert training.compute_dtype == "bfloat16"  # D-054
+        assert training.lora_target_modules == "all-linear"  # AGENTS.md §12.1
+        assert training.quant_type == "nf4" and training.double_quant is True  # D-008, D-041
+        assert training.adapter_root == "~/.cache/factagent_bench/adapters"  # D-053
+
+    def test_training_group_loads_and_round_trips(self, tmp_path):
+        path = _write(tmp_path, "train", {"run": {"owner": "sameer"}, "training": _TRAINING})
+        cfg = load_config(path, ["training.learning_rate=0.0005"])
+        assert cfg.training.learning_rate == 0.0005
+        assert isinstance(cfg.training.warmup_steps, float)
+        path = _write(tmp_path, "resolved", to_dict(cfg))
+        assert load_config(path) == cfg
+
+    def test_unknown_training_key_raises(self, tmp_path):
+        data = {"run": {"owner": "sameer"}, "training": {**_TRAINING, "kl_coef": 0.1}}
+        with pytest.raises(ConfigError, match="training.kl_coef"):
+            load_config(_write(tmp_path, "train", data))
+
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"beta": 0.0},
+            {"num_generations": 1},
+            {"learning_rate": -1.0},
+            {"top_p": 1.5},
+            {"top_k": -1},
+            {"lora_dropout": 1.0},
+            {"warmup_steps": -1},
+            {"max_steps": 0},
+            {"compute_dtype": "int8"},
+            {"gradient_checkpointing": "yes"},
+            {"loss_type": ""},
+            {"temperature": float("nan")},
+            {"max_grad_norm": 0.0},
+        ],
+    )
+    def test_invalid_values_raise(self, changes):
+        with pytest.raises(ConfigError):
+            TrainingConfig(**{**_TRAINING, **changes})

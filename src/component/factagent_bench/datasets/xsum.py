@@ -11,12 +11,11 @@ from .base import DatasetAdapter
 
 @DATASETS.register("tier1_xsum")
 class XSumAdapter(DatasetAdapter):
-    """Tier 1 summarization, with XSum's training split eligible for either backbone track."""
+    """Tier 1 summarization, with XSum's training split eligible for T5 training (D-047)."""
 
     TIER = 1
     TASK = "summarization"
     TRAINABLE_SPLITS = frozenset({"train"})
-    TRAINABLE_TRACKS = frozenset({"deep", "shallow"})
 
     def _map_row(self, row: Mapping[str, Any]) -> Mapping[str, Any]:
         return {
