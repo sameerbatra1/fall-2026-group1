@@ -45,3 +45,8 @@ measurement:
   # 99.2-99.5% of eligible training articles across the three backbones (measured 2026-10-09).
   prompt_caps: [1024, 1536, 2048]
   group_sizes: [2, 4, 8]
+  # Timing cells: articles closest to the median prompt of the training pool, i.e. prompts within
+  # the proposed 1,536-token cap, at the proposed G = 8. They time a typical step, where the cells
+  # above time the longest one (D-056).
+  typical_within_cap: 1536
+  typical_group_size: 8

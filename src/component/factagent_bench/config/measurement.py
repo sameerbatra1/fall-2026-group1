@@ -20,11 +20,17 @@ class MeasurementConfig:
         prompt_caps: Prompt lengths in tokens, chat template included. Required; each >= 1.
         group_sizes: Group sizes G, measured in ascending order; a cell that runs out of memory
             skips the larger G for the same backbone and cap. Required; each >= 2.
+        typical_within_cap: Also time typical steps: freeze the articles whose prompt is
+            closest to the median prompt among those within this many tokens, the training
+            pool's cap. None skips the timing cells; set together with ``typical_group_size``.
+        typical_group_size: Group size G of the timing cells. Safe range: >= 2.
     """
 
     backbones: tuple[str, ...]
     prompt_caps: tuple[int, ...]
     group_sizes: tuple[int, ...]
+    typical_within_cap: int | None = None
+    typical_group_size: int | None = None
 
     def __post_init__(self) -> None:
         group = "measurement"
@@ -38,3 +44,12 @@ class MeasurementConfig:
                 raise ConfigError(f"{group}.{name} must not repeat a value")
         if tuple(sorted(self.group_sizes)) != self.group_sizes:
             raise ConfigError(f"{group}.group_sizes must be ascending, so an OOM skips larger G")
+        cap, size = self.typical_within_cap, self.typical_group_size
+        if (cap is None) != (size is None):
+            raise ConfigError(
+                f"{group}.typical_within_cap and {group}.typical_group_size go together"
+            )
+        if cap is not None and (type(cap) is not int or cap < 1):
+            raise ConfigError(f"{group}.typical_within_cap must be an integer >= 1")
+        if size is not None and (type(size) is not int or size < 2):
+            raise ConfigError(f"{group}.typical_group_size must be an integer >= 2")

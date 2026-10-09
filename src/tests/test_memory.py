@@ -21,7 +21,9 @@ from factagent_bench.rl.memory import (
     MemorySweep,
     PromptLengths,
     cap_config_path,
+    closest_to_median,
     longest_under_cap,
+    typical_config_path,
 )
 from factagent_bench.run import STATUS_OOM, STATUS_SUCCESS
 
@@ -101,6 +103,17 @@ class TestLongestUnderCap:
             longest_under_cap(["a", "b"], [8, 9], cap=8, count=2)
 
 
+class TestClosestToMedian:
+    def test_median_first_then_by_distance_length_and_id(self):
+        ids = ["a", "b", "c", "d", "e", "f"]
+        lengths = [5, 9, 7, 12, 8, 6]
+        assert closest_to_median(ids, lengths, cap=10, count=3) == (("c", "f", "e"), 7)
+
+    def test_too_few_fitting_raises(self):
+        with pytest.raises(MeasurementError, match="only 1 prompts fit 6 tokens"):
+            closest_to_median(["a", "b"], [5, 9], cap=6, count=2)
+
+
 class TestPromptLengths:
     def test_counts_the_chat_template_and_takes_the_longest_backbone(self, tmp_path):
         adapter = FixtureXSum(load_config(_base(tmp_path)).data)
@@ -143,6 +156,21 @@ class TestSelect:
         base = _base(tmp_path, data={"sample_ids": ["FAKE_EXAMPLE_a", "FAKE_EXAMPLE_b", "x"]})
         with pytest.raises(MeasurementError, match="freezes no articles"):
             OfflineArticles(load_config(base), base, REPO_ROOT)
+
+    def test_freezes_the_articles_closest_to_the_median(self, tmp_path):
+        base = _base(tmp_path, measurement={"typical_within_cap": 16, "typical_group_size": 2})
+        path = OfflineArticles(load_config(base), base, REPO_ROOT).select_typical()
+        assert path == typical_config_path(base)
+        # Fixture prompts here are 10 to 16 tokens; the lower median of the seven is 13.
+        cfg = load_config(path)
+        assert cfg.name == "memory_typical"
+        assert cfg.data.sample_ids == ("FAKE_EXAMPLE_d", "FAKE_EXAMPLE_c", "FAKE_EXAMPLE_e")
+        assert "median prompt (13 tokens" in path.read_text()
+
+    def test_typical_selection_needs_the_timing_settings(self, tmp_path):
+        base = _base(tmp_path)
+        with pytest.raises(MeasurementError, match="typical_within_cap"):
+            OfflineArticles(load_config(base), base, REPO_ROOT).select_typical()
 
     def test_articles_must_cover_every_step(self, tmp_path):
         base = _base(tmp_path, training={"max_steps": 4})
@@ -193,6 +221,36 @@ class TestSweep:
             sweep.run()
         assert sweep.cells == []
 
+    def _typical(self, tmp_path, statuses):
+        base = _base(tmp_path, measurement={"typical_within_cap": 16, "typical_group_size": 8})
+        typical_config_path(base).write_text("")
+        return ScriptedSweep(load_config(base), base, tmp_path, statuses=statuses)
+
+    def test_timing_runs_one_cell_per_backbone_at_the_typical_group(self, tmp_path):
+        sweep = self._typical(tmp_path, {})
+        results = sweep.run_typical()
+        assert sweep.cells == [
+            ("memory_typical.yaml", "short", 8),
+            ("memory_typical.yaml", "long", 8),
+        ]
+        assert [(r.prompt_cap, r.status) for r in results] == [(16, STATUS_SUCCESS)] * 2
+
+    def test_timing_cell_that_does_not_succeed_stops_the_timing(self, tmp_path):
+        sweep = self._typical(tmp_path, {("short", "memory_typical.yaml", 8): STATUS_OOM})
+        with pytest.raises(MeasurementError, match="did not succeed"):
+            sweep.run_typical()
+        assert len(sweep.cells) == 1
+
+    def test_timing_needs_its_article_list_and_settings(self, tmp_path):
+        base = _base(tmp_path, measurement={"typical_within_cap": 16, "typical_group_size": 8})
+        with pytest.raises(MeasurementError, match="select-typical"):
+            ScriptedSweep(load_config(base), base, tmp_path, statuses={}).run_typical()
+        other = tmp_path / "plain"
+        other.mkdir()
+        unset = _base(other)
+        with pytest.raises(MeasurementError, match="typical_group_size"):
+            ScriptedSweep(load_config(unset), unset, other, statuses={}).run_typical()
+
     def test_cell_command_sets_the_group_and_passes_overrides(self, tmp_path):
         base = _base(tmp_path)
         sweep = MemorySweep(load_config(base), base, tmp_path, ["run.owner=sameer"])
@@ -222,3 +280,9 @@ class TestShippedConfig:
             cfg = load_config(cap_config_path(SHIPPED, cap), ["run.owner=sameer"])
             assert cfg.name == f"grpo_xsum_memory_{cap}"
             assert len(cfg.data.sample_ids) == cfg.training.max_steps
+
+    def test_typical_list_freezes_one_article_per_step(self):
+        cfg = load_config(typical_config_path(SHIPPED), ["run.owner=sameer"])
+        assert cfg.name == "grpo_xsum_memory_typical"
+        assert len(cfg.data.sample_ids) == cfg.training.max_steps
+        assert (cfg.measurement.typical_within_cap, cfg.measurement.typical_group_size) == (1536, 8)

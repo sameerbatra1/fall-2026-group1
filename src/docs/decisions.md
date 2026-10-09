@@ -2047,3 +2047,31 @@ D-049, D-053
 **Config:** `src/configs/rl/grpo_xsum_memory.yaml` and its per-cap article lists;
 `data.exclude_sources_from_split` (`src/component/factagent_bench/config/data.py`)
 **Supersedes:** —
+
+---
+
+### D-056 · 2026-10-09 · Q-004 timing cells on median-length training articles
+
+**Decision:** In addition to the worst-case grid (D-055), time one cell per backbone on the 10
+training articles whose prompt is closest to the median prompt of the training pool. The pool is
+the eligible training articles whose prompt, chat template included, is within 1,536 tokens under
+all three tokenizers; the cells run at G = 8, per-device batch 8, 10 steps, with the D-054
+settings. They are capacity runs, exempt from the three-seed rule.
+
+**Reason:** The grid used the longest articles that fit each cap, so its seconds per step are the
+worst case. The 1,536-token G = 8 cells took 24.4 s (Qwen), 26.6 s (Llama) and 38.1 s
+(Mistral) per article (`20261009_190413_grpo_xsum_memory_1536_qwen2.5-7b-instruct_seed0`,
+`20261009_173514_grpo_xsum_memory_1536_llama-3.1-8b-instruct_seed0`,
+`20261009_181902_grpo_xsum_memory_1536_mistral-7b-instruct-v0.3_seed0`), so one pass over a
+10,000-article pool is bounded by about 68, 74 and 106 GPU-hours. The median training prompt is
+far shorter, so a typical step is expected to be faster; the timing cells measure by how much, so
+that the step count (Q-011) is planned from typical rather than worst-case cost. The 1,536-token
+pool and G = 8 are the values proposed from the grid and await approval; if either changes, the
+timing is re-run.
+
+**Source:** the 27 grid cells of D-055 (run IDs in `src/run_matrix.csv`, commit `1e57915`); Q-004;
+Q-011; D-054; D-055
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum_memory.yaml` (`measurement.typical_within_cap`,
+`measurement.typical_group_size`); `src/configs/rl/grpo_xsum_memory_typical.yaml`
+**Supersedes:** —

@@ -478,6 +478,10 @@ class TestMeasurementConfig:
             {"group_sizes": (1, 2)},
             {"group_sizes": (4, 2)},
             {"prompt_caps": (1024, 1024)},
+            {"typical_within_cap": 1536},
+            {"typical_group_size": 8},
+            {"typical_within_cap": 0, "typical_group_size": 8},
+            {"typical_within_cap": 1536, "typical_group_size": 1},
         ],
     )
     def test_invalid_grid_raises(self, changes):

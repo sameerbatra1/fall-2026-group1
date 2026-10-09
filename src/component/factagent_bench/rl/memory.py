@@ -9,12 +9,20 @@ Two steps, both started by a human:
    each in its own process so that its peak VRAM is its own. A cell that runs out of memory
    skips the larger group sizes for that backbone and cap; any other failure stops the sweep.
 
+A second pair of steps times a typical step rather than the worst one: ``select-typical`` freezes
+the articles whose prompt is closest to the median of the training pool, and ``sweep-typical``
+runs one cell per backbone on them at the training group size.
+
 Each cell writes an ordinary ``results/<run_id>/``: peak VRAM in ``summary.json`` and seconds
 per step in ``metrics.csv``. Usage::
 
     python -m factagent_bench.rl.memory select \\
         --config src/configs/rl/grpo_xsum_memory.yaml --set run.owner=sameer
     python -m factagent_bench.rl.memory sweep \\
+        --config src/configs/rl/grpo_xsum_memory.yaml --set run.owner=sameer
+    python -m factagent_bench.rl.memory select-typical \\
+        --config src/configs/rl/grpo_xsum_memory.yaml --set run.owner=sameer
+    python -m factagent_bench.rl.memory sweep-typical \\
         --config src/configs/rl/grpo_xsum_memory.yaml --set run.owner=sameer
 """
 
@@ -24,6 +32,7 @@ import argparse
 import dataclasses
 import json
 import shutil
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -50,9 +59,12 @@ __all__ = [
     "MemorySweep",
     "PromptLengths",
     "cap_config_path",
+    "closest_to_median",
     "longest_under_cap",
     "main",
     "render_cap_config",
+    "render_typical_config",
+    "typical_config_path",
 ]
 
 logger = get_logger(__name__)
@@ -69,6 +81,11 @@ class MeasurementError(RuntimeError):
 def cap_config_path(base_config: Path, cap: int) -> Path:
     """Where the article list for ``cap`` is frozen: next to the base config, ``<stem>_<cap>``."""
     return base_config.with_name(f"{base_config.stem}_{cap}.yaml")
+
+
+def typical_config_path(base_config: Path) -> Path:
+    """Where the typical-length article list is frozen: next to the base config."""
+    return base_config.with_name(f"{base_config.stem}_typical.yaml")
 
 
 def longest_under_cap(
@@ -97,6 +114,32 @@ def longest_under_cap(
     if len(fitting) < count:
         raise MeasurementError(f"only {len(fitting)} prompts fit {cap} tokens; {count} needed")
     return tuple(identifier for _, identifier in fitting[:count])
+
+
+def closest_to_median(
+    ids: Sequence[str], lengths: Sequence[int], cap: int, count: int
+) -> tuple[tuple[str, ...], int]:
+    """The ``count`` IDs whose prompts are closest to the median prompt not over ``cap``.
+
+    Args:
+        ids: Example IDs.
+        lengths: Prompt length in tokens per ID, aligned with ``ids``.
+        cap: Longest prompt in the pool the median is taken over, in tokens.
+        count: How many IDs to return.
+
+    Returns:
+        The IDs, ordered by distance from the median, then length, then ID, so the result is
+        deterministic; and the median, the lower one for an even count.
+
+    Raises:
+        MeasurementError: If fewer than ``count`` prompts fit the cap.
+    """
+    fitting = [(n, identifier) for identifier, n in zip(ids, lengths, strict=True) if n <= cap]
+    if len(fitting) < count:
+        raise MeasurementError(f"only {len(fitting)} prompts fit {cap} tokens; {count} needed")
+    median = statistics.median_low(n for n, _ in fitting)
+    ranked = sorted(fitting, key=lambda pair: (abs(pair[0] - median), pair[0], pair[1]))
+    return tuple(identifier for _, identifier in ranked[:count]), median
 
 
 class PromptLengths:
@@ -151,6 +194,36 @@ class PromptLengths:
         return lengths
 
 
+def _article_config(
+    base_name: str,
+    suffix: str,
+    intro: str,
+    data: DataConfig,
+    ids: Sequence[str],
+    lengths: Sequence[int],
+    selected_on: str,
+) -> str:
+    """A frozen article list as a config composing the base measurement config."""
+    header = (
+        intro + "#\n"
+        f"# adapter:          {data.name}\n"
+        f"# hf_revision:      {data.hf_revision}\n"
+        f"# split:            {data.split}\n"
+        f"# dedupe_sources:   {data.dedupe_sources}\n"
+        f"# exclude sources:  {data.exclude_sources_from_split}\n"
+        f"# min_source_words: {data.min_source_words}\n"
+        f"# prompt tokens:    {min(lengths)} to {max(lengths)} (longest over backbones)\n"
+        f"# selected_on:      {selected_on}\n"
+        "\n"
+        f"defaults: [{base_name}]\n"
+        f"name: {base_name}_{suffix}\n"
+        "\n"
+        "data:\n"
+        "  sample_ids:\n"
+    )
+    return header + "".join(f'    - "{identifier}"\n' for identifier in ids)
+
+
 def render_cap_config(
     base_name: str,
     cap: int,
@@ -172,30 +245,49 @@ def render_cap_config(
     Returns:
         YAML text.
     """
-    header = (
+    intro = (
         f"# Measurement articles for a {cap}-token prompt cap -- evidence, not a parameter "
         "(D-055).\n"
         "#\n"
         f"# The {len(ids)} longest eligible training articles whose T0 prompt, chat template\n"
         f"# included, fits {cap} tokens under every measured backbone's tokenizer: the worst case\n"
         "# for memory at this cap. Produced by `python -m factagent_bench.rl.memory select`.\n"
-        "#\n"
-        f"# adapter:          {data.name}\n"
-        f"# hf_revision:      {data.hf_revision}\n"
-        f"# split:            {data.split}\n"
-        f"# dedupe_sources:   {data.dedupe_sources}\n"
-        f"# exclude sources:  {data.exclude_sources_from_split}\n"
-        f"# min_source_words: {data.min_source_words}\n"
-        f"# prompt tokens:    {min(lengths)} to {max(lengths)} (longest over backbones)\n"
-        f"# selected_on:      {selected_on}\n"
-        "\n"
-        f"defaults: [{base_name}]\n"
-        f"name: {base_name}_{cap}\n"
-        "\n"
-        "data:\n"
-        "  sample_ids:\n"
     )
-    return header + "".join(f'    - "{identifier}"\n' for identifier in ids)
+    return _article_config(base_name, str(cap), intro, data, ids, lengths, selected_on)
+
+
+def render_typical_config(
+    base_name: str,
+    within_cap: int,
+    median: int,
+    data: DataConfig,
+    ids: Sequence[str],
+    lengths: Sequence[int],
+    selected_on: str,
+) -> str:
+    """The frozen typical-length article list, as a config composing the base measurement config.
+
+    Args:
+        base_name: The base config's file stem, which this file composes.
+        within_cap: The cap of the pool the median is taken over, in tokens.
+        median: The median prompt length of that pool, in tokens.
+        data: The data config the articles were selected under.
+        ids: Selected IDs, closest to the median first.
+        lengths: Their longest prompt over the backbones, aligned with ``ids``.
+        selected_on: ISO date of the selection.
+
+    Returns:
+        YAML text.
+    """
+    intro = (
+        "# Typical-length measurement articles -- evidence, not a parameter (D-056).\n"
+        "#\n"
+        f"# The {len(ids)} eligible training articles whose T0 prompt, chat template included, is\n"
+        f"# closest to the median prompt ({median} tokens, longest over backbones) among prompts\n"
+        f"# within {within_cap} tokens: a typical training step, for timing. Produced by\n"
+        "# `python -m factagent_bench.rl.memory select-typical`.\n"
+    )
+    return _article_config(base_name, "typical", intro, data, ids, lengths, selected_on)
 
 
 def _require_groups(cfg: ExperimentConfig) -> None:
@@ -240,12 +332,7 @@ class MeasurementArticles:
             MeasurementError: If a cap cannot supply enough articles.
         """
         cfg = self._cfg
-        adapter = self._build_adapter()
-        adapter.assert_trainable(cfg.data.split)
-        examples = [adapter.as_example(row) for row in adapter.eligible_pool()]
-        meter = PromptLengths(self._load_tokenizers(), TEMPLATES[cfg.data.name])
-        lengths = meter.longest(examples)
-        by_id = dict(zip((e.id for e in examples), lengths, strict=True))
+        by_id = self._measure()
         written = []
         for cap in cfg.measurement.prompt_caps:
             ids = longest_under_cap(list(by_id), list(by_id.values()), cap, cfg.data.n_samples)
@@ -264,6 +351,52 @@ class MeasurementArticles:
             logger.info("froze %d articles for the %d-token cap in %s", len(ids), cap, path)
             written.append(path)
         return written
+
+    def select_typical(self) -> Path:
+        """Measure every eligible training prompt and freeze those closest to the median.
+
+        The median is taken over the prompts within ``measurement.typical_within_cap``, the
+        pool training draws from.
+
+        Returns:
+            The file written.
+
+        Raises:
+            DatasetError: If the data config is not a trainable split.
+            MeasurementError: If the timing cells are not configured, or the pool is too small.
+        """
+        cfg = self._cfg
+        within_cap = cfg.measurement.typical_within_cap
+        if within_cap is None:
+            raise MeasurementError("set measurement.typical_within_cap to select typical articles")
+        by_id = self._measure()
+        ids, median = closest_to_median(
+            list(by_id), list(by_id.values()), within_cap, cfg.data.n_samples
+        )
+        path = typical_config_path(self._base_config)
+        path.write_text(
+            render_typical_config(
+                self._base_config.stem,
+                within_cap,
+                median,
+                cfg.data,
+                ids,
+                [by_id[i] for i in ids],
+                date.today().isoformat(),
+            ),
+            encoding="utf-8",
+        )
+        logger.info("froze %d articles around the %d-token median in %s", len(ids), median, path)
+        return path
+
+    def _measure(self) -> dict[str, int]:
+        """Each eligible training example's longest prompt over the backbones, by ID."""
+        cfg = self._cfg
+        adapter = self._build_adapter()
+        adapter.assert_trainable(cfg.data.split)
+        examples = [adapter.as_example(row) for row in adapter.eligible_pool()]
+        meter = PromptLengths(self._load_tokenizers(), TEMPLATES[cfg.data.name])
+        return dict(zip((e.id for e in examples), meter.longest(examples), strict=True))
 
     def _build_adapter(self) -> DatasetAdapter:
         """The dataset adapter for ``cfg.data``. Tests substitute an offline one."""
@@ -362,6 +495,35 @@ class MemorySweep:
                         )
         return results
 
+    def run_typical(self) -> list[CellResult]:
+        """Run one timing cell per backbone on the typical-length articles.
+
+        Returns:
+            Every cell run, in backbone order.
+
+        Raises:
+            MeasurementError: If the timing cells are not configured, their article list is
+                missing, or a cell does not succeed.
+        """
+        grid = self._cfg.measurement
+        if grid.typical_group_size is None:
+            raise MeasurementError("set measurement.typical_group_size to run timing cells")
+        config = typical_config_path(self._base_config)
+        if not config.is_file():
+            raise MeasurementError(f"run `select-typical` first; missing {config}")
+        results: list[CellResult] = []
+        for backbone in grid.backbones:
+            status, run_dir = self._run_cell(config, backbone, grid.typical_group_size)
+            results.append(
+                CellResult(
+                    backbone, grid.typical_within_cap, grid.typical_group_size, status, run_dir
+                )
+            )
+            logger.info("timing cell %s: %s (%s)", backbone, status, run_dir)
+            if status != STATUS_SUCCESS:
+                raise MeasurementError(f"timing cell did not succeed ({status}): {run_dir}")
+        return results
+
     def _run_cell(self, config: Path, backbone: str, group_size: int) -> tuple[str, Path]:
         """Run one cell in a fresh process and return its status and run directory."""
         results_root = self._repo_root / self._cfg.run.output_root
@@ -394,7 +556,7 @@ class MemorySweep:
 
 
 def main(argv: list[str] | None, repo_root: Path) -> int:
-    """Command-line wrapper for ``select`` and ``sweep``.
+    """Command-line wrapper for the measurement steps.
 
     Args:
         argv: Arguments, excluding the program name.
@@ -404,7 +566,7 @@ def main(argv: list[str] | None, repo_root: Path) -> int:
         0 on success, 1 otherwise.
     """
     parser = argparse.ArgumentParser(description="GRPO memory measurement (Q-004).")
-    parser.add_argument("step", choices=("select", "sweep"))
+    parser.add_argument("step", choices=("select", "sweep", "select-typical", "sweep-typical"))
     parser.add_argument("--config", required=True, type=Path, help="base measurement config")
     parser.add_argument("--set", dest="overrides", action="append", help="key.path=value")
     args = parser.parse_args(argv)
@@ -414,8 +576,12 @@ def main(argv: list[str] | None, repo_root: Path) -> int:
         configure_logging(cfg.logging)
         if args.step == "select":
             MeasurementArticles(cfg, args.config, repo_root).select()
-        else:
+        elif args.step == "select-typical":
+            MeasurementArticles(cfg, args.config, repo_root).select_typical()
+        elif args.step == "sweep":
             MemorySweep(cfg, args.config, repo_root, overrides).run()
+        else:
+            MemorySweep(cfg, args.config, repo_root, overrides).run_typical()
     except Exception:  # the one top-level catch (AGENTS.md §6)
         configure_logging(LoggingConfig())
         logger.exception("measurement step %s did not complete", args.step)
