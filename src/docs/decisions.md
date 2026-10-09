@@ -1988,3 +1988,62 @@ D-049, D-053
 **Config:** `src/component/factagent_bench/config/training.py` (dataclass defaults);
 `src/configs/rl/grpo_xsum.yaml` once the undecided values exist
 **Supersedes:** — (refines D-046: GRPO with the Dr. GRPO loss aggregation)
+
+---
+
+### D-055 · 2026-10-09 · T5 trains on the XSum train split without test articles; the Q-004 memory measurement grid
+
+**Decision:**
+
+*Training data (answers Q-012 except the length cap and the draw seed):*
+
+| Item | Decision |
+| --- | --- |
+| Source | XSum train split, at the revision evaluation uses (D-006) |
+| Filters | the 20-word floor (D-005); duplicate articles dropped, lowest id kept (the D-035 rule); every article identical to a test-split article dropped (`data.exclude_sources_from_split: test`) |
+| Long articles | excluded above a cap in words, never truncated. The cap is chosen from the measurement below, in a new entry |
+| Size | a frozen list of 10,000 articles, drawn at random through the existing freezing tool with a recorded seed (seed decided with the cap); the same list for every backbone; each article used at most once |
+| Monitor set | a separate set of training-split articles for the held-out MiniCheck monitor, sized with Q-009 |
+| Prompt | T0's prompt (D-016, D-053), wrapped by each backbone's own chat template; no reference summary is shown |
+
+*Memory measurement (Q-004):*
+
+| Item | Decision |
+| --- | --- |
+| Backbones | Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3, Qwen2.5-7B-Instruct, in that order |
+| Prompt caps | 1,024 / 1,536 / 2,048 tokens, chat template included |
+| Articles | per cap, the 10 longest eligible training articles whose prompt fits the cap under all three tokenizers |
+| Group sizes | 2, 4, 8, ascending; a cell that runs out of memory skips the larger G at that backbone and cap |
+| Batch | per-device batch = G (one prompt per forward pass); gradient accumulation 1 |
+| Steps | 10 per cell; step 1 is left out of the seconds-per-step average |
+| GRPO settings | D-054 |
+| Execution | one process per cell; adapters deleted; every run directory kept |
+
+**Reason:**
+- *Test articles.* On the pinned train split, 6 articles are identical to a test article, 2 of them
+  in the frozen 500-article evaluation sample. Training on them would let T5 learn articles it is
+  later scored on. With all filters, the eligible pool is 204,045 → 203,846 (duplicates) →
+  203,840 (test overlap) → 203,679 (20-word floor).
+- *Length.* On the 203,793 train articles of at least 20 words, T0's prompt with the chat
+  template measures, in tokens, median / p99 / maximum: Qwen 420 / 1,777 / 35,595; Mistral
+  445 / 1,982 / 39,280; Llama 418 / 1,759 / 35,193. The proposal's 768–896-token range would
+  leave out 13–22% of articles, all from the long end, while the evaluation sample spans every
+  length (D-002). Excluding rather than truncating keeps the loader's no-truncation rule and the
+  reward's evidence intact; a cap in words gives all three backbones the same articles.
+- *Size.* 10,000 is SCRPO's training-set size (Hu et al. 2025 §4.2). Roit et al. 2023 report 20,000
+  RL steps at batch size 32 (App. A, Table 5) but not how many articles they used.
+- *Measurement.* The longest articles that fit are the worst case for memory at a cap. The group
+  sizes span 2-GRPO (Wu et al. 2025; math, code and vision reasoning only), the Week 2 gate's 4,
+  and Dr. GRPO's 8 (Liu et al. 2025, Table 6); DeepSeekMath's 64 cannot fit 24 GB (Q-004). A
+  process per cell keeps one cell's memory out of the next. Ten steps is a deliberate default:
+  every batch here is a longest batch, so peak memory is reached early; the trade-off is a
+  seconds-per-step average over nine steps.
+
+**Source:** XSum train and test splits at `7d4d486c2f8ef850b1a11aead99b894ff3dd7da9`, measured
+2026-10-09 (filter counts from the measurement's `select` log); Hu et al. 2025 (arXiv 2512.05387)
+§4.2; Roit et al. 2023 (arXiv 2306.00186) App. A; Wu et al. 2025 (arXiv 2510.00977); Liu et al.
+2025 (arXiv 2503.20783) Table 6; Q-004; Q-012; D-002, D-005, D-006, D-016, D-035, D-053, D-054
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum_memory.yaml` and its per-cap article lists;
+`data.exclude_sources_from_split` (`src/component/factagent_bench/config/data.py`)
+**Supersedes:** —

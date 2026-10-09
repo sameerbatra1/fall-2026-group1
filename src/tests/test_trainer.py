@@ -311,6 +311,8 @@ class TestEndToEnd:
         assert [row["step"] for row in rows] == ["1", "2"]
         assert all(row["reward"] != "" and row["kl"] != "" for row in rows)
 
+        assert path.name.endswith(f"_unittest_{BACKBONE}_seed0")
+
         manifest = json.loads((path / "manifest.json").read_text())
         assert manifest["prompt_templates"] == {
             "generator": {"xsum_one_sentence": "xsum_one_sentence@v1"}
