@@ -1738,6 +1738,137 @@ provisional. No setting changes.
 
 ---
 
+### D-046 · 2026-10-05 · T5 is trained with GRPO only
+
+**Decision:**
+T5 is trained with GRPO (Shao et al. 2024) on QLoRA adapters over the 4-bit NF4 base (D-008), as
+the proposal specifies. No second training method is planned: offline DPO on metric-ranked samples
+and a SCRPO-style critique-and-refine preference run were considered and not adopted. If GRPO does
+not fit the A10G at a defensible group size (Q-004), the proposal's own fallback applies (proposal
+§7 item 9), and a new entry records it.
+
+**Reason:** GRPO is the method the proposal and H5 are written around, and it needs no value
+network, which matters on 24 GB. One method keeps T5 to a single, citable recipe. The SCRPO-style
+alternative and its literature are recorded in the literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`, Related Work, "Training for factual
+consistency") so the choice can be revisited with a new entry.
+
+**Source:** proposal §1 objective 4 and §4 Phase 3.5; Shao et al. 2024 (Q-004); literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`), Related Work: "GRPO"
+**Approved:** Sameer, 2026-10-05
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be created with the `rl/` module)
+**Supersedes:** —
+
+---
+
+### D-047 · 2026-10-05 · T5 scope: standalone only, three backbones, XSum then ASQA; H5b and H5c move to future work
+
+**Decision:**
+
+| Item | Value |
+| --- | --- |
+| What T5 is compared with | T0, T1, T2, T3 and T4 results on the same backbone, the same frozen evaluation sample, the same metrics and seeds |
+| Re-running T5 inside T1–T4 | **Not done.** H5b (train and orchestrate) and H5c (its generality) move to future work. |
+| Backbones trained | All three: Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3, Qwen2.5-7B-Instruct |
+| Training datasets | XSum train split, then ASQA train split |
+| Fine-tunes | 6 (3 backbones × 2 datasets) |
+| Deep/shallow tracks | Removed. Every backbone gets the same treatment. |
+| Order | All three XSum runs first. ASQA runs start only after the ASQA loader, ALCE metrics, ALCE reward and T0–T4 ASQA results exist. |
+| Still recorded | Token cost and latency per example (AGENTS §5) and one-time training GPU-hours, so H5a's break-even request volume is computable |
+| Tier discipline | Unchanged: only the XSum and ASQA train splits are trainable; CNN/DM, SAMSum and ELI5 are evaluation-only (transfer checks); Tier 3 is never trained on |
+
+**Reason:** Instructor Reviews #1–#3 asked for a written T5 scope decision. The proposal's re-entry
+runs (Weeks 8–10) are the largest block of T5 work, and the schedule has about nine weeks to the
+2026-12-08 submission. Training all three backbones instead of one deep-track backbone gives H5a on
+three model families, which the closest prior work (SCRPO, Qwen only) lacks. Dropping H5b removes
+the least-explored contribution, and the paper says so as a limitation and future work.
+
+**Consequences:**
+- `DatasetAdapter.assert_trainable(split, track)` checks deep/shallow tracks; the track concept
+  must be removed or redefined (shared-core change, separate PR with review).
+- Six `run_matrix.csv` rows with owners and GPU-hour estimates are needed before the first run
+  (AGENTS §12.4).
+- T5 on ASQA has no comparison until T0–T4 run on ASQA.
+
+**Source:** proposal §1 objective 4, §4 Phase 3.5, §5, §7 items 9–11; Instructor Review #3
+(2026-10-04); literature review (`reports/Latex_report/FactAgent_Bench_Report.tex`), Related
+Work: "Training for factual consistency" and "The gap"
+**Approved:** Sameer, 2026-10-05 (to be communicated to Dr. Jafari)
+**Config:** `src/configs/rl/` (to be created); `src/run_matrix.csv` (to be created)
+**Supersedes:** — (replaces the proposal's deep/shallow two-track design and Weeks 8–10 re-entry
+plan, neither of which had a D-entry)
+
+---
+
+### D-048 · 2026-10-05 · T5 XSum reward is AlignScore; MiniCheck is the held-out judge
+
+**Decision:**
+The GRPO reward for T5 on XSum is the registered `alignscore` metric (AlignScore-large, `nli_sp`,
+D-023) scored against the source article, used through `metrics/` and never reimplemented
+(AGENTS §4.6). Its output range is [0, 1]. MiniCheck (D-024) is the held-out judge: T5 claims rest
+on MiniCheck, together with human evaluation and Tier 3. T5's AlignScore numbers are still
+reported, labelled as the training reward. This narrows D-045 for T5 only: AlignScore is not one of
+T5's primary metrics, and D-045 applies unchanged to T0–T4 on XSum. SummaC-ZS and FactCC are not
+used as the reward. The ASQA reward is a separate decision (open question on the ASQA reward
+design).
+
+**Reason:** D-032 shows SummaC-ZS (ROC AUC 56.9) and FactCC (ROC AUC 57.4) close to chance on
+XSumFaith, so a reward built on them would push the policy almost at random with respect to
+faithfulness. Instructor Review #3 names this a reward-hacking risk. AlignScore is the strongest
+validated port (ROC AUC 78.1), and Gao et al. 2023 find stronger reward models overoptimize more
+slowly. Training and judging with different checkers avoids the circularity of Roit et al. 2023,
+who used one NLI model for both (their §3.5). MiniCheck is a separately trained model with a
+different architecture (Flan-T5-Large vs RoBERTa-large), and it is the judge used by SCRPO, the
+closest prior work, so T5 results are comparable with theirs. AlignScore-large (RoBERTa-large,
+355M, D-023) is the lighter of the two to keep on the GPU beside the policy; the memory is still to
+be measured (Q-004).
+
+**Known limitation:** AlignScore and MiniCheck are both "is this supported by the source" checkers,
+so both may favour short or copied text. Length and extractiveness are monitored during training
+(open question on training monitors), and human evaluation remains the final check.
+
+**Source:** D-023, D-024, D-032, D-045; Instructor Review #3 (2026-10-04); Roit et al. 2023 §3.5;
+Gao et al. 2023; Hu et al. 2025 (SCRPO); literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`), Related Work: "Training for factual
+consistency" and the AlignScore and MiniCheck paragraphs
+**Approved:** Sameer, 2026-10-05
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be created)
+**Supersedes:** — (replaces the proposal's Week 4 wording "SummaC/FactCC entailment"; no earlier
+D-entry)
+
+---
+
+### D-049 · 2026-10-05 · XSum reward has no ROUGE-L term; a length floor is a contingency only
+
+**Decision:**
+The T5 XSum reward is the AlignScore term alone (D-048) plus GRPO's KL penalty. The proposal's
+ROUGE-L-against-reference term is dropped. A length floor is **not** part of the initial reward. It
+is switched on only if the training monitors show outputs getting shorter (the trigger and the
+floor value are open, under the training-monitor question). If a second reward term is ever added,
+each term is normalized separately before combining (GDPO), never summed and then
+group-normalized. This answers and closes Q-005.
+
+**Reason:** In Maynez et al. 2020 (Table 2), 73.1% of XSum gold summaries contain extrinsic
+hallucinations. A ROUGE-L reward against those references pays the policy for reproducing
+unsupported content, working against the entailment term. ROUGE is also a weak training objective
+compared with learned preferences (Stiennon et al. 2020). Roit et al. 2023 used no length or ROUGE
+term. Their small policy did collapse to short summaries (§5), which is why the length floor is
+kept as a contingency rather than dropped. GDPO (Liu et al. 2026) shows that summing terms before
+GRPO's group normalization loses reward resolution, which is the mechanism behind AGENTS §4.6's
+mixed-scales warning.
+
+**Known deviations from Roit et al. (for the paper's limitations section):**
+- Their reward model is an 11B T5-XXL NLI. Ours is AlignScore-large (355M); a model that size
+  cannot share 24 GB with the policy and its rollouts.
+- Their optimizer is actor-critic with GAE; ours is GRPO (D-046).
+- Their KL anchor is a task-supervised model; ours is the instruction-tuned base.
+
+**Source:** Q-005; Maynez et al. 2020 Table 2 (full text); Stiennon et al. 2020; Roit et al. 2023
+§2.1, §5 (full text); Liu et al. 2026 (GDPO); literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`), Related Work: "RL from entailment feedback"
+**Approved:** Sameer, 2026-10-05
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be created)
+**Supersedes:** — (closes Q-005)
 ### D-042 · 2026-09-30 · Tier 1 SAMSum: source, filtering and frozen sample
 
 **Decision:**
