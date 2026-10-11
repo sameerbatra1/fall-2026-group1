@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 from .data import DataConfig
 from .metrics import MetricsConfig
+from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .validation import ConfigError
 
@@ -101,6 +102,7 @@ class ExperimentConfig:
         serving: How backbones are served and reached.
         metrics: Every metric's configuration.
         data: Dataset configuration, or None for infrastructure-only runs.
+        reward: GRPO reward configuration, or None for runs that do not train.
     """
 
     run: RunConfig
@@ -111,3 +113,4 @@ class ExperimentConfig:
     serving: ServingConfig = field(default_factory=ServingConfig)
     metrics: MetricsConfig = field(default_factory=MetricsConfig)
     data: DataConfig | None = None
+    reward: RewardConfig | None = None

@@ -26,6 +26,7 @@ from .metrics import (
     RougeLConfig,
     SummaCConfig,
 )
+from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
 from .validation import ConfigError
@@ -42,6 +43,7 @@ __all__ = [
     "MetricValidationConfig",
     "MetricsConfig",
     "MiniCheckConfig",
+    "RewardConfig",
     "RougeLConfig",
     "SamplingConfig",
     "SeedingConfig",
