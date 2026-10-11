@@ -1869,3 +1869,142 @@ mixed-scales warning.
 **Approved:** Sameer, 2026-10-05
 **Config:** `src/configs/rl/grpo_xsum.yaml` (to be created)
 **Supersedes:** — (closes Q-005)
+### D-042 · 2026-09-30 · Tier 1 SAMSum: source, filtering and frozen sample
+
+**Decision:**
+
+| Parameter | Value |
+| --- | --- |
+| `data.name` | `tier1_samsum` |
+| `data.hf_path` | `knkarthick/samsum` |
+| `data.hf_revision` | `6b929ff10edec703164e3ddb2e94aae058c9ab5f` |
+| `data.hf_config` | `null` |
+| `data.split` | `test` |
+| `data.n_samples` / `n_strata` / `stratify_by` | `500` / `3` / `whitespace_words` (D-002) |
+| `data.sample_seed` | `123` (D-035) |
+| `data.min_source_words` | `20` (D-005, D-035) |
+| `data.max_source_words` | `null` |
+| `data.dedupe_sources` | `true` |
+| Trainable splits | none; evaluation-only (proposal §2; AGENTS.md §4.2) |
+
+The sample was drawn on 2026-09-30 and is frozen in `tier1_samsum_sample.yaml`. A second draw
+from the same config reproduces it exactly.
+
+**Reason:**
+
+*Why this repository.* The proposal's source, `Samsung/samsum`, returns HTTP 401 and is absent
+from Hub search (checked 2026-09-30). The authors' release is still distributed as an arXiv
+ancillary file (`arxiv.org/src/1911.12237v2/anc/corpus.7z`, 2,944,100 bytes, sha256
+`a97674c66726f66b98a08ca5e8868fb8af9d4843f2b05c4f839bc5cfe91e8899`). `knkarthick/samsum` at the
+pinned revision was compared with it row by row. Test split: the same 819 IDs, all 819 summaries
+identical, and all 819 dialogues identical except line endings (724 original dialogues use `\r\n`;
+the copy uses `\n`). Validation: 818 rows, identical on the same terms. The Hub copy loads through
+the existing `DatasetAdapter._load_raw` (D-038); the arXiv archive would need a second loading
+path and a 7z dependency.
+
+*Why these filtering values — measured on the test split, 2026-09-30.* 819 dialogues, none empty,
+no duplicate dialogue text. Dialogue whitespace words: min 9, median 74, max 516. The Tier 1
+minimum of 20 words is kept for consistency with XSum and CNN/DailyMail; unlike those datasets it
+removes non-degenerate rows here: 819 → 774 (45 short dialogues, 5.5%). Length boundaries on the
+filtered pool: 54 / 109 words; stratum sizes 262 / 255 / 257. `dedupe_sources` has no effect on
+this split and is set as for CNN/DailyMail. `sample_seed` 123 follows D-035.
+
+*IDs.* Test IDs are strings of digits, some with a suffix such as `-1`; 12 of the 500 sampled IDs
+carry one. They load as strings and are stored quoted (D-006).
+
+*Serving context.* Longest sampled prompt under D-043's wording, with each backbone's tokenizer and
+chat template: Qwen 738, Mistral 801, Llama 744 tokens. With the 256-token cap (D-012) every prompt
+fits D-039's 32,768.
+
+**Known risks:**
+- The factuality metrics were validated on news (D-032). Dialogue input — one `Speaker: message`
+  turn per line, with placeholders such as `<file_gif>` — is untested for them, and nltk sentence
+  splitting on unpunctuated chat lines is unverified. A sample of scored outputs is checked by hand
+  after the first run.
+- Redistribution: the release is licensed CC BY-NC-ND 4.0 (`licence.txt` in the arXiv archive). As
+  with XSum (D-006), only IDs are committed. Whether model outputs committed under `results/` count
+  as derivatives under the ND term is not resolved; to be confirmed with Dr. Jafari before public
+  release.
+
+**Source:** Gliwa et al. 2019 (ACL Anthology D19-5409); arXiv 1911.12237v2 ancillary `corpus.7z`
+(`README.txt`, `licence.txt`, `test.json`, `val.json`); `knkarthick/samsum` at the pinned
+revision; split statistics and the row-by-row comparison measured 2026-09-30; prompt token counts
+measured 2026-09-30 at each backbone's registry revision; D-002, D-005, D-006, D-012, D-035, D-038,
+D-039
+**Approved:** Sameer, 2026-09-30 (500 samples; minimum 20 words)
+**Config:** `src/configs/data/tier1_samsum.yaml`, with the ID list in
+`src/configs/data/tier1_samsum_sample.yaml`
+**Supersedes:** —
+
+---
+
+### D-043 · 2026-09-30 · SAMSum prompt: "Generate a summary of the following dialogue snippet:"
+
+**Decision:**
+For SAMSum the generation step sends one user message: the line `Generate a summary of the
+following dialogue snippet:`, a blank line, then the dialogue. No system message, no examples, no
+length instruction. The template is `samsum_dialogue_snippet@v1`, registered as
+`TEMPLATES["tier1_samsum"]` in the Generator module and recorded in each manifest. `max_tokens`
+stays 256 (D-012).
+
+**Reason:**
+*Precedent.* Ramprasad, Ferracane & Lipton 2024 §2.2 generate SAMSum and DialogSum summaries
+zero-shot with GPT-4 and Alpaca-13B: "we use the default settings and prompt zero-shot using the
+following template to generate summaries: Generate a summary of the following dialogue snippet:
+{{Dialogue}}". Their study measures the faithfulness of LLM dialogue summaries, which is this
+project's question on this dataset. Their use of default settings matches D-011, and they chose
+zero-shot "to better understand the model's inherent capabilities", which is T0's role.
+
+*Layout.* Their template places the dialogue after the instruction on the same line. This project
+keeps D-016's layout, instruction then a blank line, as D-037 did for CNN/DailyMail, so the layout
+does not vary between datasets. The wording is theirs, unchanged.
+
+**Considered and rejected:** Laskar et al. 2023, Appendix L, Table 27: "Write a very short and
+concise summary of the following dialogue in not more than 20 words: [DIALOGUE]". It controls
+length, as D-016 and D-037 do for the news datasets, but it comes from a broad ChatGPT benchmark
+rather than a faithfulness study, and ChatGPT exceeded its word limit on 56.4% of SAMSum outputs
+(their Table 18).
+
+**Known trade-off:** unlike D-016 and D-037, the prompt sets no length. Outputs may run longer than
+the references (filtered test pool: median 19 words, mean 20.6), which can lower ROUGE-L and
+BERTScore precision and raises completion token cost (H4). It applies equally to every topology and
+backbone, so comparisons within SAMSum are unaffected; output length and the length-cap rate are
+reported.
+
+**Source:** Ramprasad, Ferracane & Lipton 2024, ACL (2024.acl-long.677; arXiv 2406.03487) §2.2;
+Laskar et al. 2023, Findings of ACL (2023.findings-acl.29; arXiv 2305.18486) Appendix L, Tables 18
+and 27 — both read 2026-09-30; reference lengths measured 2026-09-30; D-011, D-012, D-016, D-037
+**Approved:** Sameer, 2026-09-30 (option A)
+**Config:** Generator prompt template in `src/component/factagent_bench/agents/generator.py`,
+versioned in the run manifest
+**Supersedes:** —
+
+---
+
+### D-050 · 2026-10-06 · A blank completion receives GRPO reward 0.0
+
+**Decision:**
+During T5's GRPO training, a completion that is empty or whitespace-only receives a reward of
+**0.0** and is never passed to the reward's metric. Every other completion is scored by the
+metric as usual (D-048).
+
+**Reason:** `Metric.score()` refuses blank predictions: "A blank generated output is never
+scored" (`metrics/base.py`). The reward still needs one value per completion. AGENTS.md §4.6
+requires one float per completion and no `None`, which rules out the alternative TRL 1.14.1
+offers: a reward of `None`, which leaves the completion out of its group's mean and gives it zero
+advantage (`trl/trainer/grpo_trainer.py`, `_calculate_rewards` and the unscorable mask). 0.0 is
+the bottom of AlignScore's [0, 1] output range (D-023), so GRPO never prefers a blank to a real
+summary, and the policy is pushed away from blanks. No paper found sets this value; it is a
+deliberate default (AGENTS.md §12.1, reason 4).
+
+**Trade-off:** a blank ties with a completely unsupported summary rather than ranking below it,
+and the constructed value enters its group's mean and standard deviation. The blank rate is to be
+logged at every training step (training-monitor question) so its effect is visible.
+
+**Source:** `src/component/factagent_bench/metrics/base.py` (module docstring and
+`_check_inputs`); TRL 1.14.1 `trl/trainer/grpo_trainer.py`, read 2026-10-06; AGENTS.md §4.6,
+§12.1; D-023; D-048
+**Approved:** Sameer, 2026-10-06
+**Config:** `reward.blank_reward` (`src/component/factagent_bench/config/reward.py`, dataclass
+default); `src/configs/rl/grpo_xsum.yaml` once created
+**Supersedes:** —
