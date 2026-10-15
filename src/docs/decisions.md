@@ -2299,3 +2299,44 @@ under `grpo_args`.
 **Config:** `src/component/factagent_bench/rl/trainer.py` (`grpo_args`);
 `training.per_device_train_batch_size` in `src/configs/rl/grpo_xsum.yaml`
 **Supersedes:** —
+
+---
+
+### D-068 · 2026-10-15 · T5 XSum fine-tunes complete; no evaluation article in the training pool; actual peak memory; driver change
+
+**Decision:** The three runs below are T5 for XSum as D-060 defines it: each run's `checkpoint-625`,
+whose weights are identical to its `final` adapter. No article of the frozen evaluation sample is in
+the training pool. No setting changes.
+
+| Backbone | Run | Steps | GPU-hours | Peak reserved memory |
+| --- | --- | --- | --- | --- |
+| Qwen | `20261009_214506_grpo_xsum_qwen2.5-7b-instruct_seed0` | 625 / 625 | 33.0 | 21.28 GiB |
+| Llama | `20261011_064822_grpo_xsum_llama-3.1-8b-instruct_seed0` | 625 / 625 | 36.1 | 18.64 GiB |
+| Mistral | `20261012_185905_grpo_xsum_mistral-7b-instruct-v0.3_seed0` | 625 / 625 | 58.0 | 21.43 GiB |
+
+All three started from commit `25c9d40` with a clean tree, and none was resumed. The adapters are
+outside git (D-053) and are backed up off the instance.
+
+**Reason:**
+- *Overlap check.* The evaluation sample (500 test-split IDs, `tier1_xsum_sample.yaml`) and the
+  training pool (10,000 train-split IDs, `grpo_xsum_pool.yaml`) were compared at revision `7d4d486`:
+  0 shared IDs, and none of the 500 IDs is in the train split; 0 identical article texts after
+  collapsing whitespace and lower-casing (also 0 pool articles identical to any test article, as
+  D-055 requires); 0 identical reference summaries; no pool article shares half or more of its
+  13-word sequences with the evaluation sample. 24 pool articles share 10–32%: different articles
+  about the same events, and BBC boilerplate such as its note on the term "migrant", each with a
+  different reference summary.
+- *Peak memory.* Qwen and Mistral reserved up to 21.28 and 21.43 GiB of the 22.06 GiB PyTorch can
+  use, against 17.99 GiB in the forced-length cells (D-062). The figure is the allocator's reserved
+  memory, cache included: over 625 steps of varying summary length the cache grew beyond what ten
+  fixed-length steps showed, as D-062 expected. No run ran out of memory; the margin was about
+  0.6 GiB.
+- *Driver.* After training, an automatic kernel update needed a matching NVIDIA module, and
+  installing it upgraded the driver from 595.91.07, which the three training manifests record, to
+  595.99.02, which later runs record. PyTorch 2.13.0 (CUDA 13.0) and the GPU are unchanged.
+
+**Source:** the three run directories above; the overlap check of 2026-10-15, method as stated;
+D-053, D-055, D-060, D-062
+**Approved:** Sameer, 2026-10-15
+**Config:** none changed
+**Supersedes:** —
