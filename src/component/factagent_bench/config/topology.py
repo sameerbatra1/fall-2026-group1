@@ -34,19 +34,18 @@ class TopologyConfig:
     """What a topology binds at construction.
 
     Attributes:
-        name: Registered topology name. Selected per cell by ``--topology`` rather than in YAML,
-            so it is None in a config file and the runner fills it in before the run is recorded.
-        max_rounds: Most feedback-and-refine rounds an iterating topology may run (D-051). Set in
-            ``base.yaml``, never defaulted in code; None leaves it unset, which a single-pass
-            topology accepts and an iterating one refuses. Safe range: >= 1.
+        name: Registered topology name, as selected by ``--topology``.
+        max_rounds: Maximum feedback-to-refine iterations for a multi-round topology; None for a
+            single-pass topology. A multi-round topology refuses to run without it. Safe range:
+            None or >= 1.
     """
 
-    name: str | None = None
+    name: str
     max_rounds: int | None = None
 
     def __post_init__(self) -> None:
-        if self.name is not None and (not isinstance(self.name, str) or not self.name.strip()):
-            raise ConfigError("topology name must be None or a non-empty string")
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ConfigError("topology name must be a non-empty string")
         rounds = self.max_rounds
         if rounds is not None and (type(rounds) is not int or rounds < 1):
             raise ConfigError(

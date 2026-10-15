@@ -28,6 +28,7 @@ from ..config import (
     ExperimentConfig,
     LoggingConfig,
     ServingConfig,
+    TopologyConfig,
     load_config,
     load_group,
 )
@@ -47,7 +48,7 @@ from ..serving import (
     select_backbone,
 )
 from ..topologies import TopologyError
-from ..types import Example, Message, TopologyResult
+from ..types import Example, TopologyResult
 
 __all__ = ["BenchmarkCell", "BenchmarkError", "BenchmarkRunner", "main"]
 
@@ -126,6 +127,8 @@ class BenchmarkRunner:
         cfg = self._cfg
         if cfg.data is None or cfg.data.name != cell.task:
             raise BenchmarkError(f"config data group must be task {cell.task!r}")
+        if cfg.topology is not None and cfg.topology.name != cell.topology:
+            raise BenchmarkError(f"config topology group must be topology {cell.topology!r}")
         suite = cfg.metrics.suite
         if not suite or len(set(suite)) != len(suite):
             raise BenchmarkError(f"metrics.suite must be non-empty and unique, got {suite}")
@@ -134,7 +137,9 @@ class BenchmarkRunner:
         load_env_file(self._repo_root / cfg.serving.env_file)
         registry = load_model_registry(self._repo_root / cfg.serving.model_registry)
         backbone = select_backbone(registry, cell.backbone)
-        topology_cfg = dataclasses.replace(cfg.topology, name=cell.topology)
+        topology_cfg = cfg.topology
+        if topology_cfg is None:
+            topology_cfg = TopologyConfig(name=cell.topology)
         topology = TOPOLOGIES.build(cell.topology, topology_cfg)
         client = get_client(cfg.serving, cfg.sampling, backbone)
         agent_cfg = AgentConfig(dataset=cfg.data.name, seed=cfg.run.seed)
@@ -152,20 +157,17 @@ class BenchmarkRunner:
             "metric_keys": [key for cls in metric_classes for key in cls.KEYS],
             "n_examples": len(examples),
         }
-        named = dataclasses.replace(
-            cfg, name=f"{cell.topology}_{cell.task}_{cell.backbone}", topology=topology_cfg
-        )
+        named = dataclasses.replace(cfg, name=f"{cell.topology}_{cell.task}_{cell.backbone}")
         with RunDirectory(named, self._repo_root, manifest_extra=manifest) as run:
             results = self._generate(run.run_id, backbone, topology, agents, examples)
             scores = self._score(results, examples)
             for example, result, row_scores in zip(examples, results, scores, strict=True):
-                final = _output_message(result)
                 run.record_result(
                     result,
                     example_id=example.id,
                     source_words=example.source_words,
-                    finish_reason=final.finish_reason,
-                    hit_length_cap=final.finish_reason == "length",
+                    finish_reason=result.finish_reason,
+                    hit_length_cap=result.finish_reason == "length",
                     blank_output=not result.output.strip(),
                     **row_scores,
                 )
@@ -231,8 +233,7 @@ class BenchmarkRunner:
         return {
             "n_examples": n,
             "n_blank_outputs": sum(not r.output.strip() for r in results),
-            "length_cap_rate": sum(_output_message(r).finish_reason == "length" for r in results)
-            / n,
+            "length_cap_rate": sum(r.finish_reason == "length" for r in results) / n,
             "prompt_tokens": sum(r.token_cost.prompt_tokens for r in results),
             "completion_tokens": sum(r.token_cost.completion_tokens for r in results),
             "total_tokens": sum(r.token_cost.total for r in results),
@@ -240,15 +241,6 @@ class BenchmarkRunner:
             "mean_example_wall_clock_s": math.fsum(r.wall_clock_s for r in results) / n,
             "metric_means": means,
         }
-
-
-def _output_message(result: TopologyResult) -> Message:
-    """The message that produced ``result.output``: the latest one whose text it is.
-
-    Not simply the last message, since a topology may end on a message that is not the output,
-    such as T1's NONE feedback (D-051). Falls back to the last message if none matches.
-    """
-    return next((m for m in reversed(result.trace) if m.content == result.output), result.trace[-1])
 
 
 def _release_gpu_memory() -> None:
@@ -273,7 +265,8 @@ def main(argv: list[str] | None, repo_root: Path, configs_dir: Path) -> int:
     Args:
         argv: Arguments, excluding the program name.
         repo_root: Repository root.
-        configs_dir: ``src/configs``; a task's config is ``data/<task>.yaml`` inside it.
+        configs_dir: ``src/configs``; a task's config is ``data/<task>.yaml`` inside it, and a
+            topology's parameters, if it has any, are ``topology/<topology>.yaml``.
 
     Returns:
         0 when every cell finished, 1 when any failed. Each failed cell still writes its run
@@ -306,7 +299,12 @@ def main(argv: list[str] | None, repo_root: Path, configs_dir: Path) -> int:
     failures = 0
     for cell in cells:
         try:
-            cfg = load_config(configs_dir / "data" / f"{cell.task}.yaml", args.overrides)
+            topology_file = configs_dir / "topology" / f"{cell.topology}.yaml"
+            cfg = load_config(
+                configs_dir / "data" / f"{cell.task}.yaml",
+                args.overrides,
+                extra_paths=[topology_file] if topology_file.is_file() else [],
+            )
             configure_logging(cfg.logging)
             path = BenchmarkRunner(cfg, repo_root).run(cell)
             configure_logging(cfg.logging)

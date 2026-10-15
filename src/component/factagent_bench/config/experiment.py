@@ -102,7 +102,8 @@ class ExperimentConfig:
         sampling: Generation limits shared by every topology and backbone.
         serving: How backbones are served and reached.
         metrics: Every metric's configuration.
-        topology: Topology parameters; the runner sets ``topology.name`` per cell.
+        topology: Topology parameters, from ``src/configs/topology/<name>.yaml`` when the
+            topology has that file; None for a topology that binds only its name.
         data: Dataset configuration, or None for infrastructure-only runs.
         reward: GRPO reward configuration, or None for runs that do not train.
     """
@@ -114,6 +115,6 @@ class ExperimentConfig:
     sampling: SamplingConfig = field(default_factory=SamplingConfig)
     serving: ServingConfig = field(default_factory=ServingConfig)
     metrics: MetricsConfig = field(default_factory=MetricsConfig)
-    topology: TopologyConfig = field(default_factory=TopologyConfig)
+    topology: TopologyConfig | None = None
     data: DataConfig | None = None
     reward: RewardConfig | None = None

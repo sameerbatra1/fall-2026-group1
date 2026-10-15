@@ -161,10 +161,17 @@ class TestSingleAgent:
         assert result.n_rounds == 1 and result.converged is True
         assert len(result.trace) == 1 and result.trace[0].role == "generator"
         assert result.wall_clock_s >= 0
+        assert result.finish_reason == "stop"
 
     def test_missing_generator_is_an_error(self):
         with pytest.raises(TopologyError, match="generator"):
             SingleAgent(TopologyConfig(name="t0_single_agent")).run(_example(), {})
+
+    def test_assemble_rejects_an_output_message_not_in_the_trace(self):
+        topology = SingleAgent(TopologyConfig(name="t0_single_agent"))
+        kept, other = _message("generator", "kept"), _message("generator", "not kept")
+        with pytest.raises(TopologyError, match="not in the trace"):
+            topology._assemble(other, (kept,), n_rounds=1, converged=True, started=0.0)
 
 
 class ScriptedClient(ChatClient):

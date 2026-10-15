@@ -2118,3 +2118,52 @@ distinct from T1 in every table, and the D-051 runs must use the same 500 exampl
 `manifest.json`
 **Supersedes:** the nine runs above as T1 results. It corrects D-051's note that "no logged entry
 is superseded": no *decision* is superseded, but these runs are.
+
+---
+
+### D-100 · 2026-10-15 · Multi-round topology support: a `topology` config group, `trace.jsonl` as a sixth run file, and `TopologyResult.finish_reason`
+
+**Decision:**
+
+1. **A `topology` config group.** `TopologyConfig` gains `max_rounds`: the maximum number of
+   feedback-to-refine iterations of a multi-round topology, None for a single-pass one (an integer
+   >= 1 otherwise; booleans are rejected). A topology with parameters keeps them in
+   `src/configs/topology/<name>.yaml`. For each cell, the benchmark runner merges that file after
+   the task config and before `--set` overrides (`load_config(..., extra_paths=...)`), so
+   `config.resolved.yaml` records the group and the run can be repeated from it alone. A topology
+   without such a file binds only its name and records `topology: null`, as T0 does. The runner
+   refuses a config whose `topology.name` is not the cell's topology. T1's `max_rounds: 4` moves
+   from `base.yaml`, where D-051 put it, to `src/configs/topology/t1_self_refine.yaml`; the value
+   is unchanged.
+2. **`trace.jsonl`, a sixth file in every run directory**, for every topology: one JSON line per
+   message of every result, oldest first, with the keys `run_id`, `example_id`, `message_index`,
+   `role`, `round_index`, `content`, `prompt_tokens`, `completion_tokens`, `total_tokens`,
+   `latency_s` and `finish_reason`. It is created when the run starts and flushed on
+   `logging.flush_metrics_every`, so it exists, possibly empty, on every exit path. It replaces
+   the one-line-per-example `traces.jsonl` that D-051 introduced; the three runs that wrote
+   `traces.jsonl` keep it. `metrics.csv` keeps the same columns in the same order.
+3. **`TopologyResult.finish_reason`**, a required field: why the model stopped while writing the
+   output, taken from the output's own message. A multi-round topology can end on a message that
+   is not its output, such as a final feedback check, so `finish_reason`, `hit_length_cap` and
+   `length_cap_rate` are now read from this field instead of from the last message in the trace.
+   Metric keys and `metrics.csv` columns are unchanged.
+4. **Result assembly in the `Topology` base class** (`Topology._assemble`): wall-clock time, the
+   token cost summed over the whole trace, the output and its finish reason are computed once for
+   every topology (AGENTS.md §7.1). T0's results are unchanged.
+
+**Reason:** T1 is the first topology with a round budget; later multi-round topologies bind theirs
+the same way (AGENTS.md §4.4). A per-topology file keeps T1's parameters out of every other run's
+config while still recording them in its own run directory. Per-round analysis, and checks such as
+whether a refinement repeats its input, need every draft and every feedback, which `metrics.csv`
+does not hold: D-031 noted that "full per-message traces for later topologies do not fit that shape
+and will need their own file". One line per message keeps each line flat. Making `finish_reason`
+required means a topology that does not set it fails when the result is built, instead of
+reporting a length-cap rate taken from the wrong message.
+
+**Source:** review of PR #34, 2026-10-05 (part A); D-031; D-051; AGENTS.md §3, §4.4, §7.1
+**Approved:** Sameer, 2026-10-05 (review of PR #34); recorded 2026-10-15
+**Config:** `src/configs/topology/t1_self_refine.yaml`; `TopologyConfig`
+(`src/component/factagent_bench/config/topology.py`); `logging.flush_metrics_every`
+(`src/configs/base.yaml`)
+**Supersedes:** D-051's location for `topology.max_rounds` (`base.yaml`) and its `traces.jsonl`
+format. Amends D-031 and AGENTS.md §3: a run directory holds six files, not five.

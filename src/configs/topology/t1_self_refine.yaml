@@ -1,0 +1,5 @@
+# T1 Self-Refine (D-051). Merged by the runner for --topology t1_self_refine (D-100).
+topology:
+  name: t1_self_refine
+  # Maximum feedback -> refine iterations (Madaan et al. 2023, §3.1; D-051). Safe range: >= 1.
+  max_rounds: 4

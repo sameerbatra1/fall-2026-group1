@@ -152,19 +152,56 @@ class TestDefaultsAreTheApprovedValues:
 
 
 class TestTopologyConfig:
-    def test_max_rounds_is_set_in_base_yaml_not_defaulted_in_code(self, base_config_path):
-        assert TopologyConfig().max_rounds is None
-        cfg = load_config(base_config_path, ["run.owner=sameer"])
-        assert cfg.topology == TopologyConfig(name=None, max_rounds=4)
+    def test_max_rounds_defaults_to_none(self):
+        assert TopologyConfig(name="t0_single_agent").max_rounds is None
 
-    def test_max_rounds_can_be_overridden(self, base_config_path):
-        cfg = load_config(base_config_path, ["run.owner=sameer", "topology.max_rounds=2"])
-        assert cfg.topology.max_rounds == 2
+    @pytest.mark.parametrize("value", [0, -1, True, "x"])
+    def test_invalid_max_rounds_raise(self, value):
+        with pytest.raises(ConfigError, match="max_rounds"):
+            TopologyConfig(name="t1_self_refine", max_rounds=value)
 
-    @pytest.mark.parametrize("values", [{"max_rounds": 0}, {"max_rounds": True}, {"name": " "}])
-    def test_invalid_values_raise(self, values):
-        with pytest.raises(ConfigError):
-            TopologyConfig(**values)
+    def test_base_yaml_has_no_topology_group(self, base_config_path):
+        assert load_config(base_config_path, ["run.owner=sameer"]).topology is None
+
+    def test_extra_file_merges_after_the_main_file_and_before_overrides(self, tmp_path):
+        main = _write(
+            tmp_path,
+            "main",
+            {"run": {"owner": "sameer", "seed": 1}, "topology": {"name": "t", "max_rounds": 3}},
+        )
+        extra = _write(tmp_path, "extra", {"run": {"seed": 2}, "topology": {"max_rounds": 4}})
+        merged = load_config(main, extra_paths=[extra])
+        assert merged.run.seed == 2 and merged.topology == TopologyConfig("t", 4)
+        overridden = load_config(main, ["topology.max_rounds=2"], extra_paths=[extra])
+        assert overridden.topology.max_rounds == 2
+
+    def test_shipped_t1_file_composes_with_the_xsum_config(self, base_config_path):
+        xsum = base_config_path.parent / "data" / "tier1_xsum.yaml"
+        t1 = base_config_path.parent / "topology" / "t1_self_refine.yaml"
+        cfg = load_config(xsum, ["run.owner=sameer"], extra_paths=[t1])
+        assert cfg.topology == TopologyConfig(name="t1_self_refine", max_rounds=4)
+        assert cfg.data.name == "tier1_xsum"
+        overridden = load_config(
+            xsum, ["run.owner=sameer", "topology.max_rounds=2"], extra_paths=[t1]
+        )
+        assert overridden.topology.max_rounds == 2
+
+    def test_unknown_key_under_topology_raises(self, tmp_path):
+        path = _write(
+            tmp_path,
+            "c",
+            {"run": {"owner": "sameer"}, "topology": {"name": "t", "max_round": 4}},
+        )
+        with pytest.raises(ConfigError, match="topology.max_round"):
+            load_config(path)
+
+    def test_topology_group_round_trips_through_the_resolved_config(self, tmp_path):
+        cfg = ExperimentConfig(
+            run=RunConfig(owner="sameer"), topology=TopologyConfig("t1_self_refine", 4)
+        )
+        resolved = tmp_path / "config.resolved.yaml"
+        resolved.write_text(yaml.safe_dump(to_dict(cfg), sort_keys=False))
+        assert load_config(resolved) == cfg
 
 
 class TestDataConfig:

@@ -8,7 +8,7 @@ import time
 from ..agents.self_refine import FEEDBACK_ROLE, is_no_feedback
 from ..config import TopologyConfig
 from ..registry import TOPOLOGIES
-from ..types import AgentSet, AgentState, Example, Message, TokenCost, TopologyResult
+from ..types import AgentSet, AgentState, Example, Message, TopologyResult
 from .base import Topology, TopologyError
 
 __all__ = ["SelfRefine"]
@@ -77,12 +77,4 @@ class SelfRefine(Topology):
                 AgentState(example=example, history=tuple(trace), round_index=round_index)
             )
             trace.append(summary)
-        elapsed = time.perf_counter() - started
-        return TopologyResult(
-            output=summary.content,
-            token_cost=sum((message.token_cost for message in trace), start=TokenCost.zero()),
-            wall_clock_s=elapsed,
-            n_rounds=n_rounds,
-            converged=converged,
-            trace=tuple(trace),
-        )
+        return self._assemble(summary, tuple(trace), n_rounds, converged, started)
