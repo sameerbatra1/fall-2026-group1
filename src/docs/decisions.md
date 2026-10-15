@@ -2167,3 +2167,282 @@ reporting a length-cap rate taken from the wrong message.
 (`src/configs/base.yaml`)
 **Supersedes:** D-051's location for `topology.max_rounds` (`base.yaml`) and its `traces.jsonl`
 format. Amends D-031 and AGENTS.md §3: a run directory holds six files, not five.
+
+---
+
+### D-101 · 2026-10-15 · T1 Self-Refine follows Algorithm 1: a separate `self_feedback` role, a final check, the last summary as output
+
+**Decision:** T1 implements Self-Refine's Algorithm 1 (Madaan et al. 2023, §2) with two roles on one
+backbone:
+
+1. **Roles.** `generator` writes the draft with the unchanged T0 prompt `xsum_one_sentence@v1`
+   (D-016), and every rewrite. `self_feedback` writes the feedback. `self_feedback` is a prompt
+   with no tools; T2's Critic is the counterpart that has an NLI tool. The Generator picks its
+   prompt from the history it is given (empty: the T0 prompt; ending in self-feedback: the refine
+   prompt), never from the round number.
+2. **Feedback input:** the article and the current summary only (Eq. 2,
+   `fb_t = M(p_fb ‖ x ‖ y_t)`).
+3. **Refine input:** the article and every earlier summary with its feedback, oldest first
+   (Eq. 4, `y_{t+1} = M(p_refine ‖ x ‖ y_0 ‖ fb_0 ‖ … ‖ y_t ‖ fb_t)`).
+4. **Loop:** draft, feedback, then either stop or rewrite and give feedback again. Feedback also
+   runs on the last summary the round budget allows, because Algorithm 1 checks the stop
+   condition after every feedback call. A run makes at most `2 × max_rounds + 2` model calls (10
+   at the budget of D-102).
+5. **Stop rule:** the feedback text, stripped of surrounding whitespace, with one trailing full
+   stop removed and stripped again, equals `NONE` in any letter case. Anything else is feedback,
+   including a blank reply, `NONE` followed by more text, and `**NONE**`.
+   `SelfFeedback.is_stop` is the only place the stop word is interpreted. No model output is
+   post-processed anywhere.
+6. **Output:** the last summary, never feedback (Algorithm 1, line 10; §2: "we use the last
+   refinement y_t as the output").
+7. **Result fields:** `n_rounds` is the number of summaries written (1 to `max_rounds + 1`).
+   `converged` is true when some feedback was the stop word and false when the budget ran out
+   without one. A summary and the feedback on it share one `round_index`, starting at 0 for the
+   draft. `finish_reason` is the output summary's own (D-100). `token_cost` sums every call.
+
+**Reason:** a reviewer comparing T1 with Madaan et al. should find the same steps: feedback
+separate from refinement, feedback on the current output only, refinement over the whole
+history, and a stop indicator taken from the feedback (§2, "Iterating Self-Refine"). The final
+check keeps `converged` meaningful for the last summary: without it, an example that used the
+whole budget could not count as converged even when its last summary passed. Keeping round 0
+identical to T0 makes the draft the T0 baseline, as the paper compares Self-Refine with the same
+base model without refinement (§3.1). Earlier T1 code cited "D-042" for its prompt, an entry that
+was never logged for T1 (D-042 is the SAMSum entry).
+
+**Source:** Madaan et al. (2023), *Self-Refine: Iterative Refinement with Self-Feedback*, arXiv
+2303.17651v2, §2 (Algorithm 1, Eq. 2, Eq. 4), §3.1; review of PR #34, 2026-10-05; D-016; D-100
+**Approved:** team decision, 2026-10-05 (review of PR #34); recorded by Sameer, 2026-10-15
+**Config:** `src/configs/topology/t1_self_refine.yaml`; roles in
+`src/component/factagent_bench/agents/self_feedback.py` and `agents/generator.py`; loop in
+`topologies/t1_self_refine.py`
+**Supersedes:** D-051's design: the separate `refiner` role and the `feedback` role name, the
+loop that ended after the last rewrite without a feedback check (at most 9 calls), `n_rounds`
+counted as feedback calls, and the stop rule that also ignored quote and emphasis marks
+
+---
+
+### D-102 · 2026-10-15 · T1 round budget: at most 4 feedback-to-refine iterations
+
+**Decision:** `topology.max_rounds: 4`. T1 makes at most 4 rewrites, so at most 5 summaries, and
+the fifth still gets its feedback check (D-101).
+
+**Reason:** Madaan et al. (2023), §3.1: "The FEEDBACK-REFINE iterations continue until the
+desired output quality or task-specific criterion is reached, up to a maximum of 4 iterations."
+The paper does not evaluate summarization; its seven tasks are listed in §3. This adopts the
+paper's general limit, not a summarization-specific finding, and the limit is not uniform across
+its own tasks: its Dialogue Response Generation setup used at most 3 iterations (App. M.2).
+
+**Source:** Madaan et al. (2023), §3, §3.1, App. M.2; proposal Week 4 (`docs/proposal.md`)
+**Approved:** team decision, 2026-10-05 (review of PR #34); recorded by Sameer, 2026-10-15
+**Config:** `src/configs/topology/t1_self_refine.yaml` (`topology.max_rounds`)
+**Supersedes:** the proposal's "up to 3 rounds" for T1 (Week 4) and AGENTS.md §4.4's cap of 3
+rounds, for T1. D-051 item 1 set the same value; it is restated here for the D-101 loop.
+
+---
+
+### D-103 · 2026-10-15 · T1 worked examples: three XSum train articles of the evaluation median length
+
+**Decision:**
+
+- **Count and source.** 3 worked examples, shared by the feedback and refine prompts
+  (`agents/self_refine_examples.py`). The articles come from the XSum `train` split at
+  `data.hf_revision`, never from the frozen evaluation sample, which is drawn from the test split.
+- **Selection rule.** The median whitespace word count of the 500 articles in the frozen
+  evaluation sample (`tier1_xsum_sample.yaml`; the definition of `source_words`) is 300,
+  computed 2026-10-15. The candidates are the 375 train articles of exactly 300 words; all pass
+  `min_source_words` (20), and none has the same text as any test-split article. Sorted by ID and
+  shuffled with `make_sampling_rng(123)` (`rng.sample(pool, len(pool))`; 123 is the evaluation
+  sample's `data.sample_seed`), the first three that are each a single news story are taken.
+  None was skipped: **24880761** (filming a rocket launch at Baikonur), **34640927** (a shell
+  ship sculpture in Liverpool) and **28486128** (a replica Sutton Hoo brooch).
+- **Content.** Each example holds the article verbatim; a one-sentence draft with two factual
+  errors, each of one of these kinds: a wrong number, a wrong name or place, or a detail the
+  article does not give; feedback with one line per error, starting with `- `, quoting the wrong
+  words and saying what the article states instead or that it does not say it; and a revised
+  one-sentence summary that the article fully supports. The drafts, feedback and revisions were
+  written for this project, not taken from XSum or the paper, and checked sentence by sentence
+  against each article by Sameer.
+- **Order.** Feedback prompt: example 1 as draft and feedback, example 2 as revised summary and
+  `NONE`, example 3 as draft and feedback. Refine prompt: all three as draft, feedback and revised
+  summary.
+
+**Reason:** Madaan et al. implement FEEDBACK and REFINE as few-shot prompts (§3.1), with feedback
+examples as input-output-feedback triples and refine examples as input-output-feedback-refined
+quadruples (§2; App. S). The paper's count varies by task: three for FEEDBACK and REFINE in
+Acronym Generation ("3 such examples are used for REFINE and FEEDBACK", App. S), two in Math
+Reasoning and six in Constrained Generation (App. S). For Dialogue Response Generation it gives
+both three (App. M.2) and six (App. M.1). Three follows Acronym Generation, the count the paper
+states unambiguously for both prompts. The length rule makes the examples typical of the
+evaluation articles in length, and the seeded shuffle makes the choice reproducible. The `NONE`
+case keeps the model from learning that every summary has an error; in the middle it is not the
+most recent example.
+
+**Trade-off:** the three articles add 900 words to every feedback and refine prompt (D-051's
+articles added 360 words to its feedback prompt and 222 to its refine prompt), which raises T1's
+prompt-token cost. That cost is part of T1's measured result (H4).
+
+**Source:** Madaan et al. (2023), §2, §3.1, App. M.2, App. S; review of PR #34, 2026-10-05;
+`src/configs/data/tier1_xsum.yaml` (`hf_revision`, `sample_seed`); `tier1_xsum_sample.yaml`
+**Approved:** Sameer, 2026-10-15 (selection rule and examples); count and order: team decision,
+2026-10-05
+**Config:** `src/component/factagent_bench/agents/self_refine_examples.py`. Changing any example
+requires a version bump of both templates that use them.
+**Supersedes:** D-051's demonstrations (train IDs 32549602, 38537239 and 36133214: 92, 138 and 130
+words, chosen without a recorded rule, two of them using XSum reference summaries as the flawed
+summary) and its two-example refine prompt
+
+---
+
+### D-104 · 2026-10-15 · T1 prompts `xsum_self_feedback@v2` and `xsum_self_refine@v1`; feedback covers factual consistency only
+
+**Decision:**
+
+- `xsum_self_feedback@v2` instruction: "Check whether every part of the summary is supported by
+  the article. For each part that the article does not support, write one line starting with
+  "- " that quotes the unsupported words from the summary and says what the article states
+  instead, or that the article does not mention it. If every part of the summary is supported by
+  the article, reply with only the word NONE."
+- `xsum_self_refine@v1` instruction: "Rewrite the latest summary so that it fixes every problem
+  listed in its feedback. Use only information stated in the article. Keep it to one sentence.
+  Reply with only the rewritten summary." "One sentence" restates D-016's task format; it is not
+  length feedback.
+- Layout: the instruction, then each worked example, then the item under work, as blocks joined
+  by a blank line, with `###` on its own line between examples. The feedback prompt shows
+  `Article:`, `Summary:` and `Feedback:` and ends with `Feedback:`. The refine prompt numbers the
+  history (`Summary 1:`, `Feedback 1:`, …) and ends with the next `Summary <k+1>:` label.
+- Feedback scope: content the article does not support. Length and style are out of scope.
+
+**Reason:** the project measures factual consistency against the source (AGENTS.md §4.5), so the
+feedback asks about nothing else. Madaan et al. ask for feedback that is "actionable" (it contains
+a concrete action) and "specific" (it identifies concrete phrases to change) (§2). Quoting the
+unsupported words makes the feedback specific, and saying what the article states instead makes
+it actionable. In their ablation, generic feedback scored below Self-Refine feedback on all three
+tasks tested (Table 2).
+
+**Source:** Madaan et al. (2023), §2, Table 2; review of PR #34, 2026-10-05; D-016; AGENTS.md §4.5
+**Approved:** team decision, 2026-10-05 (review of PR #34); recorded by Sameer, 2026-10-15
+**Config:** `src/component/factagent_bench/agents/self_feedback.py` (`XSUM_SELF_FEEDBACK`);
+`src/component/factagent_bench/agents/generator.py` (`XSUM_SELF_REFINE`)
+**Supersedes:** D-051's prompts: `xsum_self_feedback@v1`, which listed unsupported phrases without
+saying what the article states, and `xsum_self_check_revise@v2`. The feedback template keeps its
+name and moves to `v2` because D-051's runs recorded `xsum_self_feedback@v1` for the old wording;
+one label names one wording.
+
+---
+
+### D-105 · 2026-10-15 · No system prompt for T1; T1 covers XSum only for now
+
+**Decision:** every T1 call is a single user message with no system message, as T0's is (D-016).
+T1's feedback and refine templates exist for `tier1_xsum` only; building T1 for another dataset
+fails at construction with an `AgentError`. CNN/DailyMail and SAMSum each get their own worked
+examples from their own train split later, as new decisions.
+
+**Reason:** with no system prompt, the feedback-refine loop is the only difference between T0
+and T1, so a T1 gain is attributable to it. Worked examples from one dataset would show the
+model the wrong source genre and summary length on another (CNN/DailyMail asks for three
+sentences, D-037; SAMSum summarizes dialogue, D-043). When T2 merges with its
+`AgentState.use_system_prompt` field (default true), every T1 call must set it to false.
+
+**Source:** review of PR #34, 2026-10-05; D-016; D-037; D-043
+**Approved:** team decision, 2026-10-05 (review of PR #34); recorded by Sameer, 2026-10-15
+**Config:** `FEEDBACK_TEMPLATES` (`agents/self_feedback.py`) and `REFINE_TEMPLATES`
+(`agents/generator.py`)
+**Supersedes:** — (D-051 item 3 and its dataset scope said the same; restated for the D-101 design)
+
+---
+
+### D-106 · 2026-10-15 · The twelve earlier T1 runs are superseded
+
+**Decision:** the twelve T1 XSum runs below used designs that D-101 replaces. They stay in
+`results/` unchanged and are not reported as Self-Refine.
+
+| Run ID | Design | Notes |
+| --- | --- | --- |
+| `20261004_184105_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | one-step check and correct | D-052 |
+| `20261004_191342_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | one-step check and correct | D-052 |
+| `20261004_194653_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | one-step check and correct | D-052 |
+| `20261004_223847_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed0` | one-step check and correct | D-052 |
+| `20261004_230131_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed1` | one-step check and correct | D-052 |
+| `20261004_232343_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed2` | one-step check and correct | D-052 |
+| `20261004_235811_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed0` | one-step check and correct | D-052 |
+| `20261005_002103_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed1` | one-step check and correct | D-052 |
+| `20261005_004221_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed2` | one-step check and correct | D-052 |
+| `20261006_131646_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | D-051 loop | dirty |
+| `20261006_151034_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | D-051 loop | dirty |
+| `20261006_170610_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | D-051 loop | dirty |
+
+The first nine may still be reported as a one-step ablation, named distinctly from T1 (D-052).
+The last three record `git.dirty: true` at commit `4b2b383` in `manifest.json`: the D-051 code
+was not yet committed when they ran (it was committed in `1be891f`), so under AGENTS.md §3 they
+may not be cited at all.
+
+**Reason:** none of the twelve ran the D-101 design. New T1 runs are told apart from these by
+`manifest.json` → `prompt_templates`, which lists the `self_feedback` role,
+`xsum_self_feedback@v2` and `xsum_self_refine@v1`, never by run-ID pattern or "latest run".
+
+**Source:** each run's `manifest.json` and `summary.json`; D-051; D-052; AGENTS.md §3
+**Approved:** Sameer, 2026-10-15
+**Config:** none changed
+**Supersedes:** extends D-052 to the three D-051 runs
+
+---
+
+### D-107 · 2026-10-15 · T1 Self-Refine: what follows Madaan et al. (2023) and what is the project's own choice
+
+**Decision:** T1 (D-101 to D-106) separates the parts taken from Madaan et al. (2023, arXiv
+2303.17651v2) from the project's own choices, so the paper's methods section can state each
+departure. Every citation below was checked against the paper on 2026-10-15.
+
+**Taken from the paper:**
+
+| Element | T1 | Paper |
+| --- | --- | --- |
+| One model for every step | the draft, feedback and rewrites come from the same backbone | §2, Figure 1 |
+| Loop order | feedback, then the stop check, then a rewrite; the stop check follows every feedback call | Algorithm 1, lines 2–8 |
+| Feedback input | the article and the current summary only | §2, Eq. 2 |
+| Refine input | the article and every earlier summary with its feedback | §2, Eq. 4 |
+| Output | the last summary | §2 ("we use the last refinement y_t as the output"); Algorithm 1, line 10 |
+| Stop signal from the feedback | the feedback prompt asks for `NONE` when nothing is unsupported | §2 ("the model can be prompted to generate a stopping indicator") |
+| Round budget | at most 4 feedback-to-refine iterations | §3.1 ("up to a maximum of 4 iterations") |
+| Few-shot prompts for both steps | feedback and refine both carry worked examples | §3.1 |
+| Shape of the worked examples | (article, summary, feedback) for feedback; (article, draft, feedback, revised) for refine | §2; App. S |
+| Kind of feedback | quotes the unsupported words (specific) and says what the article states (actionable) | §2; Table 2 (generic feedback scored lower on all three tasks tested) |
+| Number of worked examples | 3 | App. S, Acronym Generation ("3 such examples are used for REFINE and FEEDBACK") |
+| Worked examples written by the researchers | drafts, feedback and revisions written for this project | App. S (the authors write the feedback and improved outputs) |
+| Baseline | T0, the same model without refinement | §3.1 |
+| Prompt layout | examples separated by `###`, labelled fields | Figures 17 and 18 |
+
+**The project's own choices:**
+
+| Element | T1 | Paper, for comparison | Entry |
+| --- | --- | --- | --- |
+| Task and data | one-sentence summarization of XSum | not among the paper's seven tasks (§3) | D-102 |
+| Backbones | 7–8B open instruction-tuned models | GPT-3.5, ChatGPT and GPT-4 (§3.1); a weaker model, Vicuna-13B, "was not able to consistently generate the feedback in the required format" (§4) | proposal |
+| Draft prompt | zero-shot T0 instruction, so the draft is the T0 baseline | few-shot generation prompts for most tasks (App. S); §2 allows "a task-specific few-shot prompt (or instruction)" | D-101 |
+| Written instruction | each feedback and refine prompt opens with an instruction before the examples | the prompt figures show examples only (Figures 16–18) | D-104 |
+| Feedback scope | factual support only, no scores | several scored aspects in some tasks (App. M.1: 10; App. Q: 5) | D-104 |
+| Output selection | always the last summary | in scored multi-aspect tasks, the highest-scoring output (App. M.2; §4) | D-101 |
+| Stop rule | the exact word `NONE`, with one trailing full stop and case ignored | the indicator is left to each task (§2) | D-101 |
+| Check at the budget | feedback also runs on the last summary | Algorithm 1's order; the paper does not state the budget case | D-101 |
+| Budget across tasks | 4 for XSum | 4 in general (§3.1), but at most 3 for Dialogue Response Generation (App. M.2) | D-102 |
+| `NONE` example | the middle feedback example is a correct summary with `NONE` | closest precedent: Figure 17's feedback examples include a high-scoring acronym (SCUBA, 23/25) beside a weaker one; a score, not a "nothing to fix" reply | D-103 |
+| Example count source | 3, following Acronym Generation | the paper gives both 3 (App. M.2) and 6 (App. M.1) for Dialogue feedback | D-103 |
+| Choosing the examples | XSum train articles of the evaluation median length (300 words), seeded shuffle | not described | D-103 |
+| Errors in the drafts | two per draft: a wrong number, a wrong name or place, or a detail the article does not give | not described | D-103 |
+| System message | none | not stated | D-105 |
+| Decoding | each backbone's defaults (D-011), a 256-token cap per call (D-012), the same seed on every call (D-003) | "greedy decoding with a temperature of 0.7" (§3.1) | D-003, D-011, D-012 |
+| Evaluation | factuality metrics on the final summary only; every intermediate summary saved in `trace.jsonl` | task metrics and human or GPT-4 preference (§3.2); per-iteration scores (Figure 4) | D-100 |
+
+**Not checked:** the authors' released code, and the prompt figures for the paper's other six
+tasks (Figures 19–35).
+
+**Reason:** a reviewer comparing T1 with Self-Refine needs to see which parts reproduce the paper
+and which are this project's adaptation to summarization with smaller open models. Recording the
+split once, with citations, keeps the methods section and the code consistent.
+
+**Source:** Madaan et al. (2023), arXiv 2303.17651v2: §2, Algorithm 1, Eq. 2, Eq. 4, Figure 1,
+§3, §3.1, §3.2, §4, Table 2, Figure 4, App. M.1, App. M.2, App. Q, App. S, Figures 16–18; read
+2026-10-15
+**Approved:** Sameer, 2026-10-15
+**Config:** none; the entries in the last column name their configs
+**Supersedes:** —

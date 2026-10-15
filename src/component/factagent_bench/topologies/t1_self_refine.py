@@ -1,80 +1,95 @@
-"""T1: Self-Refine (Madaan et al. 2023). One model drafts, gives feedback on its own summary,
-and rewrites it using that feedback, until the feedback finds nothing or the cap is hit (D-051)."""
+"""T1: Self-Refine (Madaan et al. 2023). One model drafts a summary, writes feedback on it, and
+rewrites it from that feedback, until the feedback finds nothing to fix or the round budget is
+spent (D-101, D-102)."""
 
 from __future__ import annotations
 
 import time
+from typing import Protocol, runtime_checkable
 
-from ..agents.self_refine import FEEDBACK_ROLE, is_no_feedback
 from ..config import TopologyConfig
 from ..registry import TOPOLOGIES
-from ..types import AgentSet, AgentState, Example, Message, TopologyResult
+from ..types import AgentSet, AgentState, Example, Message, SupportsAct, TopologyResult
 from .base import Topology, TopologyError
 
 __all__ = ["SelfRefine"]
 
 
+@runtime_checkable
+class _SupportsStop(SupportsAct, Protocol):
+    """An agent whose messages can end the loop: T1's self-feedback role."""
+
+    def is_stop(self, message: Message) -> bool:
+        """Whether ``message`` is the stop signal."""
+        ...
+
+
 @TOPOLOGIES.register("t1_self_refine")
 class SelfRefine(Topology):
-    """Draft, then feedback and refine in rounds until the feedback is NONE or the cap is hit.
+    """Self-Refine's Algorithm 1 (Madaan et al. 2023, §2), with a final check on the last summary.
 
-    The draft is the Generator's T0 call, unchanged (D-016), so it is the T0 baseline. One round
-    is one feedback call plus, unless that feedback is NONE, one refine call; the loop stops
-    after ``max_rounds`` refines without a final feedback call, so a cap of 4 means at most 9
-    model calls. The three roles share one backbone: this is self-refinement, not critique.
+    The Generator drafts with the unchanged T0 prompt (D-016), so the first draft is the T0
+    baseline. Self-feedback then checks the latest summary against the article, seeing that
+    summary only (Eq. 2). Unless it replies with the stop word, the Generator rewrites the summary
+    from the whole history so far (Eq. 4), and feedback checks the new summary. After
+    ``max_rounds`` rewrites the last summary still gets its feedback check, so a run makes at most
+    ``2 * max_rounds + 2`` model calls. The output is the last summary, never feedback (D-101).
 
-    ``converged`` is True only when the loop stopped on NONE. ``n_rounds`` counts the feedback
-    calls made, including the round that ended on NONE, so it lies in 1 to ``max_rounds``.
+    A summary and the feedback on it share one ``round_index``, starting at 0 for the draft.
+    ``n_rounds`` is the number of summaries written, from 1 to ``max_rounds + 1``. ``converged``
+    is True when some feedback was the stop word, False when the budget ran out without one.
 
     Args:
-        cfg: Must set ``max_rounds`` (``topology.max_rounds`` in ``base.yaml``).
+        cfg: Must set ``max_rounds`` (``src/configs/topology/t1_self_refine.yaml``, D-102).
 
     Raises:
         TopologyError: If ``max_rounds`` is unset.
     """
 
-    ROLES = ("generator", FEEDBACK_ROLE, "refiner")
+    ROLES = ("generator", "self_feedback")
 
     def __init__(self, cfg: TopologyConfig) -> None:
         super().__init__(cfg)
         if cfg.max_rounds is None:
-            raise TopologyError(f"topology {self._name!r} needs topology.max_rounds (D-051)")
+            raise TopologyError(f"topology {self._name!r} needs topology.max_rounds (D-102)")
         self._max_rounds = cfg.max_rounds
 
     def run(self, example: Example, agents: AgentSet) -> TopologyResult:
-        """Draft, then alternate feedback and refine until NONE or ``max_rounds`` refines.
+        """Draft, then alternate feedback and rewrites until the stop word or the budget.
 
         Args:
             example: The item under work.
-            agents: Must hold ``generator``, ``feedback`` and ``refiner``.
+            agents: Must hold ``generator`` and ``self_feedback``; the latter must offer
+                ``is_stop``.
 
         Returns:
-            The latest summary, total token cost and wall-clock time across every call, and the
-            full trace: draft, then each round's feedback and rewrite.
+            The last summary, the token cost and wall-clock time of every call, and the full
+            trace: draft, feedback, rewrite, feedback, and so on, ending in feedback.
 
         Raises:
-            TopologyError: If a needed role is missing.
+            TopologyError: If a role is missing or the feedback role cannot signal a stop.
             ServingError: If a model call fails.
         """
         self._require_roles(agents)
+        generator, feedback_role = agents["generator"], agents["self_feedback"]
+        if not isinstance(feedback_role, _SupportsStop):
+            raise TopologyError(f"topology {self._name!r} needs a self_feedback role with is_stop")
         started = time.perf_counter()
-        trace: list[Message] = [
-            agents["generator"].act(AgentState(example=example, history=(), round_index=0))
-        ]
-        summary = trace[0]
+        summary = generator.act(AgentState(example=example, history=(), round_index=0))
+        trace: list[Message] = [summary]
         converged = False
-        n_rounds = 0
-        for round_index in range(1, self._max_rounds + 1):
-            n_rounds = round_index
-            feedback = agents[FEEDBACK_ROLE].act(
+        for round_index in range(self._max_rounds + 1):
+            feedback = feedback_role.act(
                 AgentState(example=example, history=tuple(trace), round_index=round_index)
             )
             trace.append(feedback)
-            if is_no_feedback(feedback.content):
+            if feedback_role.is_stop(feedback):
                 converged = True
                 break
-            summary = agents["refiner"].act(
-                AgentState(example=example, history=tuple(trace), round_index=round_index)
+            if round_index == self._max_rounds:
+                break
+            summary = generator.act(
+                AgentState(example=example, history=tuple(trace), round_index=round_index + 1)
             )
             trace.append(summary)
-        return self._assemble(summary, tuple(trace), n_rounds, converged, started)
+        return self._assemble(summary, tuple(trace), summary.round_index + 1, converged, started)

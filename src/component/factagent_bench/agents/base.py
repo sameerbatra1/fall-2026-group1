@@ -4,17 +4,40 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import ClassVar
 
 from ..config import AgentConfig
-from ..serving.base import ChatClient
+from ..serving.base import ChatClient, Completion
 from ..types import AgentState, Message
 
-__all__ = ["Agent", "AgentError"]
+__all__ = ["Agent", "AgentError", "VersionedTemplate"]
 
 
 class AgentError(ValueError):
-    """Raised when a role cannot be built for the requested configuration."""
+    """Raised when a role cannot be built for the requested configuration, or cannot act on a
+    history it was not built to answer."""
+
+
+@dataclass(frozen=True, slots=True)
+class VersionedTemplate:
+    """Name and version shared by every prompt template; the version lands in the manifest.
+
+    Changing a template's wording or examples changes results, so it always comes with a new
+    ``version``.
+
+    Attributes:
+        name: Stable template name.
+        version: Version string recorded in the run manifest.
+    """
+
+    name: str
+    version: str
+
+    @property
+    def label(self) -> str:
+        """``name@version``, as recorded in the manifest."""
+        return f"{self.name}@{self.version}"
 
 
 class Agent(ABC):
@@ -54,3 +77,14 @@ class Agent(ABC):
         Raises:
             ServingError: If the model call fails.
         """
+
+    def _message(self, state: AgentState, completion: Completion) -> Message:
+        """Wrap one completion as this role's message for the current round, text unmodified."""
+        return Message(
+            role=self.ROLE,
+            content=completion.text,
+            round_index=state.round_index,
+            token_cost=completion.token_cost,
+            latency_s=completion.latency_s,
+            finish_reason=completion.finish_reason,
+        )

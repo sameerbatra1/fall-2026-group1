@@ -12,7 +12,7 @@ import pytest
 import yaml
 from datasets import Dataset
 from factagent_bench.agents import generator as generator_module
-from factagent_bench.agents import self_refine as self_refine_module
+from factagent_bench.agents import self_feedback as self_feedback_module
 from factagent_bench.benchmarks import BenchmarkCell, BenchmarkError, BenchmarkRunner
 from factagent_bench.benchmarks.runner import main
 from factagent_bench.config import (
@@ -75,7 +75,7 @@ class StubClient(ChatClient):
         text, finish = "A short summary, with a comma.", "stop"
         if "Blank me" in prompt:
             text = "   "
-        if prompt.startswith(self_refine_module.XSUM_SELF_FEEDBACK.instruction):
+        if prompt.startswith(self_feedback_module.XSUM_SELF_FEEDBACK.instruction):
             text = "NONE"
         if "Long one" in prompt:
             finish = "length"
@@ -102,12 +102,6 @@ def stubs(monkeypatch, tmp_path):
     StubClient.calls = []
     monkeypatch.setattr(BenchmarkRunner, "server_class", NoServer)
     monkeypatch.setitem(generator_module.TEMPLATES, "stub_task", generator_module.XSUM_ONE_SENTENCE)
-    monkeypatch.setitem(
-        self_refine_module.FEEDBACK_TEMPLATES, "stub_task", self_refine_module.XSUM_SELF_FEEDBACK
-    )
-    monkeypatch.setitem(
-        self_refine_module.REFINE_TEMPLATES, "stub_task", self_refine_module.XSUM_REFINE
-    )
     (tmp_path / "model_registry.csv").write_text(
         "name,hf_path,hf_revision,gated,quantization,max_model_len\n"
         f"stub-backbone,org/stub,{'a' * 40},false,bitsandbytes,2809\n",
@@ -119,6 +113,19 @@ def stubs(monkeypatch, tmp_path):
         METRICS.temporary("stub_metric", CharCount),
     ):
         yield tmp_path
+
+
+@pytest.fixture
+def t1_templates(monkeypatch):
+    """Give the stub task T1's XSum feedback and refine templates."""
+    monkeypatch.setitem(
+        self_feedback_module.FEEDBACK_TEMPLATES,
+        "stub_task",
+        self_feedback_module.XSUM_SELF_FEEDBACK,
+    )
+    monkeypatch.setitem(
+        generator_module.REFINE_TEMPLATES, "stub_task", generator_module.XSUM_SELF_REFINE
+    )
 
 
 class DraftThenCheck(Topology):
@@ -275,19 +282,38 @@ class TestRunnerEndToEnd:
         assert json.loads((path / "summary.json").read_text())["length_cap_rate"] == 1.0
 
 
+@pytest.mark.usefixtures("t1_templates")
 class TestSelfRefineCell:
     T1 = BenchmarkCell(topology="t1_self_refine", backbone="stub-backbone", task="stub_task")
 
-    def test_max_rounds_comes_from_the_config_and_is_recorded_with_the_topology(self, stubs):
+    def test_max_rounds_and_every_template_are_recorded(self, stubs):
         path = BenchmarkRunner(_cfg(topology=T1_TOPOLOGY), stubs).run(self.T1)
         resolved = yaml.safe_load((path / "config.resolved.yaml").read_text())
         assert resolved["topology"] == {"name": "t1_self_refine", "max_rounds": 4}
         manifest = json.loads((path / "manifest.json").read_text())
         assert manifest["prompt_templates"] == {
-            "generator": {"xsum_one_sentence": "xsum_one_sentence@v1"},
-            "feedback": {"xsum_self_feedback": "xsum_self_feedback@v1"},
-            "refiner": {"xsum_self_check_revise": "xsum_self_check_revise@v2"},
+            "generator": {
+                "xsum_one_sentence": "xsum_one_sentence@v1",
+                "xsum_self_refine": "xsum_self_refine@v1",
+            },
+            "self_feedback": {"xsum_self_feedback": "xsum_self_feedback@v2"},
         }
+
+    def test_trace_lines_match_each_examples_trace(self, stubs):
+        path = BenchmarkRunner(_cfg(topology=T1_TOPOLOGY), stubs).run(self.T1)
+        lines = [json.loads(line) for line in (path / "trace.jsonl").read_text().splitlines()]
+        assert [
+            (r["example_id"], r["message_index"], r["role"], r["round_index"]) for r in lines
+        ] == [
+            (example_id, index, role, 0)
+            for example_id in ("a", "b", "c")
+            for index, role in enumerate(("generator", "self_feedback"))
+        ]
+        assert [r["content"] for r in lines if r["example_id"] == "a"] == [
+            "A short summary, with a comma.",
+            "NONE",
+        ]
+        assert {r["total_tokens"] for r in lines} == {110}
 
     def test_stopping_on_none_keeps_the_draft_as_the_output(self, stubs):
         rows = _rows(
@@ -345,6 +371,7 @@ def _configs_dir(root):
     return configs
 
 
+@pytest.mark.usefixtures("t1_templates")
 def test_main_merges_a_topology_group_file_only_into_its_own_cells(stubs):
     configs = _configs_dir(stubs)
     for topology in ("t1_self_refine", "t0_single_agent"):
