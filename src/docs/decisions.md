@@ -1738,6 +1738,279 @@ provisional. No setting changes.
 
 ---
 
+### D-046 · 2026-10-05 · T5 is trained with GRPO only
+
+**Decision:**
+T5 is trained with GRPO (Shao et al. 2024) on QLoRA adapters over the 4-bit NF4 base (D-008), as
+the proposal specifies. No second training method is planned: offline DPO on metric-ranked samples
+and a SCRPO-style critique-and-refine preference run were considered and not adopted. If GRPO does
+not fit the A10G at a defensible group size (Q-004), the proposal's own fallback applies (proposal
+§7 item 9), and a new entry records it.
+
+**Reason:** GRPO is the method the proposal and H5 are written around, and it needs no value
+network, which matters on 24 GB. One method keeps T5 to a single, citable recipe. The SCRPO-style
+alternative and its literature are recorded in the literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`, Related Work, "Training for factual
+consistency") so the choice can be revisited with a new entry.
+
+**Source:** proposal §1 objective 4 and §4 Phase 3.5; Shao et al. 2024 (Q-004); literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`), Related Work: "GRPO"
+**Approved:** Sameer, 2026-10-05
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be created with the `rl/` module)
+**Supersedes:** —
+
+---
+
+### D-047 · 2026-10-05 · T5 scope: standalone only, three backbones, XSum then ASQA; H5b and H5c move to future work
+
+**Decision:**
+
+| Item | Value |
+| --- | --- |
+| What T5 is compared with | T0, T1, T2, T3 and T4 results on the same backbone, the same frozen evaluation sample, the same metrics and seeds |
+| Re-running T5 inside T1–T4 | **Not done.** H5b (train and orchestrate) and H5c (its generality) move to future work. |
+| Backbones trained | All three: Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3, Qwen2.5-7B-Instruct |
+| Training datasets | XSum train split, then ASQA train split |
+| Fine-tunes | 6 (3 backbones × 2 datasets) |
+| Deep/shallow tracks | Removed. Every backbone gets the same treatment. |
+| Order | All three XSum runs first. ASQA runs start only after the ASQA loader, ALCE metrics, ALCE reward and T0–T4 ASQA results exist. |
+| Still recorded | Token cost and latency per example (AGENTS §5) and one-time training GPU-hours, so H5a's break-even request volume is computable |
+| Tier discipline | Unchanged: only the XSum and ASQA train splits are trainable; CNN/DM, SAMSum and ELI5 are evaluation-only (transfer checks); Tier 3 is never trained on |
+
+**Reason:** Instructor Reviews #1–#3 asked for a written T5 scope decision. The proposal's re-entry
+runs (Weeks 8–10) are the largest block of T5 work, and the schedule has about nine weeks to the
+2026-12-08 submission. Training all three backbones instead of one deep-track backbone gives H5a on
+three model families, which the closest prior work (SCRPO, Qwen only) lacks. Dropping H5b removes
+the least-explored contribution, and the paper says so as a limitation and future work.
+
+**Consequences:**
+- `DatasetAdapter.assert_trainable(split, track)` checks deep/shallow tracks; the track concept
+  must be removed or redefined (shared-core change, separate PR with review).
+- Six `run_matrix.csv` rows with owners and GPU-hour estimates are needed before the first run
+  (AGENTS §12.4).
+- T5 on ASQA has no comparison until T0–T4 run on ASQA.
+
+**Source:** proposal §1 objective 4, §4 Phase 3.5, §5, §7 items 9–11; Instructor Review #3
+(2026-10-04); literature review (`reports/Latex_report/FactAgent_Bench_Report.tex`), Related
+Work: "Training for factual consistency" and "The gap"
+**Approved:** Sameer, 2026-10-05 (to be communicated to Dr. Jafari)
+**Config:** `src/configs/rl/` (to be created); `src/run_matrix.csv` (to be created)
+**Supersedes:** — (replaces the proposal's deep/shallow two-track design and Weeks 8–10 re-entry
+plan, neither of which had a D-entry)
+
+---
+
+### D-048 · 2026-10-05 · T5 XSum reward is AlignScore; MiniCheck is the held-out judge
+
+**Decision:**
+The GRPO reward for T5 on XSum is the registered `alignscore` metric (AlignScore-large, `nli_sp`,
+D-023) scored against the source article, used through `metrics/` and never reimplemented
+(AGENTS §4.6). Its output range is [0, 1]. MiniCheck (D-024) is the held-out judge: T5 claims rest
+on MiniCheck, together with human evaluation and Tier 3. T5's AlignScore numbers are still
+reported, labelled as the training reward. This narrows D-045 for T5 only: AlignScore is not one of
+T5's primary metrics, and D-045 applies unchanged to T0–T4 on XSum. SummaC-ZS and FactCC are not
+used as the reward. The ASQA reward is a separate decision (open question on the ASQA reward
+design).
+
+**Reason:** D-032 shows SummaC-ZS (ROC AUC 56.9) and FactCC (ROC AUC 57.4) close to chance on
+XSumFaith, so a reward built on them would push the policy almost at random with respect to
+faithfulness. Instructor Review #3 names this a reward-hacking risk. AlignScore is the strongest
+validated port (ROC AUC 78.1), and Gao et al. 2023 find stronger reward models overoptimize more
+slowly. Training and judging with different checkers avoids the circularity of Roit et al. 2023,
+who used one NLI model for both (their §3.5). MiniCheck is a separately trained model with a
+different architecture (Flan-T5-Large vs RoBERTa-large), and it is the judge used by SCRPO, the
+closest prior work, so T5 results are comparable with theirs. AlignScore-large (RoBERTa-large,
+355M, D-023) is the lighter of the two to keep on the GPU beside the policy; the memory is still to
+be measured (Q-004).
+
+**Known limitation:** AlignScore and MiniCheck are both "is this supported by the source" checkers,
+so both may favour short or copied text. Length and extractiveness are monitored during training
+(open question on training monitors), and human evaluation remains the final check.
+
+**Source:** D-023, D-024, D-032, D-045; Instructor Review #3 (2026-10-04); Roit et al. 2023 §3.5;
+Gao et al. 2023; Hu et al. 2025 (SCRPO); literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`), Related Work: "Training for factual
+consistency" and the AlignScore and MiniCheck paragraphs
+**Approved:** Sameer, 2026-10-05
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be created)
+**Supersedes:** — (replaces the proposal's Week 4 wording "SummaC/FactCC entailment"; no earlier
+D-entry)
+
+---
+
+### D-049 · 2026-10-05 · XSum reward has no ROUGE-L term; a length floor is a contingency only
+
+**Decision:**
+The T5 XSum reward is the AlignScore term alone (D-048) plus GRPO's KL penalty. The proposal's
+ROUGE-L-against-reference term is dropped. A length floor is **not** part of the initial reward. It
+is switched on only if the training monitors show outputs getting shorter (the trigger and the
+floor value are open, under the training-monitor question). If a second reward term is ever added,
+each term is normalized separately before combining (GDPO), never summed and then
+group-normalized. This answers and closes Q-005.
+
+**Reason:** In Maynez et al. 2020 (Table 2), 73.1% of XSum gold summaries contain extrinsic
+hallucinations. A ROUGE-L reward against those references pays the policy for reproducing
+unsupported content, working against the entailment term. ROUGE is also a weak training objective
+compared with learned preferences (Stiennon et al. 2020). Roit et al. 2023 used no length or ROUGE
+term. Their small policy did collapse to short summaries (§5), which is why the length floor is
+kept as a contingency rather than dropped. GDPO (Liu et al. 2026) shows that summing terms before
+GRPO's group normalization loses reward resolution, which is the mechanism behind AGENTS §4.6's
+mixed-scales warning.
+
+**Known deviations from Roit et al. (for the paper's limitations section):**
+- Their reward model is an 11B T5-XXL NLI. Ours is AlignScore-large (355M); a model that size
+  cannot share 24 GB with the policy and its rollouts.
+- Their optimizer is actor-critic with GAE; ours is GRPO (D-046).
+- Their KL anchor is a task-supervised model; ours is the instruction-tuned base.
+
+**Source:** Q-005; Maynez et al. 2020 Table 2 (full text); Stiennon et al. 2020; Roit et al. 2023
+§2.1, §5 (full text); Liu et al. 2026 (GDPO); literature review
+(`reports/Latex_report/FactAgent_Bench_Report.tex`), Related Work: "RL from entailment feedback"
+**Approved:** Sameer, 2026-10-05
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be created)
+**Supersedes:** — (closes Q-005)
+### D-042 · 2026-09-30 · Tier 1 SAMSum: source, filtering and frozen sample
+
+**Decision:**
+
+| Parameter | Value |
+| --- | --- |
+| `data.name` | `tier1_samsum` |
+| `data.hf_path` | `knkarthick/samsum` |
+| `data.hf_revision` | `6b929ff10edec703164e3ddb2e94aae058c9ab5f` |
+| `data.hf_config` | `null` |
+| `data.split` | `test` |
+| `data.n_samples` / `n_strata` / `stratify_by` | `500` / `3` / `whitespace_words` (D-002) |
+| `data.sample_seed` | `123` (D-035) |
+| `data.min_source_words` | `20` (D-005, D-035) |
+| `data.max_source_words` | `null` |
+| `data.dedupe_sources` | `true` |
+| Trainable splits | none; evaluation-only (proposal §2; AGENTS.md §4.2) |
+
+The sample was drawn on 2026-09-30 and is frozen in `tier1_samsum_sample.yaml`. A second draw
+from the same config reproduces it exactly.
+
+**Reason:**
+
+*Why this repository.* The proposal's source, `Samsung/samsum`, returns HTTP 401 and is absent
+from Hub search (checked 2026-09-30). The authors' release is still distributed as an arXiv
+ancillary file (`arxiv.org/src/1911.12237v2/anc/corpus.7z`, 2,944,100 bytes, sha256
+`a97674c66726f66b98a08ca5e8868fb8af9d4843f2b05c4f839bc5cfe91e8899`). `knkarthick/samsum` at the
+pinned revision was compared with it row by row. Test split: the same 819 IDs, all 819 summaries
+identical, and all 819 dialogues identical except line endings (724 original dialogues use `\r\n`;
+the copy uses `\n`). Validation: 818 rows, identical on the same terms. The Hub copy loads through
+the existing `DatasetAdapter._load_raw` (D-038); the arXiv archive would need a second loading
+path and a 7z dependency.
+
+*Why these filtering values — measured on the test split, 2026-09-30.* 819 dialogues, none empty,
+no duplicate dialogue text. Dialogue whitespace words: min 9, median 74, max 516. The Tier 1
+minimum of 20 words is kept for consistency with XSum and CNN/DailyMail; unlike those datasets it
+removes non-degenerate rows here: 819 → 774 (45 short dialogues, 5.5%). Length boundaries on the
+filtered pool: 54 / 109 words; stratum sizes 262 / 255 / 257. `dedupe_sources` has no effect on
+this split and is set as for CNN/DailyMail. `sample_seed` 123 follows D-035.
+
+*IDs.* Test IDs are strings of digits, some with a suffix such as `-1`; 12 of the 500 sampled IDs
+carry one. They load as strings and are stored quoted (D-006).
+
+*Serving context.* Longest sampled prompt under D-043's wording, with each backbone's tokenizer and
+chat template: Qwen 738, Mistral 801, Llama 744 tokens. With the 256-token cap (D-012) every prompt
+fits D-039's 32,768.
+
+**Known risks:**
+- The factuality metrics were validated on news (D-032). Dialogue input — one `Speaker: message`
+  turn per line, with placeholders such as `<file_gif>` — is untested for them, and nltk sentence
+  splitting on unpunctuated chat lines is unverified. A sample of scored outputs is checked by hand
+  after the first run.
+- Redistribution: the release is licensed CC BY-NC-ND 4.0 (`licence.txt` in the arXiv archive). As
+  with XSum (D-006), only IDs are committed. Whether model outputs committed under `results/` count
+  as derivatives under the ND term is not resolved; to be confirmed with Dr. Jafari before public
+  release.
+
+**Source:** Gliwa et al. 2019 (ACL Anthology D19-5409); arXiv 1911.12237v2 ancillary `corpus.7z`
+(`README.txt`, `licence.txt`, `test.json`, `val.json`); `knkarthick/samsum` at the pinned
+revision; split statistics and the row-by-row comparison measured 2026-09-30; prompt token counts
+measured 2026-09-30 at each backbone's registry revision; D-002, D-005, D-006, D-012, D-035, D-038,
+D-039
+**Approved:** Sameer, 2026-09-30 (500 samples; minimum 20 words)
+**Config:** `src/configs/data/tier1_samsum.yaml`, with the ID list in
+`src/configs/data/tier1_samsum_sample.yaml`
+**Supersedes:** —
+
+---
+
+### D-043 · 2026-09-30 · SAMSum prompt: "Generate a summary of the following dialogue snippet:"
+
+**Decision:**
+For SAMSum the generation step sends one user message: the line `Generate a summary of the
+following dialogue snippet:`, a blank line, then the dialogue. No system message, no examples, no
+length instruction. The template is `samsum_dialogue_snippet@v1`, registered as
+`TEMPLATES["tier1_samsum"]` in the Generator module and recorded in each manifest. `max_tokens`
+stays 256 (D-012).
+
+**Reason:**
+*Precedent.* Ramprasad, Ferracane & Lipton 2024 §2.2 generate SAMSum and DialogSum summaries
+zero-shot with GPT-4 and Alpaca-13B: "we use the default settings and prompt zero-shot using the
+following template to generate summaries: Generate a summary of the following dialogue snippet:
+{{Dialogue}}". Their study measures the faithfulness of LLM dialogue summaries, which is this
+project's question on this dataset. Their use of default settings matches D-011, and they chose
+zero-shot "to better understand the model's inherent capabilities", which is T0's role.
+
+*Layout.* Their template places the dialogue after the instruction on the same line. This project
+keeps D-016's layout, instruction then a blank line, as D-037 did for CNN/DailyMail, so the layout
+does not vary between datasets. The wording is theirs, unchanged.
+
+**Considered and rejected:** Laskar et al. 2023, Appendix L, Table 27: "Write a very short and
+concise summary of the following dialogue in not more than 20 words: [DIALOGUE]". It controls
+length, as D-016 and D-037 do for the news datasets, but it comes from a broad ChatGPT benchmark
+rather than a faithfulness study, and ChatGPT exceeded its word limit on 56.4% of SAMSum outputs
+(their Table 18).
+
+**Known trade-off:** unlike D-016 and D-037, the prompt sets no length. Outputs may run longer than
+the references (filtered test pool: median 19 words, mean 20.6), which can lower ROUGE-L and
+BERTScore precision and raises completion token cost (H4). It applies equally to every topology and
+backbone, so comparisons within SAMSum are unaffected; output length and the length-cap rate are
+reported.
+
+**Source:** Ramprasad, Ferracane & Lipton 2024, ACL (2024.acl-long.677; arXiv 2406.03487) §2.2;
+Laskar et al. 2023, Findings of ACL (2023.findings-acl.29; arXiv 2305.18486) Appendix L, Tables 18
+and 27 — both read 2026-09-30; reference lengths measured 2026-09-30; D-011, D-012, D-016, D-037
+**Approved:** Sameer, 2026-09-30 (option A)
+**Config:** Generator prompt template in `src/component/factagent_bench/agents/generator.py`,
+versioned in the run manifest
+**Supersedes:** —
+
+---
+
+### D-050 · 2026-10-06 · A blank completion receives GRPO reward 0.0
+
+**Decision:**
+During T5's GRPO training, a completion that is empty or whitespace-only receives a reward of
+**0.0** and is never passed to the reward's metric. Every other completion is scored by the
+metric as usual (D-048).
+
+**Reason:** `Metric.score()` refuses blank predictions: "A blank generated output is never
+scored" (`metrics/base.py`). The reward still needs one value per completion. AGENTS.md §4.6
+requires one float per completion and no `None`, which rules out the alternative TRL 1.14.1
+offers: a reward of `None`, which leaves the completion out of its group's mean and gives it zero
+advantage (`trl/trainer/grpo_trainer.py`, `_calculate_rewards` and the unscorable mask). 0.0 is
+the bottom of AlignScore's [0, 1] output range (D-023), so GRPO never prefers a blank to a real
+summary, and the policy is pushed away from blanks. No paper found sets this value; it is a
+deliberate default (AGENTS.md §12.1, reason 4).
+
+**Trade-off:** a blank ties with a completely unsupported summary rather than ranking below it,
+and the constructed value enters its group's mean and standard deviation. The blank rate is to be
+logged at every training step (training-monitor question) so its effect is visible.
+
+**Source:** `src/component/factagent_bench/metrics/base.py` (module docstring and
+`_check_inputs`); TRL 1.14.1 `trl/trainer/grpo_trainer.py`, read 2026-10-06; AGENTS.md §4.6,
+§12.1; D-023; D-048
+**Approved:** Sameer, 2026-10-06
+**Config:** `reward.blank_reward` (`src/component/factagent_bench/config/reward.py`, dataclass
+default); `src/configs/rl/grpo_xsum.yaml` once created
+**Supersedes:** —
+
+---
+
 ### D-051 · 2026-10-06 · T1 Self-Refine follows Madaan et al. (2023): up to 4 rounds, few-shot feedback and refine, no system prompt
 
 **Decision:**

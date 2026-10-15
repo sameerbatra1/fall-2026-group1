@@ -11,7 +11,14 @@ from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError
 
-__all__ = ["CNNDM_THREE_SENTENCES", "TEMPLATES", "XSUM_ONE_SENTENCE", "Generator", "PromptTemplate"]
+__all__ = [
+    "CNNDM_THREE_SENTENCES",
+    "SAMSUM_DIALOGUE_SNIPPET",
+    "TEMPLATES",
+    "XSUM_ONE_SENTENCE",
+    "Generator",
+    "PromptTemplate",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,11 +68,19 @@ CNNDM_THREE_SENTENCES = PromptTemplate(
     instruction="Summarize the following article in three sentences:",
 )
 
+#: D-043: the zero-shot SAMSum wording of Ramprasad et al. 2024, in D-016's layout.
+SAMSUM_DIALOGUE_SNIPPET = PromptTemplate(
+    name="samsum_dialogue_snippet",
+    version="v1",
+    instruction="Generate a summary of the following dialogue snippet:",
+)
+
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
 #: its wording is decided when its loader arrives (D-016).
 TEMPLATES: dict[str, PromptTemplate] = {
     "tier1_xsum": XSUM_ONE_SENTENCE,
     "tier1_cnndm": CNNDM_THREE_SENTENCES,
+    "tier1_samsum": SAMSUM_DIALOGUE_SNIPPET,
 }
 
 

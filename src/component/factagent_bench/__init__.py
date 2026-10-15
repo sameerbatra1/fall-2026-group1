@@ -34,6 +34,7 @@ from .registry import (
     Registry,
     RegistryError,
 )
+from .rl import Reward, RewardError
 from .run import MetricsWriter, RunDirectory, make_run_id
 from .seeding import set_seed
 from .serving import ChatClient, Completion, ServingError, get_client
@@ -64,6 +65,8 @@ __all__ = [
     "REWARDS",
     "Registry",
     "RegistryError",
+    "Reward",
+    "RewardError",
     "RunConfig",
     "RunDirectory",
     "SERVING",
