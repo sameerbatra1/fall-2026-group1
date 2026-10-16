@@ -2446,3 +2446,42 @@ split once, with citations, keeps the methods section and the code consistent.
 **Approved:** Sameer, 2026-10-15
 **Config:** none; the entries in the last column name their configs
 **Supersedes:** —
+
+---
+
+### D-108 · 2026-10-16 · T1 XSum results: nine runs; three failed Llama starts recorded and their folders deleted
+
+**Decision:** the nine runs below are T1's XSum results under D-101 (3 backbones × seeds 0–2).
+Each finished with status `success`, 500 rows and `git.dirty: false`.
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261016_012133_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `55620f1` |
+| `20261016_030408_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `55620f1` |
+| `20261016_044540_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `55620f1` |
+| `20261016_014509_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `55620f1` |
+| `20261016_032823_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `55620f1` |
+| `20261016_050951_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `55620f1` |
+| `20261016_162704_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `1b2a819` |
+| `20261016_184526_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `1b2a819` |
+| `20261016_205956_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `1b2a819` |
+
+`1b2a819` adds only the Qwen and Mistral result folders to `55620f1`, so all nine runs used the
+same code.
+
+Three earlier Llama runs failed before generating anything. Their folders were deleted, not
+committed, and they are recorded here only: `20261016_030109_…_seed0`, `20261016_044241_…_seed1` and `20261016_062206_…_seed2`
+(`…` = `t1_self_refine_tier1_xsum_llama-3.1-8b-instruct`). Each records status `failed` with
+"vLLM exited with code 1 before becoming ready", about 2.9 minutes after start.
+
+**Reason:** the three failures each began immediately after a Mistral run in the same
+back-to-back chain. The same Llama runs succeeded when relaunched one at a time, each waiting
+until the GPU reported less than 500 MiB in use. A team member reports the same failure and fix
+during T0. The likely cause is GPU memory not yet released by the previous run's vLLM server;
+this is not verified, because vLLM's own logs (in `/tmp`) were lost when the instance restarted on
+2026-10-16. Their run IDs and error are recorded here so the failures stay on record without their folders.
+
+**Source:** each run's `summary.json`, `manifest.json` and `run.log`
+**Approved:** Sameer, 2026-10-16
+**Config:** none changed
+**Supersedes:** the three failed Llama runs above, as T1 results
