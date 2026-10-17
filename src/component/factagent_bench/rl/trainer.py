@@ -217,6 +217,9 @@ class StepMetricsCallback(TrainerCallback):
 class GRPOTrainingRun:
     """One T5 training run: GRPO on a LoRA adapter, written to ``results/<run_id>/``.
 
+    The run is named ``<config name>_<backbone>``, so a measurement run and a training run of
+    the same backbone never share a name.
+
     Args:
         cfg: Resolved config with ``data``, ``reward`` and ``training`` groups.
         backbone: ``model_registry.csv`` name of the backbone to train.
@@ -257,7 +260,7 @@ class GRPOTrainingRun:
         load_env_file(self._repo_root / cfg.serving.env_file)
         registry = load_model_registry(self._repo_root / cfg.serving.model_registry)
         backbone = select_backbone(registry, self._backbone_name)
-        named = dataclasses.replace(cfg, name=f"grpo_{cfg.data.name}_{backbone.name}")
+        named = dataclasses.replace(cfg, name=f"{cfg.name}_{backbone.name}")
         now = datetime.now()
         output_dir = Path(cfg.training.adapter_root).expanduser() / make_run_id(
             named.name, named.run.seed, now

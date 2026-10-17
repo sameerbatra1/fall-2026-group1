@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 import torch
 from datasets import Dataset
-from factagent_bench.config import DataConfig, LoggingConfig
+from factagent_bench.config import ConfigError, DataConfig, LoggingConfig
 from factagent_bench.datasets import (
     CnnDailyMailAdapter,
     DatasetAdapter,
@@ -276,6 +276,42 @@ class TestSampling:
     def test_number_of_strata_is_configured(self, data_cfg, raw):
         cfg = replace(data_cfg, n_strata=1, n_samples=7)
         assert len(FixtureXSum(cfg, raw).draw_sample_ids()) == 7
+
+
+class FixtureXSumWithTest(FixtureXSum):
+    """Also serves a test split, so sources shared with it can be excluded offline."""
+
+    def __init__(self, cfg: DataConfig, raw: Dataset, test_raw: Dataset) -> None:
+        super().__init__(cfg, raw)
+        self._test_raw = test_raw
+
+    def _load_split(self, split: str) -> Dataset:
+        assert split == "test"
+        return self._test_raw
+
+
+class TestExcludeSourcesFromSplit:
+    def test_a_source_also_in_the_test_split_is_dropped(self, data_cfg, raw):
+        cfg = replace(data_cfg, split="train", exclude_sources_from_split="test")
+        shared = next(row for row in raw.to_list() if row["id"] == "FAKE_EXAMPLE_c")
+        test_raw = Dataset.from_list([dict(shared, id="FAKE_EXAMPLE_test_copy")])
+        pool = FixtureXSumWithTest(cfg, raw, test_raw).eligible_pool()
+        unfiltered = FixtureXSum(replace(cfg, exclude_sources_from_split=None), raw)
+        assert "FAKE_EXAMPLE_c" not in pool["id"]
+        assert len(pool) == len(unfiltered.eligible_pool()) - 1
+
+    def test_no_shared_source_drops_nothing(self, data_cfg, raw):
+        cfg = replace(data_cfg, split="train", exclude_sources_from_split="test")
+        test_raw = Dataset.from_list([dict(raw[1], id="FAKE_EXAMPLE_x", document="Unseen text.")])
+        pool = FixtureXSumWithTest(cfg, raw, test_raw).eligible_pool()
+        assert len(pool) == len(
+            FixtureXSum(replace(cfg, exclude_sources_from_split=None), raw).eligible_pool()
+        )
+
+    @pytest.mark.parametrize("value", ["", "train"])
+    def test_invalid_split_is_refused(self, value):
+        with pytest.raises(ConfigError, match="exclude_sources_from_split"):
+            DataConfig(split="train", exclude_sources_from_split=value)
 
 
 class TestTrainability:

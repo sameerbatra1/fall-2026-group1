@@ -16,6 +16,7 @@ for it.
 from .data import DataConfig
 from .experiment import ExperimentConfig, LoggingConfig, RunConfig, SeedingConfig
 from .loading import apply_overrides, load_config, load_group, to_dict
+from .measurement import MeasurementConfig
 from .metrics import (
     AlignScoreConfig,
     BertScoreConfig,
@@ -41,6 +42,7 @@ __all__ = [
     "FactCCConfig",
     "RunConfig",
     "LoggingConfig",
+    "MeasurementConfig",
     "MetricValidationConfig",
     "MetricsConfig",
     "MiniCheckConfig",

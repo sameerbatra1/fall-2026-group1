@@ -23,6 +23,9 @@ class DataConfig:
     split: str = "test"  # Raw split to load; non-empty, with training separately gated.
     hf_config: str | None = None  # Hub dataset config name; None or non-empty (D-035).
     dedupe_sources: bool = False  # Keep only the lowest id among identical sources (D-035).
+    # Drop rows whose source text also appears in this split, so a training article is never an
+    # evaluation article (D-055). None, or a split other than `split`.
+    exclude_sources_from_split: str | None = None
     n_samples: int = 500  # Frozen evaluation size; >= n_strata.
     n_strata: int = 3  # Within-dataset length quantiles; >= 1.
     stratify_by: str = "whitespace_words"  # Tokenizer-independent length measure.
@@ -46,6 +49,13 @@ class DataConfig:
             raise ConfigError("data.hf_config must be None or a non-empty string")
         if type(self.dedupe_sources) is not bool:
             raise ConfigError("data.dedupe_sources must be a boolean")
+        excluded = self.exclude_sources_from_split
+        if excluded is not None and (
+            not isinstance(excluded, str) or not excluded.strip() or excluded == self.split
+        ):
+            raise ConfigError(
+                "data.exclude_sources_from_split must be None or a split other than data.split"
+            )
         for name in ("n_samples", "n_strata", "sample_seed", "min_source_words"):
             if type(getattr(self, name)) is not int:
                 raise ConfigError(f"data.{name} must be an integer")

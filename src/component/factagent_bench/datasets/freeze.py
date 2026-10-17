@@ -61,6 +61,7 @@ def render_sample_yaml(cfg: DataConfig, sample_ids: tuple[str, ...], drawn_on: s
         f"# hf_config:        {cfg.hf_config}\n"
         f"# split:            {cfg.split}\n"
         f"# dedupe_sources:   {cfg.dedupe_sources}\n"
+        f"# exclude sources:  {cfg.exclude_sources_from_split}\n"
         f"# n_samples:        {cfg.n_samples} in {cfg.n_strata} strata by {cfg.stratify_by}\n"
         f"# sample_seed:      {cfg.sample_seed}\n"
         f"# min_source_words: {cfg.min_source_words}\n"

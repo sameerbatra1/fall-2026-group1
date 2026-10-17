@@ -11,6 +11,7 @@ from factagent_bench.config import (
     DataConfig,
     ExperimentConfig,
     LoggingConfig,
+    MeasurementConfig,
     RewardConfig,
     RunConfig,
     TrainingConfig,
@@ -455,3 +456,34 @@ class TestTrainingConfig:
     def test_invalid_values_raise(self, changes):
         with pytest.raises(ConfigError):
             TrainingConfig(**{**_TRAINING, **changes})
+
+
+class TestMeasurementConfig:
+    _GRID = {"backbones": ("a", "b"), "prompt_caps": (1024, 2048), "group_sizes": (2, 4, 8)}
+
+    def test_runs_outside_the_measurement_have_no_grid(self, cfg):
+        assert cfg.measurement is None
+
+    def test_grid_loads_from_lists(self, tmp_path):
+        grid = {key: list(values) for key, values in self._GRID.items()}
+        data = {"run": {"owner": "sameer"}, "measurement": grid}
+        cfg = load_config(_write(tmp_path, "grid", data))
+        assert cfg.measurement == MeasurementConfig(**self._GRID)
+
+    @pytest.mark.parametrize(
+        "changes",
+        [
+            {"backbones": ()},
+            {"prompt_caps": (0,)},
+            {"group_sizes": (1, 2)},
+            {"group_sizes": (4, 2)},
+            {"prompt_caps": (1024, 1024)},
+            {"typical_within_cap": 1536},
+            {"typical_group_size": 8},
+            {"typical_within_cap": 0, "typical_group_size": 8},
+            {"typical_within_cap": 1536, "typical_group_size": 1},
+        ],
+    )
+    def test_invalid_grid_raises(self, changes):
+        with pytest.raises(ConfigError):
+            MeasurementConfig(**{**self._GRID, **changes})
