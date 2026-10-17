@@ -110,7 +110,9 @@ class Critic(Agent):
 
     ROLE = "critic"
 
-    #: D-044: fixed system prompt for every Critic call. Short and task-only, matching Generator's.
+    #: D-044/D-048: persona line folded into the user prompt of every Critic call -- never sent
+    #: as a separate system message (D-048 supersedes D-045's approach). Short and task-only,
+    #: matching Generator's.
     SYSTEM_PROMPT = (
         "You are a fact-checking assistant. Follow the instruction exactly and reply with only "
         "the requested critique."
@@ -160,11 +162,8 @@ class Critic(Agent):
         flagged = "\n".join(
             f'- "{claim.sentence}" ({claim.label.lower()})' for claim in weak_claims
         )
-        completion = self._client.complete(
-            self._template.render(state.example, draft, flagged),
-            seed=self._seed,
-            system=self.SYSTEM_PROMPT,
-        )
+        prompt = f"{self.SYSTEM_PROMPT}\n\n{self._template.render(state.example, draft, flagged)}"
+        completion = self._client.complete(prompt, seed=self._seed)
         return Message(
             role=self.ROLE,
             content=completion.text,

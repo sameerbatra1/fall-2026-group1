@@ -29,8 +29,10 @@ class Agent(ABC):
 
     ROLE: ClassVar[str]
 
-    #: Fixed system message every call from this role sends (D-044). Defines who the role is;
-    #: what to do right now is the per-call user message a prompt template renders.
+    #: Fixed persona/instruction for this role, folded into the user prompt of every call that
+    #: opts in (D-048; supersedes D-044's separate system message -- no call ever sends one,
+    #: matching T0's own serving calls exactly). What to do right now is still the per-call user
+    #: message a prompt template renders.
     SYSTEM_PROMPT: ClassVar[str]
 
     def __init__(self, cfg: AgentConfig, client: ChatClient) -> None:

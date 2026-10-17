@@ -63,7 +63,11 @@ def _generator(client, seed=2):
 class TestGenerator:
     def test_prompt_is_exactly_the_d016_wording_then_the_article(self):
         client = CannedClient()
-        _generator(client).act(AgentState(example=_example(), history=(), round_index=0))
+        _generator(client).act(
+            AgentState(
+                example=_example(), history=(), round_index=0, include_role_preface=False
+            )
+        )
         prompt, _, _ = client.calls[0]
         assert prompt == (
             "Summarize the following article in one sentence:\n\n"
@@ -77,34 +81,43 @@ class TestGenerator:
             generator.act(AgentState(example=_example(), history=(), round_index=0))
         assert [seed for _, seed, _ in client.calls] == [2, 2]
 
-    def test_system_prompt_is_sent_when_the_topology_asks_for_one(self):
+    def test_role_preface_is_folded_into_the_prompt_when_the_topology_asks_for_one(self):
         client = CannedClient()
         _generator(client).act(
-            AgentState(example=_example(), history=(), round_index=0, use_system_prompt=True)
+            AgentState(
+                example=_example(), history=(), round_index=0, include_role_preface=True
+            )
         )
-        _, _, system = client.calls[0]
-        assert system == Generator.SYSTEM_PROMPT
-        assert system == (
+        prompt, _, system = client.calls[0]
+        assert system is None
+        assert prompt.startswith(Generator.SYSTEM_PROMPT + "\n\n")
+        assert Generator.SYSTEM_PROMPT == (
             "You are a summarization assistant. Follow the instruction exactly and reply with "
             "only the requested summary."
         )
 
-    def test_system_prompt_defaults_to_sent_when_the_topology_does_not_say(self):
-        """T1 and T2 build AgentState without setting use_system_prompt (D-045); the default
-        must be True so they get one without needing to touch every call site."""
+    def test_role_preface_defaults_to_included_when_the_topology_does_not_say(self):
+        """T2 builds AgentState without setting include_role_preface (D-048); the default must
+        be True so it gets one without needing to touch every call site."""
         client = CannedClient()
         _generator(client).act(AgentState(example=_example(), history=(), round_index=0))
-        _, _, system = client.calls[0]
-        assert system == Generator.SYSTEM_PROMPT
+        prompt, _, system = client.calls[0]
+        assert system is None
+        assert prompt.startswith(Generator.SYSTEM_PROMPT + "\n\n")
 
-    def test_no_system_prompt_when_the_topology_says_so(self):
-        """T0 sets use_system_prompt=False to keep D-016's original zero-shot baseline (D-045)."""
+    def test_no_role_preface_when_the_topology_says_so(self):
+        """T0 sets include_role_preface=False to keep D-016's original zero-shot baseline
+        exact (D-048). No call, from any topology, ever sends a separate system message -- that
+        is what D-048 moved away from D-045's approach."""
         client = CannedClient()
         _generator(client).act(
-            AgentState(example=_example(), history=(), round_index=0, use_system_prompt=False)
+            AgentState(
+                example=_example(), history=(), round_index=0, include_role_preface=False
+            )
         )
-        _, _, system = client.calls[0]
+        prompt, _, system = client.calls[0]
         assert system is None
+        assert not prompt.startswith(Generator.SYSTEM_PROMPT)
 
     def test_message_carries_text_cost_latency_and_finish_reason(self):
         message = _generator(CannedClient(finish_reason="length")).act(
@@ -143,7 +156,14 @@ class TestGenerator:
             token_cost=TokenCost(1, 1),
             latency_s=0.0,
         )
-        _generator(client).act(AgentState(example=_example(), history=(draft,), round_index=0))
+        _generator(client).act(
+            AgentState(
+                example=_example(),
+                history=(draft,),
+                round_index=0,
+                include_role_preface=False,
+            )
+        )
         prompt, _, _ = client.calls[0]
         assert prompt == (
             "Summarize the following article in one sentence:\n\n"
@@ -176,7 +196,9 @@ class TestGenerator:
             AgentState(example=_example(), history=(draft, critique), round_index=2)
         )
         prompt, _, system = client.calls[0]
+        assert system is None
         assert prompt == (
+            f"{Generator.SYSTEM_PROMPT}\n\n"
             "Rewrite the summary below to fix the problems raised in the critique, using only "
             "the article as evidence. If the critique found no problems, repeat the summary "
             "unchanged. Reply with only the corrected one-sentence summary.\n\n"
@@ -187,7 +209,6 @@ class TestGenerator:
             "Critique:\n"
             "The library location is wrong."
         )
-        assert system == Generator.SYSTEM_PROMPT
 
     def test_critique_revise_reads_the_generators_prior_message_not_the_original_draft(self):
         """With a longer trace, "previous_output" is the message right before the critique."""
@@ -269,13 +290,14 @@ class TestSingleAgent:
         assert len(result.trace) == 1 and result.trace[0].role == "generator"
         assert result.wall_clock_s >= 0
 
-    def test_sends_no_system_prompt_d016_baseline_restored_by_d045(self):
+    def test_sends_no_role_preface_d016_baseline_restored_by_d048(self):
         client = CannedClient()
         SingleAgent(TopologyConfig(name="t0_single_agent")).run(
             _example(), {"generator": _generator(client)}
         )
-        _, _, system = client.calls[0]
+        prompt, _, system = client.calls[0]
         assert system is None
+        assert not prompt.startswith(Generator.SYSTEM_PROMPT)
 
     def test_missing_generator_is_an_error(self):
         with pytest.raises(TopologyError, match="generator"):

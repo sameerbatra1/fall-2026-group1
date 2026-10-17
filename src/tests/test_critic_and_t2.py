@@ -63,8 +63,10 @@ class TestCritic:
         _critic(client).act(
             AgentState(example=_example(), history=(_draft_message(),), round_index=1)
         )
-        prompt, _, _ = client.calls[0]
+        prompt, _, system = client.calls[0]
+        assert system is None
         assert prompt == (
+            f"{Critic.SYSTEM_PROMPT}\n\n"
             "List the factual problems in the summary below, using only the article as "
             "evidence. Be brief and specific. If there are none, reply with exactly: No "
             "factual problems found.\n\n"
@@ -111,14 +113,15 @@ class TestCritic:
             ("The council voted to close the {old} library in Zürich.", "the draft text")
         ]
 
-    def test_call_carries_the_d044_system_prompt(self):
+    def test_call_carries_the_d044_persona_in_the_prompt_not_as_a_system_message(self):
         client = CannedClient()
         _critic(client).act(
             AgentState(example=_example(), history=(_draft_message(),), round_index=1)
         )
-        _, _, system = client.calls[0]
-        assert system == Critic.SYSTEM_PROMPT
-        assert system != Generator.SYSTEM_PROMPT
+        prompt, _, system = client.calls[0]
+        assert system is None
+        assert prompt.startswith(Critic.SYSTEM_PROMPT + "\n\n")
+        assert Critic.SYSTEM_PROMPT != Generator.SYSTEM_PROMPT
 
     def test_message_carries_role_cost_latency_and_finish_reason(self):
         message = _critic(

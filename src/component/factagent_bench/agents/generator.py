@@ -158,10 +158,11 @@ class Generator(Agent):
 
     ROLE = "generator"
 
-    #: D-044/D-045: fixed system prompt for every Generator call that asks for one (T1/T2; T0
-    #: sets ``state.use_system_prompt=False`` and keeps D-016's original zero-shot baseline).
-    #: Short and task-only, sized for small 7-8B models; task-specific instructions still come
-    #: from the per-call templates above.
+    #: D-044/D-048: persona line folded into the user prompt for every call that asks for it
+    #: (T2; T0 sets ``state.include_role_preface=False`` and keeps D-016's original zero-shot
+    #: baseline). No call ever sends this as a separate system message -- that's D-048,
+    #: superseding D-045's system-message delivery. Short and task-only, sized for small 7-8B
+    #: models; task-specific instructions still come from the per-call templates above.
     SYSTEM_PROMPT = (
         "You are a summarization assistant. Follow the instruction exactly and reply with only "
         "the requested summary."
@@ -192,9 +193,9 @@ class Generator(Agent):
 
         Args:
             state: The example and round. Round 0 ignores history. A later round requires the
-                Critic's message in ``state.history``. ``state.use_system_prompt`` decides
-                whether this call sends ``SYSTEM_PROMPT`` (D-045); T0 sets it False to keep
-                D-016's original zero-shot baseline exact.
+                Critic's message in ``state.history``. ``state.include_role_preface`` decides
+                whether ``SYSTEM_PROMPT`` is prepended to this call's user prompt (D-048); T0
+                sets it False to keep D-016's original zero-shot baseline exact.
 
         Returns:
             The generated (or revised) text as a message, with cost, latency and finish reason.
@@ -219,8 +220,9 @@ class Generator(Agent):
             prompt = self._critique_revise_template.render(
                 state.example, state.history[-2].content, state.history[-1].content
             )
-        system = self.SYSTEM_PROMPT if state.use_system_prompt else None
-        completion = self._client.complete(prompt, seed=self._seed, system=system)
+        if state.include_role_preface:
+            prompt = f"{self.SYSTEM_PROMPT}\n\n{prompt}"
+        completion = self._client.complete(prompt, seed=self._seed)
         return Message(
             role=self.ROLE,
             content=completion.text,
