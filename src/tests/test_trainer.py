@@ -10,6 +10,8 @@ from __future__ import annotations
 import csv
 import dataclasses
 import json
+import shutil
+from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -38,6 +40,7 @@ from factagent_bench.rl.trainer import (
     StepMetricsCallback,
     TrainingError,
     grpo_args,
+    latest_checkpoint,
     lora_config,
     main,
     training_dataset,
@@ -210,6 +213,15 @@ class TestTrlWiring:
             assert row["reference"] == example.reference
             assert row["id"] == example.id
 
+    def test_completions_are_generated_one_forward_pass_at_a_time(self, tmp_path):
+        cfg = _config(tmp_path)
+        cfg = dataclasses.replace(
+            cfg, training=dataclasses.replace(cfg.training, gradient_accumulation_steps=4)
+        )
+        args = grpo_args(cfg, tmp_path / "out")
+        assert args.generation_batch_size == cfg.training.per_device_train_batch_size
+        assert args.steps_per_generation == 1
+
     def test_grpo_args_take_every_value_from_the_config(self, tmp_path):
         cfg = dataclasses.replace(_config(tmp_path), run=RunConfig(owner="sameer", seed=2))
         args = grpo_args(cfg, tmp_path / "out")
@@ -321,6 +333,65 @@ class TestEndToEnd:
         assert manifest["grpo_args"]["beta"] == 0.04
         assert manifest["grpo_args"]["loss_type"] == "dr_grpo"
         assert manifest["split"] == "train" and manifest["n_examples"] == 4
+
+
+class TestForcedCompletions:
+    def test_forcing_maps_to_a_minimum_length_at_the_cap(self, tmp_path):
+        cfg = _config(tmp_path, force_full_completions=True)
+        assert grpo_args(cfg, tmp_path).generation_kwargs == {"min_new_tokens": 8}
+        assert grpo_args(_config(tmp_path), tmp_path).generation_kwargs is None
+
+    def test_every_completion_runs_to_the_cap(self, tmp_path, cpu_only):
+        path = OfflineRun(_config(tmp_path, force_full_completions=True), BACKBONE, tmp_path).run()
+        with (path / "metrics.csv").open() as handle:
+            rows = list(csv.DictReader(handle))
+        # Every completion is exactly the cap long. (TRL's clipped ratio is not checked: it also
+        # counts a final padding token as an ending, and this tiny vocabulary can sample one.)
+        assert {float(row["completions/min_length"]) for row in rows} == {8.0}
+        assert {float(row["completions/max_length"]) for row in rows} == {8.0}
+
+
+class TestResume:
+    """D-059: an interrupted run continues from its last checkpoint in a new run directory."""
+
+    def test_continues_from_the_last_checkpoint_without_touching_the_first_run(
+        self, tmp_path, cpu_only, monkeypatch
+    ):
+        first = OfflineRun(_config(tmp_path, save_steps=1), BACKBONE, tmp_path).run()
+        before = {f.name: f.read_bytes() for f in first.iterdir()}
+        adapter_dir = Path(json.loads((first / "manifest.json").read_text())["adapter_dir"])
+        shutil.rmtree(adapter_dir / "checkpoint-2")  # the run "stopped" after step 1
+
+        # A continuation starts later than its run: give it a clock a minute on, so the two run
+        # ids differ as they would in use.
+        later = SimpleNamespace(now=lambda: datetime.now() + timedelta(minutes=1))
+        monkeypatch.setattr(trainer_module, "datetime", later)
+        resumed = OfflineRun.resuming(first, tmp_path)
+        assert resumed.config.name == "unittest"
+        path = resumed.run()
+
+        assert path != first
+        assert {f.name: f.read_bytes() for f in first.iterdir()} == before
+        manifest = json.loads((path / "manifest.json").read_text())
+        assert manifest["resumed_from"] == first.name
+        assert manifest["resumed_checkpoint"] == str(adapter_dir / "checkpoint-1")
+        assert manifest["adapter_dir"] == str(adapter_dir)
+        with (path / "metrics.csv").open() as handle:
+            assert [row["step"] for row in csv.DictReader(handle)] == ["2"]
+        summary = json.loads((path / "summary.json").read_text())
+        assert summary["status"] == "success" and summary["steps_completed"] == 2
+        assert latest_checkpoint(adapter_dir).name == "checkpoint-2"
+
+        again = OfflineRun.resuming(path, tmp_path)
+        assert again._resume.run_id == first.name
+
+    def test_no_checkpoint_raises(self, tmp_path):
+        with pytest.raises(TrainingError, match="no checkpoint"):
+            latest_checkpoint(tmp_path)
+
+    def test_resume_takes_no_other_option(self, tmp_path):
+        with pytest.raises(SystemExit):
+            main(["--resume", str(tmp_path), "--backbone", BACKBONE], tmp_path)
 
 
 class TestMain:

@@ -12,6 +12,7 @@ from factagent_bench.config import (
     ExperimentConfig,
     LoggingConfig,
     MeasurementConfig,
+    PoolConfig,
     RewardConfig,
     RunConfig,
     TrainingConfig,
@@ -482,8 +483,28 @@ class TestMeasurementConfig:
             {"typical_group_size": 8},
             {"typical_within_cap": 0, "typical_group_size": 8},
             {"typical_within_cap": 1536, "typical_group_size": 1},
+            {"forced_cap": 1024},
+            {"typical_within_cap": 1536, "typical_group_size": 8, "forced_cap": 1536},
         ],
     )
     def test_invalid_grid_raises(self, changes):
         with pytest.raises(ConfigError):
             MeasurementConfig(**{**self._GRID, **changes})
+
+
+class TestPoolConfig:
+    def test_valid_filter(self):
+        pool = PoolConfig(prompt_cap=1536, backbones=("a", "b"))
+        assert pool.prompt_cap == 1536
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"prompt_cap": 0, "backbones": ("a",)},
+            {"prompt_cap": 1536, "backbones": ()},
+            {"prompt_cap": 1536, "backbones": ("a", "a")},
+        ],
+    )
+    def test_invalid_filter_raises(self, values):
+        with pytest.raises(ConfigError):
+            PoolConfig(**values)

@@ -24,6 +24,9 @@ class MeasurementConfig:
             closest to the median prompt among those within this many tokens, the training
             pool's cap. None skips the timing cells; set together with ``typical_group_size``.
         typical_group_size: Group size G of the timing cells. Safe range: >= 2.
+        forced_cap: Also rerun the longest articles of this cap at ``typical_group_size`` with
+            every completion forced to the completion cap: the most memory any training step can
+            need (D-059). None skips these cells; must be one of ``prompt_caps``.
     """
 
     backbones: tuple[str, ...]
@@ -31,6 +34,7 @@ class MeasurementConfig:
     group_sizes: tuple[int, ...]
     typical_within_cap: int | None = None
     typical_group_size: int | None = None
+    forced_cap: int | None = None
 
     def __post_init__(self) -> None:
         group = "measurement"
@@ -53,3 +57,10 @@ class MeasurementConfig:
             raise ConfigError(f"{group}.typical_within_cap must be an integer >= 1")
         if size is not None and (type(size) is not int or size < 2):
             raise ConfigError(f"{group}.typical_group_size must be an integer >= 2")
+        if self.forced_cap is not None and (
+            size is None or self.forced_cap not in self.prompt_caps
+        ):
+            raise ConfigError(
+                f"{group}.forced_cap must be one of {group}.prompt_caps, with "
+                f"{group}.typical_group_size set"
+            )

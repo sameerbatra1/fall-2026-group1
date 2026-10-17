@@ -9,6 +9,11 @@ The adapter is written to ``training.adapter_root/<run_id>/``, outside the repos
 weights never go into the committed ``results/`` (D-053). ``summary.json`` records its path and
 the GPU-hours the run took, which the H5a break-even divides by (AGENTS.md §5).
 
+An interrupted run continues from its latest checkpoint with ``--resume results/<run_id>``.
+The continuation reloads that run's own resolved config, writes its checkpoints into the same
+adapter directory, and is recorded as a new run directory whose manifest names the first run
+(D-059); no earlier run directory is ever changed.
+
 This module imports TRL, PEFT and transformers, so the package does not import it on start-up;
 ``src/run_training.py`` and the tests import it directly.
 """
@@ -17,7 +22,9 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import json
 from collections.abc import Sequence
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -40,10 +47,12 @@ from .base import MetricReward, Reward, as_trl_reward
 
 __all__ = [
     "GRPOTrainingRun",
+    "ResumePoint",
     "STEP_COLUMNS",
     "StepMetricsCallback",
     "TrainingError",
     "grpo_args",
+    "latest_checkpoint",
     "lora_config",
     "main",
     "training_dataset",
@@ -90,6 +99,43 @@ class TrainingError(RuntimeError):
     """Raised for a config that cannot train, or a training step that breaks the log contract."""
 
 
+@dataclass(frozen=True, slots=True)
+class ResumePoint:
+    """Where an interrupted run continues from.
+
+    Attributes:
+        run_id: The first run of the chain; every continuation names it.
+        adapter_dir: That run's adapter directory, where every continuation writes checkpoints.
+        checkpoint: The checkpoint training continues from.
+    """
+
+    run_id: str
+    adapter_dir: Path
+    checkpoint: Path
+
+
+def latest_checkpoint(adapter_dir: Path) -> Path:
+    """The highest-step checkpoint in an adapter directory.
+
+    Args:
+        adapter_dir: A run's adapter directory.
+
+    Returns:
+        Its ``checkpoint-<step>`` folder with the largest step.
+
+    Raises:
+        TrainingError: If it holds no checkpoint.
+    """
+    steps = {
+        int(path.name.removeprefix("checkpoint-")): path
+        for path in adapter_dir.glob("checkpoint-*")
+        if path.is_dir() and path.name.removeprefix("checkpoint-").isdigit()
+    }
+    if not steps:
+        raise TrainingError(f"no checkpoint to resume from in {adapter_dir}")
+    return steps[max(steps)]
+
+
 def training_dataset(examples: Sequence[Example], template: PromptTemplate) -> Dataset:
     """Turn examples into TRL's conversational prompt dataset, with the columns the reward reads.
 
@@ -121,6 +167,9 @@ def grpo_args(cfg: ExperimentConfig, output_dir: Path) -> GRPOConfig:
     Returns:
         The GRPO arguments. The run's seed is passed through, so the seed TRL sets matches the
         one ``seeding.py`` already set; the completion cap is ``sampling.max_tokens`` (D-012).
+        Completions are generated one forward pass at a time, ``per_device_train_batch_size`` of
+        them, as the Q-004 cells measured: TRL's default generates a whole optimizer step's
+        completions at once, which ran out of memory (D-063).
 
     Raises:
         TrainingError: If the config has no ``training`` group.
@@ -136,6 +185,7 @@ def grpo_args(cfg: ExperimentConfig, output_dir: Path) -> GRPOConfig:
         num_iterations=t.num_iterations,
         num_generations=t.num_generations,
         per_device_train_batch_size=t.per_device_train_batch_size,
+        generation_batch_size=t.per_device_train_batch_size,
         gradient_accumulation_steps=t.gradient_accumulation_steps,
         max_steps=t.max_steps,
         save_strategy="steps",
@@ -152,6 +202,9 @@ def grpo_args(cfg: ExperimentConfig, output_dir: Path) -> GRPOConfig:
         top_k=t.top_k,
         repetition_penalty=t.repetition_penalty,
         max_completion_length=cfg.sampling.max_tokens,
+        generation_kwargs=(
+            {"min_new_tokens": cfg.sampling.max_tokens} if t.force_full_completions else None
+        ),
         bf16=t.compute_dtype == "bfloat16",
         fp16=t.compute_dtype == "float16",
         logging_steps=_LOG_EVERY_STEP,
@@ -224,18 +277,56 @@ class GRPOTrainingRun:
         cfg: Resolved config with ``data``, ``reward`` and ``training`` groups.
         backbone: ``model_registry.csv`` name of the backbone to train.
         repo_root: Repository root; the registry, ``.env`` and ``results/`` resolve against it.
+        resume: Where to continue an interrupted run from; None starts a new run. Build it with
+            :meth:`resuming` rather than by hand.
 
     Raises:
         TrainingError: If a required config group is missing.
     """
 
-    def __init__(self, cfg: ExperimentConfig, backbone: str, repo_root: Path) -> None:
+    def __init__(
+        self,
+        cfg: ExperimentConfig,
+        backbone: str,
+        repo_root: Path,
+        resume: ResumePoint | None = None,
+    ) -> None:
         missing = [name for name in ("data", "reward", "training") if getattr(cfg, name) is None]
         if missing:
             raise TrainingError(f"training needs the config group(s) {missing}")
         self._cfg = cfg
         self._backbone_name = backbone
         self._repo_root = repo_root
+        self._resume = resume
+
+    @classmethod
+    def resuming(cls, run_dir: Path, repo_root: Path) -> GRPOTrainingRun:
+        """Continue an interrupted run from its latest checkpoint, with its own resolved config.
+
+        Args:
+            run_dir: The interrupted run's ``results/<run_id>/``, or any continuation of it.
+            repo_root: Repository root.
+
+        Returns:
+            A run that continues the chain when :meth:`run` is called.
+
+        Raises:
+            TrainingError: If the run left no checkpoint.
+            ConfigError: If its resolved config no longer loads.
+        """
+        manifest = json.loads((run_dir / "manifest.json").read_text(encoding="utf-8"))
+        backbone = manifest["backbone"]["name"]
+        adapter_dir = Path(manifest["adapter_dir"])
+        cfg = load_config(run_dir / "config.resolved.yaml")
+        cfg = dataclasses.replace(cfg, name=cfg.name.removesuffix(f"_{backbone}"))
+        first = manifest.get("resumed_from") or manifest["run_id"]
+        resume = ResumePoint(first, adapter_dir, latest_checkpoint(adapter_dir))
+        return cls(cfg, backbone, repo_root, resume)
+
+    @property
+    def config(self) -> ExperimentConfig:
+        """The config this run trains with."""
+        return self._cfg
 
     def run(self) -> Path:
         """Check the training gate, train, save the adapter and record the run.
@@ -262,9 +353,12 @@ class GRPOTrainingRun:
         backbone = select_backbone(registry, self._backbone_name)
         named = dataclasses.replace(cfg, name=f"{cfg.name}_{backbone.name}")
         now = datetime.now()
-        output_dir = Path(cfg.training.adapter_root).expanduser() / make_run_id(
-            named.name, named.run.seed, now
-        )
+        if self._resume is None:
+            output_dir = Path(cfg.training.adapter_root).expanduser() / make_run_id(
+                named.name, named.run.seed, now
+            )
+        else:
+            output_dir = self._resume.adapter_dir
         args = grpo_args(cfg, output_dir)
         peft_config = lora_config(cfg.training)
         reward_class = REWARDS.get(cfg.reward.name)
@@ -279,6 +373,10 @@ class GRPOTrainingRun:
             "lora": peft_config.to_dict(),
             "adapter_dir": str(output_dir),
         }
+        if self._resume is not None:
+            manifest["resumed_from"] = self._resume.run_id
+            manifest["resumed_checkpoint"] = str(self._resume.checkpoint)
+            logger.info("continuing %s from %s", self._resume.run_id, self._resume.checkpoint)
         with RunDirectory(named, self._repo_root, now=now, manifest_extra=manifest) as run:
             self._train(run, backbone, dataset, args, peft_config, output_dir)
         return run.path
@@ -304,7 +402,8 @@ class GRPOTrainingRun:
             peft_config=peft_config,
             callbacks=[callback],
         )
-        output = trainer.train()
+        checkpoint = None if self._resume is None else str(self._resume.checkpoint)
+        output = trainer.train(resume_from_checkpoint=checkpoint)
         final = output_dir / _FINAL_ADAPTER
         trainer.save_model(str(final))
         runtime_s = float(output.metrics["train_runtime"])
@@ -352,7 +451,7 @@ def _require(value: Any, group: str) -> Any:
 
 
 def main(argv: list[str] | None, repo_root: Path) -> int:
-    """Command-line wrapper: load the config and run one training run.
+    """Command-line wrapper: run one training run, or continue an interrupted one.
 
     Args:
         argv: Arguments, excluding the program name.
@@ -363,14 +462,24 @@ def main(argv: list[str] | None, repo_root: Path) -> int:
         records the failure, or the OOM, in its ``summary.json``.
     """
     parser = argparse.ArgumentParser(description="Train T5 with GRPO and write results/<run_id>/.")
-    parser.add_argument("--config", required=True, type=Path, help="training config YAML")
-    parser.add_argument("--backbone", required=True, help="model_registry.csv name")
+    parser.add_argument("--config", type=Path, help="training config YAML")
+    parser.add_argument("--backbone", help="model_registry.csv name")
     parser.add_argument("--set", dest="overrides", action="append", help="key.path=value")
+    parser.add_argument("--resume", type=Path, help="results/<run_id> of an interrupted run")
     args = parser.parse_args(argv)
+    if args.resume is not None and (args.config or args.backbone or args.overrides):
+        parser.error("--resume takes no other option: the run continues with its own config")
+    if args.resume is None and not (args.config and args.backbone):
+        parser.error("--config and --backbone are required unless --resume is given")
     try:
-        cfg = load_config(args.config, args.overrides)
+        if args.resume is not None:
+            training = GRPOTrainingRun.resuming(args.resume, repo_root)
+        else:
+            cfg = load_config(args.config, args.overrides)
+            training = GRPOTrainingRun(cfg, args.backbone, repo_root)
+        cfg = training.config
         configure_logging(cfg.logging)
-        path = GRPOTrainingRun(cfg, args.backbone, repo_root).run()
+        path = training.run()
     except Exception:  # the one top-level catch (AGENTS.md §6); the run dir holds the details
         configure_logging(LoggingConfig())
         logger.exception("training did not complete")

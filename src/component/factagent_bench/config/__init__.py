@@ -27,6 +27,7 @@ from .metrics import (
     RougeLConfig,
     SummaCConfig,
 )
+from .pool import PoolConfig
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
@@ -46,6 +47,7 @@ __all__ = [
     "MetricValidationConfig",
     "MetricsConfig",
     "MiniCheckConfig",
+    "PoolConfig",
     "RewardConfig",
     "RougeLConfig",
     "SamplingConfig",

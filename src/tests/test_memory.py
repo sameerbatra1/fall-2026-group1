@@ -185,9 +185,11 @@ class ScriptedSweep(MemorySweep):
         super().__init__(*args, **kwargs)
         self._statuses = statuses
         self.cells = []
+        self.extras = []
 
-    def _run_cell(self, config, backbone, group_size):
+    def _run_cell(self, config, backbone, group_size, extra=()):
         self.cells.append((config.name, backbone, group_size))
+        self.extras.append(tuple(extra))
         return self._statuses.get((backbone, config.name, group_size), STATUS_SUCCESS), config
 
 
@@ -251,6 +253,35 @@ class TestSweep:
         with pytest.raises(MeasurementError, match="typical_group_size"):
             ScriptedSweep(load_config(unset), unset, other, statuses={}).run_typical()
 
+    def _forced(self, tmp_path, statuses):
+        grid = {"typical_within_cap": 16, "typical_group_size": 8, "forced_cap": 16}
+        base = _base(tmp_path, measurement=grid)
+        cap_config_path(base, 16).write_text("")
+        return ScriptedSweep(load_config(base), base, tmp_path, statuses=statuses)
+
+    def test_forced_cells_force_full_completions_and_name_the_runs(self, tmp_path):
+        sweep = self._forced(tmp_path, {})
+        sweep.run_forced()
+        assert sweep.cells == [("memory_16.yaml", "short", 8), ("memory_16.yaml", "long", 8)]
+        assert set(sweep.extras) == {
+            ("training.force_full_completions=true", "name=memory_16_forced")
+        }
+
+    def test_forced_out_of_memory_is_a_result_not_a_stop(self, tmp_path):
+        sweep = self._forced(tmp_path, {("short", "memory_16.yaml", 8): STATUS_OOM})
+        results = sweep.run_forced()
+        assert [r.status for r in results] == [STATUS_OOM, STATUS_SUCCESS]
+
+    def test_forced_failure_stops_the_sweep(self, tmp_path):
+        sweep = self._forced(tmp_path, {("short", "memory_16.yaml", 8): "failed"})
+        with pytest.raises(MeasurementError, match="without running out of memory"):
+            sweep.run_forced()
+
+    def test_forced_cells_need_their_setting(self, tmp_path):
+        base = _base(tmp_path)
+        with pytest.raises(MeasurementError, match="forced_cap"):
+            ScriptedSweep(load_config(base), base, tmp_path, statuses={}).run_forced()
+
     def test_cell_command_sets_the_group_and_passes_overrides(self, tmp_path):
         base = _base(tmp_path)
         sweep = MemorySweep(load_config(base), base, tmp_path, ["run.owner=sameer"])
@@ -286,3 +317,4 @@ class TestShippedConfig:
         assert cfg.name == "grpo_xsum_memory_typical"
         assert len(cfg.data.sample_ids) == cfg.training.max_steps
         assert (cfg.measurement.typical_within_cap, cfg.measurement.typical_group_size) == (1536, 8)
+        assert cfg.measurement.forced_cap == 1536

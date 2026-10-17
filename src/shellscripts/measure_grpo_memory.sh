@@ -5,16 +5,18 @@
 #
 #   ./src/shellscripts/measure_grpo_memory.sh sameer           # the grid: longest articles
 #   ./src/shellscripts/measure_grpo_memory.sh sameer typical   # timing: median-length articles
+#   ./src/shellscripts/measure_grpo_memory.sh sameer forced    # longest articles, full summaries
 #
 # Run on the GPU instance from the project venv, with nothing else on the GPU: a second process
 # would inflate every cell's peak VRAM. Each cell writes its own results/<run_id>/.
 set -euo pipefail
 
-owner="${1:?usage: $0 <owner> [typical]}"
+owner="${1:?usage: $0 <owner> [typical|forced]}"
 case "${2:-}" in
     "") step=sweep ;;
     typical) step=sweep-typical ;;
-    *) echo "usage: $0 <owner> [typical]" >&2; exit 1 ;;
+    forced) step=sweep-forced ;;
+    *) echo "usage: $0 <owner> [typical|forced]" >&2; exit 1 ;;
 esac
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 
