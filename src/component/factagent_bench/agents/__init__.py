@@ -1,7 +1,7 @@
 """Agent roles; import implementations so their registry entries are available."""
 
 from .base import Agent, AgentError
-from .critic import CRITIQUE_TEMPLATES, Critic, CritiquePromptTemplate
+from .critic import CRITIQUE_TEMPLATES, Critic, CriticNoNLI, CritiquePromptTemplate
 from .generator import TEMPLATES, Generator, PromptTemplate
 
 __all__ = [
@@ -10,6 +10,7 @@ __all__ = [
     "Agent",
     "AgentError",
     "Critic",
+    "CriticNoNLI",
     "CritiquePromptTemplate",
     "Generator",
     "PromptTemplate",

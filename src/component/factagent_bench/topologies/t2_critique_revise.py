@@ -10,7 +10,7 @@ from ..registry import TOPOLOGIES
 from ..types import AgentSet, AgentState, Example, Message, TokenCost, TopologyResult
 from .base import Topology
 
-__all__ = ["CritiqueRevise"]
+__all__ = ["CritiqueRevise", "CritiqueReviseNoNLI"]
 
 
 @TOPOLOGIES.register("t2_critique_revise")
@@ -20,6 +20,10 @@ class CritiqueRevise(Topology):
     ``MAX_ITERATIONS`` counts Generator summaries: the draft is iteration 1, and a
     critique-then-revise pair is inserted before every iteration after that. Fixed at 2 for now
     (D-043) -- a one-line change to raise later -- and there is no convergence check.
+
+    ``ROLES`` names the two registry entries this topology builds, in (generator, critic)
+    order; ``CritiqueReviseNoNLI`` overrides it to swap in the no-tool Critic and inherits this
+    ``run`` unchanged (D-049).
     """
 
     ROLES = ("generator", "critic")
@@ -30,7 +34,7 @@ class CritiqueRevise(Topology):
 
         Args:
             example: The item under work.
-            agents: Must hold ``generator`` and ``critic``.
+            agents: Must hold every role in ``self.ROLES``.
 
         Returns:
             The final revision's text, total token cost and wall-clock time across every call,
@@ -41,7 +45,8 @@ class CritiqueRevise(Topology):
             ServingError: If a model call fails.
         """
         self._require_roles(agents)
-        generator, critic = agents["generator"], agents["critic"]
+        generator_role, critic_role = self.ROLES
+        generator, critic = agents[generator_role], agents[critic_role]
         started = time.perf_counter()
         trace: list[Message] = [
             generator.act(AgentState(example=example, history=(), round_index=0))
@@ -69,3 +74,16 @@ class CritiqueRevise(Topology):
             converged=True,
             trace=tuple(trace),
         )
+
+
+@TOPOLOGIES.register("t2_critique_revise_no_nli")
+class CritiqueReviseNoNLI(CritiqueRevise):
+    """``CritiqueRevise`` with the Critic's NLI tool access removed (D-049).
+
+    The Critic reads the article and the draft itself and critiques from context, with no
+    deterministic checker's findings spliced into its prompt. Draft, critique, revise, fixed at
+    two iterations -- everything but which Critic is built is identical to ``CritiqueRevise``,
+    whose ``run`` this inherits unchanged.
+    """
+
+    ROLES = ("generator", "critic_no_nli")

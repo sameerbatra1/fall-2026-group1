@@ -1,4 +1,5 @@
-"""The Critic role: scrutinizes a draft against its article using the shared NLI tool (D-043)."""
+"""The Critic role: scrutinizes a draft against its article using the shared NLI tool (D-043).
+``CriticNoNLI`` is the same role with no tool access, critiquing from context alone (D-049)."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ __all__ = [
     "XSUM_CRITIQUE",
     "CNNDM_CRITIQUE",
     "Critic",
+    "CriticNoNLI",
     "CritiquePromptTemplate",
 ]
 
@@ -100,9 +102,9 @@ class Critic(Agent):
     Args:
         cfg: Selects the prompt template by dataset and supplies the request seed.
         client: The serving client.
-        tool: The NLI fact-check tool. Built once here when not given -- the resident-model
-            pattern every ``Metric`` already follows. Tests inject a fake to avoid loading the
-            real DeBERTa checkpoint.
+        tool: The NLI fact-check tool. Built by ``_build_tool`` when not given -- the
+            resident-model pattern every ``Metric`` already follows. Tests inject a fake to
+            avoid loading the real DeBERTa checkpoint.
 
     Raises:
         AgentError: If no critique template exists for the dataset.
@@ -129,12 +131,20 @@ class Critic(Agent):
                 f"no Critic prompt template for dataset {cfg.dataset!r}; available: "
                 f"{', '.join(sorted(CRITIQUE_TEMPLATES))}"
             ) from None
+        self._tool = tool if tool is not None else self._build_tool()
+
+    def _build_tool(self) -> NLIFactCheckTool | None:
+        """The NLI tool this Critic consults before writing its critique.
+
+        A subclass overrides this to return ``None`` and critique from the article and draft
+        alone, with no deterministic checker's findings spliced in (D-049).
+        """
         # D-047: forced to CPU, not auto-detected. Measured on the real A10G (2026-10-05): the
         # tool loading onto CUDA before vLLM starts left only 20.03/22.06 GiB free, under vLLM's
         # own 0.92 utilization target (20.3 GiB) -- vLLM refused to start. CPU avoids the two
         # models competing for the same GPU memory at all; the cost is latency on the critique
         # step, not correctness.
-        self._tool = tool if tool is not None else NLIFactCheckTool(device="cpu")
+        return NLIFactCheckTool(device="cpu")
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:
@@ -158,10 +168,13 @@ class Critic(Agent):
         if not state.history:
             raise AgentError("the Critic needs a prior Generator message to critique")
         draft = state.history[-1].content
-        weak_claims = self._tool.find_weak_claims(state.example.source, draft)
-        flagged = "\n".join(
-            f'- "{claim.sentence}" ({claim.label.lower()})' for claim in weak_claims
-        )
+        if self._tool is None:
+            flagged = ""
+        else:
+            weak_claims = self._tool.find_weak_claims(state.example.source, draft)
+            flagged = "\n".join(
+                f'- "{claim.sentence}" ({claim.label.lower()})' for claim in weak_claims
+            )
         prompt = f"{self.SYSTEM_PROMPT}\n\n{self._template.render(state.example, draft, flagged)}"
         completion = self._client.complete(prompt, seed=self._seed)
         return Message(
@@ -172,3 +185,16 @@ class Critic(Agent):
             latency_s=completion.latency_s,
             finish_reason=completion.finish_reason,
         )
+
+
+@AGENTS.register("critic_no_nli")
+class CriticNoNLI(Critic):
+    """Critiques the Generator's draft from the article and draft alone (D-049).
+
+    No NLI tool is ever built or consulted -- the model judges factual consistency entirely
+    from context, with no deterministic checker's findings spliced into its prompt. Everything
+    else (the critique wording, the persona, the one-call contract) is identical to ``Critic``.
+    """
+
+    def _build_tool(self) -> None:
+        return None

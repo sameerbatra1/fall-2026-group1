@@ -9,13 +9,13 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
-from factagent_bench.agents import CRITIQUE_TEMPLATES, Critic, Generator
+from factagent_bench.agents import CRITIQUE_TEMPLATES, Critic, CriticNoNLI, Generator
 from factagent_bench.agents.generator import CRITIQUE_REVISE_TEMPLATES
 from factagent_bench.agents.tools import WeakClaim, classify_claim, rank_entailment
 from factagent_bench.config import AgentConfig, TopologyConfig
 from factagent_bench.registry import AGENTS, TOPOLOGIES
 from factagent_bench.serving import BackboneSpec
-from factagent_bench.topologies import CritiqueRevise, TopologyError
+from factagent_bench.topologies import CritiqueRevise, CritiqueReviseNoNLI, TopologyError
 from factagent_bench.types import AgentState, TokenCost, TopologyResult
 from test_agents_topologies import CannedClient, _example, _generator
 
@@ -43,6 +43,10 @@ class FakeTool:
 
 def _critic(client, tool=None, seed=2, dataset="tier1_xsum"):
     return Critic(AgentConfig(dataset=dataset, seed=seed), client, tool=tool or FakeTool())
+
+
+def _critic_no_nli(client, seed=2, dataset="tier1_xsum"):
+    return CriticNoNLI(AgentConfig(dataset=dataset, seed=seed), client)
 
 
 def _draft_message(content="A flawed one-sentence summary."):
@@ -153,6 +157,54 @@ class TestCritic:
         Critic(AgentConfig(dataset="tier1_xsum", seed=0), CannedClient(), tool=FakeTool())
 
 
+class TestCriticNoNLI:
+    """D-049: the no-tool Critic variant. Same wording and persona as Critic; the only
+    difference is that no tool ever runs, so ``flagged`` is always empty."""
+
+    def test_builds_without_any_tool_no_transformers_import(self):
+        """Confirms _build_tool is actually overridden, not just never consulted -- this would
+        hang or fail without network/transformers if NLIFactCheckTool got constructed."""
+        assert _critic_no_nli(CannedClient())._tool is None
+
+    def test_critique_prompt_never_carries_tool_findings(self):
+        client = CannedClient()
+        _critic_no_nli(client).act(
+            AgentState(example=_example(), history=(_draft_message(),), round_index=1)
+        )
+        prompt, _, system = client.calls[0]
+        assert system is None
+        assert "automatic fact-checker" not in prompt
+        assert prompt == (
+            f"{CriticNoNLI.SYSTEM_PROMPT}\n\n"
+            "List the factual problems in the summary below, using only the article as "
+            "evidence. Be brief and specific. If there are none, reply with exactly: No "
+            "factual problems found.\n\n"
+            "Article:\n"
+            "The council voted to close the {old} library in Zürich.\n\n"
+            "Summary:\n"
+            "A flawed one-sentence summary."
+        )
+
+    def test_persona_and_template_are_the_same_as_critic(self):
+        assert CriticNoNLI.SYSTEM_PROMPT == Critic.SYSTEM_PROMPT
+        assert dict(_critic_no_nli(CannedClient()).prompt_templates) == {
+            "xsum_critique": "xsum_critique@v1"
+        }
+
+    def test_message_role_is_still_critic_not_critic_no_nli(self):
+        """The Generator's critique-revise branch keys off Message.role, not the AGENTS
+        registry name -- this has to stay "critic" or CritiqueReviseNoNLI breaks."""
+        message = _critic_no_nli(CannedClient()).act(
+            AgentState(example=_example(), history=(_draft_message(),), round_index=1)
+        )
+        assert message.role == "critic"
+
+    def test_is_registered_separately_from_critic(self):
+        assert AGENTS.get("critic_no_nli") is CriticNoNLI
+        assert AGENTS.get("critic") is Critic
+        assert CriticNoNLI is not Critic
+
+
 class TestCritiqueRevise:
     def test_three_calls_draft_critique_revision(self):
         client = CannedClient()
@@ -198,9 +250,53 @@ class TestCritiqueRevise:
             )
 
 
+class TestCritiqueReviseNoNLI:
+    """D-049: CritiqueRevise with CriticNoNLI in the critic slot. Everything but which Critic
+    gets built is identical to TestCritiqueRevise -- this class exists to confirm the swap
+    actually works end to end, not to re-test CritiqueRevise's own logic."""
+
+    def test_three_calls_draft_critique_revision(self):
+        client = CannedClient()
+        generator = _generator(client)
+        critic = _critic_no_nli(client)
+        topology = CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli"))
+        result = topology.run(_example(), {"generator": generator, "critic_no_nli": critic})
+        assert isinstance(result, TopologyResult)
+        assert len(client.calls) == 3
+        # Message.role stays "critic" even though the registry/dict key is "critic_no_nli".
+        assert [m.role for m in result.trace] == ["generator", "critic", "generator"]
+        assert [m.round_index for m in result.trace] == [0, 1, 2]
+        assert result.token_cost == TokenCost(360, 54)
+        assert result.n_rounds == 3 and result.converged is True
+
+    def test_critique_call_never_carries_tool_findings(self):
+        client = CannedClient()
+        generator = _generator(client)
+        critic = _critic_no_nli(client)
+        CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli")).run(
+            _example(), {"generator": generator, "critic_no_nli": critic}
+        )
+        critique_prompt, _, _ = client.calls[1]
+        assert "automatic fact-checker" not in critique_prompt
+
+    def test_missing_generator_is_an_error(self):
+        with pytest.raises(TopologyError, match="generator"):
+            CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli")).run(
+                _example(), {"critic_no_nli": _critic_no_nli(CannedClient())}
+            )
+
+    def test_missing_critic_no_nli_is_an_error(self):
+        with pytest.raises(TopologyError, match="critic_no_nli"):
+            CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli")).run(
+                _example(), {"generator": _generator(CannedClient())}
+            )
+
+
 def test_critic_and_t2_are_registered():
     assert AGENTS.get("critic") is Critic
     assert TOPOLOGIES.get("t2_critique_revise") is CritiqueRevise
+    assert AGENTS.get("critic_no_nli") is CriticNoNLI
+    assert TOPOLOGIES.get("t2_critique_revise_no_nli") is CritiqueReviseNoNLI
 
 
 def test_critique_revise_templates_cover_xsum_and_cnndm():
