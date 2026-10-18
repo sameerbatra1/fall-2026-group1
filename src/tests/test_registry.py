@@ -3,8 +3,16 @@
 from __future__ import annotations
 
 import pytest
-from factagent_bench.datasets import XSumAdapter
-from factagent_bench.registry import ALL_REGISTRIES, DATASETS, SERVING, Registry, RegistryError
+from factagent_bench.datasets import CnnDailyMailAdapter, SAMSumAdapter, XSumAdapter
+from factagent_bench.registry import (
+    ALL_REGISTRIES,
+    DATASETS,
+    REWARDS,
+    SERVING,
+    Registry,
+    RegistryError,
+)
+from factagent_bench.rl import AlignScoreReward
 from factagent_bench.serving import VLLMChatClient
 
 
@@ -103,7 +111,11 @@ class TestTheSixRegistries:
         assert len(set(kinds)) == 6
 
     def test_shipped_implementations_are_registered(self):
-        assert DATASETS.names() == ("tier1_xsum",)
+        assert DATASETS.names() == ("tier1_cnndm", "tier1_samsum", "tier1_xsum")
+        assert DATASETS.get("tier1_cnndm") is CnnDailyMailAdapter
+        assert DATASETS.get("tier1_samsum") is SAMSumAdapter
         assert DATASETS.get("tier1_xsum") is XSumAdapter
         assert SERVING.names() == ("vllm_openai",)
         assert SERVING.get("vllm_openai") is VLLMChatClient
+        assert REWARDS.names() == ("alignscore",)
+        assert REWARDS.get("alignscore") is AlignScoreReward

@@ -11,6 +11,7 @@ from factagent_bench.config import (
     DataConfig,
     ExperimentConfig,
     LoggingConfig,
+    RewardConfig,
     RunConfig,
     apply_overrides,
     load_config,
@@ -165,7 +166,38 @@ class TestDataConfig:
         assert cfg.data.min_source_words == 20
         assert cfg.data.max_source_words is None
         assert cfg.data.sample_seed == 123
+        assert cfg.data.hf_config is None
+        assert cfg.data.dedupe_sources is False
         assert cfg.run.seed == 0
+
+    def test_cnndm_config_composes_the_approved_values(self, base_config_path):
+        path = base_config_path.parent / "data" / "tier1_cnndm.yaml"
+        cfg = load_config(path, ["run.owner=sameer"])
+        assert cfg.data.name == "tier1_cnndm"
+        assert cfg.data.hf_path == "abisee/cnn_dailymail"
+        assert cfg.data.hf_revision == "96df5e686bee6baa90b8bee7c28b81fa3fa6223d"
+        assert cfg.data.hf_config == "3.0.0"
+        assert cfg.data.split == "test"
+        assert cfg.data.dedupe_sources is True
+        assert (cfg.data.n_samples, cfg.data.n_strata) == (500, 3)
+        assert cfg.data.sample_seed == 123
+        assert cfg.data.min_source_words == 20
+        assert cfg.data.max_source_words is None
+
+    def test_samsum_config_composes_the_approved_values(self, base_config_path):
+        path = base_config_path.parent / "data" / "tier1_samsum.yaml"
+        cfg = load_config(path, ["run.owner=sameer"])
+        assert cfg.data.name == "tier1_samsum"
+        assert cfg.data.hf_path == "knkarthick/samsum"
+        assert cfg.data.hf_revision == "6b929ff10edec703164e3ddb2e94aae058c9ab5f"
+        assert cfg.data.hf_config is None
+        assert cfg.data.split == "test"
+        assert cfg.data.dedupe_sources is True
+        assert (cfg.data.n_samples, cfg.data.n_strata) == (500, 3)
+        assert cfg.data.sample_seed == 123
+        assert cfg.data.min_source_words == 20
+        assert cfg.data.max_source_words is None
+        assert cfg.data.sample_ids is not None and len(cfg.data.sample_ids) == 500
 
     def test_optional_data_group_loads_and_round_trips(self, tmp_path):
         path = _write(
@@ -230,6 +262,10 @@ class TestDataConfig:
             {"stratify_by": "tokens"},
             {"n_samples": True},
             {"max_source_words": True},
+            {"hf_config": ""},
+            {"hf_config": 3},
+            {"dedupe_sources": 1},
+            {"dedupe_sources": None},
         ],
     )
     def test_invalid_parameters_raise(self, values):
@@ -269,3 +305,41 @@ class TestDataConfig:
         path = _write(tmp_path, "data", {"run": {"owner": "sameer"}, "data": value})
         with pytest.raises(ConfigError, match="mapping"):
             load_config(path)
+
+
+class TestRewardConfig:
+    def test_runs_that_do_not_train_have_no_reward(self, cfg):
+        assert cfg.reward is None
+
+    def test_approved_defaults(self):
+        reward = RewardConfig()
+        assert reward.name == "alignscore"  # D-048
+        assert reward.blank_reward == 0.0  # D-050
+
+    def test_reward_group_loads_and_round_trips(self, tmp_path):
+        path = _write(tmp_path, "reward", {"run": {"owner": "sameer"}, "reward": {}})
+        cfg = load_config(path)
+        assert cfg.reward == RewardConfig()
+        path = _write(tmp_path, "resolved", to_dict(cfg))
+        assert load_config(path) == cfg
+        with pytest.raises(dataclasses.FrozenInstanceError):
+            cfg.reward.blank_reward = 0.5
+
+    def test_override_coerces_blank_reward_to_float(self, tmp_path):
+        path = _write(tmp_path, "reward", {"run": {"owner": "sameer"}, "reward": {}})
+        cfg = load_config(path, ["reward.blank_reward=0"])
+        assert cfg.reward.blank_reward == 0.0
+        assert isinstance(cfg.reward.blank_reward, float)
+
+    def test_unknown_reward_key_raises(self, tmp_path):
+        path = _write(tmp_path, "reward", {"run": {"owner": "sameer"}, "reward": {"weight": 1}})
+        with pytest.raises(ConfigError, match="reward.weight"):
+            load_config(path)
+
+    @pytest.mark.parametrize(
+        "values",
+        [{"name": ""}, {"blank_reward": float("nan")}, {"blank_reward": True}, {"name": 3}],
+    )
+    def test_invalid_values_raise(self, values):
+        with pytest.raises(ConfigError):
+            RewardConfig(**values)

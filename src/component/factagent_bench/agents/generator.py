@@ -20,6 +20,12 @@ __all__ = [
     "Generator",
     "PromptTemplate",
     "CritiqueRevisePromptTemplate",
+    "CNNDM_THREE_SENTENCES",
+    "SAMSUM_DIALOGUE_SNIPPET",
+    "TEMPLATES",
+    "XSUM_ONE_SENTENCE",
+    "Generator",
+    "PromptTemplate",
 ]
 
 
@@ -63,9 +69,27 @@ XSUM_ONE_SENTENCE = PromptTemplate(
     instruction="Summarize the following article in one sentence:",
 )
 
+#: D-037: the same layout as D-016, with the three-sentence count of the cited CNN/DM prompts.
+CNNDM_THREE_SENTENCES = PromptTemplate(
+    name="cnndm_three_sentences",
+    version="v1",
+    instruction="Summarize the following article in three sentences:",
+)
+
+#: D-043: the zero-shot SAMSum wording of Ramprasad et al. 2024, in D-016's layout.
+SAMSUM_DIALOGUE_SNIPPET = PromptTemplate(
+    name="samsum_dialogue_snippet",
+    version="v1",
+    instruction="Generate a summary of the following dialogue snippet:",
+)
+
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
 #: its wording is decided when its loader arrives (D-016).
-TEMPLATES: dict[str, PromptTemplate] = {"tier1_xsum": XSUM_ONE_SENTENCE}
+TEMPLATES: dict[str, PromptTemplate] = {
+    "tier1_xsum": XSUM_ONE_SENTENCE,
+    "tier1_cnndm": CNNDM_THREE_SENTENCES,
+    "tier1_samsum": SAMSUM_DIALOGUE_SNIPPET,
+}
 
 
 @dataclass(frozen=True, slots=True)
