@@ -68,7 +68,7 @@ class TestGenerator:
                 example=_example(), history=(), round_index=0, include_role_preface=False
             )
         )
-        prompt, _, _ = client.calls[0]
+        prompt, _, _= client.calls[0]
         assert prompt == (
             "Summarize the following article in one sentence:\n\n"
             "The council voted to close the {old} library in Zürich."
@@ -78,7 +78,7 @@ class TestGenerator:
         client = CannedClient()
         generator = Generator(AgentConfig(dataset="tier1_cnndm", seed=0), client)
         generator.act(AgentState(example=_example(), history=(), round_index=0))
-        prompt, _ = client.calls[0]
+        prompt, _, _ = client.calls[0]
         assert prompt == (
             "Summarize the following article in three sentences:\n\n"
             "The council voted to close the {old} library in Zürich."
@@ -91,7 +91,7 @@ class TestGenerator:
         client = CannedClient()
         generator = Generator(AgentConfig(dataset="tier1_samsum", seed=0), client)
         generator.act(AgentState(example=_example(), history=(), round_index=0))
-        prompt, _ = client.calls[0]
+        prompt, _, _ = client.calls[0]
         assert prompt == (
             "Generate a summary of the following dialogue snippet:\n\n"
             "The council voted to close the {old} library in Zürich."
