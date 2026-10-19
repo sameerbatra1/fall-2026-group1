@@ -76,12 +76,16 @@ class ChatClient(ABC):
         return self._backbone
 
     @abstractmethod
-    def complete(self, prompt: str, seed: int | None = None) -> Completion:
-        """Send one user message and return the completion.
+    def complete(
+        self, prompt: str, seed: int | None = None, system: str | None = None
+    ) -> Completion:
+        """Send one user message, with an optional system message, and return the completion.
 
         Args:
             prompt: The full user message. The backbone's own chat template wraps it.
             seed: Per-request sampling seed, or None for an unseeded call.
+            system: A system message to send before the user message (D-044), or None to send
+                none at all.
 
         Returns:
             The generated text with its token counts, latency and finish reason.
