@@ -77,7 +77,7 @@ class TestGenerator:
     def test_cnndm_prompt_is_exactly_the_d037_wording_then_the_article(self):
         client = CannedClient()
         generator = Generator(AgentConfig(dataset="tier1_cnndm", seed=0), client)
-        generator.act(AgentState(example=_example(), history=(), round_index=0, include_role_preface=False)
+        generator.act(AgentState(example=_example(), history=(), round_index=0, include_role_preface=False))
         prompt, _, _ = client.calls[0]
         assert prompt == (
             "Summarize the following article in three sentences:\n\n"
@@ -90,7 +90,7 @@ class TestGenerator:
     def test_samsum_prompt_is_exactly_the_d043_wording_then_the_dialogue(self):
         client = CannedClient()
         generator = Generator(AgentConfig(dataset="tier1_samsum", seed=0), client)
-        generator.act(AgentState(example=_example(), history=(), round_index=0),include_role_preface=False)
+        generator.act(AgentState(example=_example(), history=(), round_index=0, include_role_preface=False))
         prompt, _, _ = client.calls[0]
         assert prompt == (
             "Generate a summary of the following dialogue snippet:\n\n"
