@@ -18,7 +18,7 @@ from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
 from .generator import Generator
-from .self_refine_examples import EXAMPLE_SEPARATOR, XSUM_SELF_REFINE_EXAMPLES, FewShotExample
+from .self_refine_examples import XSUM_SELF_REFINE_EXAMPLES, FewShotExample
 
 __all__ = [
     "FEEDBACK_TEMPLATES",
@@ -38,15 +38,20 @@ _N_EXAMPLES = 3
 
 @dataclass(frozen=True, slots=True)
 class SelfFeedbackPromptTemplate(VersionedTemplate):
-    """A versioned few-shot instruction for the feedback step.
+    """A versioned few-shot instruction for the feedback step, sent as chat turns (D-110).
 
-    The three worked examples are sent in a fixed pattern: the first as its draft with its
-    feedback, the second as its revised summary with the stop word, the third as its draft with
-    its feedback. The stop-word case keeps the model from learning that every summary has an
-    error, and sits in the middle so that it is not the most recent example (D-103).
+    Each worked example is one earlier user message (the instruction, an article and a summary)
+    answered by one assistant message (its feedback). The item under work is the final user
+    message, opened by ``target_label`` so that it is not mistaken for another example. The
+    three examples come in a fixed pattern: the first as its draft with its feedback, the second
+    as its revised summary with the stop word, the third as its draft with its feedback. The
+    stop-word case keeps the model from learning that every summary has an error, and sits in the
+    middle so that it is not the most recent example (D-103).
 
     Attributes:
-        instruction: The task, sent once above the worked examples.
+        instruction: The task, repeated at the top of every user message.
+        target_label: The line that opens the final user message, naming it as the item to
+            check.
         examples: Exactly three worked examples, in the order above.
 
     Raises:
@@ -54,6 +59,7 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
     """
 
     instruction: str
+    target_label: str
     examples: tuple[FewShotExample, ...]
 
     def __post_init__(self) -> None:
@@ -63,16 +69,12 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
                 f"got {len(self.examples)}"
             )
 
-    def render(self, example: Example, summary: str) -> str:
-        """The full user message for one feedback call.
-
-        Args:
-            example: The item under work; its ``source`` is the article to check against.
-            summary: The latest summary of that article, and only that one (Eq. 2).
+    def turns(self) -> tuple[tuple[str, str], ...]:
+        """The worked examples as (user, assistant) message pairs, oldest first.
 
         Returns:
-            The instruction, the worked examples, then the article and summary with the
-            ``Feedback:`` label left open for the reply.
+            Three pairs: the instruction with an example's article and summary, then that
+            summary's feedback.
         """
         first, second, third = self.examples
         shown = (
@@ -80,15 +82,31 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
             (second.article, second.revised, STOP_WORD),
             (third.article, third.draft, third.feedback),
         )
-        demos = [f"Article:\n{a}\n\nSummary:\n{s}\n\nFeedback:\n{f}" for a, s, f in shown]
-        query = f"Article:\n{example.source}\n\nSummary:\n{summary}\n\nFeedback:"
-        return f"{self.instruction}\n\n" + EXAMPLE_SEPARATOR.join([*demos, query])
+        return tuple(
+            (self._body(article, summary), feedback) for article, summary, feedback in shown
+        )
+
+    def render(self, example: Example, summary: str) -> str:
+        """The final user message for one feedback call.
+
+        Args:
+            example: The item under work; its ``source`` is the article to check against.
+            summary: The latest summary of that article, and only that one (Eq. 2).
+
+        Returns:
+            The instruction, ``target_label``, then the article and the summary.
+        """
+        return self._body(example.source, summary, self.target_label)
+
+    def _body(self, article: str, summary: str, label: str | None = None) -> str:
+        blocks = [self.instruction, *([label] if label else []), f"Article:\n{article}"]
+        return "\n\n".join([*blocks, f"Summary:\n{summary}"])
 
 
-#: D-104: factual consistency only; one quoted line per unsupported part, or the stop word.
+#: D-104 wording; D-110 layout: chat turns, and the item under work labelled explicitly.
 XSUM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
     name="xsum_self_feedback",
-    version="v2",
+    version="v3",
     instruction=(
         "Check whether every part of the summary is supported by the article. For each part "
         'that the article does not support, write one line starting with "- " that quotes the '
@@ -96,6 +114,7 @@ XSUM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
         "the article does not mention it. If every part of the summary is supported by the "
         f"article, reply with only the word {STOP_WORD}."
     ),
+    target_label="Now check the summary of the article below.",
     examples=XSUM_SELF_REFINE_EXAMPLES,
 )
 
@@ -151,7 +170,8 @@ class SelfFeedback(Agent):
         if not state.history or state.history[-1].role != Generator.ROLE:
             raise AgentError("self-feedback needs a history ending in the Generator's summary")
         prompt = self._template.render(state.example, state.history[-1].content)
-        return self._message(state, self._client.complete(prompt, seed=self._seed))
+        completion = self._client.complete(prompt, seed=self._seed, turns=self._template.turns())
+        return self._message(state, completion)
 
     def is_stop(self, message: Message) -> bool:
         """Whether a feedback message is the stop signal.

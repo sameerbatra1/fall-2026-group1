@@ -200,6 +200,22 @@ class RougeLConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class WorkedExampleOverlapConfig:
+    """Flags an output that copies T1's worked examples (D-110).
+
+    Attributes:
+        ngram: Length, in words, of a word sequence an output must share with a worked example
+            (and not with its own article) to be flagged. Review #5 asked for 8. Safe range:
+            >= 1; smaller values flag more chance matches.
+    """
+
+    ngram: int = 8
+
+    def __post_init__(self) -> None:
+        _check_positive("metrics.worked_example_overlap", self, ("ngram",))
+
+
+@dataclass(frozen=True, slots=True)
 class BertScoreConfig:
     """BERTScore at its English default (D-019).
 
@@ -289,18 +305,30 @@ class MetricsConfig:
         factcc: FactCC.
         rouge_l: ROUGE-L.
         bertscore: BERTScore.
+        worked_example_overlap: Whether an output copies T1's worked examples (D-110).
         validation: Published data and targets for validating the ports.
     """
 
     device: str = "cuda"
     cache_dir: str = "~/.cache/factagent_bench/metrics"
-    suite: tuple[str, ...] = ("summac", "factcc", "alignscore", "minicheck", "rouge_l", "bertscore")
+    suite: tuple[str, ...] = (
+        "summac",
+        "factcc",
+        "alignscore",
+        "minicheck",
+        "rouge_l",
+        "bertscore",
+        "worked_example_overlap",
+    )
     summac: SummaCConfig = field(default_factory=SummaCConfig)
     alignscore: AlignScoreConfig = field(default_factory=AlignScoreConfig)
     minicheck: MiniCheckConfig = field(default_factory=MiniCheckConfig)
     factcc: FactCCConfig = field(default_factory=FactCCConfig)
     rouge_l: RougeLConfig = field(default_factory=RougeLConfig)
     bertscore: BertScoreConfig = field(default_factory=BertScoreConfig)
+    worked_example_overlap: WorkedExampleOverlapConfig = field(
+        default_factory=WorkedExampleOverlapConfig
+    )
     validation: MetricValidationConfig = field(default_factory=MetricValidationConfig)
 
     def __post_init__(self) -> None:

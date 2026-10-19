@@ -2543,3 +2543,56 @@ Madaan et al. (2023), §4
 **Approved:** Sameer, 2026-10-19
 **Config:** none changed yet; the revised prompt gets its own entry and new template versions
 **Supersedes:** the nine D-108 runs, as T1 results
+
+---
+
+### D-110 · 2026-10-19 · T1 prompts send the worked examples as chat turns and label the item under work; a worked-example overlap metric is scored on every run
+
+**Decision:**
+
+1. **Worked examples as chat turns.** Each worked example (D-103) is one earlier user message
+   answered by one assistant message, sent before the final user message that holds the item under
+   work. Feedback (`xsum_self_feedback@v3`): the user message is the instruction, the article and a
+   summary; the assistant message is that summary's feedback, in D-103's order (draft, revised with
+   `NONE`, draft). Refine (`xsum_self_refine@v2`): the user message is the instruction, the article,
+   `Summary 1:` (the draft) and `Feedback 1:`; the assistant message is the revised summary.
+2. **Instruction repeated** at the top of every user message, so each example has the same form as
+   the real task. The D-104 wording is unchanged.
+3. **The item under work is labelled.** After the instruction, the final user message adds one
+   line: "Now check the summary of the article below." (feedback) or "Now rewrite the latest
+   summary of the article below." (refine).
+4. **No open label at the end.** The final user message ends with the summary (feedback) or the
+   last feedback (refine). It no longer ends with an open `Feedback:` or `Summary <k+1>:` label,
+   because in a chat layout the assistant reply is the answer. The worked examples no longer use
+   the `###` separator.
+5. **Not adopted:** repeating the article's first sentence after the feedback (Review #5). It
+   changes what the model reads beyond the layout; it is considered only if the pilot still leaks.
+6. **Serving:** `ChatClient.complete` takes optional earlier `turns`, as (user, assistant) pairs
+   sent between the system message and the final user message. With no turns, the request is
+   unchanged, so T0 and T2 calls are byte-identical to before.
+7. **Worked-example overlap metric** (`worked_example_overlap`, in every run's metric suite):
+   1.0 when an output shares a sequence of `metrics.worked_example_overlap.ngram` = 8 words
+   (Review #5) with any worked example's article, draft, feedback or revised summary, and that
+   sequence does not occur in the output's own article; otherwise 0.0. Words are lowercased runs
+   of letters and digits. The run mean is the leak rate.
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| Example layout | one user turn + one assistant turn per example | separates examples from the item under work | Review #5, Critique 1 |
+| Instruction placement | every user turn | each example has the same form as the real task | deliberate default |
+| Target labels | the two sentences in item 3 | marks the item under work explicitly | Review #5 ("label the target explicitly"); wording ours |
+| `metrics.worked_example_overlap.ngram` | 8 | the length Review #5 asked for | Review #5, Critique 1 |
+
+**Checks:** on the D-108 runs, the metric flags 191 / 189 / 174 Llama outputs, 198 / 200 / 179
+Mistral and 1 / 0 / 1 Qwen (seeds 0 / 1 / 2), and 0 of 500 in each of three T0 and three T2 Qwen
+runs. It counts fewer than D-109's term match on Mistral, whose leaked outputs often paraphrase an
+example rather than copy eight words in a row, so it is a lower bound on leakage. The new prompts
+render with all three backbones' chat templates at about 1,800–2,150 prompt tokens per call.
+
+**Source:** Instructor Review #5 (2026-10-19), Critique 1; D-103; D-104; D-109
+**Approved:** Sameer, 2026-10-19
+**Config:** `agents/self_feedback.py` (`XSUM_SELF_FEEDBACK`), `agents/generator.py`
+(`XSUM_SELF_REFINE`), `serving/base.py`, `src/configs/base.yaml` (`metrics.suite`,
+`metrics.worked_example_overlap.ngram`)
+**Supersedes:** D-104's layout (one user message with `###`-separated examples and an open final
+label) and D-105's "every T1 call is a single user message"; D-105's "no system prompt" stands

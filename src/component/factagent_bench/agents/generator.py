@@ -11,7 +11,7 @@ from ..registry import AGENTS
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
-from .self_refine_examples import EXAMPLE_SEPARATOR, XSUM_SELF_REFINE_EXAMPLES, FewShotExample
+from .self_refine_examples import XSUM_SELF_REFINE_EXAMPLES, FewShotExample
 
 __all__ = [
     "CNNDM_CRITIQUE_REVISE",
@@ -59,42 +59,55 @@ class PromptTemplate(VersionedTemplate):
 
 @dataclass(frozen=True, slots=True)
 class SelfRefinePromptTemplate(VersionedTemplate):
-    """A versioned few-shot instruction for Self-Refine's refine step.
+    """A versioned few-shot instruction for Self-Refine's refine step, sent as chat turns (D-110).
 
     The item under work is shown with every earlier summary and the feedback on each, oldest
     first: the refine step sees its whole history (Madaan et al. 2023, §2, Eq. 4). Each worked
-    example is shown the same way, as its draft, its feedback, then its revision as the next
-    summary.
+    example is one earlier user message (the instruction, its article, its draft as summary 1 and
+    that draft's feedback) answered by one assistant message (its revision). The item under work
+    is the final user message, opened by ``target_label`` so that it is not mistaken for another
+    example.
 
     Attributes:
-        instruction: The task, sent once above the worked examples.
+        instruction: The task, repeated at the top of every user message.
+        target_label: The line that opens the final user message, naming it as the item to
+            rewrite.
         examples: Worked examples, all sent, in this order.
     """
 
     instruction: str
+    target_label: str
     examples: tuple[FewShotExample, ...]
 
+    def turns(self) -> tuple[tuple[str, str], ...]:
+        """The worked examples as (user, assistant) message pairs, oldest first.
+
+        Returns:
+            One pair per example: the instruction with its article, draft and feedback, then its
+            revised summary.
+        """
+        return tuple(
+            (self._body(e.article, [(e.draft, e.feedback)]), e.revised) for e in self.examples
+        )
+
     def render(self, example: Example, history: Sequence[Message]) -> str:
-        """The full user message for one refine call.
+        """The final user message for one refine call.
 
         Args:
             example: The item under work; its ``source`` is the article.
             history: Summaries and feedback alternating, oldest first, ending in feedback.
 
         Returns:
-            The instruction, each worked example, then the article and numbered summaries and
-            feedback, with the next ``Summary <k+1>:`` label left open for the reply.
+            The instruction, ``target_label``, then the article and the numbered summaries and
+            feedback.
         """
-        demos = [
-            f"{self._numbered(e.article, [(e.draft, e.feedback)])}\n\nSummary 2:\n{e.revised}"
-            for e in self.examples
-        ]
         pairs = [(s.content, f.content) for s, f in zip(history[0::2], history[1::2], strict=True)]
-        query = f"{self._numbered(example.source, pairs)}\n\nSummary {len(pairs) + 1}:"
-        return f"{self.instruction}\n\n" + EXAMPLE_SEPARATOR.join([*demos, query])
+        return self._body(example.source, pairs, self.target_label)
 
-    def _numbered(self, article: str, pairs: Sequence[tuple[str, str]]) -> str:
-        blocks = [f"Article:\n{article}"]
+    def _body(
+        self, article: str, pairs: Sequence[tuple[str, str]], label: str | None = None
+    ) -> str:
+        blocks = [self.instruction, *([label] if label else []), f"Article:\n{article}"]
         for number, (summary, feedback) in enumerate(pairs, start=1):
             blocks += [f"Summary {number}:\n{summary}", f"Feedback {number}:\n{feedback}"]
         return "\n\n".join(blocks)
@@ -121,16 +134,18 @@ SAMSUM_DIALOGUE_SNIPPET = PromptTemplate(
     instruction="Generate a summary of the following dialogue snippet:",
 )
 
-#: D-104: rewrite the latest summary from its feedback, using only the article. "One sentence"
-#: restates D-016's task format; it is not length feedback.
+#: D-104 wording: rewrite the latest summary from its feedback, using only the article. "One
+#: sentence" restates D-016's task format; it is not length feedback. D-110 layout: chat turns,
+#: and the item under work labelled explicitly.
 XSUM_SELF_REFINE = SelfRefinePromptTemplate(
     name="xsum_self_refine",
-    version="v1",
+    version="v2",
     instruction=(
         "Rewrite the latest summary so that it fixes every problem listed in its feedback. Use "
         "only information stated in the article. Keep it to one sentence. Reply with only the "
         "rewritten summary."
     ),
+    target_label="Now rewrite the latest summary of the article below.",
     examples=XSUM_SELF_REFINE_EXAMPLES,
 )
 
@@ -287,10 +302,11 @@ class Generator(Agent):
                 template is missing for the dataset.
             ServingError: If the model call fails.
         """
+        turns: tuple[tuple[str, str], ...] = ()
         if not state.history:
             prompt = self._template.render(state.example)
         elif state.history[-1].role == _SELF_FEEDBACK_ROLE:
-            prompt = self._refine_prompt(state)
+            prompt, turns = self._refine_prompt(state)
         elif state.history[-1].role == _CRITIC_ROLE:
             prompt = self._critique_revise_prompt(state)
         else:
@@ -299,9 +315,13 @@ class Generator(Agent):
             )
         if state.include_role_preface:
             prompt = f"{self.SYSTEM_PROMPT}\n\n{prompt}"
-        return self._message(state, self._client.complete(prompt, seed=self._seed))
+        if turns:
+            completion = self._client.complete(prompt, seed=self._seed, turns=turns)
+        else:
+            completion = self._client.complete(prompt, seed=self._seed)
+        return self._message(state, completion)
 
-    def _refine_prompt(self, state: AgentState) -> str:
+    def _refine_prompt(self, state: AgentState) -> tuple[str, tuple[tuple[str, str], ...]]:
         if self._refine_template is None:
             raise AgentError(
                 f"no refine prompt template for dataset {self._dataset!r}; available: "
@@ -314,7 +334,10 @@ class Generator(Agent):
                 "refine needs summaries and self-feedback alternating from the first summary, "
                 f"got roles {roles}"
             )
-        return self._refine_template.render(state.example, state.history)
+        return (
+            self._refine_template.render(state.example, state.history),
+            self._refine_template.turns(),
+        )
 
     def _critique_revise_prompt(self, state: AgentState) -> str:
         if self._critique_revise_template is None:

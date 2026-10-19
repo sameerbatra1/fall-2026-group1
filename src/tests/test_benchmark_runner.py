@@ -70,7 +70,7 @@ class StubAdapter(DatasetAdapter):
 class StubClient(ChatClient):
     calls: list[tuple[str, int | None, str | None]] = []
 
-    def complete(self, prompt, seed=None, system=None):
+    def complete(self, prompt, seed=None, system=None, turns=()):
         StubClient.calls.append((prompt, seed, system))
         text, finish = "A short summary, with a comma.", "stop"
         if "Blank me" in prompt:
@@ -297,9 +297,9 @@ class TestSelfRefineCell:
         assert manifest["prompt_templates"] == {
             "generator": {
                 "xsum_one_sentence": "xsum_one_sentence@v1",
-                "xsum_self_refine": "xsum_self_refine@v1",
+                "xsum_self_refine": "xsum_self_refine@v2",
             },
-            "self_feedback": {"xsum_self_feedback": "xsum_self_feedback@v2"},
+            "self_feedback": {"xsum_self_feedback": "xsum_self_feedback@v3"},
         }
 
     def test_trace_lines_match_each_examples_trace(self, stubs):

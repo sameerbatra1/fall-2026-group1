@@ -6,6 +6,7 @@ import json
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from typing import Any
 
 from ..config import SamplingConfig, ServingConfig
@@ -42,7 +43,11 @@ class VLLMChatClient(ChatClient):
         self._timeout_s = serving.request_timeout_s
 
     def complete(
-        self, prompt: str, seed: int | None = None, system: str | None = None
+        self,
+        prompt: str,
+        seed: int | None = None,
+        system: str | None = None,
+        turns: Sequence[tuple[str, str]] = (),
     ) -> Completion:
         """Send one user message, with an optional system message, and return the completion.
 
@@ -51,6 +56,8 @@ class VLLMChatClient(ChatClient):
             seed: Per-request sampling seed, or None for an unseeded call.
             system: A system message to send before the user message (D-044), or None to send
                 none at all.
+            turns: Earlier (user, assistant) message pairs, oldest first, sent before
+                ``prompt`` (D-110). Empty sends none.
 
         Returns:
             The generated text with its token counts, client-measured latency and finish reason.
@@ -60,13 +67,17 @@ class VLLMChatClient(ChatClient):
                 is missing text, token counts or a finish reason.
         """
         url = endpoint_url(self._endpoint_env) + _CHAT_PATH
-        body = self.request_body(prompt, seed, system)
+        body = self.request_body(prompt, seed, system, turns)
         started = time.perf_counter()
         response = self._post(url, body)
         return self._parse(response, time.perf_counter() - started)
 
     def request_body(
-        self, prompt: str, seed: int | None = None, system: str | None = None
+        self,
+        prompt: str,
+        seed: int | None = None,
+        system: str | None = None,
+        turns: Sequence[tuple[str, str]] = (),
     ) -> dict[str, Any]:
         """The exact JSON sent for one call.
 
@@ -76,6 +87,8 @@ class VLLMChatClient(ChatClient):
             prompt: The full user message.
             seed: Per-request sampling seed, or None to omit it.
             system: A system message to send before the user message, or None to omit it.
+            turns: Earlier (user, assistant) message pairs, oldest first, sent before
+                ``prompt``.
 
         Returns:
             The request body.
@@ -83,6 +96,9 @@ class VLLMChatClient(ChatClient):
         messages = []
         if system:
             messages.append({"role": "system", "content": system})
+        for user, assistant in turns:
+            messages.append({"role": "user", "content": user})
+            messages.append({"role": "assistant", "content": assistant})
         messages.append({"role": "user", "content": prompt})
         body: dict[str, Any] = {
             "model": self.backbone.hf_path,

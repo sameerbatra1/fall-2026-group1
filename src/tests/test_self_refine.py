@@ -43,7 +43,7 @@ FAKE_EXAMPLES = tuple(
 
 
 class ScriptedClient(ChatClient):
-    """Returns the scripted replies in order and records every prompt and seed.
+    """Returns the scripted replies in order and records every prompt, seed and set of turns.
 
     Call ``n`` (from 1) costs ``TokenCost(100 * n, n)``, so totals show every call was counted.
     """
@@ -53,9 +53,11 @@ class ScriptedClient(ChatClient):
         self.replies = list(replies)
         self.finish_reasons = list(finish_reasons or ["stop"] * len(self.replies))
         self.calls: list[tuple[str, int | None]] = []
+        self.turns: list[tuple[tuple[str, str], ...]] = []
 
-    def complete(self, prompt, seed=None):
+    def complete(self, prompt, seed=None, turns=()):
         self.calls.append((prompt, seed))
+        self.turns.append(tuple(turns))
         n = len(self.calls)
         return Completion(
             self.replies[n - 1], TokenCost(100 * n, n), 0.1, self.finish_reasons[n - 1]
@@ -112,30 +114,35 @@ class TestSelfFeedback:
             "or that the article does not mention it. If every part of the summary is supported "
             "by the article, reply with only the word NONE."
         )
-        assert XSUM_SELF_FEEDBACK.label == "xsum_self_feedback@v2"
+        assert XSUM_SELF_FEEDBACK.label == "xsum_self_feedback@v3"
+        assert XSUM_SELF_FEEDBACK.target_label == "Now check the summary of the article below."
 
-    def test_prompt_layout_with_examples_in_draft_none_draft_order(self, fake_templates):
+    def test_examples_are_chat_turns_in_draft_none_draft_order(self, fake_templates):
         client = ScriptedClient(["NONE"])
         SelfFeedback(_cfg(), client).act(_state([_summary("The library will close.")]))
         ((prompt, _),) = client.calls
         one, two, three = FAKE_EXAMPLES
-        assert prompt == (
-            f"{XSUM_SELF_FEEDBACK.instruction}\n\n"
-            f"Article:\n{one.article}\n\nSummary:\n{one.draft}\n\nFeedback:\n{one.feedback}"
-            f"{SEP}"
-            f"Article:\n{two.article}\n\nSummary:\n{two.revised}\n\nFeedback:\nNONE"
-            f"{SEP}"
-            f"Article:\n{three.article}\n\nSummary:\n{three.draft}\n\nFeedback:\n{three.feedback}"
-            f"{SEP}"
-            f"Article:\n{SOURCE}\n\nSummary:\nThe library will close.\n\nFeedback:"
+        instruction = XSUM_SELF_FEEDBACK.instruction
+        assert client.turns[0] == (
+            (f"{instruction}\n\nArticle:\n{one.article}\n\nSummary:\n{one.draft}", one.feedback),
+            (f"{instruction}\n\nArticle:\n{two.article}\n\nSummary:\n{two.revised}", "NONE"),
+            (
+                f"{instruction}\n\nArticle:\n{three.article}\n\nSummary:\n{three.draft}",
+                three.feedback,
+            ),
         )
+        assert prompt == (
+            f"{instruction}\n\nNow check the summary of the article below.\n\n"
+            f"Article:\n{SOURCE}\n\nSummary:\nThe library will close."
+        )
+        assert SEP not in prompt and all(one.article not in p for p, _ in client.calls)
 
     def test_only_the_latest_summary_is_shown(self, fake_templates):
         client = ScriptedClient(["NONE"])
         history = [_summary("first summary"), _feedback("- first feedback"), _summary("second", 1)]
         SelfFeedback(_cfg(), client).act(_state(history, round_index=1))
         prompt = client.calls[0][0]
-        assert prompt.endswith("Summary:\nsecond\n\nFeedback:")
+        assert prompt.endswith("Summary:\nsecond")
         assert "first summary" not in prompt and "first feedback" not in prompt
 
     def test_message_keeps_the_text_unmodified_with_round_cost_and_finish_reason(self):
@@ -164,7 +171,7 @@ class TestSelfFeedback:
 
     def test_template_version_is_reported(self):
         assert dict(SelfFeedback(_cfg(), ScriptedClient([])).prompt_templates) == {
-            "xsum_self_feedback": "xsum_self_feedback@v2"
+            "xsum_self_feedback": "xsum_self_feedback@v3"
         }
 
     @pytest.mark.parametrize("text", ["NONE", " none.\n", "None", "NONE.", "nOnE . "])
@@ -196,30 +203,41 @@ class TestGeneratorRefine:
             "Use only information stated in the article. Keep it to one sentence. Reply with "
             "only the rewritten summary."
         )
-        assert XSUM_SELF_REFINE.label == "xsum_self_refine@v1"
+        assert XSUM_SELF_REFINE.label == "xsum_self_refine@v2"
+        assert XSUM_SELF_REFINE.target_label == (
+            "Now rewrite the latest summary of the article below."
+        )
 
     def test_empty_history_is_the_d016_prompt_whatever_the_round(self, fake_templates):
         client = ScriptedClient(["s"])
         Generator(_cfg(), client).act(_state(round_index=2))
         assert client.calls[0][0] == f"Summarize the following article in one sentence:\n\n{SOURCE}"
 
-    def test_refine_prompt_layout_for_a_two_round_history(self, fake_templates):
+    def test_refine_layout_examples_as_chat_turns_then_the_labelled_history(self, fake_templates):
         client = ScriptedClient(["s3"])
         history = [_summary("y0"), _feedback("fb0"), _summary("y1", 1), _feedback("fb1", 1)]
         message = Generator(_cfg(), client).act(_state(history, round_index=2))
-        demos = [
-            f"Article:\n{e.article}\n\nSummary 1:\n{e.draft}\n\nFeedback 1:\n{e.feedback}"
-            f"\n\nSummary 2:\n{e.revised}"
+        instruction = XSUM_SELF_REFINE.instruction
+        assert client.turns[0] == tuple(
+            (
+                f"{instruction}\n\nArticle:\n{e.article}\n\n"
+                f"Summary 1:\n{e.draft}\n\nFeedback 1:\n{e.feedback}",
+                e.revised,
+            )
             for e in FAKE_EXAMPLES
-        ]
-        query = (
+        )
+        assert client.calls[0][0] == (
+            f"{instruction}\n\nNow rewrite the latest summary of the article below.\n\n"
             f"Article:\n{SOURCE}\n\nSummary 1:\ny0\n\nFeedback 1:\nfb0\n\n"
-            "Summary 2:\ny1\n\nFeedback 2:\nfb1\n\nSummary 3:"
+            "Summary 2:\ny1\n\nFeedback 2:\nfb1"
         )
-        assert client.calls[0][0] == f"{XSUM_SELF_REFINE.instruction}\n\n" + SEP.join(
-            [*demos, query]
-        )
+        assert SEP not in client.calls[0][0]
         assert message.role == "generator" and message.round_index == 2
+
+    def test_draft_sends_no_turns(self, fake_templates):
+        client = ScriptedClient(["s"])
+        Generator(_cfg(), client).act(_state())
+        assert client.turns == [()]
 
     @pytest.mark.parametrize(
         "history",
@@ -329,7 +347,7 @@ class TestSelfRefineTopology:
         assert "summary 1" in feedback_on_y1 and "summary 0" not in feedback_on_y1
         refine_to_y2 = client.calls[4][0]
         assert all(f"summary {k}" in refine_to_y2 for k in (0, 1))
-        assert refine_to_y2.endswith("Summary 3:")
+        assert refine_to_y2.endswith('Feedback 2:\n- "summary 1": the article does not say this.')
 
     def test_every_call_carries_the_run_seed(self):
         client = ScriptedClient(["y0", "- a", "y1", "NONE"])

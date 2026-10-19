@@ -37,9 +37,11 @@ class CannedClient(ChatClient):
         self.text = text
         self.finish_reason = finish_reason
         self.calls: list[tuple[str, int | None, str | None]] = []
+        self.turns: list[tuple[tuple[str, str], ...]] = []
 
-    def complete(self, prompt, seed=None, system=None):
+    def complete(self, prompt, seed=None, system=None, turns=()):
         self.calls.append((prompt, seed, system))
+        self.turns.append(tuple(turns))
         return Completion(
             text=self.text,
             token_cost=TokenCost(prompt_tokens=120, completion_tokens=18),
@@ -213,7 +215,7 @@ class TestGenerator:
     def test_critique_revise_template_version_is_reported_alongside_the_initial_one(self):
         assert dict(_generator(CannedClient()).prompt_templates) == {
             "xsum_one_sentence": "xsum_one_sentence@v1",
-            "xsum_self_refine": "xsum_self_refine@v1",
+            "xsum_self_refine": "xsum_self_refine@v2",
             "xsum_critique_revise": "xsum_critique_revise@v1",
         }
 
