@@ -2485,3 +2485,61 @@ this is not verified, because vLLM's own logs (in `/tmp`) were lost when the ins
 **Approved:** Sameer, 2026-10-16
 **Config:** none changed
 **Supersedes:** the three failed Llama runs above, as T1 results
+
+---
+
+### D-109 · 2026-10-19 · T1 few-shot prompts leak their worked examples on Llama and Mistral; the D-108 runs are not reported as Self-Refine, and T1 is re-run on all three backbones with a revised prompt
+
+**Finding:** in the D-108 runs, a large share of Llama and Mistral T1 outputs summarize one of the
+three worked examples (D-103) instead of the article under work. An output counts as leaked when
+it contains a term specific to a worked example (Baikonur, Soyuz, Olympic torch, Bold Street,
+FACT centre, shell, Ledbury, brooch, Sutton) that does not occur in the article being summarized.
+An exact copy is an output identical to a worked example's draft or revised summary.
+
+| Backbone | Leaked of 500, seed 0 / 1 / 2 | Exact copies | MiniCheck mean of leaked outputs | Run MiniCheck mean (T0, 3-seed mean) |
+| --- | --- | --- | --- | --- |
+| Llama-3.1-8B-Instruct | 201 / 198 / 184 | 58 / 41 / 34 | .011 / .018 / .016 | .425 / .422 / .447 (.679) |
+| Mistral-7B-Instruct-v0.3 | 253 / 245 / 235 | 34 / 40 / 36 | .100 / .093 / .093 | .384 / .367 / .397 (.683) |
+| Qwen2.5-7B-Instruct | 1 / 0 / 1 | 0 / 0 / 0 | — | .694 / .687 / .663 (.647) |
+
+In each run's `trace.jsonl`, the first leaked message is most often Llama's first refine call and
+Mistral's first feedback call. The prompts are not truncated: refine prompts are about 1,850 tokens
+against a 32,768-token context (`model_registry.csv`).
+
+The superseded D-051 design leaked in the same way. Its three Mistral runs
+(`20261006_131646`, `20261006_151034`, `20261006_170610`; dirty and not citable, D-106) contain a
+D-051 demonstration term (dinghy, Great Yarmouth, Gorleston, Bridge of Dee, Dumfries, Carney,
+Salford, Red Devils) absent from the article in 247 / 229 / 213 of 500 outputs. The failure
+therefore comes from the prompt layout both designs share (full worked-example articles in one
+user message, labelled like the item under work), not from the D-103 choice of examples alone.
+
+Llama's self-feedback rarely returns the stop word: `converged` is true in 5 / 4 / 5 of 500
+examples per seed, against 338 / 366 / 349 for Mistral and 476 / 474 / 478 for Qwen.
+
+**Decision:**
+
+1. The nine D-108 runs are not reported as Self-Refine results. They stay in `results/` unchanged.
+   The Llama and Mistral runs are reported as a prompt-contamination failure, with the counts above.
+   The Qwen runs did not leak, but are superseded so that the whole T1 column uses one prompt
+   version.
+2. T1 is re-run on all three backbones with a revised prompt, following Instructor Review #5
+   (2026-10-19, Critique 1):
+   - worked examples sent as earlier chat turns (user and assistant messages), not one text block;
+   - the item under work labelled explicitly as the article to summarize;
+   - an automatic leak check that flags any output sharing an 8-word sequence with a worked
+     example, run on every T1 run and covered by a test.
+   The exact wording, message layout and leak-check threshold are set in a later entry, after a
+   pilot on a small subset has been read by hand.
+3. The convergence rate is reported per backbone with every T1 result.
+
+**Reason:** a T1 score computed on summaries of a different article measures prompt-following, not
+self-refinement. Madaan et al. report that a weaker model, Vicuna-13B, "was not able to
+consistently generate the feedback in the required format" (§4); these runs show a related failure
+at 7–8B scale.
+
+**Source:** the D-108 runs' `metrics.csv` and `trace.jsonl`; the D-051 runs' `metrics.csv`;
+`agents/self_refine_examples.py` (D-103); Instructor Review #5 (2026-10-19), Critique 1;
+Madaan et al. (2023), §4
+**Approved:** Sameer, 2026-10-19
+**Config:** none changed yet; the revised prompt gets its own entry and new template versions
+**Supersedes:** the nine D-108 runs, as T1 results
