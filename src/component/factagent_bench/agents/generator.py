@@ -14,19 +14,25 @@ from .base import Agent, AgentError, VersionedTemplate
 from .self_refine_examples import EXAMPLE_SEPARATOR, XSUM_SELF_REFINE_EXAMPLES, FewShotExample
 
 __all__ = [
+    "CNNDM_CRITIQUE_REVISE",
     "CNNDM_THREE_SENTENCES",
+    "CRITIQUE_REVISE_TEMPLATES",
     "REFINE_TEMPLATES",
     "SAMSUM_DIALOGUE_SNIPPET",
     "TEMPLATES",
+    "XSUM_CRITIQUE_REVISE",
     "XSUM_ONE_SENTENCE",
     "XSUM_SELF_REFINE",
+    "CritiqueRevisePromptTemplate",
     "Generator",
     "PromptTemplate",
     "SelfRefinePromptTemplate",
 ]
 
-#: Role whose message the refine step answers (D-101). T2's Critic will add its own role here.
+#: Role whose message the refine step answers (D-101).
 _SELF_FEEDBACK_ROLE = "self_feedback"
+#: Role whose message the critique-revise step answers (D-043); ``CriticNoNLI`` keeps it.
+_CRITIC_ROLE = "critic"
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,22 +147,110 @@ TEMPLATES: dict[str, PromptTemplate] = {
 REFINE_TEMPLATES: dict[str, SelfRefinePromptTemplate] = {"tier1_xsum": XSUM_SELF_REFINE}
 
 
+@dataclass(frozen=True, slots=True)
+class CritiqueRevisePromptTemplate:
+    """A versioned instruction for T2's critique-informed revision turn (D-043).
+
+    Unlike :class:`PromptTemplate`, this also renders the article, the Generator's own prior
+    summary, and the Critic's critique text, so the Generator revises against external feedback.
+
+    Attributes:
+        name: Stable template name.
+        version: Version string recorded in the run manifest.
+        instruction: The line sent before the article, the prior summary, and the critique.
+    """
+
+    name: str
+    version: str
+    instruction: str
+
+    def render(self, example: Example, previous_output: str, critique: str) -> str:
+        """The full user message for one critique-revise call.
+
+        Args:
+            example: The item under work; its ``source`` is the text to check against.
+            previous_output: The Generator's own most recent summary, before this critique.
+            critique: The Critic's message about ``previous_output``.
+
+        Returns:
+            The instruction, the article, the prior summary, and the critique.
+        """
+        return (
+            f"{self.instruction}\n\n"
+            f"Article:\n{example.source}\n\n"
+            f"Summary:\n{previous_output}\n\n"
+            f"Critique:\n{critique}"
+        )
+
+    @property
+    def label(self) -> str:
+        """``name@version``, as recorded in the manifest."""
+        return f"{self.name}@{self.version}"
+
+
+#: D-043: same one-sentence length as D-016/D-042, zero-shot, task-only wording.
+XSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
+    name="xsum_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the summary below to fix the problems raised in the critique, using only the "
+        "article as evidence. If the critique found no problems, repeat the summary unchanged. "
+        "Reply with only the corrected one-sentence summary."
+    ),
+)
+
+#: D-043: same layout as XSUM_CRITIQUE_REVISE, with D-037's three-sentence count.
+CNNDM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
+    name="cnndm_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the summary below to fix the problems raised in the critique, using only the "
+        "article as evidence. If the critique found no problems, repeat the summary unchanged. "
+        "Reply with only the corrected three-sentence summary."
+    ),
+)
+
+#: Dataset name -> the Generator's T2 critique-revise template. Mirrors TEMPLATES' per-dataset
+#: sentence counts; a dataset without an entry cannot be critique-revised for.
+CRITIQUE_REVISE_TEMPLATES: dict[str, CritiqueRevisePromptTemplate] = {
+    "tier1_xsum": XSUM_CRITIQUE_REVISE,
+    "tier1_cnndm": CNNDM_CRITIQUE_REVISE,
+}
+
+
 @AGENTS.register("generator")
 class Generator(Agent):
     """Writes the output for an example with one model call, or rewrites it from feedback.
+
+    Which prompt is sent is decided by the history alone, never by ``round_index``: an empty
+    history gets the initial template, unchanged from T0 (D-016); a history ending in
+    self-feedback gets T1's refine template (D-101); a history ending in the Critic's message
+    gets T2's critique-revise template (D-043), reading the Generator's own prior summary from the
+    message before it. The Generator never branches on which topology is running it.
 
     Args:
         cfg: Selects the prompt templates by dataset and supplies the request seed.
         client: The serving client.
 
     Raises:
-        AgentError: If no template exists for the dataset.
+        AgentError: If no initial-generation template exists for the dataset.
     """
 
     ROLE = "generator"
 
+    #: D-044/D-048: persona line folded into the user prompt for every call that asks for it
+    #: (T2; T0 sets ``state.include_role_preface=False`` and keeps D-016's original zero-shot
+    #: baseline). No call ever sends this as a separate system message -- that's D-048,
+    #: superseding D-045's system-message delivery. Short and task-only, sized for small 7-8B
+    #: models; task-specific instructions still come from the per-call templates above.
+    SYSTEM_PROMPT = (
+        "You are a summarization assistant. Follow the instruction exactly and reply with only "
+        "the requested summary."
+    )
+
     def __init__(self, cfg: AgentConfig, client: ChatClient) -> None:
         super().__init__(cfg, client)
+        self._dataset = cfg.dataset
         try:
             self._template = TEMPLATES[cfg.dataset]
         except KeyError:
@@ -164,43 +258,47 @@ class Generator(Agent):
                 f"no Generator prompt template for dataset {cfg.dataset!r}; available: "
                 f"{', '.join(sorted(TEMPLATES))}"
             ) from None
-        self._dataset = cfg.dataset
         self._refine_template = REFINE_TEMPLATES.get(cfg.dataset)
+        self._critique_revise_template = CRITIQUE_REVISE_TEMPLATES.get(cfg.dataset)
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:
-        """The initial template, and the refine template when the dataset has one."""
+        """Every template this role may send: the initial one, and T1's and T2's when present."""
         templates = {self._template.name: self._template.label}
         if self._refine_template is not None:
             templates[self._refine_template.name] = self._refine_template.label
+        if self._critique_revise_template is not None:
+            templates[self._critique_revise_template.name] = self._critique_revise_template.label
         return templates
 
     def act(self, state: AgentState) -> Message:
-        """Write the first summary, or rewrite the latest one from its feedback.
-
-        Which prompt is sent is decided by the history alone, never by ``round_index``: an
-        empty history gets the initial template, unchanged from T0; a history ending in
-        self-feedback gets the refine template.
+        """Write the first summary, rewrite it from self-feedback (T1), or revise it (T2).
 
         Args:
-            state: The example, the history so far and the round.
+            state: The example, the history so far and the round. ``state.include_role_preface``
+                decides whether ``SYSTEM_PROMPT`` is prepended to this call's user prompt
+                (D-048); T0 and T1 set it False.
 
         Returns:
             The generated text as a message, with cost, latency and finish reason.
 
         Raises:
-            AgentError: If the history ends in a message this role does not answer, or is not
-                summaries and feedback alternating from the first summary.
+            AgentError: If the history ends in a message this role does not answer, or a needed
+                template is missing for the dataset.
             ServingError: If the model call fails.
         """
         if not state.history:
             prompt = self._template.render(state.example)
         elif state.history[-1].role == _SELF_FEEDBACK_ROLE:
             prompt = self._refine_prompt(state)
+        elif state.history[-1].role == _CRITIC_ROLE:
+            prompt = self._critique_revise_prompt(state)
         else:
             raise AgentError(
                 f"the Generator does not answer a history ending in {state.history[-1].role!r}"
             )
+        if state.include_role_preface:
+            prompt = f"{self.SYSTEM_PROMPT}\n\n{prompt}"
         return self._message(state, self._client.complete(prompt, seed=self._seed))
 
     def _refine_prompt(self, state: AgentState) -> str:
@@ -217,3 +315,15 @@ class Generator(Agent):
                 f"got roles {roles}"
             )
         return self._refine_template.render(state.example, state.history)
+
+    def _critique_revise_prompt(self, state: AgentState) -> str:
+        if self._critique_revise_template is None:
+            raise AgentError(f"no Generator critique-revise template for dataset {self._dataset!r}")
+        if len(state.history) < 2:
+            raise AgentError(
+                "a critique-revise round needs the Generator's prior summary followed by "
+                "the Critic's critique in history"
+            )
+        return self._critique_revise_template.render(
+            state.example, state.history[-2].content, state.history[-1].content
+        )

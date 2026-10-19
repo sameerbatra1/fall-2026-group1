@@ -94,7 +94,13 @@ def _feedback(text, round_index=0):
 
 
 def _state(history=(), round_index=0):
-    return AgentState(example=_example(), history=tuple(history), round_index=round_index)
+    # As SelfRefine sends every call: no role preface (D-105).
+    return AgentState(
+        example=_example(),
+        history=tuple(history),
+        round_index=round_index,
+        include_role_preface=False,
+    )
 
 
 class TestSelfFeedback:

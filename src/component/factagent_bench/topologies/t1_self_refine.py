@@ -29,8 +29,9 @@ class SelfRefine(Topology):
     """Self-Refine's Algorithm 1 (Madaan et al. 2023, §2), with a final check on the last summary.
 
     The Generator drafts with the unchanged T0 prompt (D-016), so the first draft is the T0
-    baseline. Self-feedback then checks the latest summary against the article, seeing that
-    summary only (Eq. 2). Unless it replies with the stop word, the Generator rewrites the summary
+    baseline. Every call sets ``include_role_preface=False``: T1 adds no persona line (D-105).
+    Self-feedback then checks the latest summary against the article, seeing that summary only
+    (Eq. 2). Unless it replies with the stop word, the Generator rewrites the summary
     from the whole history so far (Eq. 4), and feedback checks the new summary. After
     ``max_rounds`` rewrites the last summary still gets its feedback check, so a run makes at most
     ``2 * max_rounds + 2`` model calls. The output is the last summary, never feedback (D-101).
@@ -75,12 +76,19 @@ class SelfRefine(Topology):
         if not isinstance(feedback_role, _SupportsStop):
             raise TopologyError(f"topology {self._name!r} needs a self_feedback role with is_stop")
         started = time.perf_counter()
-        summary = generator.act(AgentState(example=example, history=(), round_index=0))
+        summary = generator.act(
+            AgentState(example=example, history=(), round_index=0, include_role_preface=False)
+        )
         trace: list[Message] = [summary]
         converged = False
         for round_index in range(self._max_rounds + 1):
             feedback = feedback_role.act(
-                AgentState(example=example, history=tuple(trace), round_index=round_index)
+                AgentState(
+                    example=example,
+                    history=tuple(trace),
+                    round_index=round_index,
+                    include_role_preface=False,
+                )
             )
             trace.append(feedback)
             if feedback_role.is_stop(feedback):
@@ -89,7 +97,12 @@ class SelfRefine(Topology):
             if round_index == self._max_rounds:
                 break
             summary = generator.act(
-                AgentState(example=example, history=tuple(trace), round_index=round_index + 1)
+                AgentState(
+                    example=example,
+                    history=tuple(trace),
+                    round_index=round_index + 1,
+                    include_role_preface=False,
+                )
             )
             trace.append(summary)
         return self._assemble(summary, tuple(trace), summary.round_index + 1, converged, started)
