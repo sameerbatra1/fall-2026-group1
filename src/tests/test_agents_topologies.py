@@ -84,7 +84,8 @@ class TestGenerator:
             "The council voted to close the {old} library in Zürich."
         )
         assert dict(generator.prompt_templates) == {
-            "cnndm_three_sentences": "cnndm_three_sentences@v1"
+            "cnndm_three_sentences": "cnndm_three_sentences@v1",
+            "cnndm_critique_revise": "cnndm_critique_revise@v1",
         }
 
     def test_samsum_prompt_is_exactly_the_d043_wording_then_the_dialogue(self):
