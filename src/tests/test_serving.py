@@ -246,6 +246,12 @@ class TestRequestContract:
         _, body = client.sent[0]
         assert [m["role"] for m in body["messages"]] == ["user", "assistant", "user"]
 
+    def test_requests_address_the_adapter_when_one_is_served(self, backbone):
+        serving = ServingConfig(lora_adapters=("fake-backbone=/adapters/a",))
+        body = StubClient(serving, SamplingConfig(), backbone).request_body("hello")
+        assert body["model"] == "fake-backbone-lora"
+        assert _client(backbone).request_body("hello")["model"] == "org/fake"
+
     def test_complete_posts_to_chat_endpoint_and_returns_cost(self, backbone, endpoint):
         client = _client(backbone)
         completion = client.complete("hello", seed=3)
@@ -352,6 +358,19 @@ class TestServeCommand:
             "--host": "127.0.0.1",
             "--port": "8000",
         }
+
+    def test_an_adapter_adds_only_the_lora_flags(self, backbone):
+        base = build_serve_command(backbone, "http://127.0.0.1:8000")
+        command = build_serve_command(backbone, "http://127.0.0.1:8000", "~/adapters/a", 16)
+        assert command[: len(base)] == base
+        home = str(Path("~").expanduser())
+        assert command[len(base) :] == [
+            "--enable-lora",
+            "--max-lora-rank",
+            "16",
+            "--lora-modules",
+            f"fake-backbone-lora={home}/adapters/a",
+        ]
 
     def test_token_never_reaches_the_command_line(self, backbone, monkeypatch):
         monkeypatch.setenv("HF_TOKEN", "FAKE_EXAMPLE_token_value")

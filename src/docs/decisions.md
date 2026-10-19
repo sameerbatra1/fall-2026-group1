@@ -2596,3 +2596,59 @@ render with all three backbones' chat templates at about 1,800–2,150 prompt to
 `metrics.worked_example_overlap.ngram`)
 **Supersedes:** D-104's layout (one user message with `###`-separated examples and an open final
 label) and D-105's "every T1 call is a single user message"; D-105's "no system prompt" stands
+
+---
+
+### D-111 · 2026-10-19 · T5 inference: T0's single call served with each backbone's GRPO adapter (`t5_rl_agent`)
+
+**Decision:**
+
+1. **Topology.** `t5_rl_agent` sends exactly T0's call: one user message with
+   `xsum_one_sentence@v1` (D-016), no role preface, no system message. GRPO trained on that exact
+   prompt as one user message (`rl/trainer.py` on `grpo-training-pool`), so each adapter sees at
+   inference the prompt it was trained on. It is registered under its own name so that every T5
+   result is labelled T5 (AGENTS.md §4.4).
+2. **Adapters.** Each backbone is served with the final checkpoint (`checkpoint-625`, D-060) of
+   its XSum fine-tune (D-068), named in `serving.lora_adapters` in
+   `src/configs/topology/t5_rl_agent.yaml`:
+
+   | Backbone | Fine-tune run ID |
+   | --- | --- |
+   | Llama-3.1-8B-Instruct | `20261011_064822_grpo_xsum_llama-3.1-8b-instruct_seed0` |
+   | Mistral-7B-Instruct-v0.3 | `20261012_185905_grpo_xsum_mistral-7b-instruct-v0.3_seed0` |
+   | Qwen2.5-7B-Instruct | `20261009_214506_grpo_xsum_qwen2.5-7b-instruct_seed0` |
+
+   `checkpoint-625` and `final` hold byte-identical `adapter_model.safetensors` for all three
+   (checked 2026-10-17). Every T5 run records the adapter directory and the SHA-256 of its weights
+   in `manifest.json` → `lora_adapter`.
+3. **Serving.** vLLM starts with `--enable-lora --max-lora-rank 16 --lora-modules
+   <backbone>-lora=<adapter directory>` on the same 4-bit base it serves for T0 to T2, and every
+   request addresses `<backbone>-lora`. Without an adapter entry the serve command and requests are
+   unchanged. `topology.requires_adapter: true` makes the runner refuse a T5 cell whose backbone has
+   no adapter, or whose adapter directory has no weights, before any model call, so T5 can never
+   run as the base model and be reported as T5.
+4. **Sampling and seeds** as T0: each backbone's own defaults (D-011), a 256-token cap per call
+   (D-012), seeds 0, 1 and 2. The seeds vary inference only; each adapter comes from one training
+   run (D-060).
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| Adapter checkpoint | `checkpoint-625` | T5 is the final checkpoint | D-060 |
+| Prompt | `xsum_one_sentence@v1`, no preface | the prompt the adapters were trained on | `rl/trainer.py` |
+| Sampling | backbone defaults, `max_tokens` 256 | identical to T0, so T5 − T0 isolates the training | D-011, D-012 |
+| Seeds | 0, 1, 2 | ≥ 3 seeds for reported results | AGENTS.md §3 |
+| `serving.max_lora_rank` | 16 | the adapters' rank | D-054 |
+
+**Scope:** these are the three 7–8B fine-tunes. The instructor's 10-06 recommendation of a small
+language model for T5 (Reviews #4 and #5) is put to the instructor on the Review #5 issue, with
+the case for keeping the same three backbones; the instructor's ruling is pending.
+
+**Not yet verified:** vLLM serving a LoRA adapter on these bitsandbytes 4-bit backbones has not
+been run on the instance; the first T5 run is that check.
+
+**Source:** D-011, D-012, D-016, D-054, D-060, D-068; `rl/trainer.py` (`grpo-training-pool`);
+each adapter's `adapter_config.json`; Instructor Reviews #4 and #5
+**Approved:** Sameer, 2026-10-19
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (`topology.requires_adapter`,
+`serving.max_lora_rank`, `serving.lora_adapters`); `config/serving.py`; `config/topology.py`
+**Supersedes:** —

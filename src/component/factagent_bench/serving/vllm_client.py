@@ -101,7 +101,7 @@ class VLLMChatClient(ChatClient):
             messages.append({"role": "assistant", "content": assistant})
         messages.append({"role": "user", "content": prompt})
         body: dict[str, Any] = {
-            "model": self.backbone.hf_path,
+            "model": self._served_model,
             "messages": messages,
             "max_tokens": self._max_tokens,
         }

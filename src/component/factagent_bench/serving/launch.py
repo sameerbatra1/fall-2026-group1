@@ -17,25 +17,31 @@ from urllib.parse import urlsplit
 from ..config import ServingConfig
 from ..logging_utils import get_logger
 from .backbones import BackboneSpec
-from .base import ServingError, endpoint_url
+from .base import LORA_NAME_SUFFIX, ServingError, endpoint_url
 
 __all__ = ["VLLMServer", "build_serve_command", "server_environment"]
 
 logger = get_logger(__name__)
 
 
-def build_serve_command(backbone: BackboneSpec, url: str) -> list[str]:
+def build_serve_command(
+    backbone: BackboneSpec, url: str, adapter: str | None = None, max_lora_rank: int = 16
+) -> list[str]:
     """The command that serves one backbone with the current interpreter's vLLM.
 
-    Only what the project decided is passed: the pinned revision, the quantization and the measured
-    context length. Sampling defaults, GPU memory utilization and the server seed are left to vLLM
-    and the model's own files, so none of them appears here. Secrets never appear either --
+    Only what the project decided is passed: the pinned revision, the quantization, the measured
+    context length and, for T5, its LoRA adapter (D-111). Sampling defaults, GPU memory
+    utilization and the server seed are left to vLLM and the model's own files, so none of them
+    appears here. Secrets never appear either --
     process arguments are visible to every user of the machine -- and reach the server only
     through the environment it inherits.
 
     Args:
         backbone: The model to serve.
         url: Endpoint the server must listen on, of the form ``http://host:port``.
+        adapter: A LoRA adapter directory to serve with the backbone (T5, D-111), or None to
+            serve the base model with exactly the command used before T5.
+        max_lora_rank: Largest LoRA rank the server accepts; used only with ``adapter``.
 
     Returns:
         The argument list for ``subprocess``.
@@ -51,7 +57,7 @@ def build_serve_command(backbone: BackboneSpec, url: str) -> list[str]:
         raise ServingError(f"endpoint {url!r} is not a valid URL") from exc
     if parts.scheme != "http" or not parts.hostname or port is None:
         raise ServingError(f"endpoint must look like http://host:port, got {url!r}")
-    return [
+    command = [
         sys.executable,
         "-m",
         "vllm.entrypoints.cli.main",
@@ -68,6 +74,15 @@ def build_serve_command(backbone: BackboneSpec, url: str) -> list[str]:
         "--port",
         str(port),
     ]
+    if adapter is not None:
+        command += [
+            "--enable-lora",
+            "--max-lora-rank",
+            str(max_lora_rank),
+            "--lora-modules",
+            f"{backbone.name}{LORA_NAME_SUFFIX}={Path(adapter).expanduser()}",
+        ]
+    return command
 
 
 def server_environment(base: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -111,6 +126,8 @@ class VLLMServer:
 
     def __init__(self, backbone: BackboneSpec, serving: ServingConfig, log_path: Path) -> None:
         self._backbone = backbone
+        self._adapter = serving.adapter_for(backbone.name)
+        self._max_lora_rank = serving.max_lora_rank
         self._endpoint_env = serving.endpoint_env
         self._startup_timeout_s = serving.startup_timeout_s
         self._log_path = log_path
@@ -119,7 +136,7 @@ class VLLMServer:
 
     def __enter__(self) -> VLLMServer:
         url = endpoint_url(self._endpoint_env)
-        command = build_serve_command(self._backbone, url)
+        command = build_serve_command(self._backbone, url, self._adapter, self._max_lora_rank)
         self._log_path.parent.mkdir(parents=True, exist_ok=True)
         self._log = self._log_path.open("wb")
         logger.info(

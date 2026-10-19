@@ -17,7 +17,18 @@ from ..registry import SERVING
 from ..types import TokenCost
 from .backbones import BackboneSpec
 
-__all__ = ["ChatClient", "Completion", "ServingError", "endpoint_url", "get_client"]
+__all__ = [
+    "ChatClient",
+    "Completion",
+    "ServingError",
+    "endpoint_url",
+    "get_client",
+    "LORA_NAME_SUFFIX",
+    "served_model_name",
+]
+
+#: Appended to a backbone name to name its served LoRA adapter (D-111).
+LORA_NAME_SUFFIX = "-lora"
 
 
 class ServingError(RuntimeError):
@@ -70,6 +81,7 @@ class ChatClient(ABC):
         self._client_name = serving.client
         self._max_tokens = sampling.max_tokens
         self._backbone = backbone
+        self._served_model = served_model_name(serving, backbone)
 
     @property
     def backbone(self) -> BackboneSpec:
@@ -101,6 +113,22 @@ class ChatClient(ABC):
             ServingError: If the call fails, or the response lacks text, token counts or a
                 finish reason. Token cost is never recorded as zero or null.
         """
+
+
+def served_model_name(serving: ServingConfig, backbone: BackboneSpec) -> str:
+    """The model name requests address: the adapter's when one is served, else the backbone's.
+
+    Args:
+        serving: Holds ``lora_adapters``.
+        backbone: The model being served.
+
+    Returns:
+        ``<backbone name>-lora`` when ``serving`` names an adapter for the backbone (D-111),
+        otherwise the backbone's HuggingFace path, unchanged from every run before T5.
+    """
+    if serving.adapter_for(backbone.name) is None:
+        return backbone.hf_path
+    return f"{backbone.name}{LORA_NAME_SUFFIX}"
 
 
 def get_client(

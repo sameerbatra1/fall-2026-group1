@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import gc
+import hashlib
 import itertools
 import math
 import tempfile
@@ -56,6 +57,8 @@ logger = get_logger(__name__)
 
 #: Log generation progress every N examples. Affects the log only.
 _PROGRESS_EVERY = 50
+#: The LoRA weights file PEFT writes into every adapter directory; hashed into the manifest.
+_ADAPTER_WEIGHTS = "adapter_model.safetensors"
 
 #: Selector value meaning every available name.
 _ALL = "all"
@@ -141,6 +144,7 @@ class BenchmarkRunner:
         if topology_cfg is None:
             topology_cfg = TopologyConfig(name=cell.topology)
         topology = TOPOLOGIES.build(cell.topology, topology_cfg)
+        lora_adapter = self._lora_adapter(topology_cfg, backbone.name)
         client = get_client(cfg.serving, cfg.sampling, backbone)
         agent_cfg = AgentConfig(dataset=cfg.data.name, seed=cfg.run.seed)
         agents = {role: AGENTS.build(role, agent_cfg, client) for role in topology.ROLES}
@@ -156,6 +160,7 @@ class BenchmarkRunner:
             "metric_suite": list(suite),
             "metric_keys": [key for cls in metric_classes for key in cls.KEYS],
             "n_examples": len(examples),
+            "lora_adapter": lora_adapter,
         }
         named = dataclasses.replace(cfg, name=f"{cell.topology}_{cell.task}_{cell.backbone}")
         with RunDirectory(named, self._repo_root, manifest_extra=manifest) as run:
@@ -190,6 +195,34 @@ class BenchmarkRunner:
                 if index % _PROGRESS_EVERY == 0 or index == len(examples):
                     logger.info("generated %d / %d", index, len(examples))
         return results
+
+    def _lora_adapter(self, topology_cfg: TopologyConfig, backbone: str) -> dict[str, str] | None:
+        """The adapter served for this cell, with the hash of its weights, for the manifest.
+
+        Args:
+            topology_cfg: Says whether the topology must be served with an adapter.
+            backbone: Name from ``model_registry.csv``.
+
+        Returns:
+            The adapter directory and the SHA-256 of ``adapter_model.safetensors``, or None when
+            the backbone is served without an adapter.
+
+        Raises:
+            BenchmarkError: If the topology requires an adapter and config names none, or the
+                named directory has no adapter weights (D-111).
+        """
+        path = self._cfg.serving.adapter_for(backbone)
+        if path is None:
+            if topology_cfg.requires_adapter:
+                raise BenchmarkError(
+                    f"topology {topology_cfg.name!r} requires a LoRA adapter for {backbone!r}; "
+                    "add it to serving.lora_adapters"
+                )
+            return None
+        weights = Path(path).expanduser() / _ADAPTER_WEIGHTS
+        if not weights.is_file():
+            raise BenchmarkError(f"no LoRA adapter weights at {weights}")
+        return {"path": path, "sha256": hashlib.sha256(weights.read_bytes()).hexdigest()}
 
     def _score(
         self, results: list[TopologyResult], examples: list[Example]

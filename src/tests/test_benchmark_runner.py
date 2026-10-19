@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import csv
+import dataclasses
+import hashlib
 import json
 import time
 from datetime import datetime
@@ -292,7 +294,11 @@ class TestSelfRefineCell:
     def test_max_rounds_and_every_template_are_recorded(self, stubs):
         path = BenchmarkRunner(_cfg(topology=T1_TOPOLOGY), stubs).run(self.T1)
         resolved = yaml.safe_load((path / "config.resolved.yaml").read_text())
-        assert resolved["topology"] == {"name": "t1_self_refine", "max_rounds": 4}
+        assert resolved["topology"] == {
+            "name": "t1_self_refine",
+            "max_rounds": 4,
+            "requires_adapter": False,
+        }
         manifest = json.loads((path / "manifest.json").read_text())
         assert manifest["prompt_templates"] == {
             "generator": {
@@ -347,6 +353,42 @@ class TestRunDirectoryExtras:
             run.add_summary(status="success")
 
 
+class TestRLAgentCell:
+    T5 = BenchmarkCell(topology="t5_rl_agent", backbone="stub-backbone", task="stub_task")
+    TOPOLOGY = TopologyConfig(name="t5_rl_agent", requires_adapter=True)
+
+    def _cfg(self, adapters):
+        cfg = _cfg(topology=self.TOPOLOGY)
+        serving = ServingConfig(
+            client="stub_client", model_registry="model_registry.csv", lora_adapters=adapters
+        )
+        return dataclasses.replace(cfg, serving=serving)
+
+    def test_refused_without_an_adapter_before_anything_runs(self, stubs):
+        with pytest.raises(BenchmarkError, match="requires a LoRA adapter"):
+            BenchmarkRunner(self._cfg(()), stubs).run(self.T5)
+        assert StubClient.calls == []
+
+    def test_refused_when_the_adapter_has_no_weights(self, stubs, tmp_path):
+        with pytest.raises(BenchmarkError, match="no LoRA adapter weights"):
+            BenchmarkRunner(self._cfg((f"stub-backbone={tmp_path}",)), stubs).run(self.T5)
+
+    def test_adapter_path_and_weights_hash_are_recorded(self, stubs, tmp_path):
+        (tmp_path / "adapter_model.safetensors").write_bytes(b"weights")
+        path = BenchmarkRunner(self._cfg((f"stub-backbone={tmp_path}",)), stubs).run(self.T5)
+        manifest = json.loads((path / "manifest.json").read_text())
+        assert manifest["lora_adapter"] == {
+            "path": str(tmp_path),
+            "sha256": hashlib.sha256(b"weights").hexdigest(),
+        }
+        assert manifest["cell"]["topology"] == "t5_rl_agent"
+        assert len(StubClient.calls) == 3
+
+    def test_runs_without_an_adapter_record_none(self, stubs):
+        path = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        assert json.loads((path / "manifest.json").read_text())["lora_adapter"] is None
+
+
 def _configs_dir(root):
     """A configs tree for the stub task, with a topology group file for T1 only."""
     configs = root / "configs"
@@ -387,7 +429,7 @@ def test_main_merges_a_topology_group_file_only_into_its_own_cells(stubs):
             "topology"
         ]
     assert groups == {
-        "t1_self_refine": {"name": "t1_self_refine", "max_rounds": 3},
+        "t1_self_refine": {"name": "t1_self_refine", "max_rounds": 3, "requires_adapter": False},
         "t0_single_agent": None,
     }
 
