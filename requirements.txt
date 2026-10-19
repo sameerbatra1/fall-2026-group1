@@ -37,13 +37,15 @@ nltk==3.10.3
 # an unrelated model checker -- never install it by name.
 minicheck @ git+https://github.com/Liyan06/MiniCheck.git@b58b9fa69acbd1015ec970fa65dd752413a053d2
 
+# --- RL training -------------------------------------------------------------------------------
+# T5 GRPO on QLoRA adapters (D-046). Latest releases as of 2026-10-06; their declared requirements
+# (transformers>=4.56.2, datasets>=4.7.0, torch>=2.0.0) are met by the pins above, so none of them
+# moves torch or transformers. trl's optional vllm extra (vllm>=0.20.0,<=0.30.0) admits 0.27.1.
+trl==1.14.1
+peft==0.21.2
+accelerate==1.15.0
+
 # --- development -------------------------------------------------------------------------------
 pytest==9.1.1
 ruff==0.16.7
 black==26.5.1
-
-# --- not yet installed ---------------------------------------------------------------------------
-# Tracked by the manifest builder in run.py and needed by rl/. Left unpinned rather than guessed:
-# a pin is added here at the moment the package is actually installed.
-#
-#   trl, peft, accelerate

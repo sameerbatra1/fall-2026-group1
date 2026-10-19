@@ -29,6 +29,12 @@ class Agent(ABC):
 
     ROLE: ClassVar[str]
 
+    #: Fixed persona/instruction for this role, folded into the user prompt of every call that
+    #: opts in (D-048; supersedes D-044's separate system message -- no call ever sends one,
+    #: matching T0's own serving calls exactly). What to do right now is still the per-call user
+    #: message a prompt template renders.
+    SYSTEM_PROMPT: ClassVar[str]
+
     def __init__(self, cfg: AgentConfig, client: ChatClient) -> None:
         self._client = client
         self._seed = cfg.seed

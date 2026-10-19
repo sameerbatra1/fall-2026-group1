@@ -55,10 +55,10 @@ class StubAdapter(DatasetAdapter):
 
 
 class StubClient(ChatClient):
-    calls: list[tuple[str, int | None]] = []
+    calls: list[tuple[str, int | None, str | None]] = []
 
-    def complete(self, prompt, seed=None):
-        StubClient.calls.append((prompt, seed))
+    def complete(self, prompt, seed=None, system=None):
+        StubClient.calls.append((prompt, seed, system))
         text, finish = "A short summary, with a comma.", "stop"
         if "Blank me" in prompt:
             text = "   "
@@ -173,11 +173,14 @@ class TestRunnerEndToEnd:
     def test_every_request_carries_the_run_seed_and_the_d016_prompt(self, stubs):
         BenchmarkRunner(_cfg(seed=2), stubs).run(CELL)
         assert len(StubClient.calls) == 3
-        assert {seed for _, seed in StubClient.calls} == {2}
+        assert {seed for _, seed, _ in StubClient.calls} == {2}
         assert all(
             p.startswith("Summarize the following article in one sentence:\n\n")
-            for p, _ in StubClient.calls
+            for p, _, _ in StubClient.calls
         )
+        assert {system for _, _, system in StubClient.calls} == {
+            None
+        }, "T0 sends no system prompt (D-016, restored by D-045)"
 
     def test_manifest_records_cell_backbone_and_prompt_version(self, stubs):
         path = BenchmarkRunner(_cfg(), stubs).run(CELL)

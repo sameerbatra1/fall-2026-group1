@@ -156,7 +156,11 @@ class TestModelRegistry:
             "llama-3.1-8b-instruct",
         )
         assert all(len(spec.hf_revision) == 40 for spec in registry.values())
-        assert all(spec.max_model_len == 32768 for spec in registry.values())  # D-039
+        # D-039/D-040: 32,768 for every backbone, verified on the real A10G -- leaves room for
+        # multi-round (T1-T4) prompts without per-dataset re-measurement.
+        assert registry["qwen2.5-7b-instruct"].max_model_len == 32768
+        assert registry["mistral-7b-instruct-v0.3"].max_model_len == 32768
+        assert registry["llama-3.1-8b-instruct"].max_model_len == 32768
         assert registry["llama-3.1-8b-instruct"].gated is True
         assert registry["mistral-7b-instruct-v0.3"].gated is False
 
@@ -204,6 +208,18 @@ class TestRequestContract:
 
     def test_seed_is_omitted_when_none(self, backbone):
         assert "seed" not in _client(backbone).request_body("hello")
+
+    def test_system_message_is_prepended_when_given(self, backbone):
+        body = _client(backbone).request_body("hello", system="be terse")
+        assert body["messages"] == [
+            {"role": "system", "content": "be terse"},
+            {"role": "user", "content": "hello"},
+        ]
+
+    def test_system_message_is_omitted_when_none_or_empty(self, backbone):
+        for system in (None, ""):
+            body = _client(backbone).request_body("hello", system=system)
+            assert body["messages"] == [{"role": "user", "content": "hello"}]
 
     def test_complete_posts_to_chat_endpoint_and_returns_cost(self, backbone, endpoint):
         client = _client(backbone)

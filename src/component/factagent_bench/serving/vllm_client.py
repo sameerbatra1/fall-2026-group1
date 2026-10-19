@@ -23,9 +23,10 @@ _CHAT_PATH = "/v1/chat/completions"
 class VLLMChatClient(ChatClient):
     """Reach a backbone through ``/v1/chat/completions`` on a running vLLM server.
 
-    A request carries only the model, one user message, the completion cap and the seed. No
-    sampling setting is sent, so the server applies the backbone's own ``generation_config.json``,
-    and the backbone's own chat template wraps the message.
+    A request carries only the model, an optional system message, one user message, the
+    completion cap and the seed. No sampling setting is sent, so the server applies the
+    backbone's own ``generation_config.json``, and the backbone's own chat template wraps the
+    messages.
 
     Args:
         serving: Endpoint variable name and request timeout.
@@ -40,12 +41,16 @@ class VLLMChatClient(ChatClient):
         self._endpoint_env = serving.endpoint_env
         self._timeout_s = serving.request_timeout_s
 
-    def complete(self, prompt: str, seed: int | None = None) -> Completion:
-        """Send one user message to the server and return the completion.
+    def complete(
+        self, prompt: str, seed: int | None = None, system: str | None = None
+    ) -> Completion:
+        """Send one user message, with an optional system message, and return the completion.
 
         Args:
             prompt: The full user message.
             seed: Per-request sampling seed, or None for an unseeded call.
+            system: A system message to send before the user message (D-044), or None to send
+                none at all.
 
         Returns:
             The generated text with its token counts, client-measured latency and finish reason.
@@ -55,12 +60,14 @@ class VLLMChatClient(ChatClient):
                 is missing text, token counts or a finish reason.
         """
         url = endpoint_url(self._endpoint_env) + _CHAT_PATH
-        body = self.request_body(prompt, seed)
+        body = self.request_body(prompt, seed, system)
         started = time.perf_counter()
         response = self._post(url, body)
         return self._parse(response, time.perf_counter() - started)
 
-    def request_body(self, prompt: str, seed: int | None = None) -> dict[str, Any]:
+    def request_body(
+        self, prompt: str, seed: int | None = None, system: str | None = None
+    ) -> dict[str, Any]:
         """The exact JSON sent for one call.
 
         Public so tests can pin what is sent and, as importantly, what is not.
@@ -68,13 +75,18 @@ class VLLMChatClient(ChatClient):
         Args:
             prompt: The full user message.
             seed: Per-request sampling seed, or None to omit it.
+            system: A system message to send before the user message, or None to omit it.
 
         Returns:
             The request body.
         """
+        messages = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
         body: dict[str, Any] = {
             "model": self.backbone.hf_path,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": messages,
             "max_tokens": self._max_tokens,
         }
         if seed is not None:
