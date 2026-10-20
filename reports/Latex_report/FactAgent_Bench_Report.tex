@@ -1,6 +1,6 @@
 % FactAgent-Bench capstone report, built on the course template (Sample_Capstone/reports/Latex_report).
 % Build:  latexmk -pdf -outdir=build FactAgent_Bench_Report.tex
-% Draft for the 2026-10-06 working session: Introduction and Related Work.
+% Preliminary report for 2026-10-20: Introduction through Preliminary Results.
 
 \documentclass{scrartcl}
 \usepackage[numbers]{natbib}
@@ -9,6 +9,7 @@
 \usepackage{graphicx,epsfig}
 \usepackage{booktabs}
 \usepackage{tabularx}
+\usepackage{longtable}
 \hypersetup{
    colorlinks   = true,
    urlcolor     = blue,
@@ -42,7 +43,7 @@
 	\vspace{0.4cm}
 	{\Large Do Multi-Agent Critique and Debate Pipelines Improve Factual Consistency in Natural Language Generation?\par}
 	\vspace{0.6cm}
-	{\large Draft: Introduction and Related Work, October 2026\par}
+	{\large Preliminary report, 20 October 2026\par}
 	\vspace{1cm}
 	{\Large\itshape Sameer Batra,\\ Kartik Pruthi,\\ Siddhanth Saxena\\}\par
 	\vspace{1cm}
@@ -55,8 +56,10 @@
 	    debate, and planner--executor--verifier pipelines) still improves factual consistency when
 	    every agent is a 7--8B open-weight model served on a single 24\,GB GPU, what those gains
 	    cost in tokens and latency, and whether reinforcement learning for factuality reaches the
-	    same gain more cheaply. This draft contains the introduction and the review of related
-	    work; the methodology and results sections follow as the experiments complete.
+	    same gain more cheaply. On XSum, with three seeds over 500 frozen articles, Self-Refine and
+	    Critique-Revise each help only some backbones, at 3 to 23 times the single agent's tokens,
+	    while the GRPO-trained single agent improves factual consistency on all three backbones at
+	    the single agent's cost per request.
 	\end{abstract}
 	\vfill
 \end{titlepage}
@@ -84,7 +87,28 @@ for every example. Section~\ref{sec:related} reviews the work this design draws 
 Section~\ref{sec:gap} states the gap it addresses.
 
 % ------------------------------------------------------------------------------------------------------------------------
-% \section{Problem Statement}   % course template section, to be written
+\section{Problem Statement}
+\label{sec:problem}
+
+Multi-agent orchestration is reported to reduce hallucination, but almost all of that evidence
+comes from GPT-3.5- and GPT-4-class models (Section~\ref{sec:related}). Teams that serve small
+open-weight models on a single GPU cannot assume the gains transfer, and every extra critique or
+debate round is paid again on every request. FactAgent-Bench asks three questions about 7--8B
+models:
+\begin{enumerate}[nosep]
+	\item Does factual consistency improve over a single agent as the topology adds self-feedback,
+	a critic with a fact-checking tool, debate, or a planner and verifier (H1), and does the answer
+	depend on the backbone (H2)?
+	\item What does each gain cost in tokens and latency, and which topologies are worth that cost
+	(H4)?
+	\item Does training the single agent once for factual consistency (T5) reach the same gain more
+	cheaply than orchestrating it on every request (H5a)?
+\end{enumerate}
+A topology \emph{helps} on a backbone when its mean per-article gain over the single agent (T0),
+paired on the same article, backbone and seed, has a 95\% bootstrap confidence interval that
+excludes zero on the held-out headline metric, MiniCheck. Cost is a reported result, not
+telemetry: every run records the prompt and completion tokens and the wall-clock time of every
+model call.
 
 % ------------------------------------------------------------------------------------------------------------------------
 \section{Related Work}
@@ -382,11 +406,350 @@ RL-trained single agent that pays for factuality once at training time instead o
 request.
 
 % ------------------------------------------------------------------------------------------------------------------------
-% Course template sections still to be written:
-% \section{Solution and Methodology}
-% \section{Results and Discussion}
-% \section{Discussion}
-% \section{Conclusion}
+\section{Solution and Methodology}
+\label{sec:method}
+
+Figure~\ref{fig:overview} shows how every result is produced. The articles, backbones, decoding
+settings and evaluation are held fixed; only the topology changes.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\textwidth]{fig_overview}
+	\caption{The FactAgent-Bench pipeline. Each dataset contributes one frozen 500-item test sample;
+	each of the three backbones runs every topology on it with three seeds; every output is scored by
+	the same metrics and compared with T0 article by article. T5 is the only topology trained
+	beforehand (bottom row).}
+	\label{fig:overview}
+\end{figure}
+
+\subsection{Data}
+\label{sec:data}
+
+The benchmark has three tiers: Tier~1 summarization (XSum \citep{narayan-etal-2018-dont},
+CNN/DailyMail \citep{hermann2015teaching,see-etal-2017-get} and SAMSum
+\citep{gliwa-etal-2019-samsum}), Tier~2 long-form question answering (ASQA
+\citep{stelmakh-etal-2022-asqa}), and Tier~3 held-out hallucination benchmarks (HaluEval
+\citep{li-etal-2023-halueval} and RAGTruth \citep{niu-etal-2024-ragtruth}) that are never used for
+training. The results in this report are on XSum, whose single-sentence reference summaries are
+highly abstractive (Section~\ref{sec:eda}) and whose model summaries hallucinate often
+\citep{maynez-etal-2020-faithfulness}.
+
+For each dataset we draw 500 test documents once and freeze them as an explicit list of IDs.
+Documents shorter than 20 words are removed; the sample is stratified into length terciles by
+whitespace word count, with equal draws from each, using seed 123. Word count rather than tokens
+keeps the sample identical across the three tokenizers. The same 500 documents are used by every
+topology, backbone and seed, so every comparison is paired.
+
+\subsection{Backbones and serving}
+
+The three backbones are Llama-3.1-8B-Instruct, Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3,
+each pinned to a model revision. They are quantized to 4-bit NF4 with double quantization through
+vLLM's bitsandbytes path \citep{kwon2023vllm,dettmers2023qlora} and served on one NVIDIA A10G
+(24\,GB). Each backbone decodes with its own shipped sampling defaults (for example temperature 0.6
+for Llama and 0.7 for Qwen), held fixed across topologies, with a 256-token cap per call; requests
+are sent one at a time. Each configuration is run with seeds 0, 1 and 2, which vary generation
+only, never the sample.
+
+\subsection{Topologies}
+
+All topologies return the same result record: the final text, the token cost and latency of every
+model call, and the full message trace.
+
+\textbf{T0, single agent.} One call with the prompt ``Summarize the following article in one
+sentence:'' followed by the article.
+
+\textbf{T1, Self-Refine} \citep{madaan2023selfrefine}. The model drafts a summary as in T0, then a
+feedback call lists any statement the article does not support, or answers \texttt{NONE}. While the
+feedback is not \texttt{NONE}, a refine call rewrites the summary using the feedback history, up to
+four feedback--refine iterations; the last summary is the output. The feedback and refine prompts
+each carry three worked examples taken from XSum training articles of median length, sent as
+earlier chat turns, and the item under work is labelled explicitly
+(Section~\ref{sec:leak} explains why).
+
+\textbf{T2, Critique-Revise.} A generator drafts the summary. Before the critic writes, a
+fact-checking tool scores every draft sentence against every article sentence with an NLI model
+(DeBERTa-large fine-tuned on MNLI, \citealp{he2021deberta}) and flags draft sentences that no
+article sentence clearly entails, in the spirit of CRITIC \citep{gou2024critic}. The flagged
+sentences are placed in the critic's single call, and the generator revises the draft once using
+the critique. The tool is run by code, not invoked by the model. The ablation
+\emph{T2 without the NLI tool} runs the same steps with the tool removed.
+
+\textbf{T3, debate} \citep{du2024debate} and \textbf{T4, planner--executor--verifier} are designed
+and are implemented next; they have no results yet.
+
+\textbf{T5, RL-trained agent.} Each backbone is fine-tuned once with GRPO
+\citep{shao2024deepseekmath} using LoRA adapters \citep{hu2022lora} (rank 16, $\alpha = 32$) on
+10,000 XSum training articles that do not overlap the evaluation sample: 8 sampled summaries per
+article, 16 articles per step, 625 steps, learning rate $10^{-5}$ and KL coefficient 0.04. The
+reward is AlignScore \citep{zha-etal-2023-alignscore}, following entailment-reward training
+\citep{roit-etal-2023-factually}. At evaluation T5 is T0's single call served with the final
+adapter, so it costs what T0 costs per request; training is paid once.
+
+\subsection{Metrics}
+
+Every output is scored by SummaC-ZS and SummaC-Conv \citep{laban-etal-2022-summac}, FactCC
+\citep{kryscinski-etal-2020-evaluating}, AlignScore, MiniCheck \citep{tang-etal-2024-minicheck},
+ROUGE-L \citep{lin-2004-rouge} and BERTScore \citep{zhang2020bertscore}. We validated each
+factuality metric on XSum human labels before using it (Table~\ref{tab:validation}). SummaC-ZS and
+FactCC are close to chance on XSum, so the two primary metrics are AlignScore and MiniCheck.
+Because AlignScore is T5's training reward, MiniCheck is the headline metric: it is held out from
+every topology, including T5. Each run also records a worked-example overlap check: the share of
+outputs that share an 8-word sequence with any T1 worked example.
+
+\begin{table}[t]
+	\centering
+	\caption{Factuality metrics validated on XSum human labels: our reproduction against the
+	published value (chance = 50).}
+	\label{tab:validation}
+	\begin{tabular}{lllrr}
+		\toprule
+		Metric & Data & Statistic & Ours & Published \\
+		\midrule
+		AlignScore-large & XSumFaith test & ROC AUC & 78.1 & 75.8 \\
+		MiniCheck-FT5 & AggreFact-XSum test & balanced accuracy & 74.3 & 74.3 \\
+		SummaC-Conv & XSumFaith test & ROC AUC & 70.4 & 70.3 \\
+		FactCC & XSumFaith test & ROC AUC & 57.4 & 55.1 \\
+		SummaC-ZS & XSumFaith test & ROC AUC & 56.9 & 58.0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Aggregation and uncertainty}
+
+For a topology $T$ on one backbone, the gain on article $i$ is the mean over the three seeds of
+the score of $T$ minus the score of T0 on the same article and seed. The reported gain is the mean
+of these 500 per-article gains. Its 95\% confidence interval is the percentile bootstrap over
+articles \citep{efron1993bootstrap}, with 10,000 resamples and a fresh NumPy generator seeded 123
+for every topology, backbone and metric. Token cost is the mean over articles and seeds of the
+total prompt and completion tokens of every call for that article.
+
+\subsection{Run records}
+
+Every run writes a directory \texttt{results/<run\_id>/} with the resolved configuration, a
+manifest (git commit, whether the working tree was clean, library versions, GPU, the T5 adapter
+path and its SHA-256), per-article metrics, a summary, and the trace of every message. A result is
+reported only from a run that finished, on all 500 articles, from a clean commit; the one exception, marked as preliminary, is Table~\ref{tab:nli}. Appendix~\ref{app:runs}
+lists the run IDs behind every number below.
+
+% ------------------------------------------------------------------------------------------------------------------------
+\section{Exploratory Data Analysis}
+\label{sec:eda}
+
+Tables~\ref{tab:eda-integrity}--\ref{tab:eda-extractive} summarize the full test splits of XSum
+and CNN/DailyMail (11,334 and 11,490 rows). XSum's summaries are short and highly abstractive:
+37.1\% of their words and 83.6\% of their word pairs never appear in the article, against 13.1\%
+and 51.5\% for CNN/DailyMail. An abstractive summary is harder to check word by word against its
+source, which is why metric validation on XSum matters (Table~\ref{tab:validation}). CNN/DailyMail
+summaries copy long spans (mean extractive density 3.74 against 1.03) and draw on the article's
+opening: 42.4\% of their words appear in its first tenth. The integrity checks found no empty
+summaries or duplicate IDs; the one empty XSum document and the other very short ones are removed
+by the 20-word filter before sampling.
+
+\begin{table}[t]
+	\centering
+	\caption{Data integrity, full test splits.}
+	\label{tab:eda-integrity}
+	\begin{tabular}{lrr}
+		\toprule
+		Check & XSum & CNN/DM \\
+		\midrule
+		Test rows & 11,334 & 11,490 \\
+		Empty documents & 1 & 0 \\
+		Empty summaries & 0 & 0 \\
+		Duplicate IDs & 0 & 0 \\
+		Duplicate documents & 4 & 2 \\
+		Duplicate (document, summary) pairs & 3 & 2 \\
+		Summary longer than document & 16 & 3 \\
+		Test rows also in train (verbatim) & 10 (0.1\%) & 0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[t]
+	\centering
+	\caption{Length in whitespace words, full test splits.}
+	\label{tab:eda-length}
+	\begin{tabular}{lrrrr}
+		\toprule
+		& \multicolumn{2}{c}{XSum} & \multicolumn{2}{c}{CNN/DM} \\
+		\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+		Statistic & Document & Summary & Article & Summary \\
+		\midrule
+		Mean & 376.1 & 21.1 & 683.5 & 55.0 \\
+		Std & 308.2 & 5.3 & 348.4 & 22.5 \\
+		Min & 0 & 2 & 55 & 9 \\
+		25\% & 179 & 18 & 419 & 40 \\
+		Median & 295 & 21 & 613 & 51 \\
+		75\% & 492 & 24 & 876 & 64 \\
+		Max & 10,315 & 74 & 1,954 & 564 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[t]
+	\centering
+	\caption{Abstractiveness (5,000 sampled pairs), extractive coverage and density
+	\citep{grusky-etal-2018-newsroom} (2,000 sampled pairs), and lead bias (all pairs).}
+	\label{tab:eda-extractive}
+	\begin{tabular}{lrr}
+		\toprule
+		Statistic & XSum & CNN/DM \\
+		\midrule
+		Novel unigrams in summary (mean) & 37.1\% & 13.1\% \\
+		Novel bigrams in summary (mean) & 83.6\% & 51.5\% \\
+		Extractive coverage, mean (median) & 0.628 (0.643) & 0.869 (0.879) \\
+		Extractive density, mean (median) & 1.027 (0.939) & 3.736 (2.636) \\
+		Summary unigrams in first 10\% of document & 22.1\% & 42.4\% \\
+		Summary unigrams in first 25\% of document & 36.9\% & 63.2\% \\
+		Summary unigrams in whole document & 60.9\% & 85.0\% \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+% ------------------------------------------------------------------------------------------------------------------------
+\section{Preliminary Results}
+\label{sec:results}
+
+All results are on the frozen XSum sample: 500 articles $\times$ 3 seeds for every cell, with T0,
+T1, T2 and T5 on all three backbones.
+
+\subsection{Factual-consistency gain over the single agent}
+
+Table~\ref{tab:gain-minicheck} gives the headline result. Only T5 helps on all three backbones.
+Self-Refine (T1) helps Llama and Qwen; Critique-Revise (T2) helps Llama; nothing but T5 helps
+Mistral. On Llama, T5 matches T2's gain (+0.054) in a single call. The AlignScore gains
+(Table~\ref{tab:gain-alignscore}) agree for T5, but AlignScore was T5's training reward, so only
+the MiniCheck gain is a held-out measurement. On Qwen, T1 leaves most summaries unchanged: its
+first feedback is usually \texttt{NONE}, and only 76 of 500 articles change in score.
+
+\begin{table}[t]
+	\centering
+	\caption{MiniCheck gain over T0 (mean per-article gain, 95\% bootstrap CI). Bold: the interval
+	excludes 0.}
+	\label{tab:gain-minicheck}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lrlll}
+		\toprule
+		Backbone & T0 & T1 Self-Refine & T2 Critique-Revise & T5 RL-trained \\
+		\midrule
+Llama-3.1-8B & 0.679 & \textbf{+0.039 [+0.021, +0.057]} & \textbf{+0.054 [+0.033, +0.075]} & \textbf{+0.054 [+0.038, +0.069]} \\
+Qwen2.5-7B & 0.647 & \textbf{+0.020 [+0.012, +0.029]} & +0.012 [$-$0.009, +0.035] & \textbf{+0.030 [+0.017, +0.044]} \\
+Mistral-7B & 0.683 & $-$0.005 [$-$0.016, +0.005] & $-$0.001 [$-$0.018, +0.016] & \textbf{+0.027 [+0.013, +0.041]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[t]
+	\centering
+	\caption{AlignScore gain over T0 (mean per-article gain, 95\% bootstrap CI). Bold: the interval excludes 0.
+	AlignScore is T5's training reward.}
+	\label{tab:gain-alignscore}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lrlll}
+		\toprule
+		Backbone & T0 & T1 Self-Refine & T2 Critique-Revise & T5 RL-trained \\
+		\midrule
+Llama-3.1-8B & 0.876 & +0.001 [$-$0.011, +0.013] & +0.016 [$-$0.000, +0.032] & \textbf{+0.041 [+0.030, +0.053]} \\
+Qwen2.5-7B & 0.856 & \textbf{+0.018 [+0.010, +0.027]} & \textbf{+0.021 [+0.006, +0.036]} & \textbf{+0.038 [+0.025, +0.051]} \\
+Mistral-7B & 0.886 & \textbf{$-$0.011 [$-$0.019, $-$0.002]} & $-$0.007 [$-$0.020, +0.006] & \textbf{+0.018 [+0.009, +0.027]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Cost}
+
+Table~\ref{tab:cost} gives the price of each gain. T1 is the most expensive topology, at 5.9 to
+23.3 times T0's tokens, because its loop runs until the feedback says \texttt{NONE} or four
+rewrites are spent. T2 uses 3.3 to 3.9 times T0's tokens and 6.8 to 7.9 times its wall-clock time.
+T5 costs what T0 costs per request; its one-time training cost is not in this table and will be
+reported beside it.
+
+\begin{table}[t]
+	\centering
+	\caption{Mean tokens per article (multiple of T0) and mean wall-clock minutes per 500-article
+	run.}
+	\label{tab:cost}
+	\small
+	\begin{tabular}{lrrrrrrrr}
+		\toprule
+		& \multicolumn{4}{c}{Tokens per article} & \multicolumn{4}{c}{Minutes per run} \\
+		\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+		Backbone & T0 & T1 & T2 & T5 & T0 & T1 & T2 & T5 \\
+		\midrule
+Llama-3.1-8B & 566 & 13,170 (23.3$\times$) & 2,144 (3.8$\times$) & 565 (1.0$\times$) & 14 & 57 & 97 & 14 \\
+Qwen2.5-7B & 566 & 3,357 (5.9$\times$) & 1,895 (3.3$\times$) & 566 (1.0$\times$) & 10 & 16 & 81 & 14 \\
+Mistral-7B & 655 & 9,653 (14.7$\times$) & 2,588 (3.9$\times$) & 657 (1.0$\times$) & 21 & 54 & 156 & 22 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{T2 with and without the NLI tool}
+
+Table~\ref{tab:nli} separates the critic's two ingredients: a second role and the NLI tool. On
+Llama the gain comes from the tool: without it the gain disappears, as CRITIC reports for larger
+models \citep{gou2024critic}. On Qwen a critic helps with or without the tool, and Mistral shows no
+effect either way. Most of T2's extra wall-clock time is the tool itself, which runs on the CPU.
+These runs use a later revision of the T2 prompts (the critic's persona moved into the user
+message), so their with-tool column differs from Table~\ref{tab:gain-minicheck}; for Mistral the
+outputs are identical, because Mistral's chat template already folds the system message into the
+user turn. Their manifests record uncommitted changes in the working tree, so they are preliminary
+until re-run from a clean commit.
+
+\begin{table}[t]
+	\centering
+	\caption{T2 with and without the NLI tool: MiniCheck gain over T0 (95\% bootstrap CI) and
+	minutes per 500-article run. Later T2 prompt revision; preliminary (see text).}
+	\label{tab:nli}
+	\small
+	\begin{tabular}{lllrr}
+		\toprule
+		& \multicolumn{2}{c}{MiniCheck gain} & \multicolumn{2}{c}{Minutes per run} \\
+		\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+		Backbone & With tool & Without tool & With & Without \\
+		\midrule
+Llama-3.1-8B & \textbf{+0.085 [+0.063, +0.108]} & +0.004 [$-$0.019, +0.027] & 94 & 33 \\
+Qwen2.5-7B & \textbf{+0.033 [+0.012, +0.055]} & \textbf{+0.028 [+0.007, +0.050]} & 81 & 19 \\
+Mistral-7B & $-$0.001 [$-$0.018, +0.016] & $-$0.004 [$-$0.022, +0.014] & 155 & 41 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{A detected failure: T1 copied its worked examples}
+\label{sec:leak}
+
+The first T1 runs placed three full worked examples and the real article in one long message,
+each labelled exactly like the real task. Llama and Mistral often summarized one of the worked
+examples instead of the article: 38.9\% and 48.9\% of their final outputs, against 0.1\% for
+Qwen. We withdrew those runs, moved the worked examples into earlier chat turns, labelled the item
+under work explicitly, and added the worked-example overlap check to every run. In all nine
+re-runs the overlap is zero, and Table~\ref{tab:gain-minicheck} reports only the re-runs. We
+report this as prompt contamination, not as a finding about self-refinement; it shows why each
+output must be checked against what it was asked to summarize.
+
+\subsection{One article}
+
+Figure~\ref{fig:example} follows one XSum article through T0, T1 and T2 on Llama. The article
+calls a match's losing side ``the 2016 Women's Africa Cup of Nations qualifiers''; every topology
+misreads this as a description of the match. T1's feedback flags the score and the wording but
+never this claim, and rewrites until its budget is spent. A single article is an anecdote, and
+re-running T0 alone moves about half of the 500 Llama articles up and half down, so only the
+500-article, three-seed averages above are claims.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\textwidth]{fig_example}
+	\caption{One XSum test article through T0, T1 and T2 (Llama-3.1-8B-Instruct, seed 0). Every
+	quoted output is verbatim from the run records. Red marks the misreading; green a correct fix.}
+	\label{fig:example}
+\end{figure}
+
+\subsection{Limitations so far}
+
+The results cover XSum only and three of the six topologies plus T5; T3, T4, CNN/DailyMail,
+SAMSum and ASQA come next. Each T5 adapter is one training run. MiniCheck can reward a vaguer
+summary that keeps an error, so the metric's verdict on single articles is not reliable.
+% ------------------------------------------------------------------------------------------------------------------------
+% Course template sections still to be written: Discussion, Conclusion.
 %
 % Works the proposal also cites, to add in the complete version (due 2026-10-20), each read first:
 % Hong et al. 2023 (MetaGPT), Li et al. 2023 (CAMEL), Wu et al. 2023 (AutoGen),
@@ -394,5 +757,73 @@ request.
 
 \bibliographystyle{IEEEtranN}
 \bibliography{references}
+
+% ------------------------------------------------------------------------------------------------------------------------
+\appendix
+\section{Run IDs}
+\label{app:runs}
+
+Every number in Section~\ref{sec:results} comes from the run directories below, each in
+\texttt{results/}: T0, T1, T2 and T5 (Tables~\ref{tab:gain-minicheck}--\ref{tab:cost}), then the
+T2 runs with and without the NLI tool (Table~\ref{tab:nli}).
+
+{\scriptsize
+\begin{longtable}{l}
+\texttt{20260913\_180527\_t0\_single\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20260913\_181546\_t0\_single\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20260913\_182607\_t0\_single\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20260914\_012709\_t0\_single\_agent\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20260914\_014838\_t0\_single\_agent\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20260914\_020955\_t0\_single\_agent\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20260914\_033225\_t0\_single\_agent\_tier1\_xsum\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20260914\_034653\_t0\_single\_agent\_tier1\_xsum\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20260914\_040115\_t0\_single\_agent\_tier1\_xsum\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261019\_222000\_t1\_self\_refine\_tier1\_xsum\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261019\_232219\_t1\_self\_refine\_tier1\_xsum\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261020\_001623\_t1\_self\_refine\_tier1\_xsum\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261020\_011129\_t1\_self\_refine\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261020\_020741\_t1\_self\_refine\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261020\_030140\_t1\_self\_refine\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261020\_035418\_t1\_self\_refine\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261020\_041142\_t1\_self\_refine\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261020\_042733\_t1\_self\_refine\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261006\_111637\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261006\_125742\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261006\_143308\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261006\_013215\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261006\_041218\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261006\_065018\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261005\_024028\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261005\_065038\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261005\_083325\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261020\_044314\_t5\_rl\_agent\_tier1\_xsum\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261020\_112244\_t5\_rl\_agent\_tier1\_xsum\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261020\_113822\_t5\_rl\_agent\_tier1\_xsum\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261020\_115056\_t5\_rl\_agent\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261020\_121424\_t5\_rl\_agent\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261020\_123542\_t5\_rl\_agent\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261020\_051011\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261020\_125719\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261020\_131141\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261018\_095133\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261018\_112730\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261018\_130050\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261018\_020441\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261018\_044236\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261018\_071740\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261017\_220116\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261017\_232446\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261018\_004433\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261018\_215959\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261018\_223512\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261018\_230710\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261018\_195744\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261018\_204036\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261018\_212115\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261018\_185951\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261018\_192055\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261018\_193922\_t2\_critique\_revise\_no\_nli\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\end{longtable}
+}
 
 \end{document}
