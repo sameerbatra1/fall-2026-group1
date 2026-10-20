@@ -61,6 +61,9 @@ class ServingConfig:
             (D-111). Empty for every topology except T5. ``~`` is expanded.
         max_lora_rank: Largest LoRA rank the server accepts; must be at least the adapters'
             rank. Used only when an adapter is served. Safe range: >= 1.
+        gpu_memory_utilization: Share of GPU memory vLLM may reserve, or None to leave vLLM's
+            own default (every run before D-112). Lower values shrink only the KV cache; with
+            one request at a time the generated text is unchanged. Safe range: (0, 1].
     """
 
     client: str = "vllm_openai"
@@ -73,6 +76,7 @@ class ServingConfig:
     check_prompt: str = "Reply with one word: ready."
     lora_adapters: tuple[str, ...] = ()
     max_lora_rank: int = 16
+    gpu_memory_utilization: float | None = None
 
     def __post_init__(self) -> None:
         text_fields = (
@@ -94,6 +98,13 @@ class ServingConfig:
         rank = self.max_lora_rank
         if type(rank) is not int or rank < 1:
             raise ConfigError(f"serving.max_lora_rank must be an integer >= 1, got {rank!r}")
+        share = self.gpu_memory_utilization
+        if share is not None and (
+            isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 < share <= 1
+        ):
+            raise ConfigError(
+                f"serving.gpu_memory_utilization must be in (0, 1] or None, got {share!r}"
+            )
         names = [_split_adapter(entry)[0] for entry in self.lora_adapters]
         if len(set(names)) != len(names):
             raise ConfigError(f"serving.lora_adapters names a backbone twice: {names}")

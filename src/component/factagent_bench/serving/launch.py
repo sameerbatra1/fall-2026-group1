@@ -25,7 +25,11 @@ logger = get_logger(__name__)
 
 
 def build_serve_command(
-    backbone: BackboneSpec, url: str, adapter: str | None = None, max_lora_rank: int = 16
+    backbone: BackboneSpec,
+    url: str,
+    adapter: str | None = None,
+    max_lora_rank: int = 16,
+    gpu_memory_utilization: float | None = None,
 ) -> list[str]:
     """The command that serves one backbone with the current interpreter's vLLM.
 
@@ -42,6 +46,8 @@ def build_serve_command(
         adapter: A LoRA adapter directory to serve with the backbone (T5, D-111), or None to
             serve the base model with exactly the command used before T5.
         max_lora_rank: Largest LoRA rank the server accepts; used only with ``adapter``.
+        gpu_memory_utilization: Share of GPU memory vLLM may reserve (D-112), or None to omit
+            the flag and keep vLLM's default.
 
     Returns:
         The argument list for ``subprocess``.
@@ -74,6 +80,8 @@ def build_serve_command(
         "--port",
         str(port),
     ]
+    if gpu_memory_utilization is not None:
+        command += ["--gpu-memory-utilization", str(gpu_memory_utilization)]
     if adapter is not None:
         command += [
             "--enable-lora",
@@ -128,6 +136,7 @@ class VLLMServer:
         self._backbone = backbone
         self._adapter = serving.adapter_for(backbone.name)
         self._max_lora_rank = serving.max_lora_rank
+        self._gpu_memory_utilization = serving.gpu_memory_utilization
         self._endpoint_env = serving.endpoint_env
         self._startup_timeout_s = serving.startup_timeout_s
         self._log_path = log_path
@@ -136,7 +145,9 @@ class VLLMServer:
 
     def __enter__(self) -> VLLMServer:
         url = endpoint_url(self._endpoint_env)
-        command = build_serve_command(self._backbone, url, self._adapter, self._max_lora_rank)
+        command = build_serve_command(
+            self._backbone, url, self._adapter, self._max_lora_rank, self._gpu_memory_utilization
+        )
         self._log_path.parent.mkdir(parents=True, exist_ok=True)
         self._log = self._log_path.open("wb")
         logger.info(

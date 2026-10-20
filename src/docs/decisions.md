@@ -2652,3 +2652,47 @@ each adapter's `adapter_config.json`; Instructor Reviews #4 and #5
 **Config:** `src/configs/topology/t5_rl_agent.yaml` (`topology.requires_adapter`,
 `serving.max_lora_rank`, `serving.lora_adapters`); `config/serving.py`; `config/topology.py`
 **Supersedes:** —
+
+---
+
+### D-112 · 2026-10-20 · T5 serving reserves 0.85 of GPU memory; seven T5 runs that ran out of memory at startup are re-run
+
+**Finding:** of the nine T5 XSum runs started on 2026-10-20 from `9bf9a08` (D-111), two succeeded
+and seven failed before generating anything, each with "vLLM exited with code 1 before becoming
+ready". The server logs show a CUDA out-of-memory error during CUDA-graph capture with the LoRA
+adapter loaded ("this process has 21.95 GiB memory in use", 22.06 GiB total). In the successful
+Llama seed-0 run, vLLM reserved 13.28 GiB of KV cache under its default memory share (0.92, 20.3
+GiB) and graph capture then took 2.01 GiB more; in the failed Llama seed-1 run the KV-cache
+reservation came out at 13.94 GiB, and capture no longer fitted.
+
+| Run ID | Status |
+| --- | --- |
+| `20261020_044314_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed0` | success |
+| `20261020_045933_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed1` | failed (out of memory at startup) |
+| `20261020_050124_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed2` | failed (out of memory at startup) |
+| `20261020_050303_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | failed (out of memory at startup) |
+| `20261020_050703_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | failed (out of memory at startup) |
+| `20261020_050837_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | failed (out of memory at startup) |
+| `20261020_051011_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed0` | success |
+| `20261020_052602_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed1` | failed (out of memory at startup) |
+| `20261020_052917_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed2` | failed (out of memory at startup) |
+
+**Decision:**
+1. New field `serving.gpu_memory_utilization` (default None: the flag is not passed, so T0 to T2
+   serve exactly as before). `src/configs/topology/t5_rl_agent.yaml` sets 0.85, an 18.75 GiB budget
+   that leaves about 3.3 GiB for graph capture.
+2. The seven failed runs are re-run with this setting from a clean commit. The two successful runs
+   stand. The setting changes only how much memory vLLM reserves for its KV cache; requests are sent
+   one at a time, so the generated text does not depend on it. The two settings within the T5
+   column are recorded here and in each run's `config.resolved.yaml`.
+3. The seven failed run folders stay in `results/` unchanged, recorded above.
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| `serving.gpu_memory_utilization` (T5 only) | 0.85 | leaves room for LoRA graph capture (2.01 GiB measured) above the KV cache | the runs' vLLM logs |
+
+**Source:** each run's `summary.json` and its vLLM server log (`/tmp/factagent_vllm_<run_id>.log`)
+**Approved:** Sameer, 2026-10-20
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (`serving.gpu_memory_utilization`);
+`config/serving.py`; `serving/launch.py`
+**Supersedes:** the seven failed runs above, as T5 results

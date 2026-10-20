@@ -372,6 +372,14 @@ class TestServeCommand:
             f"fake-backbone-lora={home}/adapters/a",
         ]
 
+    def test_gpu_memory_utilization_is_passed_only_when_set(self, backbone):
+        base = build_serve_command(backbone, "http://127.0.0.1:8000")
+        assert "--gpu-memory-utilization" not in base
+        command = build_serve_command(
+            backbone, "http://127.0.0.1:8000", gpu_memory_utilization=0.85
+        )
+        assert command == base + ["--gpu-memory-utilization", "0.85"]
+
     def test_token_never_reaches_the_command_line(self, backbone, monkeypatch):
         monkeypatch.setenv("HF_TOKEN", "FAKE_EXAMPLE_token_value")
         assert "FAKE_EXAMPLE_token_value" not in " ".join(

@@ -8,6 +8,9 @@ topology:
 serving:
   # Each adapter's rank is 16 (adapter_config.json, D-054). Safe range: >= the adapters' rank.
   max_lora_rank: 16
+  # D-112: vLLM's default reserve left too little room for LoRA's CUDA-graph capture (out of
+  # memory in 7 of 9 runs). Shrinks only the KV cache; outputs unchanged. Safe range: (0, 1].
+  gpu_memory_utilization: 0.85
   # backbone=adapter directory. Run IDs from D-068; checkpoint-625 is the final step (D-060).
   lora_adapters:
     - llama-3.1-8b-instruct=~/.cache/factagent_bench/adapters/20261011_064822_grpo_xsum_llama-3.1-8b-instruct_seed0/checkpoint-625

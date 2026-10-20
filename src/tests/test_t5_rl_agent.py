@@ -82,6 +82,13 @@ class TestAdapterConfig:
         with pytest.raises(ConfigError, match="max_lora_rank"):
             ServingConfig(max_lora_rank=rank)
 
+    def test_gpu_memory_utilization_defaults_to_vllm_and_is_validated(self):
+        assert ServingConfig().gpu_memory_utilization is None
+        assert ServingConfig(gpu_memory_utilization=0.85).gpu_memory_utilization == 0.85
+        for bad in (0, -0.1, 1.5, True):
+            with pytest.raises(ConfigError, match="gpu_memory_utilization"):
+                ServingConfig(gpu_memory_utilization=bad)
+
     def test_requires_adapter_is_off_by_default_and_must_be_boolean(self):
         assert TopologyConfig(name="t0_single_agent").requires_adapter is False
         with pytest.raises(ConfigError, match="requires_adapter"):
@@ -97,6 +104,7 @@ class TestT5Config:
         )
         assert cfg.topology == TopologyConfig(name="t5_rl_agent", requires_adapter=True)
         assert cfg.serving.max_lora_rank == 16
+        assert cfg.serving.gpu_memory_utilization == 0.85
         with (REPO_ROOT / "src" / "model_registry.csv").open() as handle:
             names = [row["name"] for row in csv.DictReader(handle)]
         for name in names:
