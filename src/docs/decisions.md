@@ -2596,3 +2596,33 @@ render with all three backbones' chat templates at about 1,800–2,150 prompt to
 `metrics.worked_example_overlap.ngram`)
 **Supersedes:** D-104's layout (one user message with `###`-separated examples and an open final
 label) and D-105's "every T1 call is a single user message"; D-105's "no system prompt" stands
+
+---
+
+### D-113 · 2026-10-20 · T1 XSum results after the D-110 prompt fix: nine runs, no worked-example overlap
+
+**Decision:** the nine runs below are T1's XSum results under D-110 (3 backbones × seeds 0–2).
+Each finished with status `success`, 500 rows and `git.dirty: false`, all from the same commit.
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261019_222000_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `6c1892a` |
+| `20261019_232219_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `6c1892a` |
+| `20261020_001623_t1_self_refine_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `6c1892a` |
+| `20261020_011129_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `6c1892a` |
+| `20261020_020741_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `6c1892a` |
+| `20261020_030140_t1_self_refine_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `6c1892a` |
+| `20261020_035418_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `6c1892a` |
+| `20261020_041142_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `6c1892a` |
+| `20261020_042733_t1_self_refine_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `6c1892a` |
+
+`worked_example_overlap` (D-110, 8-gram) is 0.0 in every run's `summary.json`, so no final summary
+copies a worked example. No run failed.
+
+**Reason:** D-109 withdrew the D-108 runs as Self-Refine results and called for a re-run on all three
+backbones with the revised prompt; these are those runs.
+
+**Source:** each run's `summary.json` and `manifest.json`
+**Approved:** Sameer, 2026-10-20
+**Config:** none changed
+**Supersedes:** the D-108 runs, as T1 results (D-109)
