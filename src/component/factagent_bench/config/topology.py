@@ -34,12 +34,20 @@ class TopologyConfig:
     """What a topology binds at construction.
 
     Attributes:
-        name: Registered topology name, as selected by ``--topology``. Round budgets and early
-            stopping join this group with the first multi-round topology.
+        name: Registered topology name, as selected by ``--topology``.
+        max_rounds: Maximum feedback-to-refine iterations for a multi-round topology; None for a
+            single-pass topology. A multi-round topology refuses to run without it. Safe range:
+            None or >= 1.
     """
 
     name: str
+    max_rounds: int | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ConfigError("topology name must be a non-empty string")
+        rounds = self.max_rounds
+        if rounds is not None and (type(rounds) is not int or rounds < 1):
+            raise ConfigError(
+                f"topology.max_rounds must be None or an integer >= 1, got {rounds!r}"
+            )

@@ -26,7 +26,9 @@ from .metrics import (
     MiniCheckConfig,
     RougeLConfig,
     SummaCConfig,
+    WorkedExampleOverlapConfig,
 )
+from .pool import PoolConfig
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
@@ -46,6 +48,7 @@ __all__ = [
     "MetricValidationConfig",
     "MetricsConfig",
     "MiniCheckConfig",
+    "PoolConfig",
     "RewardConfig",
     "RougeLConfig",
     "SamplingConfig",
@@ -59,4 +62,5 @@ __all__ = [
     "load_group",
     "apply_overrides",
     "to_dict",
+    "WorkedExampleOverlapConfig",
 ]

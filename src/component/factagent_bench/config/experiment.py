@@ -7,8 +7,10 @@ from dataclasses import dataclass, field
 from .data import DataConfig
 from .measurement import MeasurementConfig
 from .metrics import MetricsConfig
+from .pool import PoolConfig
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
+from .topology import TopologyConfig
 from .training import TrainingConfig
 from .validation import ConfigError
 
@@ -103,10 +105,13 @@ class ExperimentConfig:
         sampling: Generation limits shared by every topology and backbone.
         serving: How backbones are served and reached.
         metrics: Every metric's configuration.
+        topology: Topology parameters, from ``src/configs/topology/<name>.yaml`` when the
+            topology has that file; None for a topology that binds only its name.
         data: Dataset configuration, or None for infrastructure-only runs.
         reward: GRPO reward configuration, or None for runs that do not train.
         training: GRPO training configuration, or None for runs that do not train.
         measurement: The GRPO memory measurement grid, or None outside that measurement.
+        pool: The training pool's prompt-length filter, or None for runs that do not freeze one.
     """
 
     run: RunConfig
@@ -116,7 +121,9 @@ class ExperimentConfig:
     sampling: SamplingConfig = field(default_factory=SamplingConfig)
     serving: ServingConfig = field(default_factory=ServingConfig)
     metrics: MetricsConfig = field(default_factory=MetricsConfig)
+    topology: TopologyConfig | None = None
     data: DataConfig | None = None
     reward: RewardConfig | None = None
     training: TrainingConfig | None = None
     measurement: MeasurementConfig | None = None
+    pool: PoolConfig | None = None

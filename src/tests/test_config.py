@@ -12,8 +12,10 @@ from factagent_bench.config import (
     ExperimentConfig,
     LoggingConfig,
     MeasurementConfig,
+    PoolConfig,
     RewardConfig,
     RunConfig,
+    TopologyConfig,
     TrainingConfig,
     apply_overrides,
     load_config,
@@ -150,6 +152,59 @@ class TestDefaultsAreTheApprovedValues:
         assert logging_cfg.file_level == "DEBUG"
         assert logging_cfg.flush_metrics_every == 1
         assert cfg.seeding.deterministic is False
+
+
+class TestTopologyConfig:
+    def test_max_rounds_defaults_to_none(self):
+        assert TopologyConfig(name="t0_single_agent").max_rounds is None
+
+    @pytest.mark.parametrize("value", [0, -1, True, "x"])
+    def test_invalid_max_rounds_raise(self, value):
+        with pytest.raises(ConfigError, match="max_rounds"):
+            TopologyConfig(name="t1_self_refine", max_rounds=value)
+
+    def test_base_yaml_has_no_topology_group(self, base_config_path):
+        assert load_config(base_config_path, ["run.owner=sameer"]).topology is None
+
+    def test_extra_file_merges_after_the_main_file_and_before_overrides(self, tmp_path):
+        main = _write(
+            tmp_path,
+            "main",
+            {"run": {"owner": "sameer", "seed": 1}, "topology": {"name": "t", "max_rounds": 3}},
+        )
+        extra = _write(tmp_path, "extra", {"run": {"seed": 2}, "topology": {"max_rounds": 4}})
+        merged = load_config(main, extra_paths=[extra])
+        assert merged.run.seed == 2 and merged.topology == TopologyConfig("t", 4)
+        overridden = load_config(main, ["topology.max_rounds=2"], extra_paths=[extra])
+        assert overridden.topology.max_rounds == 2
+
+    def test_shipped_t1_file_composes_with_the_xsum_config(self, base_config_path):
+        xsum = base_config_path.parent / "data" / "tier1_xsum.yaml"
+        t1 = base_config_path.parent / "topology" / "t1_self_refine.yaml"
+        cfg = load_config(xsum, ["run.owner=sameer"], extra_paths=[t1])
+        assert cfg.topology == TopologyConfig(name="t1_self_refine", max_rounds=4)
+        assert cfg.data.name == "tier1_xsum"
+        overridden = load_config(
+            xsum, ["run.owner=sameer", "topology.max_rounds=2"], extra_paths=[t1]
+        )
+        assert overridden.topology.max_rounds == 2
+
+    def test_unknown_key_under_topology_raises(self, tmp_path):
+        path = _write(
+            tmp_path,
+            "c",
+            {"run": {"owner": "sameer"}, "topology": {"name": "t", "max_round": 4}},
+        )
+        with pytest.raises(ConfigError, match="topology.max_round"):
+            load_config(path)
+
+    def test_topology_group_round_trips_through_the_resolved_config(self, tmp_path):
+        cfg = ExperimentConfig(
+            run=RunConfig(owner="sameer"), topology=TopologyConfig("t1_self_refine", 4)
+        )
+        resolved = tmp_path / "config.resolved.yaml"
+        resolved.write_text(yaml.safe_dump(to_dict(cfg), sort_keys=False))
+        assert load_config(resolved) == cfg
 
 
 class TestDataConfig:
@@ -482,8 +537,28 @@ class TestMeasurementConfig:
             {"typical_group_size": 8},
             {"typical_within_cap": 0, "typical_group_size": 8},
             {"typical_within_cap": 1536, "typical_group_size": 1},
+            {"forced_cap": 1024},
+            {"typical_within_cap": 1536, "typical_group_size": 8, "forced_cap": 1536},
         ],
     )
     def test_invalid_grid_raises(self, changes):
         with pytest.raises(ConfigError):
             MeasurementConfig(**{**self._GRID, **changes})
+
+
+class TestPoolConfig:
+    def test_valid_filter(self):
+        pool = PoolConfig(prompt_cap=1536, backbones=("a", "b"))
+        assert pool.prompt_cap == 1536
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"prompt_cap": 0, "backbones": ("a",)},
+            {"prompt_cap": 1536, "backbones": ()},
+            {"prompt_cap": 1536, "backbones": ("a", "a")},
+        ],
+    )
+    def test_invalid_filter_raises(self, values):
+        with pytest.raises(ConfigError):
+            PoolConfig(**values)

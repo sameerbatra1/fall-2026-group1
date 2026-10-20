@@ -11,6 +11,7 @@ from .factcc import FactCC
 from .minicheck import MiniCheck
 from .rouge import RougeL
 from .summac import SummaC
+from .worked_example_overlap import WorkedExampleOverlap
 
 __all__ = [
     "AlignScore",
@@ -21,4 +22,5 @@ __all__ = [
     "MiniCheck",
     "RougeL",
     "SummaC",
+    "WorkedExampleOverlap",
 ]

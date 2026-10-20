@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Sequence
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from types import UnionType
@@ -178,13 +179,20 @@ def apply_overrides(data: dict[str, Any], overrides: list[str] | None) -> dict[s
     return result
 
 
-def load_config(path: str | Path, overrides: list[str] | None = None) -> ExperimentConfig:
+def load_config(
+    path: str | Path,
+    overrides: list[str] | None = None,
+    *,
+    extra_paths: Sequence[str | Path] = (),
+) -> ExperimentConfig:
     """Load, compose, override and validate a config.
 
     Args:
         path: Path to a YAML config. Its ``defaults:`` list is resolved relative to its own
             directory.
         overrides: ``key.path=value`` strings applied after composition.
+        extra_paths: Further YAML configs, each composed like ``path`` and merged over it in
+            order, before ``overrides``. The benchmark runner passes a topology's group file.
 
     Returns:
         A fully resolved, frozen ExperimentConfig.
@@ -193,8 +201,10 @@ def load_config(path: str | Path, overrides: list[str] | None = None) -> Experim
         ConfigError: On a missing file, circular defaults, an unknown key, a missing required
             field, or a value that fails validation.
     """
-    data = apply_overrides(_load_yaml_tree(Path(path)), overrides)
-    return _build(ExperimentConfig, data)
+    data = _load_yaml_tree(Path(path))
+    for extra in extra_paths:
+        data = _deep_merge(data, _load_yaml_tree(Path(extra)))
+    return _build(ExperimentConfig, apply_overrides(data, overrides))
 
 
 def load_group(path: str | Path, group: str, cls: type[T], overrides: list[str] | None = None) -> T:

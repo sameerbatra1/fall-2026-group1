@@ -66,7 +66,7 @@ metrics:
   device: cuda
   cache_dir: ~/.cache/factagent_bench/metrics
   # Metrics every run scores, in order (D-022). summac emits SummaC-ZS and SummaC-Conv.
-  suite: [summac, factcc, alignscore, minicheck, rouge_l, bertscore]
+  suite: [summac, factcc, alignscore, minicheck, rouge_l, bertscore, worked_example_overlap]
   # D-018, D-028. Every value inherited from the official SummaC code and README.
   summac:
     nli_model: tals/albert-xlarge-vitaminc-mnli
@@ -115,6 +115,9 @@ metrics:
     model: FacebookAI/roberta-large
     revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
     num_layers: 17
+  # D-110. Flags an output sharing an 8-word sequence with a T1 worked example (Review #5).
+  worked_example_overlap:
+    ngram: 8
   # Published data and numbers the ports are validated against (D-018, D-023 to D-025).
   validation:
     xsumfaith_url: https://raw.githubusercontent.com/google-research-datasets/xsum_hallucination_annotations/4abdbb2c807cb93c1df1188a1992d20a55cdcc34/hallucination_annotations_xsum_summaries.csv

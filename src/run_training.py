@@ -3,6 +3,10 @@
     python3 src/run_training.py --config src/configs/rl/grpo_xsum.yaml \
         --backbone qwen2.5-7b-instruct --set run.owner=sameer --set run.seed=0
 
+An interrupted run continues from its latest checkpoint, with its own config (D-059):
+
+    python3 src/run_training.py --resume results/<run_id>
+
 Run from the project venv on a GPU instance. All logic lives in factagent_bench.rl.trainer; this
 file only supplies the repository location.
 """
