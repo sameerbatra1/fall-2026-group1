@@ -214,6 +214,9 @@ class TopologyResult:
         n_rounds: Rounds actually executed. At least 1.
         converged: Whether the loop stopped early on convergence rather than hitting its cap.
         trace: Every message produced, oldest first.
+        finish_reason: Why the model stopped while writing ``output``; None if no model call
+            produced it. Taken from the output's own message, not the last one in ``trace``,
+            which can be a later check. Required, so a topology that does not set it fails.
     """
 
     output: str
@@ -222,6 +225,7 @@ class TopologyResult:
     n_rounds: int
     converged: bool
     trace: tuple[Message, ...]
+    finish_reason: str | None
 
     def __post_init__(self) -> None:
         if self.wall_clock_s < 0:

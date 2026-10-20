@@ -41,12 +41,4 @@ class SingleAgent(Topology):
         message = agents["generator"].act(
             AgentState(example=example, history=(), round_index=0, include_role_preface=False)
         )
-        elapsed = time.perf_counter() - started
-        return TopologyResult(
-            output=message.content,
-            token_cost=message.token_cost,
-            wall_clock_s=elapsed,
-            n_rounds=1,
-            converged=True,
-            trace=(message,),
-        )
+        return self._assemble(message, (message,), n_rounds=1, converged=True, started=started)

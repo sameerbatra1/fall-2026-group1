@@ -1,4 +1,7 @@
-"""The Generator's prompt and message contract, and T0 end to end against a canned client."""
+"""The Generator's prompt and message contract, and T0 end to end against a canned client.
+
+T1's self-feedback, the Generator's refine step and the T1 loop are in ``test_self_refine.py``.
+"""
 
 from __future__ import annotations
 
@@ -34,9 +37,11 @@ class CannedClient(ChatClient):
         self.text = text
         self.finish_reason = finish_reason
         self.calls: list[tuple[str, int | None, str | None]] = []
+        self.turns: list[tuple[tuple[str, str], ...]] = []
 
-    def complete(self, prompt, seed=None, system=None):
+    def complete(self, prompt, seed=None, system=None, turns=()):
         self.calls.append((prompt, seed, system))
+        self.turns.append(tuple(turns))
         return Completion(
             text=self.text,
             token_cost=TokenCost(prompt_tokens=120, completion_tokens=18),
@@ -174,7 +179,20 @@ class TestGenerator:
         with pytest.raises(ConfigError):
             AgentConfig(**kwargs)
 
-    def test_round_zero_ignores_history_and_uses_the_initial_template(self):
+    def test_round_zero_with_an_empty_history_uses_the_initial_template(self):
+        client = CannedClient()
+        _generator(client).act(
+            AgentState(example=_example(), history=(), round_index=0, include_role_preface=False)
+        )
+        prompt, _, _ = client.calls[0]
+        assert prompt == (
+            "Summarize the following article in one sentence:\n\n"
+            "The council voted to close the {old} library in Zürich."
+        )
+
+    def test_history_not_the_round_decides_the_prompt_d101(self):
+        # A history ending in the Generator's own draft has nothing to answer, even at round 0:
+        # the prompt is chosen from who spoke last, never from round_index (D-101).
         client = CannedClient()
         draft = Message(
             role="generator",
@@ -183,23 +201,21 @@ class TestGenerator:
             token_cost=TokenCost(1, 1),
             latency_s=0.0,
         )
-        _generator(client).act(
-            AgentState(
-                example=_example(),
-                history=(draft,),
-                round_index=0,
-                include_role_preface=False,
+        with pytest.raises(AgentError, match="does not answer a history ending in 'generator'"):
+            _generator(client).act(
+                AgentState(
+                    example=_example(),
+                    history=(draft,),
+                    round_index=0,
+                    include_role_preface=False,
+                )
             )
-        )
-        prompt, _, _ = client.calls[0]
-        assert prompt == (
-            "Summarize the following article in one sentence:\n\n"
-            "The council voted to close the {old} library in Zürich."
-        )
+        assert client.calls == []
 
     def test_critique_revise_template_version_is_reported_alongside_the_initial_one(self):
         assert dict(_generator(CannedClient()).prompt_templates) == {
             "xsum_one_sentence": "xsum_one_sentence@v1",
+            "xsum_self_refine": "xsum_self_refine@v2",
             "xsum_critique_revise": "xsum_critique_revise@v1",
         }
 
@@ -316,6 +332,7 @@ class TestSingleAgent:
         assert result.n_rounds == 1 and result.converged is True
         assert len(result.trace) == 1 and result.trace[0].role == "generator"
         assert result.wall_clock_s >= 0
+        assert result.finish_reason == "stop"
 
     def test_sends_no_role_preface_d016_baseline_restored_by_d048(self):
         client = CannedClient()
@@ -330,7 +347,17 @@ class TestSingleAgent:
         with pytest.raises(TopologyError, match="generator"):
             SingleAgent(TopologyConfig(name="t0_single_agent")).run(_example(), {})
 
+    def test_assemble_rejects_an_output_message_not_in_the_trace(self):
+        topology = SingleAgent(TopologyConfig(name="t0_single_agent"))
+        kept, other = _message("generator", "kept"), _message("generator", "not kept")
+        with pytest.raises(TopologyError, match="not in the trace"):
+            topology._assemble(other, (kept,), n_rounds=1, converged=True, started=0.0)
 
-def test_generator_and_topologies_are_registered():
+
+def _message(role, content, round_index=0):
+    return Message(role, content, round_index, TokenCost(1, 1), 0.0, "stop")
+
+
+def test_roles_and_topologies_are_registered():
     assert AGENTS.get("generator") is Generator
     assert TOPOLOGIES.get("t0_single_agent") is SingleAgent

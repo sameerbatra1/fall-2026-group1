@@ -25,6 +25,7 @@ from .metrics import (
     MiniCheckConfig,
     RougeLConfig,
     SummaCConfig,
+    WorkedExampleOverlapConfig,
 )
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
@@ -55,4 +56,5 @@ __all__ = [
     "load_group",
     "apply_overrides",
     "to_dict",
+    "WorkedExampleOverlapConfig",
 ]

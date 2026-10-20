@@ -79,16 +79,21 @@ class TestTopologyResult:
 
     def test_negative_latency_rejected(self):
         with pytest.raises(ValueError, match="wall_clock_s"):
-            TopologyResult("out", TokenCost(1, 1), -0.5, 1, True, ())
+            TopologyResult("out", TokenCost(1, 1), -0.5, 1, True, (), "stop")
 
     def test_zero_rounds_rejected(self):
         with pytest.raises(ValueError, match="n_rounds"):
-            TopologyResult("out", TokenCost(1, 1), 1.0, 0, True, ())
+            TopologyResult("out", TokenCost(1, 1), 1.0, 0, True, (), "stop")
 
     def test_list_trace_rejected_so_evidence_cannot_be_mutated(self):
         message = Message("generator", "x", 0, TokenCost(1, 1), 0.1)
         with pytest.raises(TypeError, match="tuple"):
-            TopologyResult("out", TokenCost(1, 1), 1.0, 1, True, [message])
+            TopologyResult("out", TokenCost(1, 1), 1.0, 1, True, [message], "stop")
+
+    def test_finish_reason_is_required(self):
+        message = Message("generator", "x", 0, TokenCost(1, 1), 0.1)
+        with pytest.raises(TypeError, match="finish_reason"):
+            TopologyResult("x", TokenCost(1, 1), 1.0, 1, True, (message,))
 
     def test_trace_cannot_be_appended_to(self, result):
         assert not hasattr(result.trace, "append")

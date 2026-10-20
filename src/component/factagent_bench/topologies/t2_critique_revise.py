@@ -7,7 +7,7 @@ import time
 from typing import ClassVar
 
 from ..registry import TOPOLOGIES
-from ..types import AgentSet, AgentState, Example, Message, TokenCost, TopologyResult
+from ..types import AgentSet, AgentState, Example, Message, TopologyResult
 from .base import Topology
 
 __all__ = ["CritiqueRevise", "CritiqueReviseNoNLI"]
@@ -65,14 +65,8 @@ class CritiqueRevise(Topology):
                 )
             )
             round_index += 1
-        elapsed = time.perf_counter() - started
-        return TopologyResult(
-            output=trace[-1].content,
-            token_cost=sum((message.token_cost for message in trace), start=TokenCost.zero()),
-            wall_clock_s=elapsed,
-            n_rounds=len(trace),
-            converged=True,
-            trace=tuple(trace),
+        return self._assemble(
+            trace[-1], tuple(trace), n_rounds=len(trace), converged=True, started=started
         )
 
 
