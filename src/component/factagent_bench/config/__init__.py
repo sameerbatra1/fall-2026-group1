@@ -26,6 +26,7 @@ from .metrics import (
     MiniCheckConfig,
     RougeLConfig,
     SummaCConfig,
+    WorkedExampleOverlapConfig,
 )
 from .pool import PoolConfig
 from .reward import RewardConfig
@@ -61,4 +62,5 @@ __all__ = [
     "load_group",
     "apply_overrides",
     "to_dict",
+    "WorkedExampleOverlapConfig",
 ]

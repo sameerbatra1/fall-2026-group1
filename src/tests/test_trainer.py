@@ -309,6 +309,7 @@ class TestEndToEnd:
             "metrics.csv",
             "run.log",
             "summary.json",
+            "trace.jsonl",
         ]
         summary = json.loads((path / "summary.json").read_text())
         assert summary["status"] == "success", summary["error"]

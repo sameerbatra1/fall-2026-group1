@@ -160,11 +160,18 @@ class AgentState:
         example: The item under work.
         history: Messages so far, oldest first. A tuple, so an agent cannot mutate the record.
         round_index: The round the topology is currently on.
+        include_role_preface: Whether the calling topology wants this role's persona/instruction
+            folded into the user prompt this round (D-048, delivered in-band -- no separate
+            system message is ever sent, matching T0's own serving calls). Defaults to True; T0
+            is the one exception (D-016's original zero-shot baseline, restored) and sets it
+            False. Set by the topology, not the agent, since it is a policy choice about which
+            protocol is running, not something a role decides about itself.
     """
 
     example: Example
     history: tuple[Message, ...]
     round_index: int
+    include_role_preface: bool = True
 
 
 @runtime_checkable
@@ -207,6 +214,9 @@ class TopologyResult:
         n_rounds: Rounds actually executed. At least 1.
         converged: Whether the loop stopped early on convergence rather than hitting its cap.
         trace: Every message produced, oldest first.
+        finish_reason: Why the model stopped while writing ``output``; None if no model call
+            produced it. Taken from the output's own message, not the last one in ``trace``,
+            which can be a later check. Required, so a topology that does not set it fails.
     """
 
     output: str
@@ -215,6 +225,7 @@ class TopologyResult:
     n_rounds: int
     converged: bool
     trace: tuple[Message, ...]
+    finish_reason: str | None
 
     def __post_init__(self) -> None:
         if self.wall_clock_s < 0:

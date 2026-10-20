@@ -49,4 +49,5 @@ def result() -> TopologyResult:
         n_rounds=1,
         converged=True,
         trace=(message,),
+        finish_reason=message.finish_reason,
     )

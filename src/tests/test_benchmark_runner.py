@@ -4,12 +4,15 @@ from __future__ import annotations
 
 import csv
 import json
+import time
 from datetime import datetime
 from pathlib import Path
 
 import pytest
+import yaml
 from datasets import Dataset
 from factagent_bench.agents import generator as generator_module
+from factagent_bench.agents import self_feedback as self_feedback_module
 from factagent_bench.benchmarks import BenchmarkCell, BenchmarkError, BenchmarkRunner
 from factagent_bench.benchmarks.runner import main
 from factagent_bench.config import (
@@ -18,16 +21,26 @@ from factagent_bench.config import (
     MetricsConfig,
     RunConfig,
     ServingConfig,
+    TopologyConfig,
 )
 from factagent_bench.datasets import DatasetAdapter
 from factagent_bench.metrics import Metric
-from factagent_bench.registry import DATASETS, METRICS, SERVING
+from factagent_bench.registry import DATASETS, METRICS, SERVING, TOPOLOGIES
 from factagent_bench.run import RunDirectory
 from factagent_bench.serving import ChatClient, Completion, VLLMServer
-from factagent_bench.types import TokenCost
+from factagent_bench.topologies import Topology, TopologyError
+from factagent_bench.types import Message, TokenCost
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FIVE_FILES = {"config.resolved.yaml", "manifest.json", "run.log", "metrics.csv", "summary.json"}
+SIX_FILES = {
+    "config.resolved.yaml",
+    "manifest.json",
+    "run.log",
+    "metrics.csv",
+    "trace.jsonl",
+    "summary.json",
+}
+T1_TOPOLOGY = TopologyConfig(name="t1_self_refine", max_rounds=4)
 ARTICLES = {
     "a": "The council voted to close the library in March after repairs were costed.",
     "b": "Blank me: the model returns nothing for this article about a football match.",
@@ -55,13 +68,15 @@ class StubAdapter(DatasetAdapter):
 
 
 class StubClient(ChatClient):
-    calls: list[tuple[str, int | None]] = []
+    calls: list[tuple[str, int | None, str | None]] = []
 
-    def complete(self, prompt, seed=None):
-        StubClient.calls.append((prompt, seed))
+    def complete(self, prompt, seed=None, system=None, turns=()):
+        StubClient.calls.append((prompt, seed, system))
         text, finish = "A short summary, with a comma.", "stop"
         if "Blank me" in prompt:
             text = "   "
+        if prompt.startswith(self_feedback_module.XSUM_SELF_FEEDBACK.instruction):
+            text = "NONE"
         if "Long one" in prompt:
             finish = "length"
         return Completion(text, TokenCost(100, 10), 0.25, finish)
@@ -100,8 +115,34 @@ def stubs(monkeypatch, tmp_path):
         yield tmp_path
 
 
-def _cfg(seed=1):
+@pytest.fixture
+def t1_templates(monkeypatch):
+    """Give the stub task T1's XSum feedback and refine templates."""
+    monkeypatch.setitem(
+        self_feedback_module.FEEDBACK_TEMPLATES,
+        "stub_task",
+        self_feedback_module.XSUM_SELF_FEEDBACK,
+    )
+    monkeypatch.setitem(
+        generator_module.REFINE_TEMPLATES, "stub_task", generator_module.XSUM_SELF_REFINE
+    )
+
+
+class DraftThenCheck(Topology):
+    """Ends on a check message whose finish reason differs from the output message's."""
+
+    ROLES = ("generator",)
+
+    def run(self, example, agents):
+        started = time.perf_counter()
+        draft = Message("generator", "the draft", 0, TokenCost(1, 1), 0.0, "length")
+        check = Message("checker", "NONE", 0, TokenCost(1, 1), 0.0, "stop")
+        return self._assemble(draft, (draft, check), n_rounds=1, converged=True, started=started)
+
+
+def _cfg(seed=1, topology=None):
     return ExperimentConfig(
+        topology=topology,
         name="unittest",
         run=RunConfig(owner="sameer", seed=seed),
         data=DataConfig(
@@ -125,10 +166,10 @@ def _rows(path):
 
 
 class TestRunnerEndToEnd:
-    def test_writes_the_five_files_under_results(self, stubs):
+    def test_writes_the_six_files_under_results(self, stubs):
         path = BenchmarkRunner(_cfg(), stubs).run(CELL)
         assert path.parent == stubs / "results"
-        assert {p.name for p in path.iterdir()} == FIVE_FILES
+        assert {p.name for p in path.iterdir()} == SIX_FILES
         assert path.name.endswith("_t0_single_agent_stub_task_stub-backbone_seed1")
 
     def test_one_row_per_example_in_frozen_order_with_every_column(self, stubs):
@@ -173,11 +214,14 @@ class TestRunnerEndToEnd:
     def test_every_request_carries_the_run_seed_and_the_d016_prompt(self, stubs):
         BenchmarkRunner(_cfg(seed=2), stubs).run(CELL)
         assert len(StubClient.calls) == 3
-        assert {seed for _, seed in StubClient.calls} == {2}
+        assert {seed for _, seed, _ in StubClient.calls} == {2}
         assert all(
             p.startswith("Summarize the following article in one sentence:\n\n")
-            for p, _ in StubClient.calls
+            for p, _, _ in StubClient.calls
         )
+        assert {system for _, _, system in StubClient.calls} == {
+            None
+        }, "T0 sends no system prompt (D-016, restored by D-045)"
 
     def test_manifest_records_cell_backbone_and_prompt_version(self, stubs):
         path = BenchmarkRunner(_cfg(), stubs).run(CELL)
@@ -211,6 +255,82 @@ class TestRunnerEndToEnd:
         with pytest.raises(BenchmarkError, match="task"):
             BenchmarkRunner(_cfg(), stubs).run(other)
 
+    def test_topology_group_for_another_topology_is_refused(self, stubs):
+        with pytest.raises(BenchmarkError, match="topology"):
+            BenchmarkRunner(_cfg(topology=T1_TOPOLOGY), stubs).run(CELL)
+
+    def test_a_topology_without_a_group_records_none(self, stubs):
+        path = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        assert yaml.safe_load((path / "config.resolved.yaml").read_text())["topology"] is None
+
+    def test_trace_has_one_line_per_message_labelled_with_the_example(self, stubs):
+        path = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        lines = [json.loads(line) for line in (path / "trace.jsonl").read_text().splitlines()]
+        assert [(r["example_id"], r["message_index"], r["role"]) for r in lines] == [
+            ("a", 0, "generator"),
+            ("b", 0, "generator"),
+            ("c", 0, "generator"),
+        ]
+        assert {r["run_id"] for r in lines} == {path.name}
+
+    def test_length_cap_comes_from_the_output_message_not_the_last_message(self, stubs):
+        cell = BenchmarkCell(
+            topology="draft_then_check", backbone="stub-backbone", task="stub_task"
+        )
+        with TOPOLOGIES.temporary("draft_then_check", DraftThenCheck):
+            path = BenchmarkRunner(_cfg(), stubs).run(cell)
+        rows = _rows(path / "metrics.csv")
+        assert {r["finish_reason"] for r in rows} == {"length"}
+        assert {r["hit_length_cap"] for r in rows} == {"True"}
+        assert json.loads((path / "summary.json").read_text())["length_cap_rate"] == 1.0
+
+
+@pytest.mark.usefixtures("t1_templates")
+class TestSelfRefineCell:
+    T1 = BenchmarkCell(topology="t1_self_refine", backbone="stub-backbone", task="stub_task")
+
+    def test_max_rounds_and_every_template_are_recorded(self, stubs):
+        path = BenchmarkRunner(_cfg(topology=T1_TOPOLOGY), stubs).run(self.T1)
+        resolved = yaml.safe_load((path / "config.resolved.yaml").read_text())
+        assert resolved["topology"] == {"name": "t1_self_refine", "max_rounds": 4}
+        manifest = json.loads((path / "manifest.json").read_text())
+        assert manifest["prompt_templates"] == {
+            "generator": {
+                "xsum_one_sentence": "xsum_one_sentence@v1",
+                "xsum_self_refine": "xsum_self_refine@v2",
+            },
+            "self_feedback": {"xsum_self_feedback": "xsum_self_feedback@v3"},
+        }
+
+    def test_trace_lines_match_each_examples_trace(self, stubs):
+        path = BenchmarkRunner(_cfg(topology=T1_TOPOLOGY), stubs).run(self.T1)
+        lines = [json.loads(line) for line in (path / "trace.jsonl").read_text().splitlines()]
+        assert [
+            (r["example_id"], r["message_index"], r["role"], r["round_index"]) for r in lines
+        ] == [
+            (example_id, index, role, 0)
+            for example_id in ("a", "b", "c")
+            for index, role in enumerate(("generator", "self_feedback"))
+        ]
+        assert [r["content"] for r in lines if r["example_id"] == "a"] == [
+            "A short summary, with a comma.",
+            "NONE",
+        ]
+        assert {r["total_tokens"] for r in lines} == {110}
+
+    def test_stopping_on_none_keeps_the_draft_as_the_output(self, stubs):
+        rows = _rows(
+            BenchmarkRunner(_cfg(topology=T1_TOPOLOGY), stubs).run(self.T1) / "metrics.csv"
+        )
+        assert len(StubClient.calls) == 6
+        assert {r["n_rounds"] for r in rows} == {"1"}
+        assert {r["converged"] for r in rows} == {"True"}
+        assert rows[0]["output"] == "A short summary, with a comma."
+
+    def test_without_max_rounds_the_cell_is_refused(self, stubs):
+        with pytest.raises(TopologyError, match="max_rounds"):
+            BenchmarkRunner(_cfg(), stubs).run(self.T1)
+
 
 class TestRunDirectoryExtras:
     def test_manifest_extra_and_summary_fields_are_written(self, cfg, tmp_path):
@@ -225,6 +345,51 @@ class TestRunDirectoryExtras:
             RunDirectory(cfg, tmp_path, manifest_extra={"git": "fake"})
         with RunDirectory(cfg, tmp_path) as run, pytest.raises(ValueError, match="summary"):
             run.add_summary(status="success")
+
+
+def _configs_dir(root):
+    """A configs tree for the stub task, with a topology group file for T1 only."""
+    configs = root / "configs"
+    (configs / "data").mkdir(parents=True)
+    (configs / "topology").mkdir()
+    base = {
+        "run": {"owner": "sameer", "seed": 1},
+        "metrics": {"device": "cpu", "suite": ["stub_metric"]},
+        "serving": {"client": "stub_client", "model_registry": "model_registry.csv"},
+    }
+    (configs / "base.yaml").write_text(yaml.safe_dump(base))
+    data = {
+        "defaults": ["../base"],
+        "data": {
+            "name": "stub_task",
+            "n_samples": 3,
+            "n_strata": 1,
+            "min_source_words": 0,
+            "sample_ids": ["a", "b", "c"],
+        },
+    }
+    (configs / "data" / "stub_task.yaml").write_text(yaml.safe_dump(data))
+    topology = {"topology": {"name": "t1_self_refine", "max_rounds": 3}}
+    (configs / "topology" / "t1_self_refine.yaml").write_text(yaml.safe_dump(topology))
+    return configs
+
+
+@pytest.mark.usefixtures("t1_templates")
+def test_main_merges_a_topology_group_file_only_into_its_own_cells(stubs):
+    configs = _configs_dir(stubs)
+    for topology in ("t1_self_refine", "t0_single_agent"):
+        argv = ["--topology", topology, "--backbone", "stub-backbone", "--task", "stub_task"]
+        assert main(argv, stubs, configs) == 0
+    groups = {}
+    for path in (stubs / "results").iterdir():
+        cell = json.loads((path / "manifest.json").read_text())["cell"]
+        groups[cell["topology"]] = yaml.safe_load((path / "config.resolved.yaml").read_text())[
+            "topology"
+        ]
+    assert groups == {
+        "t1_self_refine": {"name": "t1_self_refine", "max_rounds": 3},
+        "t0_single_agent": None,
+    }
 
 
 def test_unknown_selector_fails_before_anything_runs():

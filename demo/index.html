@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FactAgent-Bench Walkthrough</title>
+<style>
+  :root {
+    --bg: #f6f5f1; --panel: #ffffff; --ink: #1c1c1e; --muted: #6a6a70; --line: #e2e0d9;
+    --agent: #6c4fd1; --agent-soft: #f0ebff; --tool: #0f8b8d; --tool-soft: #e0f3f3;
+    --paper: #f0efea; --eval: #d9573b; --eval-soft: #fdece7;
+    --src: #2563eb; --src-soft: #e3ecff; --ex: #c2410c; --ex-soft: #ffe2cc;
+    --good: #2f8f4e; --bad: #c0392b; --warn: #b7791f;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #141416; --panel: #1e1e21; --ink: #ececef; --muted: #a2a2aa; --line: #34343a;
+      --agent: #a891ff; --agent-soft: #29233f; --tool: #4fc6c8; --tool-soft: #16302f;
+      --paper: #26262a; --eval: #ff8b70; --eval-soft: #3b241e;
+      --src: #7aa7ff; --src-soft: #1c2a48; --ex: #ff9a5c; --ex-soft: #45291a;
+      --good: #5cc27e; --bad: #ff6b5c; --warn: #e6b04d;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+         display: flex; flex-direction: column; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .muted { color: var(--muted); }
+  .eyebrow { font-size: 12px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+  /* top rail */
+  .rail { display: flex; align-items: center; gap: 6px; padding: 12px 20px; border-bottom: 1px solid var(--line);
+          background: var(--panel); overflow-x: auto; flex: none; }
+  .rail .brand { font-weight: 700; margin-right: 14px; white-space: nowrap; }
+  .chap { display: flex; align-items: center; gap: 4px; padding: 3px 8px 3px 10px; border-radius: 99px;
+          border: 1px solid var(--line); white-space: nowrap; font-size: 13.5px; background: transparent; }
+  .chap[aria-current=true] { border-color: var(--ink); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid var(--agent); background: transparent; padding: 0; }
+  .dot.feedback { border-radius: 2px; }
+  .dot.done { background: var(--agent); }
+  .dot.here { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .rail .spacer { flex: 1; }
+  .rail .ctx { font-size: 13px; color: var(--muted); white-space: nowrap; }
+
+  /* stage */
+  .stage { flex: 1; overflow: auto; }
+  .scene { max-width: 1240px; margin: 0 auto; padding: 28px 24px 120px; animation: in .35s ease; }
+  @keyframes in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .scene { animation: none; } }
+  h1 { font-size: 34px; line-height: 1.15; margin: 6px 0 10px; letter-spacing: -0.02em; }
+  h2 { font-size: 26px; line-height: 1.2; margin: 4px 0 6px; letter-spacing: -0.01em; }
+  .lede { font-size: 18px; color: var(--muted); max-width: 760px; margin: 0 0 22px; }
+
+  /* pick screen */
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; margin: 18px 0 24px; }
+  .card { text-align: left; border: 1.5px solid var(--line); background: var(--panel); border-radius: 14px; padding: 14px 16px; }
+  .card[aria-pressed=true] { border-color: var(--ink); box-shadow: 0 0 0 3px var(--paper); }
+  .card .t { font-weight: 600; margin: 4px 0 8px; }
+  .pills { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); background: var(--panel); padding: 6px 14px; border-radius: 99px; }
+  .pill[aria-pressed=true] { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .row { display: flex; gap: 28px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+  .go { background: var(--ink); color: var(--panel); border: 0; border-radius: 12px; padding: 12px 22px; font-size: 17px; font-weight: 600; }
+
+  /* article scene */
+  .article-text { font-size: 19px; line-height: 1.7; background: var(--panel); border: 1px solid var(--line);
+                  border-radius: 14px; padding: 22px 26px; max-width: 860px; white-space: pre-wrap; }
+  .aside { max-width: 860px; margin-top: 16px; border-left: 3px solid var(--line); padding: 4px 0 4px 14px; }
+
+  /* call scene */
+  .split { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+  .xray { display: flex; height: 26px; border-radius: 7px; overflow: hidden; margin: 10px 0 6px; background: var(--paper); }
+  .xray > span { display: block; height: 100%; min-width: 2px; transition: flex-grow .6s ease; }
+  .seg-instruction { background: var(--muted); }
+  .seg-example { background: var(--ex); opacity: .85; }
+  .seg-example:nth-child(odd) { opacity: .6; }
+  .seg-article { background: var(--src); }
+  .seg-history { background: var(--agent); }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .share { font-size: 15px; margin: 8px 0 14px; }
+  .share b { font-size: 22px; }
+  .block { border-radius: 10px; margin-top: 10px; border: 1px solid var(--line); overflow: hidden; }
+  .block > button { width: 100%; display: flex; justify-content: space-between; gap: 10px; text-align: left;
+                    background: var(--paper); border: 0; padding: 9px 12px; font-size: 14px; }
+  .block > button .k { font-weight: 600; }
+  .block.example > button { background: var(--ex-soft); }
+  .block.query > button { background: var(--src-soft); }
+  .block.instruction > button { background: var(--paper); }
+  .block pre { margin: 0; padding: 12px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font: 13.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace;
+               max-height: 360px; overflow: auto; }
+  .block pre mark.art { background: var(--src-soft); color: inherit; }
+  .block pre mark.label { background: transparent; color: var(--agent); font-weight: 700; }
+  .block pre .cursor { background: var(--ink); color: var(--panel); padding: 0 6px; border-radius: 3px; animation: blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity: .3; } }
+  .reply { font-size: 18px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; min-height: 3em; cursor: pointer; }
+  .w-src { box-shadow: inset 0 -2px 0 var(--src); }
+  .w-ex { background: var(--ex-soft); color: var(--ex); border-radius: 3px; }
+  .plain .w-src, .plain .w-ex { box-shadow: none; background: none; color: inherit; }
+  .toggle { display: flex; align-items: center; gap: 8px; font-size: 13.5px; color: var(--muted); margin-top: 12px; }
+  .stamp { display: inline-block; margin-top: 14px; padding: 6px 14px; border: 2.5px solid var(--good); color: var(--good);
+           border-radius: 8px; font-weight: 800; letter-spacing: .06em; transform: rotate(-3deg); }
+  .stamp.budget { border-color: var(--warn); color: var(--warn); }
+  .who { font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--agent); margin-bottom: 6px; }
+  .stats { display: flex; gap: 18px; flex-wrap: wrap; font-size: 13.5px; color: var(--muted); margin-top: 14px; font-variant-numeric: tabular-nums; }
+  .stats b { color: var(--ink); }
+  .score { display: flex; align-items: baseline; gap: 10px; margin-top: 16px; padding: 12px 14px; border-radius: 10px;
+           background: var(--eval-soft); border-left: 4px solid var(--eval); }
+  .score .n { font-size: 32px; font-weight: 750; font-variant-numeric: tabular-nums; }
+  .note { font-size: 13.5px; color: var(--muted); margin-top: 10px; }
+
+  /* T2 flow */
+  .flow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
+  .node { padding: 10px 14px; border-radius: 12px; border: 1.5px solid var(--agent); background: var(--agent-soft); font-weight: 600; font-size: 14.5px; }
+  .node.tool { border-color: var(--tool); background: var(--tool-soft); }
+  .node.text { border-color: var(--line); background: var(--paper); font-weight: 500; }
+  .arrow { color: var(--muted); font-size: 20px; }
+  .loop { font-size: 13px; color: var(--muted); border: 1.5px dashed var(--agent); border-radius: 10px; padding: 4px 10px; }
+
+  /* scoreboard */
+  .board { display: grid; gap: 14px; margin-top: 10px; }
+  .lane { display: grid; grid-template-columns: 170px minmax(0, 1fr) 260px; gap: 18px; align-items: center;
+          background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; }
+  .lane .name { font-weight: 700; }
+  .lane .txt { font-size: 15.5px; }
+  .bar { height: 12px; background: var(--paper); border-radius: 6px; overflow: hidden; margin: 4px 0 8px; }
+  .bar > span { display: block; height: 100%; width: 0; transition: width .9s cubic-bezier(.2,.8,.2,1); }
+  .bar.mc > span { background: var(--eval); }
+  .bar.tok > span { background: var(--muted); }
+  .num { font-variant-numeric: tabular-nums; font-size: 13.5px; color: var(--muted); }
+  .num b { color: var(--ink); font-size: 15px; }
+  .up { color: var(--good); } .down { color: var(--bad); }
+  details.prov { margin-top: 22px; font-size: 13px; color: var(--muted); }
+  details.prov table { border-collapse: collapse; margin-top: 8px; }
+  details.prov td, details.prov th { text-align: left; padding: 4px 14px 4px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  code { font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* bottom nav */
+  .nav { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 12px; padding: 12px;
+         background: linear-gradient(transparent, var(--bg) 40%); pointer-events: none; }
+  .nav button { pointer-events: auto; border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 10px 20px; font-weight: 600; }
+  .nav button.primary { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+  .nav .hint { align-self: center; font-size: 12.5px; color: var(--muted); pointer-events: none; }
+
+  @media (max-width: 900px) {
+    .split { grid-template-columns: minmax(0, 1fr); }
+    .lane { grid-template-columns: minmax(0, 1fr); }
+    .scene { padding: 20px 16px 120px; }
+    h1 { font-size: 27px; }
+  }
+</style>
+</head>
+<body>
+<nav class="rail" id="rail" aria-label="Chapters"></nav>
+<div class="stage" id="stage"><section class="scene" id="scene"></section></div>
+<div class="nav">
+  <button id="back">&larr; Back</button>
+  <button id="next" class="primary">Next &rarr;</button>
+  <span class="hint">or use the arrow keys</span>
+</div>
+
+<script src="fig/demo_data.js"></script>
+<script>
+(() => {
+  const D = window.DEMO_DATA;
+  const BACKBONES = [["llama-3.1-8b-instruct", "Llama-3.1-8B"], ["qwen2.5-7b-instruct", "Qwen2.5-7B"], ["mistral-7b-instruct-v0.3", "Mistral-7B"]];
+  // D-103: both T1 prompts send the worked examples in this fixed order.
+  const EXAMPLE_NAMES = ["Baikonur rocket launch", "Liverpool shell-ship sculpture", "Sutton Hoo brooch replica"];
+  const TOPO = { t0: "t0_single_agent", t1: "t1_self_refine", t2: "t2_critique_revise" };
+  const STOP = new Set("a an the and or but of to in on at for from by with as is was were be been are it its this that these those which who whom whose their they them he she his her we our you your i not no than then so if into over after before also has have had will would can could may might there here about".split(" "));
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  const runs = {};
+  for (const r of D.runs) runs[`${r.topology}|${r.backbone}|${r.seed}`] = r;
+  const state = { id: D.order[0], backbone: BACKBONES[0][0], seed: 0, scene: 0, colour: true };
+  let typer = null;
+
+  const $ = (id) => document.getElementById(id);
+  const h = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v; else if (k === "on") for (const [e, f] of Object.entries(v)) n.addEventListener(e, f);
+      else if (k === "style") n.style.cssText = v; else n.setAttribute(k, v);
+    }
+    for (const kid of kids.flat()) if (kid != null) n.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+    return n;
+  };
+  const words = (s) => s.split(/\s+/).filter(Boolean).length;
+  const fmt = (x, d = 2) => (x == null ? "–" : Number(x).toFixed(d));
+  const isStop = (s) => s.trim().replace(/\.$/, "").trim().toUpperCase() === "NONE";
+  const norm = (w) => w.toLowerCase().replace(/^[^a-z0-9£]+|[^a-z0-9%]+$/g, "");
+  const vocab = (s) => new Set(s.split(/\s+/).map(norm).filter(Boolean));
+  const exampleVocab = vocab(D.worked_examples.map((e) => `${e.article} ${e.draft} ${e.revised}`).join(" "));
+
+  const cell = (t) => runs[`${TOPO[t]}|${state.backbone}|${state.seed}`];
+  const backboneName = () => BACKBONES.find((b) => b[0] === state.backbone)[1];
+
+  // ---- scenes -------------------------------------------------------------------------
+  function scenes() {
+    const list = [{ key: "pick", chap: "Choose" }, { key: "article", chap: "Article" }, { key: "t0", chap: "T0" }];
+    const calls = cell("t1")?.calls[state.id] || [];
+    calls.forEach((c, i) => list.push({ key: "t1", chap: "T1", call: i, kind: c.kind }));
+    list.push({ key: "t2", chap: "T2" }, { key: "board", chap: "Scores" });
+    return list;
+  }
+
+  function colourised(text, articleText) {
+    // Each word: in the article under work (blue underline), only in the worked examples (orange), or neither.
+    const art = vocab(articleText);
+    const out = [];
+    for (const piece of text.split(/(\s+)/)) {
+      const w = norm(piece);
+      if (!w || STOP.has(w) || /^\d{1,2}$/.test(w)) { out.push(document.createTextNode(piece)); continue; }
+      const cls = art.has(w) ? "w-src" : exampleVocab.has(w) ? "w-ex" : null;
+      out.push(cls ? h("span", { class: cls }, piece) : document.createTextNode(piece));
+    }
+    return out;
+  }
+
+  function typeInto(node, text, articleText, done) {
+    clearInterval(typer);
+    node.replaceChildren(...colourised(text, articleText));
+    const spans = [...node.childNodes];
+    if (reduced) { done && done(); return; }
+    spans.forEach((s) => (s.nodeType === 1 ? (s.style.visibility = "hidden") : (s.__t = s.textContent, s.textContent = "")));
+    let i = 0;
+    const finish = () => { clearInterval(typer); spans.forEach((s) => (s.nodeType === 1 ? (s.style.visibility = "") : s.__t != null && (s.textContent = s.__t))); done && done(); };
+    node.onclick = finish;
+    typer = setInterval(() => {
+      for (let k = 0; k < 2 && i < spans.length; k++, i++) {
+        const s = spans[i]; if (s.nodeType === 1) s.style.visibility = ""; else s.textContent = s.__t;
+      }
+      if (i >= spans.length) finish();
+    }, 28);
+  }
+
+  function legend() {
+    return h("div", { class: "toggle" },
+      h("label", {}, h("input", { type: "checkbox", ...(state.colour ? { checked: "" } : {}), on: { change: (e) => { state.colour = e.target.checked; document.querySelectorAll(".reply, .txt").forEach((n) => n.classList.toggle("plain", !state.colour)); } } }), " Where did these words come from?"),
+      h("span", { class: "w-src" }, "in our article"), h("span", { class: "w-ex" }, "only in the worked examples"), h("span", {}, "plain = neither"));
+  }
+
+  function scorePanel(row, t0row) {
+    const box = h("div", { class: "score" }, h("span", { class: "n" }, fmt(row.minicheck)), h("span", {}, "MiniCheck"));
+    if (t0row && row !== t0row) {
+      const d = row.minicheck - t0row.minicheck;
+      box.append(h("span", { class: d >= 0 ? "up" : "down" }, `${d >= 0 ? "+" : ""}${d.toFixed(2)} vs T0`));
+    }
+    box.append(h("span", { class: "muted", style: "margin-left:auto;font-size:13px" }, `AlignScore ${fmt(row.alignscore)}`));
+    return box;
+  }
+
+  function pickScene() {
+    const cards = h("div", { class: "cards" }, D.order.map((id) => {
+      const a = D.articles[id];
+      return h("button", { class: "card", "aria-pressed": String(state.id === id), on: { click: () => { state.id = id; render(); } } },
+        h("div", { class: "eyebrow" }, `${words(a.document)} words · ${a.chosen === "named" ? "named example" : "random pick"}`),
+        h("div", { class: "t" }, a.reference),
+        h("div", { class: "muted", style: "font-size:13px" }, `XSum test ID ${id} · headline is the BBC reference summary`));
+    }));
+    const pills = (opts, key) => h("span", { class: "pills" }, opts.map(([v, l]) =>
+      h("button", { class: "pill", "aria-pressed": String(state[key] === v), on: { click: () => { state[key] = v; render(); } } }, l)));
+    return [
+      h("div", { class: "eyebrow" }, "FactAgent-Bench · replay of real runs"),
+      h("h1", {}, "Follow one news article through three ways of summarizing it"),
+      h("p", { class: "lede" }, "Every prompt and every reply below is what the model actually read and wrote in our XSum runs. Nothing is generated live."),
+      h("div", { class: "eyebrow" }, "1 · Pick an article"), cards,
+      h("div", { class: "row" },
+        h("div", {}, h("div", { class: "eyebrow" }, "2 · Model"), pills(BACKBONES, "backbone")),
+        h("div", {}, h("div", { class: "eyebrow" }, "3 · Seed"), pills([[0, "0"], [1, "1"], [2, "2"]], "seed"))),
+      h("button", { class: "go", on: { click: () => go(1) } }, "Start the walkthrough →"),
+    ];
+  }
+
+  function articleScene() {
+    const a = D.articles[state.id];
+    return [
+      h("div", { class: "eyebrow" }, `The input · XSum test ID ${state.id} · ${words(a.document)} words`),
+      h("h2", {}, "This is all the model gets"),
+      h("p", { class: "lede" }, "Each topology must write a one-sentence summary that this article supports. Nothing else."),
+      h("div", { class: "article-text" }, a.document),
+      h("div", { class: "aside" }, h("div", { class: "eyebrow" }, "BBC reference summary · never shown to any model"), h("div", {}, a.reference)),
+    ];
+  }
+
+  function promptView(parts, kind) {
+    const article = D.articles[state.id].document;
+    const blocks = []; const seg = [];
+    let exampleNo = 0;
+    for (const [type, value] of parts) {
+      if (type === "instruction") {
+        seg.push(["instruction", words(value)]);
+        blocks.push(block("instruction", "Instruction", `${words(value)} words`, value, true));
+      } else if (type === "example") {
+        const text = D.example_blocks[Number(value)];
+        seg.push(["example", words(text)]);
+        blocks.push(block("example", `Worked example ${exampleNo + 1} · ${EXAMPLE_NAMES[exampleNo]}`, `${words(text)} words · click to read`, text, false));
+        exampleNo++;
+      } else {
+        const artWords = words(article);
+        seg.push(["article", artWords], ["history", Math.max(0, words(value) - artWords)]);
+        blocks.push(block("query", kind === "draft" ? "Our article" : "Our article, then the history so far", "the item under work", value, true, article));
+      }
+    }
+    const total = seg.reduce((s, [, n]) => s + n, 0);
+    const artShare = (seg.find((s) => s[0] === "article")[1] / total) * 100;
+    const bar = h("div", { class: "xray", role: "img", "aria-label": `Our article is ${artShare.toFixed(0)}% of the words in this prompt` },
+      seg.filter(([, n]) => n > 0).map(([k, n]) => h("span", { class: `seg-${k}`, style: `flex-grow:${n}`, title: `${k}: ${n} words` })));
+    return [
+      h("div", { class: "eyebrow" }, "Prompt X-ray · what the model read"), bar,
+      h("div", { class: "legend" }, [["instruction", "instruction"], ["example", "worked examples"], ["article", "our article"], ["history", "summaries & feedback so far"]].map(([k, l]) => h("span", {}, h("i", { class: `seg-${k}` }), l))),
+      h("div", { class: "share" }, h("b", {}, `${artShare.toFixed(0)}%`), ` of the ${total.toLocaleString()} words in this prompt are our article.`),
+      ...blocks,
+    ];
+  }
+
+  function block(kind, title, meta, text, open, article) {
+    const pre = h("pre", {});
+    if (kind === "query") {
+      // Shade the article, bold the labels, and show where the model starts writing.
+      const i = article ? text.indexOf(article) : -1;
+      const parts = i < 0 ? [text] : [text.slice(0, i), article, text.slice(i + article.length)];
+      parts.forEach((p, k) => {
+        if (k === 1) { pre.append(h("mark", { class: "art" }, p)); return; }
+        p.split(/(^(?:Article|Summary(?: \d+)?|Feedback(?: \d+)?):$)/m).forEach((q) => pre.append(/^(Article|Summary|Feedback)/.test(q) && /:$/.test(q) ? h("mark", { class: "label" }, q) : document.createTextNode(q)));
+      });
+      pre.append(" ", h("span", { class: "cursor" }, "the model writes here"));
+    } else pre.textContent = text;
+    pre.hidden = !open;
+    const btn = h("button", { "aria-expanded": String(open), on: { click: () => { pre.hidden = !pre.hidden; btn.setAttribute("aria-expanded", String(!pre.hidden)); } } },
+      h("span", { class: "k" }, title), h("span", { class: "muted" }, meta));
+    return h("div", { class: `block ${kind}` }, btn, pre);
+  }
+
+  const CALL_TEXT = {
+    draft: ["Draft", "The same prompt as T0, so the first draft is the T0 baseline."],
+    feedback: ["Self-feedback", "The model checks its own latest summary. It sees three worked examples first, then our article and the summary."],
+    refine: ["Rewrite", "The model rewrites the summary from the feedback. It sees three worked examples, then our article and every summary and feedback so far."],
+  };
+
+  function t1Scene(sc) {
+    const run = cell("t1"); const calls = run.calls[state.id]; const c = calls[sc.call];
+    const [label, explain] = CALL_TEXT[c.kind];
+    const last = sc.call === calls.length - 1;
+    const row = run.rows[state.id];
+    const reply = h("div", { class: `reply${state.colour ? "" : " plain"}` });
+    const right = h("div", { class: "panel" }, h("div", { class: "who" }, c.kind === "feedback" ? "The model's feedback" : "The model's summary"), reply);
+    const after = h("div", {});
+    right.append(legend(), h("div", { class: "stats" },
+      h("span", {}, "prompt ", h("b", {}, c.prompt_tokens.toLocaleString()), " tokens"),
+      h("span", {}, "reply ", h("b", {}, c.completion_tokens.toLocaleString()), " tokens"),
+      h("span", {}, "template ", h("code", {}, c.template))), after);
+    typeInto(reply, c.reply, D.articles[state.id].document, () => {
+      if (c.kind === "feedback" && isStop(c.reply)) after.append(h("div", { class: "stamp" }, "NONE → STOP"));
+      if (last && !row.converged) after.append(h("div", { class: "stamp budget" }, "BUDGET SPENT · last summary is the output"));
+      if (last) after.append(scorePanel(row, cell("t0").rows[state.id]),
+        h("div", { class: "note" }, "Only the final summary is scored. The intermediate summaries are saved in trace.jsonl but not scored."));
+    });
+    return [
+      h("div", { class: "eyebrow" }, `T1 · Self-Refine · call ${sc.call + 1} of ${calls.length} · ${backboneName()} · seed ${state.seed}`),
+      h("h2", {}, `${label}${c.kind === "refine" ? ` ${c.round}` : c.kind === "feedback" ? ` on summary ${c.round + 1}` : ""}`),
+      h("p", { class: "lede" }, explain),
+      h("div", { class: "split" }, h("div", { class: "panel" }, promptView(c.parts, c.kind)), right),
+    ];
+  }
+
+  function t0Scene() {
+    const row = cell("t0").rows[state.id];
+    const reply = h("div", { class: `reply${state.colour ? "" : " plain"}` });
+    const after = h("div", {});
+    const t1first = cell("t1")?.calls[state.id]?.[0];
+    typeInto(reply, row.output, D.articles[state.id].document, () => after.append(scorePanel(row)));
+    return [
+      h("div", { class: "eyebrow" }, `T0 · Single agent · ${backboneName()} · seed ${state.seed}`),
+      h("h2", {}, "One call, one sentence"),
+      h("p", { class: "lede" }, "The baseline: the model reads the instruction and the article once and answers."),
+      h("div", { class: "split" },
+        h("div", { class: "panel" }, promptView(t1first ? t1first.parts : [["instruction", "Summarize the following article in one sentence:"], ["query", D.articles[state.id].document]], "draft")),
+        h("div", { class: "panel" }, h("div", { class: "who" }, "The model's summary"), reply, legend(),
+          h("div", { class: "stats" }, h("span", {}, "tokens ", h("b", {}, row.total_tokens.toLocaleString())), h("span", {}, "seconds ", h("b", {}, fmt(row.wall_clock_s, 1)))), after)),
+    ];
+  }
+
+  function t2Scene() {
+    const row = cell("t2").rows[state.id];
+    const reply = h("div", { class: `reply${state.colour ? "" : " plain"}` });
+    const after = h("div", {});
+    typeInto(reply, row.output, D.articles[state.id].document, () => after.append(scorePanel(row, cell("t0").rows[state.id])));
+    return [
+      h("div", { class: "eyebrow" }, `T2 · Critique-Revise · ${backboneName()} · seed ${state.seed}`),
+      h("h2", {}, "A second role, with a fact-checking tool"),
+      h("p", { class: "lede" }, "A separate Critic reviews the draft. Before it does, an NLI model checks each summary sentence against the article and flags the ones it can't match. No worked examples are used."),
+      h("div", { class: "panel" },
+        h("div", { class: "flow" },
+          h("span", { class: "node text" }, "Article"), h("span", { class: "arrow" }, "→"),
+          h("span", { class: "node" }, "Generator drafts"), h("span", { class: "arrow" }, "→"),
+          h("span", { class: "node tool" }, "NLI tool flags unsupported sentences"), h("span", { class: "arrow" }, "→"),
+          h("span", { class: "node" }, "Critic lists problems"), h("span", { class: "arrow" }, "→"),
+          h("span", { class: "node" }, "Generator revises")),
+        h("span", { class: "loop" }, `↻ ${row.n_rounds ?? "?"} rounds for this article`),
+        h("div", { class: "note" }, "The drafts and critiques of these T2 runs were not saved: they ran before trace.jsonl was added (D-100). Only the final summary is shown.")),
+      h("div", { class: "panel", style: "margin-top:16px" }, h("div", { class: "who" }, "Final summary"), reply, legend(),
+        h("div", { class: "stats" }, h("span", {}, "tokens ", h("b", {}, row.total_tokens.toLocaleString())), h("span", {}, "seconds ", h("b", {}, fmt(row.wall_clock_s, 1)))), after),
+    ];
+  }
+
+  function boardScene() {
+    const t0 = cell("t0").rows[state.id];
+    const lanes = [["t0", "T0 · Single agent"], ["t1", "T1 · Self-Refine"], ["t2", "T2 · Critique-Revise"]];
+    const maxTok = Math.max(...lanes.map(([t]) => cell(t).rows[state.id].total_tokens));
+    const bars = [];
+    const board = h("div", { class: "board" }, lanes.map(([t, name]) => {
+      const row = cell(t).rows[state.id];
+      const d = row.minicheck - t0.minicheck;
+      const mc = h("span"); const tok = h("span"); bars.push([mc, row.minicheck * 100], [tok, (row.total_tokens / maxTok) * 100]);
+      return h("div", { class: "lane" },
+        h("div", {}, h("div", { class: "name" }, name), h("div", { class: "num" }, t === "t0" ? "baseline" : h("span", { class: d >= 0 ? "up" : "down" }, `${d >= 0 ? "+" : ""}${d.toFixed(2)} vs T0`))),
+        h("div", { class: `txt${state.colour ? "" : " plain"}` }, colourised(row.output, D.articles[state.id].document)),
+        h("div", {},
+          h("div", { class: "num" }, "MiniCheck ", h("b", {}, fmt(row.minicheck))), h("div", { class: "bar mc" }, mc),
+          h("div", { class: "num" }, "tokens ", h("b", {}, row.total_tokens.toLocaleString()), ` · ${(row.total_tokens / t0.total_tokens).toFixed(1)}× T0`), h("div", { class: "bar tok" }, tok)));
+    }));
+    requestAnimationFrame(() => requestAnimationFrame(() => bars.forEach(([n, w]) => (n.style.width = `${Math.max(1, w)}%`))));
+    const prov = h("details", { class: "prov" }, h("summary", {}, "Where these numbers come from"),
+      h("table", {}, h("tr", {}, ["topology", "run_id", "commit", "clean", "status", "mean MiniCheck over 500"].map((x) => h("th", {}, x))),
+        lanes.map(([t]) => { const r = cell(t); return h("tr", {}, h("td", {}, r.topology), h("td", {}, h("code", {}, r.run_id)), h("td", {}, r.git_sha), h("td", {}, r.dirty ? "dirty" : "yes"), h("td", {}, r.status), h("td", {}, fmt(r.means.minicheck, 3))); })));
+    return [
+      h("div", { class: "eyebrow" }, `Scores · ${backboneName()} · seed ${state.seed} · XSum test ID ${state.id}`),
+      h("h2", {}, "Same article, three answers"),
+      h("p", { class: "lede" }, "MiniCheck: how likely the article supports the summary (0 to 1). One article is an anecdote; the headline results average 500 articles and 3 seeds."),
+      board, legend(), prov,
+    ];
+  }
+
+  // ---- rail and navigation ------------------------------------------------------------
+  function rail(list) {
+    const r = $("rail"); r.replaceChildren(h("span", { class: "brand" }, "FactAgent-Bench"));
+    const groups = [];
+    list.forEach((s, i) => { const g = groups[groups.length - 1]; if (g && g.chap === s.chap) g.items.push([s, i]); else groups.push({ chap: s.chap, items: [[s, i]] }); });
+    for (const g of groups) {
+      const here = g.items.some(([, i]) => i === state.scene);
+      const chip = h("button", { class: "chap", "aria-current": String(here), on: { click: () => go(g.items[0][1] - state.scene) } }, g.chap);
+      if (g.chap === "T1") for (const [s, i] of g.items)
+        chip.append(h("span", { class: `dot ${s.kind === "feedback" ? "feedback" : ""} ${i < state.scene ? "done" : ""} ${i === state.scene ? "here" : ""}`, title: `call ${s.call + 1}: ${CALL_TEXT[s.kind][0]}`, on: { click: (e) => { e.stopPropagation(); go(i - state.scene); } } }));
+      r.append(chip);
+    }
+    r.append(h("span", { class: "spacer" }), h("span", { class: "ctx" }, `${backboneName()} · seed ${state.seed} · ID ${state.id}`));
+  }
+
+  function render() {
+    clearInterval(typer);
+    const list = scenes();
+    state.scene = Math.max(0, Math.min(state.scene, list.length - 1));
+    const sc = list[state.scene];
+    const body = { pick: pickScene, article: articleScene, t0: t0Scene, t1: () => t1Scene(sc), t2: t2Scene, board: boardScene }[sc.key]();
+    const scene = h("section", { class: "scene", id: "scene" }, body);
+    $("stage").replaceChildren(scene); $("stage").scrollTop = 0;
+    rail(list);
+    $("back").disabled = state.scene === 0;
+    $("next").textContent = state.scene === list.length - 1 ? "Start over ↺" : "Next →";
+  }
+  function go(delta) {
+    const n = scenes().length;
+    state.scene = state.scene === n - 1 && delta > 0 ? 0 : state.scene + delta;
+    render();
+  }
+  $("next").addEventListener("click", () => go(1));
+  $("back").addEventListener("click", () => go(-1));
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowRight") go(1);
+    if (e.key === "ArrowLeft") go(-1);
+  });
+  render();
+})();
+</script>
+</body>
+</html>
