@@ -2696,3 +2696,35 @@ reservation came out at 13.94 GiB, and capture no longer fitted.
 **Config:** `src/configs/topology/t5_rl_agent.yaml` (`serving.gpu_memory_utilization`);
 `config/serving.py`; `serving/launch.py`
 **Supersedes:** the seven failed runs above, as T5 results
+
+---
+
+### D-114 · 2026-10-20 · T5 XSum results: nine runs; the seven D-112 failures stay on record
+
+**Decision:** the nine runs below are T5's XSum results under D-111 (3 backbones × seeds 0–2,
+each backbone served with its GRPO adapter `checkpoint-625`). Each finished with status `success`,
+500 rows and `git.dirty: false`. Each run's `manifest.json` records the adapter path and sha256.
+
+| Run ID | Backbone | Seed | Commit | `gpu_memory_utilization` |
+| --- | --- | --- | --- | --- |
+| `20261020_044314_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `9bf9a08` | default (0.92) |
+| `20261020_112244_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `53d1314` | 0.85 |
+| `20261020_113822_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `53d1314` | 0.85 |
+| `20261020_115056_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `53d1314` | 0.85 |
+| `20261020_121424_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `53d1314` | 0.85 |
+| `20261020_123542_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `53d1314` | 0.85 |
+| `20261020_051011_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `9bf9a08` | default (0.92) |
+| `20261020_125719_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `53d1314` | 0.85 |
+| `20261020_131141_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `53d1314` | 0.85 |
+
+`9bf9a08` and `53d1314` differ only by D-112's memory setting, which changes how much memory vLLM
+reserves and not the generated text (D-112, decision 2). The seven failed runs listed in D-112 are
+committed with the successful ones and are not T5 results.
+
+**Reason:** D-112 called for re-running the seven runs that ran out of memory at startup; with those
+re-runs every backbone has three seeds.
+
+**Source:** each run's `summary.json` and `manifest.json`
+**Approved:** Sameer, 2026-10-20
+**Config:** none changed
+**Supersedes:** none
