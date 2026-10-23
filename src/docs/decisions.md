@@ -3891,3 +3891,42 @@ al. 2024, Table 2; D-124
 **Approved:** Sameer, 2026-10-23
 **Config:** `src/configs/base.yaml` (`metrics.validation`)
 **Supersedes:** —
+
+---
+
+### D-132 · 2026-10-23 · ASQA training passages: Huang et al. 2024's GTR top-5 release
+
+**Decision:**
+1. **Source.** The passages for ASQA's training questions are the top-5 GTR passages released by
+   Huang et al. 2024 (repository `HCY123902/atg-w-fg-rw`, Google Drive data folder, Apache-2.0):
+   `asqa_train.json` (3,853 questions) and `asqa_dev.json` (500), SHA-256
+   `62580fd30c64c907fe927c49f808b25c727a670cf64d674342bcbc0bb050e056` and
+   `4ea8ae12e06a765b43bf4f9733bb63f884a22eb2c88145712b138066361c28bd`. The loader refuses a file
+   whose checksum differs. A private copy is kept off the instance (location to be named).
+2. **Fields used.** Only `question`, `qa_pairs` and `docs` (title, text). Each question's gold
+   annotations come from the official ASQA release. Their ChatGPT `output` and `prompt` fields are
+   not used.
+3. **Exclusions.** ALCE's four worked examples (D-118) are ASQA training questions and are in these
+   files; they are removed from training, leaving 4,349.
+
+**Reason:**
+- *Same passages as evaluation.* Huang et al. retrieve "the top-5 passages from the 2018-12-20
+  Wikipedia snapshot" with GTR on ASQA (App. B.2), the corpus and retriever of ALCE's file (D-116,
+  D-117). Their `asqa_test.json` (ALCE's dev split; SHA-256
+  `4952ba628cf809b0030c6d70d279be9fbb95cdb9fe58da880f0a3fde9f01ff5d`) has the same top-5 passage
+  IDs, in the same order, as our pinned ALCE file for all 948 questions. The policy therefore
+  trains on input produced exactly as its evaluation input is.
+- *Coverage and no overlap.* The two files together hold all 4,353 official ASQA training
+  questions: every question text and every `qa_pairs` entry matches the official `ASQA.json`. None
+  is a dev question, so none is in the 500-question evaluation sample (D-122).
+- *Alternatives not adopted.* Re-running GTR needs ALCE's ~31 GB prebuilt index (ALCE README) and
+  a separate instance, and would reproduce these passages. BM25 or ASQA's own `knowledge` passages
+  would give training input that differs from evaluation input.
+
+**Source:** Huang et al. 2024 (arXiv 2402.04315), App. B.1, B.2; their data release (files and
+checksums above, downloaded 2026-10-23); official ASQA release `ASQA.json` (SHA-256
+`8de0c824824372243b73b10314727dac1a02d9ecc729c34c752c30f8a3c1e58a`); ALCE README; D-116, D-117,
+D-118, D-122; checks run 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa_train.yaml` (to be created)
+**Supersedes:** —
