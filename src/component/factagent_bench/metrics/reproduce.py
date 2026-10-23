@@ -1,4 +1,4 @@
-"""Reproduce the published validation number of each metric port (D-018, D-023 to D-025).
+"""Reproduce the published validation number of each metric port (D-018, D-023 to D-025, D-124).
 
     python3 src/validate_metrics.py --metric summac --metric alignscore
 
@@ -165,11 +165,62 @@ def _reproduce_minicheck(
     return [result], {"labels": labels, "scores": scores}
 
 
+def _qa_reproducer(key: str) -> Reproducer:
+    """MiniCheck or AlignScore on LLM-AggreFact's long-form QA subsets, as ASQA's judges (D-124).
+
+    Balanced accuracy at a fixed threshold, the setting of Tang et al. 2024, Table 2: MiniCheck's
+    configured threshold, and AlignScore's ``validation.alignscore_threshold``.
+    """
+
+    def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        from .alignscore import AlignScore
+        from .minicheck import MiniCheck
+
+        validation = cfg.validation
+        if key == "minicheck":
+            checker = MiniCheck(cfg)
+            threshold = cfg.minicheck.threshold
+            targets = validation.target_minicheck_qa_bacc
+
+            def scores_of(docs: list, claims: list) -> list[float]:
+                return [checker.claim_support(d, c) for d, c in zip(docs, claims, strict=True)]
+
+        else:
+            aligner = AlignScore(cfg)
+            threshold = validation.alignscore_threshold
+            targets = validation.target_alignscore_qa_bacc
+
+            def scores_of(docs: list, claims: list) -> list[float]:
+                return [float(s) for s in aligner.pair_scores(docs, claims)]
+
+        results, details = [], {}
+        for subset, target in zip(validation.aggrefact_qa_subsets, targets, strict=True):
+            docs, claims, labels = _columns(load_aggrefact(validation, subset), "claim")
+            scores = scores_of(docs, claims)
+            predictions = [int(score > threshold) for score in scores]
+            results.append(
+                Reproduction(
+                    score=key,
+                    dataset=f"LLM-AggreFact {subset}, test split",
+                    statistic=f"balanced accuracy, fixed threshold {threshold}",
+                    achieved=100.0 * balanced_accuracy(labels, predictions),
+                    target=target,
+                    n_items=len(labels),
+                )
+            )
+            details[subset] = {"labels": labels, "scores": scores}
+        return results, details
+
+    return run
+
+
 REPRODUCERS: dict[str, Reproducer] = {
     "summac": _reproduce_summac,
     "alignscore": _auc_reproducer("alignscore", "target_alignscore_auc"),
     "factcc": _auc_reproducer("factcc", "target_factcc_auc"),
     "minicheck": _reproduce_minicheck,
+    "minicheck_qa": _qa_reproducer("minicheck"),
+    "alignscore_qa": _qa_reproducer("alignscore"),
 }
 
 

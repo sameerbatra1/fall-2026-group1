@@ -270,6 +270,13 @@ class MetricValidationConfig:
         target_alignscore_auc: Zha et al. 2023, Table 2, XSumFaith, AlignScore-large.
         target_factcc_auc: Zha et al. 2023, Table 2, XSumFaith, FactCC.
         target_minicheck_bacc: Tang et al. 2024, Table 2, AggreFact-XSum, MiniCheck-FT5.
+        aggrefact_qa_subsets: LLM-AggreFact subsets of answers checked against retrieved
+            documents, as the pinned file names them, on which the ASQA judges are validated
+            (D-124).
+        target_minicheck_qa_bacc: Tang et al. 2024, Table 2, MiniCheck-FT5, one per subset.
+        target_alignscore_qa_bacc: Tang et al. 2024, Table 2, AlignScore, one per subset.
+        alignscore_threshold: AlignScore's fixed threshold for those subsets: the midpoint of
+            its score range, as Tang et al. set every checker's (§4.1). Safe: (0, 1).
     """
 
     xsumfaith_url: str = (
@@ -290,6 +297,10 @@ class MetricValidationConfig:
     target_alignscore_auc: float = 75.8
     target_factcc_auc: float = 55.1
     target_minicheck_bacc: float = 74.3
+    aggrefact_qa_subsets: tuple[str, ...] = ("Lfqa", "ClaimVerify")
+    target_minicheck_qa_bacc: tuple[float, ...] = (85.2, 74.6)
+    target_alignscore_qa_bacc: tuple[float, ...] = (84.5, 69.6)
+    alignscore_threshold: float = 0.5
 
     def __post_init__(self) -> None:
         group = "metrics.validation"
@@ -303,6 +314,15 @@ class MetricValidationConfig:
         step = self.threshold_percentile_step
         if not isinstance(step, (int, float)) or not 0.0 < step < 100.0:
             raise ConfigError(f"{group}.threshold_percentile_step must lie in (0, 100)")
+        subsets = self.aggrefact_qa_subsets
+        if not subsets or any(not isinstance(s, str) or not s.strip() for s in subsets):
+            raise ConfigError(f"{group}.aggrefact_qa_subsets must be non-empty strings")
+        for name in ("target_minicheck_qa_bacc", "target_alignscore_qa_bacc"):
+            if len(getattr(self, name)) != len(subsets):
+                raise ConfigError(f"{group}.{name} needs one target per aggrefact_qa_subsets entry")
+        threshold = self.alignscore_threshold
+        if not isinstance(threshold, (int, float)) or not 0.0 < threshold < 1.0:
+            raise ConfigError(f"{group}.alignscore_threshold must lie strictly between 0 and 1")
 
 
 @dataclass(frozen=True, slots=True)

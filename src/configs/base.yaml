@@ -138,3 +138,9 @@ metrics:
     target_alignscore_auc: 75.8
     target_factcc_auc: 55.1
     target_minicheck_bacc: 74.3
+    # D-124. Long-form QA subsets (named as in the pinned file) and Tang et al. 2024 Table 2.
+    aggrefact_qa_subsets: [Lfqa, ClaimVerify]
+    target_minicheck_qa_bacc: [85.2, 74.6]
+    target_alignscore_qa_bacc: [84.5, 69.6]
+    # Midpoint of AlignScore's [0, 1] range, as Tang et al. set every checker's threshold (4.1).
+    alignscore_threshold: 0.5
