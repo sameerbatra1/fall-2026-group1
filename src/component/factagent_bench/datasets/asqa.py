@@ -10,6 +10,7 @@ metrics need in ``Example.gold`` (D-126). The sample is stratified by number of 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from typing import Any, ClassVar
 
@@ -20,7 +21,7 @@ from ..logging_utils import get_logger
 from ..registry import DATASETS
 from .base import DatasetAdapter, DatasetError
 
-__all__ = ["ASQAAdapter", "PASSAGE_FORMAT", "format_passages"]
+__all__ = ["ASQAAdapter", "PASSAGE_FORMAT", "format_passages", "parse_passages"]
 
 logger = get_logger(__name__)
 
@@ -28,6 +29,7 @@ logger = get_logger(__name__)
 #: numbered from 1 (D-117). Shared with the Generator's ASQA prompt so examples and the question
 #: under work read the same way.
 PASSAGE_FORMAT = "Document [{number}](Title: {title}): {text}"
+_PASSAGE_LINE = re.compile(r"Document \[(\d+)\]\(Title: (.*?)\): (.*)")
 
 
 def format_passages(passages: Sequence[Mapping[str, Any]]) -> str:
@@ -43,6 +45,30 @@ def format_passages(passages: Sequence[Mapping[str, Any]]) -> str:
         PASSAGE_FORMAT.format(number=number, title=passage["title"], text=passage["text"])
         for number, passage in enumerate(passages, start=1)
     )
+
+
+def parse_passages(text: str) -> list[dict[str, str]]:
+    """Recover the passages from text written by :func:`format_passages`.
+
+    Args:
+        text: Passages in ALCE's format, one per line, numbered from 1.
+
+    Returns:
+        Each passage's ``title`` and ``text``, in order.
+
+    Raises:
+        ValueError: If a line is not in the format, the numbering is not 1, 2, ..., or the
+            passages do not render back to exactly ``text``.
+    """
+    passages = []
+    for number, line in enumerate(text.split("\n"), start=1):
+        match = _PASSAGE_LINE.fullmatch(line)
+        if match is None or int(match.group(1)) != number:
+            raise ValueError(f"line {number} is not passage [{number}] in ALCE's format")
+        passages.append({"title": match.group(2), "text": match.group(3)})
+    if format_passages(passages) != text:
+        raise ValueError("the parsed passages do not render back to the same text")
+    return passages
 
 
 @DATASETS.register("tier2_asqa")

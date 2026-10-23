@@ -35,3 +35,10 @@ data:
 sampling:
   # ALCE's completion cap; Tier 1 keeps 256 (D-119).
   max_tokens: 300
+
+metrics:
+  # D-120: MiniCheck headline, exact-match recall, AlignScore, ALCE citation quality judged by
+  # MiniCheck. D-123: the rest of the XSum suite as secondary. D-128: the leak check against
+  # ALCE's four worked examples.
+  suite: [summac, factcc, alignscore, minicheck, str_em, citation, rouge_l, bertscore,
+    asqa_worked_example_overlap]

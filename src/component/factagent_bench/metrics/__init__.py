@@ -5,24 +5,30 @@ each metric's constructor, so importing the package loads no models and download
 """
 
 from .alignscore import AlignScore
-from .base import Metric, MetricError
+from .base import Metric, MetricError, reference_texts
 from .bertscore import BertScore
+from .citation import CitationQuality
 from .citation_markers import remove_citations
 from .factcc import FactCC
 from .minicheck import MiniCheck
 from .rouge import RougeL
+from .str_em import StrEM
 from .summac import SummaC
-from .worked_example_overlap import WorkedExampleOverlap
+from .worked_example_overlap import ASQAWorkedExampleOverlap, WorkedExampleOverlap
 
 __all__ = [
+    "ASQAWorkedExampleOverlap",
     "AlignScore",
     "BertScore",
+    "CitationQuality",
     "FactCC",
     "Metric",
     "MetricError",
     "MiniCheck",
     "RougeL",
+    "StrEM",
     "SummaC",
     "WorkedExampleOverlap",
+    "reference_texts",
     "remove_citations",
 ]

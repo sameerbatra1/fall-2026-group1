@@ -200,6 +200,21 @@ class RougeLConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class CitationConfig:
+    """Citation recall and precision as ALCE defines them, judged by MiniCheck (D-120).
+
+    Attributes:
+        max_citations_per_sentence: Citations read per sentence; later ones are ignored, as in
+            ALCE's evaluation (``--at_most_citations``, default 3; Gao et al. 2023, §2). >= 1.
+    """
+
+    max_citations_per_sentence: int = 3
+
+    def __post_init__(self) -> None:
+        _check_positive("metrics.citation", self, ("max_citations_per_sentence",))
+
+
+@dataclass(frozen=True, slots=True)
 class WorkedExampleOverlapConfig:
     """Flags an output that copies T1's worked examples (D-110).
 
@@ -305,7 +320,8 @@ class MetricsConfig:
         factcc: FactCC.
         rouge_l: ROUGE-L.
         bertscore: BERTScore.
-        worked_example_overlap: Whether an output copies T1's worked examples (D-110).
+        worked_example_overlap: Whether an output copies a prompt's worked examples (D-110).
+        citation: ALCE citation recall and precision (D-120).
         validation: Published data and targets for validating the ports.
     """
 
@@ -329,6 +345,7 @@ class MetricsConfig:
     worked_example_overlap: WorkedExampleOverlapConfig = field(
         default_factory=WorkedExampleOverlapConfig
     )
+    citation: CitationConfig = field(default_factory=CitationConfig)
     validation: MetricValidationConfig = field(default_factory=MetricValidationConfig)
 
     def __post_init__(self) -> None:

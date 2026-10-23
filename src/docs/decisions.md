@@ -3808,3 +3808,58 @@ records.
 **Config:** `src/configs/data/tier2_asqa.yaml`, `src/configs/data/tier2_asqa_sample.yaml`;
 `agents/generator.py` (`ASQA_ALCE_VANILLA`), `agents/asqa_examples.py`
 **Supersedes:** —
+
+---
+
+### D-128 · 2026-10-23 · ASQA metrics: keys, two-answer scoring, and the leak check against all four ALCE examples
+
+**Decision:**
+1. **Keys,** fixed from the first run: `str_em` (metric `str_em`); `citation_recall` and
+   `citation_precision` (metric `citation`); the ASQA leak check is metric
+   `asqa_worked_example_overlap` and emits the existing key `worked_example_overlap` (D-110).
+2. **`str_em`** is ALCE's `compute_str_em`, `exact_presence` and `normalize_answer`, unchanged,
+   reported in [0, 1] rather than as a percentage. It reads `short_answers` from `Example.gold`
+   and scores the output with citation markers removed (D-126) and not cut at a line break
+   (D-125).
+3. **`citation`** is ALCE's `compute_autoais` algorithm (§3.3):
+   - sentences split by NLTK;
+   - at most 3 citations read per sentence (`metrics.citation.max_citations_per_sentence`);
+   - cited passages given to the judge as `Title: <title>`, the text on the next line, joined by
+     newlines.
+   The judge is the MiniCheck port's `claim_support` above the 0.5 threshold (D-024, D-120).
+   Passages are recovered from the evidence, which must render back to the same text. One
+   deliberate difference: a citation `[0]` counts as out of range, where ALCE's code would read it
+   as the last passage.
+4. **ROUGE-L and BERTScore** score the output against both human answers. They keep the
+   precision, recall and F1 of the answer with the higher F1; on a tie, the later answer's, as
+   ALCE's `compute_rouge` does. BERTScore's own multi-reference mode is not used, because it takes
+   the maximum of each of the three separately. With one reference (Tier 1), both metrics run
+   exactly as before.
+5. **Leak check against all four ALCE examples.** It checks each example's question, each of its
+   passages (title and text) and its answer without markers, as separate texts, with D-110's
+   8-word rule and the question's own passages excluded.
+
+**Reason for item 5:** D-118 said the check runs against the drawn examples, but metrics do not
+receive the run seed. A match with an example the run did not show can only be a coincidence, so
+checking all four never misses a leak that a check on the drawn pair would catch.
+
+**Checks** (2026-10-23, CPU):
+- The tests reproduce ALCE's worked examples: Figure 2 gives `str_em` 1/3, and Figure 3 gives
+  citation recall 2/3 and precision 4/6 (with a stub judge).
+- Scoring the first human answer of each of the 500 sample questions as if it were an output:
+  mean `str_em` 0.972, and ROUGE-L F1 1.0 for every question (it matches itself).
+- The real MiniCheck judge on ALCE's four worked answers against their own passages gives
+  citation recall 0.50, 1.00, 0.00 and 1.00 (rainiest place, US independence, field goal,
+  *Planet of the Apes*). The field-goal answer is a single sentence citing [1][2] that MiniCheck
+  scores 0.482, just under the threshold. This shows how much one borderline judgment moves the
+  recall of a short answer. Whether the judge agrees with people is what D-124 tests.
+
+**Source:** Gao et al. 2023, §3.2, §3.3, Figures 2 and 3; ALCE repository commit `246c476`
+(`eval.py`: `compute_str_em`, `exact_presence`, `compute_autoais`, `compute_rouge`; `utils.py`:
+`normalize_answer`); `bert-score` (`BERTScorer.score`); D-024; D-110; D-118; D-120; D-123; D-125;
+D-126
+**Approved:** Sameer, 2026-10-23 (key names; the leak check against all four examples)
+**Config:** `src/configs/base.yaml` (`metrics.citation`); `src/configs/data/tier2_asqa.yaml`
+(`metrics.suite`)
+**Supersedes:** D-118 item 4 ("scored on every ASQA run against the drawn examples"), in which
+examples are checked
