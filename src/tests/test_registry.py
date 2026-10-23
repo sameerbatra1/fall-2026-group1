@@ -111,7 +111,7 @@ class TestTheSixRegistries:
         assert len(set(kinds)) == 6
 
     def test_shipped_implementations_are_registered(self):
-        assert DATASETS.names() == ("tier1_cnndm", "tier1_samsum", "tier1_xsum")
+        assert DATASETS.names() == ("tier1_cnndm", "tier1_samsum", "tier1_xsum", "tier2_asqa")
         assert DATASETS.get("tier1_cnndm") is CnnDailyMailAdapter
         assert DATASETS.get("tier1_samsum") is SAMSumAdapter
         assert DATASETS.get("tier1_xsum") is XSumAdapter
