@@ -168,7 +168,7 @@
 (() => {
   const D = window.DEMO_DATA;
   const BACKBONES = [["llama-3.1-8b-instruct", "Llama-3.1-8B"], ["qwen2.5-7b-instruct", "Qwen2.5-7B"], ["mistral-7b-instruct-v0.3", "Mistral-7B"]];
-  // D-103: both T1 prompts send the worked examples in this fixed order.
+  // D-103: both T1 prompts send the worked examples in this fixed order; D-110 sends each as an earlier chat turn.
   const EXAMPLE_NAMES = ["Baikonur rocket launch", "Liverpool shell-ship sculpture", "Sutton Hoo brooch replica"];
   const TOPO = { t0: "t0_single_agent", t1: "t1_self_refine", t2: "t2_critique_revise" };
   const STOP = new Set("a an the and or but of to in on at for from by with as is was were be been are it its this that these those which who whom whose their they them he she his her we our you your i not no than then so if into over after before also has have had will would can could may might there here about".split(" "));
@@ -298,12 +298,12 @@
       } else if (type === "example") {
         const text = D.example_blocks[Number(value)];
         seg.push(["example", words(text)]);
-        blocks.push(block("example", `Worked example ${exampleNo + 1} · ${EXAMPLE_NAMES[exampleNo]}`, `${words(text)} words · click to read`, text, false));
+        blocks.push(block("example", `Worked example ${exampleNo + 1} · ${EXAMPLE_NAMES[exampleNo]}`, `an earlier chat turn · ${words(text)} words · click to read`, text, false));
         exampleNo++;
       } else {
         const artWords = words(article);
         seg.push(["article", artWords], ["history", Math.max(0, words(value) - artWords)]);
-        blocks.push(block("query", kind === "draft" ? "Our article" : "Our article, then the history so far", "the item under work", value, true, article));
+        blocks.push(block("query", kind === "draft" ? "Our article" : "Our article, then the history so far", kind === "draft" ? "the item under work" : "the final message, labelled as the item under work", value, true, article));
       }
     }
     const total = seg.reduce((s, [, n]) => s + n, 0);
@@ -338,8 +338,8 @@
 
   const CALL_TEXT = {
     draft: ["Draft", "The same prompt as T0, so the first draft is the T0 baseline."],
-    feedback: ["Self-feedback", "The model checks its own latest summary. It sees three worked examples first, then our article and the summary."],
-    refine: ["Rewrite", "The model rewrites the summary from the feedback. It sees three worked examples, then our article and every summary and feedback so far."],
+    feedback: ["Self-feedback", "The model checks its own latest summary. Three worked examples come first as earlier chat turns, each answered; then a final message, labelled \u201cNow check the summary of the article below\u201d, holds our article and the summary."],
+    refine: ["Rewrite", "The model rewrites the summary from the feedback. Three worked examples come first as earlier chat turns; then a final message, labelled \u201cNow rewrite the latest summary of the article below\u201d, holds our article and every summary and feedback so far."],
   };
 
   function t1Scene(sc) {

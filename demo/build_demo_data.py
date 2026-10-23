@@ -2,9 +2,11 @@
 
 Everything the viewer shows comes from results/<run_id>/ (manifest.json, summary.json,
 metrics.csv, trace.jsonl) and the pinned dataset split the runs used. Each T1 prompt is rebuilt
-with the package's own templates (the same code the runs executed), split into its parts
-(instruction, worked examples, the article under work) and checked to join back to the exact
-prompt. Topology, backbone and seed come from each manifest, never from the folder name.
+with the package's own templates (the same code the runs executed). Under D-110 a feedback or
+refine call is several chat messages: each worked example is an earlier (user, assistant) turn,
+and the item under work is the final user message, opened by the template's target label. Each
+run's recorded template versions must match the package's. Topology, backbone and seed come from
+each manifest, never from the folder name.
 
     HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 .venv/bin/python -I demo/build_demo_data.py \
         --out demo/fig/demo_data.js --articles 37409082 40834874 24735979 \
@@ -25,7 +27,7 @@ import yaml
 from datasets import load_dataset
 from factagent_bench.agents.generator import REFINE_TEMPLATES, TEMPLATES
 from factagent_bench.agents.self_feedback import FEEDBACK_TEMPLATES
-from factagent_bench.agents.self_refine_examples import EXAMPLE_SEPARATOR, XSUM_SELF_REFINE_EXAMPLES
+from factagent_bench.agents.self_refine_examples import XSUM_SELF_REFINE_EXAMPLES
 
 _FLOAT_FIELDS = ("minicheck", "alignscore", "wall_clock_s")
 _INT_FIELDS = ("total_tokens", "prompt_tokens", "completion_tokens", "n_rounds")
@@ -47,31 +49,22 @@ def _row(raw: dict[str, str]) -> dict[str, object]:
     return row
 
 
-def _split_prompt(
-    prompt: str, instruction: str, n_examples: int, example_blocks: list[str]
-) -> list[list[str]]:
-    """[kind, text] parts of a few-shot prompt; joined back, they must equal the prompt.
+#: How a worked example's two chat messages are shown as one block in the viewer (display only).
+TURN_JOIN = "\n\n--- the model's earlier reply in this worked example ---\n\n"
 
-    Splits exactly ``n_examples`` times: a model reply quoted in the item under work can itself
-    contain the separator, and must stay inside that item.
-    """
-    head, *rest = prompt.split(EXAMPLE_SEPARATOR, n_examples)
-    if not head.startswith(instruction + "\n\n"):
-        raise SystemExit("prompt does not start with its template's instruction")
-    pieces = [head[len(instruction) + 2 :], *rest]
-    parts: list[list[str]] = [["instruction", instruction]]
-    for piece in pieces[:-1]:
+
+def _turn_parts(
+    turns: tuple[tuple[str, str], ...], final: str, example_blocks: list[str]
+) -> list[list[str]]:
+    """[kind, value] parts of a D-110 call: one "example" per earlier turn, then the "query"."""
+    parts: list[list[str]] = []
+    for user, assistant in turns:
+        piece = user + TURN_JOIN + assistant
         if piece not in example_blocks:
             example_blocks.append(piece)
         parts.append(["example", str(example_blocks.index(piece))])
-    parts.append(["query", pieces[-1]])
+    parts.append(["query", final])
     return parts
-
-
-def _join(parts: list[list[str]], example_blocks: list[str]) -> str:
-    text = {"example": lambda v: example_blocks[int(v)]}
-    bodies = [text.get(kind, lambda v: v)(value) for kind, value in parts]
-    return bodies[0] + "\n\n" + EXAMPLE_SEPARATOR.join(bodies[1:])
 
 
 def _t1_calls(trace: list[dict], article: str, task: str, example_blocks: list[str]) -> list[dict]:
@@ -84,7 +77,8 @@ def _t1_calls(trace: list[dict], article: str, task: str, example_blocks: list[s
             kind, template = "draft", TEMPLATES[task]
             prompt = template.render(item)
             parts = [["instruction", template.instruction], ["query", article]]
-            rebuilt = template.instruction + "\n\n" + article
+            if template.instruction + "\n\n" + article != prompt:
+                raise SystemExit(f"draft prompt does not match T0's template (call {i})")
         else:
             if message["role"] == "generator":
                 kind, template = "refine", REFINE_TEMPLATES[task]
@@ -92,12 +86,9 @@ def _t1_calls(trace: list[dict], article: str, task: str, example_blocks: list[s
             else:
                 kind, template = "feedback", FEEDBACK_TEMPLATES[task]
                 prompt = template.render(item, history[-1].content)
-            parts = _split_prompt(
-                prompt, template.instruction, len(template.examples), example_blocks
-            )
-            rebuilt = _join(parts, example_blocks)
-        if rebuilt != prompt:
-            raise SystemExit(f"split prompt does not join back to the prompt ({kind}, call {i})")
+            parts = _turn_parts(template.turns(), prompt, example_blocks)
+            if article not in prompt or not prompt.startswith(template.instruction):
+                raise SystemExit(f"final message does not hold the article ({kind}, call {i})")
         calls.append(
             {
                 "kind": kind,
@@ -151,6 +142,11 @@ def main() -> None:
     runs = []
     for run_dir in args.runs:
         manifest = json.loads((run_dir / "manifest.json").read_text())
+        if manifest["cell"]["topology"] == "t1_self_refine":
+            recorded = {label for role in manifest["prompt_templates"].values() for label in role.values()}
+            expected = {FEEDBACK_TEMPLATES[manifest["cell"]["task"]].label, REFINE_TEMPLATES[manifest["cell"]["task"]].label}
+            if not expected <= recorded:
+                raise SystemExit(f"{run_dir.name}: templates {recorded} are not the package's {expected}")
         summary = json.loads((run_dir / "summary.json").read_text())
         task = manifest["cell"]["task"]
         with (run_dir / "metrics.csv").open() as handle:
@@ -199,7 +195,7 @@ def main() -> None:
         "articles": articles,
         "order": list(chosen),
         "example_blocks": example_blocks,
-        "separator": EXAMPLE_SEPARATOR,
+        "turn_join": TURN_JOIN,
         "worked_examples": worked,
         "runs": runs,
     }
