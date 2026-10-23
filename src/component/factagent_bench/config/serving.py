@@ -28,6 +28,16 @@ class SamplingConfig:
             )
 
 
+def _split_adapter(entry: str) -> tuple[str, str]:
+    """``backbone=directory`` as its two stripped parts."""
+    name, sep, path = entry.partition("=") if isinstance(entry, str) else ("", "", "")
+    if not sep or not name.strip() or not path.strip():
+        raise ConfigError(
+            f"serving.lora_adapters entries must look like backbone=directory, got {entry!r}"
+        )
+    return name.strip(), path.strip()
+
+
 @dataclass(frozen=True, slots=True)
 class ServingConfig:
     """How backbones are served and reached (D-008, D-013, D-014).
@@ -46,6 +56,14 @@ class ServingConfig:
             Safe range: > 0.
         startup_timeout_s: Seconds to wait for a vLLM server to report healthy. Safe range: > 0.
         check_prompt: Connectivity probe sent by ``check_backbone.py``. Never scored.
+        lora_adapters: LoRA adapters to serve, as ``backbone=adapter_directory`` entries; a
+            backbone with an entry is served with its adapter and every request goes to it
+            (D-111). Empty for every topology except T5. ``~`` is expanded.
+        max_lora_rank: Largest LoRA rank the server accepts; must be at least the adapters'
+            rank. Used only when an adapter is served. Safe range: >= 1.
+        gpu_memory_utilization: Share of GPU memory vLLM may reserve, or None to leave vLLM's
+            own default (every run before D-112). Lower values shrink only the KV cache; with
+            one request at a time the generated text is unchanged. Safe range: (0, 1].
     """
 
     client: str = "vllm_openai"
@@ -56,6 +74,9 @@ class ServingConfig:
     request_timeout_s: float = 120.0
     startup_timeout_s: float = 600.0
     check_prompt: str = "Reply with one word: ready."
+    lora_adapters: tuple[str, ...] = ()
+    max_lora_rank: int = 16
+    gpu_memory_utilization: float | None = None
 
     def __post_init__(self) -> None:
         text_fields = (
@@ -74,3 +95,31 @@ class ServingConfig:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
                 raise ConfigError(f"serving.{name} must be a positive number, got {value!r}")
+        rank = self.max_lora_rank
+        if type(rank) is not int or rank < 1:
+            raise ConfigError(f"serving.max_lora_rank must be an integer >= 1, got {rank!r}")
+        share = self.gpu_memory_utilization
+        if share is not None and (
+            isinstance(share, bool) or not isinstance(share, (int, float)) or not 0 < share <= 1
+        ):
+            raise ConfigError(
+                f"serving.gpu_memory_utilization must be in (0, 1] or None, got {share!r}"
+            )
+        names = [_split_adapter(entry)[0] for entry in self.lora_adapters]
+        if len(set(names)) != len(names):
+            raise ConfigError(f"serving.lora_adapters names a backbone twice: {names}")
+
+    def adapter_for(self, backbone: str) -> str | None:
+        """The adapter directory to serve with ``backbone``, or None to serve the base model.
+
+        Args:
+            backbone: Name from ``model_registry.csv``.
+
+        Returns:
+            The directory as written in config, or None when the backbone has no entry.
+        """
+        for entry in self.lora_adapters:
+            name, path = _split_adapter(entry)
+            if name == backbone:
+                return path
+        return None

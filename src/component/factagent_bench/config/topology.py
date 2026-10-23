@@ -38,10 +38,14 @@ class TopologyConfig:
         max_rounds: Maximum feedback-to-refine iterations for a multi-round topology; None for a
             single-pass topology. A multi-round topology refuses to run without it. Safe range:
             None or >= 1.
+        requires_adapter: Whether the topology must be served with a LoRA adapter for the
+            backbone (``serving.lora_adapters``). True only for T5, so that T5 can never run as
+            the base model and be mistaken for T0 (D-111).
     """
 
     name: str
     max_rounds: int | None = None
+    requires_adapter: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -51,3 +55,5 @@ class TopologyConfig:
             raise ConfigError(
                 f"topology.max_rounds must be None or an integer >= 1, got {rounds!r}"
             )
+        if not isinstance(self.requires_adapter, bool):
+            raise ConfigError("topology.requires_adapter must be true or false")

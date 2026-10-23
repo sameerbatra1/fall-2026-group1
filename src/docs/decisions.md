@@ -3116,6 +3116,130 @@ label) and D-105's "every T1 call is a single user message"; D-105's "no system 
 
 ---
 
+### D-111 · 2026-10-19 · T5 inference: T0's single call served with each backbone's GRPO adapter (`t5_rl_agent`)
+
+**Decision:**
+
+1. **Topology.** `t5_rl_agent` sends exactly T0's call: one user message with
+   `xsum_one_sentence@v1` (D-016), no role preface, no system message. GRPO trained on that exact
+   prompt as one user message (`rl/trainer.py` on `grpo-training-pool`), so each adapter sees at
+   inference the prompt it was trained on. It is registered under its own name so that every T5
+   result is labelled T5 (AGENTS.md §4.4).
+2. **Adapters.** Each backbone is served with the final checkpoint (`checkpoint-625`, D-060) of
+   its XSum fine-tune (D-068), named in `serving.lora_adapters` in
+   `src/configs/topology/t5_rl_agent.yaml`:
+
+   | Backbone | Fine-tune run ID |
+   | --- | --- |
+   | Llama-3.1-8B-Instruct | `20261011_064822_grpo_xsum_llama-3.1-8b-instruct_seed0` |
+   | Mistral-7B-Instruct-v0.3 | `20261012_185905_grpo_xsum_mistral-7b-instruct-v0.3_seed0` |
+   | Qwen2.5-7B-Instruct | `20261009_214506_grpo_xsum_qwen2.5-7b-instruct_seed0` |
+
+   `checkpoint-625` and `final` hold byte-identical `adapter_model.safetensors` for all three
+   (checked 2026-10-17). Every T5 run records the adapter directory and the SHA-256 of its weights
+   in `manifest.json` → `lora_adapter`.
+3. **Serving.** vLLM starts with `--enable-lora --max-lora-rank 16 --lora-modules
+   <backbone>-lora=<adapter directory>` on the same 4-bit base it serves for T0 to T2, and every
+   request addresses `<backbone>-lora`. Without an adapter entry the serve command and requests are
+   unchanged. `topology.requires_adapter: true` makes the runner refuse a T5 cell whose backbone has
+   no adapter, or whose adapter directory has no weights, before any model call, so T5 can never
+   run as the base model and be reported as T5.
+4. **Sampling and seeds** as T0: each backbone's own defaults (D-011), a 256-token cap per call
+   (D-012), seeds 0, 1 and 2. The seeds vary inference only; each adapter comes from one training
+   run (D-060).
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| Adapter checkpoint | `checkpoint-625` | T5 is the final checkpoint | D-060 |
+| Prompt | `xsum_one_sentence@v1`, no preface | the prompt the adapters were trained on | `rl/trainer.py` |
+| Sampling | backbone defaults, `max_tokens` 256 | identical to T0, so T5 − T0 isolates the training | D-011, D-012 |
+| Seeds | 0, 1, 2 | ≥ 3 seeds for reported results | AGENTS.md §3 |
+| `serving.max_lora_rank` | 16 | the adapters' rank | D-054 |
+
+**Scope:** these are the three 7–8B fine-tunes. The instructor's 10-06 recommendation of a small
+language model for T5 (Reviews #4 and #5) is put to the instructor on the Review #5 issue, with
+the case for keeping the same three backbones; the instructor's ruling is pending.
+
+**Not yet verified:** vLLM serving a LoRA adapter on these bitsandbytes 4-bit backbones has not
+been run on the instance; the first T5 run is that check.
+
+**Source:** D-011, D-012, D-016, D-054, D-060, D-068; `rl/trainer.py` (`grpo-training-pool`);
+each adapter's `adapter_config.json`; Instructor Reviews #4 and #5
+**Approved:** Sameer, 2026-10-19
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (`topology.requires_adapter`,
+`serving.max_lora_rank`, `serving.lora_adapters`); `config/serving.py`; `config/topology.py`
+**Supersedes:** —
+
+---
+
+### D-112 · 2026-10-20 · T5 serving reserves 0.85 of GPU memory; seven T5 runs that ran out of memory at startup are re-run
+
+**Finding:** of the nine T5 XSum runs started on 2026-10-20 from `9bf9a08` (D-111), two succeeded
+and seven failed before generating anything, each with "vLLM exited with code 1 before becoming
+ready". The server logs show a CUDA out-of-memory error during CUDA-graph capture with the LoRA
+adapter loaded ("this process has 21.95 GiB memory in use", 22.06 GiB total). In the successful
+Llama seed-0 run, vLLM reserved 13.28 GiB of KV cache under its default memory share (0.92, 20.3
+GiB) and graph capture then took 2.01 GiB more; in the failed Llama seed-1 run the KV-cache
+reservation came out at 13.94 GiB, and capture no longer fitted.
+
+| Run ID | Status |
+| --- | --- |
+| `20261020_044314_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed0` | success |
+| `20261020_045933_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed1` | failed (out of memory at startup) |
+| `20261020_050124_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed2` | failed (out of memory at startup) |
+| `20261020_050303_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | failed (out of memory at startup) |
+| `20261020_050703_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | failed (out of memory at startup) |
+| `20261020_050837_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | failed (out of memory at startup) |
+| `20261020_051011_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed0` | success |
+| `20261020_052602_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed1` | failed (out of memory at startup) |
+| `20261020_052917_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed2` | failed (out of memory at startup) |
+
+**Decision:**
+1. New field `serving.gpu_memory_utilization` (default None: the flag is not passed, so T0 to T2
+   serve exactly as before). `src/configs/topology/t5_rl_agent.yaml` sets 0.85, an 18.75 GiB budget
+   that leaves about 3.3 GiB for graph capture.
+2. The seven failed runs are re-run with this setting from a clean commit. The two successful runs
+   stand. The setting changes only how much memory vLLM reserves for its KV cache; requests are sent
+   one at a time, so the generated text does not depend on it. The two settings within the T5
+   column are recorded here and in each run's `config.resolved.yaml`.
+3. The seven failed run folders stay in `results/` unchanged, recorded above.
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| `serving.gpu_memory_utilization` (T5 only) | 0.85 | leaves room for LoRA graph capture (2.01 GiB measured) above the KV cache | the runs' vLLM logs |
+
+**Source:** each run's `summary.json` and its vLLM server log (`/tmp/factagent_vllm_<run_id>.log`)
+**Approved:** Sameer, 2026-10-20
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (`serving.gpu_memory_utilization`);
+`config/serving.py`; `serving/launch.py`
+**Supersedes:** the seven failed runs above, as T5 results
+
+---
+
+### D-114 · 2026-10-20 · T5 XSum results: nine runs; the seven D-112 failures stay on record
+
+**Decision:** the nine runs below are T5's XSum results under D-111 (3 backbones × seeds 0–2,
+each backbone served with its GRPO adapter `checkpoint-625`). Each finished with status `success`,
+500 rows and `git.dirty: false`. Each run's `manifest.json` records the adapter path and sha256.
+
+| Run ID | Backbone | Seed | Commit | `gpu_memory_utilization` |
+| --- | --- | --- | --- | --- |
+| `20261020_044314_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `9bf9a08` | default (0.92) |
+| `20261020_112244_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `53d1314` | 0.85 |
+| `20261020_113822_t5_rl_agent_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `53d1314` | 0.85 |
+| `20261020_115056_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `53d1314` | 0.85 |
+| `20261020_121424_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `53d1314` | 0.85 |
+| `20261020_123542_t5_rl_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `53d1314` | 0.85 |
+| `20261020_051011_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `9bf9a08` | default (0.92) |
+| `20261020_125719_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `53d1314` | 0.85 |
+| `20261020_131141_t5_rl_agent_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `53d1314` | 0.85 |
+
+`9bf9a08` and `53d1314` differ only by D-112's memory setting, which changes how much memory vLLM
+reserves and not the generated text (D-112, decision 2). The seven failed runs listed in D-112 are
+committed with the successful ones and are not T5 results.
+
+**Reason:** D-112 called for re-running the seven runs that ran out of memory at startup; with those
+re-runs every backbone has three seeds.
 ### D-113 · 2026-10-20 · T1 XSum results after the D-110 prompt fix: nine runs, no worked-example overlap
 
 **Decision:** the nine runs below are T1's XSum results under D-110 (3 backbones × seeds 0–2).
