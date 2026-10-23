@@ -3970,3 +3970,124 @@ App. A, App. B.2, App. C, App. D, Tables 1 and 2; D-047, D-048, D-051, D-107, D-
 **Approved:** Sameer, 2026-10-23
 **Config:** `src/configs/rl/grpo_asqa.yaml` (to be created)
 **Supersedes:** — (confirms D-047's ASQA fine-tunes; answers Q-010 question 1)
+
+---
+
+### D-134 · 2026-10-23 · ASQA reward terms are combined with GDPO; D-054's advantage scaling is overridden for ASQA only
+
+**Decision:**
+1. The three ASQA reward terms (D-133) are combined as GDPO does (Liu et al. 2026, §3, Eq. 5–6):
+   each term is normalized within its question's group of completions (minus the group mean,
+   divided by the group standard deviation), the normalized terms are summed with their weights,
+   and the sum is normalized once more. In TRL 1.14.1 this is
+   `multi_objective_aggregation: normalize_then_sum`.
+2. **For ASQA only,** this replaces D-054's `scale_rewards: none` (no division by the group
+   standard deviation). TRL's `normalize_then_sum` divides by the standard deviation whatever
+   `scale_rewards` says, so the ASQA config states the aggregation explicitly and every manifest
+   records it under `grpo_args`. Every other D-054 setting, including the `dr_grpo` loss, is
+   unchanged. XSum training (D-054, D-068) is unchanged.
+3. The term weights are a separate decision.
+
+**Reason:**
+- *The problem is specific to GRPO.* Huang et al. 2024 add their three terms with fixed weights
+  and train with PPO, which has a value model and no group normalization (§2.2, Eq. 1–2); their
+  paper does not address combining terms within a group. Under GRPO, summing the terms first and
+  then normalizing maps different combinations of term scores to the same advantage, so the
+  policy cannot tell an answer that satisfies one term from one that satisfies two (Liu et al.
+  2026, §2, Fig. 2).
+- *D-054's setting was tested for several rewards and failed.* Liu et al. compare GRPO, GRPO
+  without standard-deviation normalization (D-054's setting) and GDPO. Removing the standard
+  deviation "only slightly increases the number of distinct advantage groups" (Fig. 3). On tool
+  calling with Qwen2.5-1.5B-Instruct (five runs), GRPO without it learned the correctness reward
+  but not the format reward: 0% correct format, against 80.66% for GDPO (Table 2, §4.1.1). GDPO
+  outperformed both on tool calling, math and coding.
+- *D-054's reason does not carry over.* D-054 removed the division because it enlarges small
+  differences in groups whose completions score alike (Liu et al. 2025). That argument was made for
+  a single reward. With several terms on different scales, per-term division is what gives each
+  term an equal say.
+- *Already the project's rule.* D-049 states that a second reward term is normalized separately
+  (GDPO), never summed and then normalized.
+
+**Comparability with XSum:** T5 is compared only within a dataset, with T0–T4 on the same backbone
+and frozen sample (D-047, D-115); across datasets, gains over each dataset's own T0 are compared,
+not raw scores (D-115 item 7). The XSum and ASQA rewards already differ in their terms (D-048,
+D-133), so T5's recipe is task-specific; the paper states that a difference between T5's XSum and
+ASQA gains reflects both the task and its reward.
+
+**Not tested by Liu et al., stated as limitations:**
+- Their rewards are mostly binary; ASQA's terms are fractions in [0, 1].
+- Their tasks are tool calling, math and coding with 1.5B–7B models, not grounded QA.
+- Enlargement of small differences in a group whose completions score alike, D-054's concern, is
+  not examined. Each term is logged every step (AGENTS.md §4.6) so this stays visible.
+- GDPO's final normalization is over the batch. Generation here holds one question's group at a
+  time (D-063), so that batch is one group; this follows from TRL's implementation and is not a
+  setting of Liu et al.
+
+**Source:** Liu et al. 2026 (GDPO, arXiv 2601.05242), §2, §3, §4.1.1, Figs. 2–3, Table 2; Huang
+et al. 2024 (arXiv 2402.04315), §2.2; Liu et al. 2025 (arXiv 2503.20783); TRL 1.14.1
+`grpo_config.py` (`multi_objective_aggregation`) and `grpo_trainer.py` (`normalize_then_sum`
+branch), read 2026-10-23; D-049, D-054, D-063, D-115, D-133
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa.yaml` (to be created);
+`src/component/factagent_bench/config/training.py` (an aggregation field, to be added)
+**Supersedes:** D-054 — only `scale_rewards: none`, and only for ASQA training
+
+---
+
+### D-135 · 2026-10-23 · ASQA reward: AlignScore judges the citation terms; the three terms are weighted equally
+
+**Decision:**
+
+| Term (D-133) | Computed by | Range |
+| --- | --- | --- |
+| Correctness | the registered `str_em` metric (D-128): share of sub-questions with a gold short answer in the answer | [0, 1] |
+| Citation recall | ALCE's algorithm as in the registered `citation` metric (D-128), with **AlignScore-large** (D-023) as the entailment judge at threshold 0.5 | [0, 1] |
+| Citation precision | as citation recall | [0, 1] |
+
+1. **Judge.** The `citation` metric gains a judge setting (MiniCheck, its current judge, or
+   AlignScore); the metric is extended, not copied (AGENTS.md §0.4). Evaluation keeps MiniCheck
+   (D-120, D-128); the reward uses AlignScore. Both apply the same algorithm.
+2. **Weights.** Equal: 1.0 for each term (TRL `reward_weights`), applied to the normalized terms
+   (D-134).
+3. **One score per answer.** Each term is the answer's ALCE score, as GRPO needs one reward per
+   completion. A blank answer scores 0.0 on every term (D-050). An answer without citations scores
+   0 on both citation terms, as ALCE defines them.
+
+**Reason:**
+- *Held-out judge.* MiniCheck is ASQA's headline judge and judges the reported citation metrics
+  (D-120, D-128). Training on it would make the evaluation circular, which is D-048's rule for
+  XSum.
+- *Why AlignScore.* It is validated on long-form answers checked against retrieved documents:
+  balanced accuracy 84.8 on LFQA and 69.3 on ClaimVerify, within 0.3 points of Tang et al. 2024
+  (D-129), at the 0.5 threshold of that validation. It already ran beside the policy as the XSum
+  reward (D-048, D-068), and it is a different model from MiniCheck (RoBERTa-large against
+  Flan-T5-Large, D-048).
+- *Departure from Huang et al.* During RL they replace TRUE with AttrScore-Flan-T5-XL "for
+  efficiency" (App. C). AttrScore is not ported or validated in this project, and AlignScore is.
+- *Equal weights.* Huang et al. set each weight to 0.2 and report that this "serves our goal of
+  optimizing citation quality, while ensuring correctness" (§3.3). Equal weights keep their
+  balance; the scale does not matter because GDPO normalizes the sum (D-134).
+
+**Deviations from Huang et al., for the paper:**
+- They sum ±w per gold answer, per sentence and per citation (App. A). Their correctness term is
+  an affine function of exact-match recall within a question, so after normalization within the
+  group it gives the same advantages. Their citation terms are sums over sentences and citations,
+  which grow with the number of sentences; ours are ALCE's means, which do not reward length.
+- Their rewards are assigned to tokens and trained with PPO; ours are one score per answer under
+  GRPO (D-046, D-134).
+
+**Known risks, monitored:**
+- Liu et al. 2026 report that weights do not always give the intended balance when one objective
+  is much easier than the others (§3.2). Each term is logged every step (AGENTS.md §4.6).
+- Exact-match recall rises with answer length (D-119; Huang et al. Table 2). Answer length is
+  logged every step, and D-049's length contingency applies.
+- T5's ASQA AlignScore numbers are reported labelled as related to the training reward, as on XSum
+  (D-048). The headline remains MiniCheck (D-120).
+
+**Source:** Huang et al. 2024 (arXiv 2402.04315), §2.2, §3.3, App. A, App. C, Table 2; Liu et al.
+2026 (arXiv 2601.05242), §3.2; `metrics/citation.py`, `metrics/str_em.py`; D-023, D-046, D-048,
+D-049, D-050, D-068, D-119, D-120, D-128, D-129, D-133, D-134
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa.yaml` (to be created; reward terms and weights);
+`src/configs/base.yaml` (`metrics.citation`, a judge field, to be added)
+**Supersedes:** — (answers Q-010 questions 2 and 3)
