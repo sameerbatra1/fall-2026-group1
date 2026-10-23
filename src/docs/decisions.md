@@ -3930,3 +3930,43 @@ D-118, D-122; checks run 2026-10-23
 **Approved:** Sameer, 2026-10-23
 **Config:** `src/configs/data/tier2_asqa_train.yaml` (to be created)
 **Supersedes:** —
+
+---
+
+### D-133 · 2026-10-23 · T5 is trained on ASQA as planned; its reward follows Huang et al. 2024
+
+**Decision:**
+1. **ASQA training stays.** D-047's three ASQA fine-tunes (one per backbone) go ahead, so H5a is
+   answered on two task types: summarization (XSum) and grounded long-form QA (ASQA). The
+   proposal's fallback of scoping H5a to Tier 1 only (proposal §7 item 9) is not taken.
+2. **The ASQA reward follows Huang et al. 2024.** It has their three terms: correctness
+   (exact-match recall of the gold short answers), citation recall and citation precision, as
+   ALCE defines them (Huang et al. §2.2, App. A). The entailment checker, the term weights, how the
+   terms are combined under GRPO, and the deviations from their setup are decided in later entries.
+
+**Reason:**
+- *What T5 is for.* T5 is one of the six topologies compared in H5a: training once against
+  orchestrating on every request (proposal, Week 12). The contribution is the comparison, not a
+  new training method. For the comparison to be fair, T5 is trained with an established recipe
+  for the task. A reward designed by us would leave open whether a weak T5 result reflects
+  training or the reward.
+- *Why Huang et al.* It is the closest published RL setup for this task: ASQA with ALCE's GTR
+  top-5 passages (App. B.2), the passages T5 trains on (D-132), and a 7B open model. Their
+  ablation on ASQA (Table 2) shows that both parts are needed: trained on correctness alone,
+  citation recall falls from 77.65 to 49.51 and answers lengthen from 51.34 to 56.34 tokens;
+  trained on citation quality alone, correctness recall falls from 40.24 to 39.79.
+- *What this project adds beyond Huang et al.:* their models are LLaMA-2-7B (main experiments)
+  and T5-large (App. D); T5 here is trained on three backbone families (D-047). Their baselines are
+  in-context prompting and their own training variants (Table 1); T5 here is compared with T0–T4
+  on the same backbone, the same 500 questions and the same metrics (D-047, D-122). Every T5 and
+  T0–T4 run records token cost and latency, and T5 its training GPU-hours, which H5a's break-even
+  needs (AGENTS.md §5). Their RL stage scores citations with AttrScore-Flan-T5-XL and evaluation
+  with TRUE (App. C); here the headline judge, MiniCheck, is kept out of the reward (D-048, D-120).
+- *Precedent in this project.* T1 follows Self-Refine's published setup rather than a new method
+  (D-051, D-107), for the same reason.
+
+**Source:** proposal §7 item 9 and Week 12 (H5a); Huang et al. 2024 (arXiv 2402.04315), §2.2,
+App. A, App. B.2, App. C, App. D, Tables 1 and 2; D-047, D-048, D-051, D-107, D-120, D-122, D-132
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa.yaml` (to be created)
+**Supersedes:** — (confirms D-047's ASQA fine-tunes; answers Q-010 question 1)
