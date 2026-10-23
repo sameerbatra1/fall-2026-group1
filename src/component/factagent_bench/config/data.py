@@ -32,6 +32,9 @@ class DataConfig:
     sample_seed: int = 123  # Isolated sampling seed; 0 through MAX_SEED, inclusive.
     min_source_words: int = 20  # Inclusive source-length floor; >= 0.
     max_source_words: int | None = None  # Inclusive ceiling; None or >= min_source_words.
+    # Outputs cite passages as [1][2]; metrics other than citation metrics score them with the
+    # markers removed (D-126). False for every Tier 1 dataset.
+    strip_citations: bool = False
     sample_ids: tuple[str, ...] | None = None  # Ordered unique IDs; None before preparation.
 
     def __post_init__(self) -> None:
@@ -49,6 +52,8 @@ class DataConfig:
             raise ConfigError("data.hf_config must be None or a non-empty string")
         if type(self.dedupe_sources) is not bool:
             raise ConfigError("data.dedupe_sources must be a boolean")
+        if type(self.strip_citations) is not bool:
+            raise ConfigError("data.strip_citations must be a boolean")
         excluded = self.exclude_sources_from_split
         if excluded is not None and (
             not isinstance(excluded, str) or not excluded.strip() or excluded == self.split

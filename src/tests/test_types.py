@@ -53,6 +53,25 @@ class TestExample:
     def test_question_defaults_to_none_for_summarization(self):
         assert Example("id", 1, "summarization", "s", "e", "r").question is None
 
+    def test_gold_defaults_to_none(self):
+        assert Example("id", 1, "summarization", "s", "e", "r").gold is None
+
+    def test_gold_accepts_a_json_object(self):
+        gold = '{"short_answers": [["Paris"]], "long_answers": ["It is Paris."]}'
+        assert Example("id", 2, "grounded_qa", "s", "e", "r", gold=gold).gold == gold
+
+    @pytest.mark.parametrize(
+        ("gold", "error", "message"),
+        [
+            ("not json", ValueError, "not valid JSON"),
+            ('["a list"]', ValueError, "JSON object"),
+            ({"short_answers": []}, TypeError, "JSON string"),
+        ],
+    )
+    def test_gold_must_be_a_json_object_string(self, gold, error, message):
+        with pytest.raises(error, match=message):
+            Example("id", 2, "grounded_qa", "s", "e", "r", gold=gold)
+
     def test_source_words_use_whitespace_and_support_empty_unicode(self):
         assert Example("id", 1, "summarization", "", "", "r").source_words == 0
         example = Example("id", 1, "summarization", "café\t東京\nhello", "e", "r")

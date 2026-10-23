@@ -199,6 +199,10 @@ class AlignScore(Metric):
         return probabilities.float().cpu().tolist()
 
     def _score_examples(
-        self, predictions: list[str], references: list[str], evidence: list[str]
+        self,
+        predictions: list[str],
+        references: list[str],
+        evidence: list[str],
+        gold: list[str | None],
     ) -> list[dict[str, float]]:
         return [{"alignscore": float(score)} for score in self.pair_scores(evidence, predictions)]

@@ -10,6 +10,7 @@ and evidence that analysis code can quietly edit is not evidence.
 
 from __future__ import annotations
 
+import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Protocol, runtime_checkable
@@ -95,6 +96,9 @@ class Example:
         evidence: The grounding text every factuality check runs against.
         reference: The gold summary or answer.
         question: The question, for grounded QA. None for summarization.
+        gold: Gold annotations a single reference string cannot hold, as a JSON object, for the
+            metrics that read them (D-126); e.g. ASQA's short answers per sub-question and both
+            human answers. None when the dataset has none, which is every Tier 1 dataset.
         source_words: Whitespace word count of the original source, computed on construction.
         truncated: Whether serving shortened the evidence. Source retains the original text.
     """
@@ -106,6 +110,7 @@ class Example:
     evidence: str
     reference: str
     question: str | None = None
+    gold: str | None = None
     source_words: int = field(init=False)
     truncated: bool = False
 
@@ -116,6 +121,15 @@ class Example:
             raise ValueError("example id must be non-empty")
         if not isinstance(self.source, str):
             raise TypeError("example source must be a string")
+        if self.gold is not None:
+            if not isinstance(self.gold, str):
+                raise TypeError("example gold must be a JSON string or None")
+            try:
+                parsed = json.loads(self.gold)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"example gold is not valid JSON: {exc}") from exc
+            if not isinstance(parsed, dict):
+                raise ValueError("example gold must be a JSON object")
         if not isinstance(self.truncated, bool):
             raise TypeError("example truncated flag must be a boolean")
         object.__setattr__(self, "source_words", len(self.source.split()))

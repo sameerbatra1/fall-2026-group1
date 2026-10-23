@@ -36,7 +36,7 @@ from ..config import (
 from ..datasets import DatasetError
 from ..env import EnvFileError, load_env_file
 from ..logging_utils import configure_logging, get_logger
-from ..metrics import MetricError
+from ..metrics import MetricError, remove_citations
 from ..registry import AGENTS, DATASETS, METRICS, TOPOLOGIES, RegistryError
 from ..run import RunDirectory
 from ..serving import (
@@ -173,7 +173,7 @@ class BenchmarkRunner:
                     source_words=example.source_words,
                     finish_reason=result.finish_reason,
                     hit_length_cap=result.finish_reason == "length",
-                    blank_output=not result.output.strip(),
+                    blank_output=self._is_blank(result.output),
                     **row_scores,
                 )
             run.add_summary(**self._summarize(results, scores))
@@ -228,34 +228,44 @@ class BenchmarkRunner:
         self, results: list[TopologyResult], examples: list[Example]
     ) -> list[dict[str, float | None]]:
         rows: list[dict[str, float | None]] = [{} for _ in results]
-        scored = [i for i, result in enumerate(results) if result.output.strip()]
+        scored = [i for i, result in enumerate(results) if not self._is_blank(result.output)]
         if len(scored) < len(results):
             logger.warning(
                 "%d blank output(s) recorded as generation failures and not scored",
                 len(results) - len(scored),
             )
-        predictions = [results[i].output for i in scored]
+        outputs = [results[i].output for i in scored]
+        cleaned = [self._metric_text(output) for output in outputs]
         references = [examples[i].reference for i in scored]
         evidence = [examples[i].evidence for i in scored]
+        gold = [examples[i].gold for i in scored]
         for name in self._cfg.metrics.suite:
-            keys = METRICS.get(name).KEYS
+            metric_class = METRICS.get(name)
             for row in rows:
-                row.update(dict.fromkeys(keys))
+                row.update(dict.fromkeys(metric_class.KEYS))
             if not scored:
                 continue
             logger.info("scoring %d outputs with %s", len(scored), name)
+            predictions = outputs if metric_class.READS_CITATIONS else cleaned
             metric = METRICS.build(name, self._cfg.metrics)
             for index, values in zip(
-                scored, metric.score(predictions, references, evidence), strict=True
+                scored, metric.score(predictions, references, evidence, gold), strict=True
             ):
                 rows[index].update(values)
             del metric
             _release_gpu_memory()
         return rows
 
-    @staticmethod
+    def _metric_text(self, output: str) -> str:
+        """The output as metrics other than citation metrics score it (D-126)."""
+        return remove_citations(output) if self._cfg.data.strip_citations else output
+
+    def _is_blank(self, output: str) -> bool:
+        """A generation failure: nothing left once citation markers are removed, if they are."""
+        return not self._metric_text(output).strip()
+
     def _summarize(
-        results: list[TopologyResult], scores: list[dict[str, float | None]]
+        self, results: list[TopologyResult], scores: list[dict[str, float | None]]
     ) -> dict[str, Any]:
         n = len(results)
         keys = list(scores[0]) if scores else []
@@ -263,10 +273,17 @@ class BenchmarkRunner:
         for key in keys:
             values = [row[key] for row in scores if row[key] is not None]
             means[key] = math.fsum(values) / len(values) if values else None
+        output_tokens = [t for t in map(_output_tokens, results) if t is not None]
         return {
             "n_examples": n,
-            "n_blank_outputs": sum(not r.output.strip() for r in results),
+            "n_blank_outputs": sum(self._is_blank(r.output) for r in results),
             "length_cap_rate": sum(r.finish_reason == "length" for r in results) / n,
+            # D-125: outputs are scored whole, so this shows how many hold a line break.
+            "newline_rate": sum("\n" in r.output.strip() for r in results) / n,
+            # D-119: completion tokens of the call that wrote each output.
+            "mean_output_tokens": (
+                math.fsum(output_tokens) / len(output_tokens) if output_tokens else None
+            ),
             "prompt_tokens": sum(r.token_cost.prompt_tokens for r in results),
             "completion_tokens": sum(r.token_cost.completion_tokens for r in results),
             "total_tokens": sum(r.token_cost.total for r in results),
@@ -274,6 +291,18 @@ class BenchmarkRunner:
             "mean_example_wall_clock_s": math.fsum(r.wall_clock_s for r in results) / n,
             "metric_means": means,
         }
+
+
+def _output_tokens(result: TopologyResult) -> int | None:
+    """Completion tokens of the message whose text is the output; None if the trace lacks it.
+
+    The output is one message's text verbatim (``Topology._assemble``), so the latest message with
+    that text is the call that wrote it.
+    """
+    for message in reversed(result.trace):
+        if message.content == result.output:
+            return message.token_cost.completion_tokens
+    return None
 
 
 def _release_gpu_memory() -> None:

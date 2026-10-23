@@ -107,6 +107,7 @@ class TestSchema:
             "source",
             "evidence",
             "question",
+            "gold",
             "reference",
             "source_words",
             "truncated",
@@ -117,8 +118,10 @@ class TestSchema:
             assert row["source"] == row["evidence"] == original[row["id"]]["document"]
             assert row["reference"] == original[row["id"]]["summary"]
             assert row["question"] is None and row["truncated"] is False
+            assert row["gold"] is None
             assert row == asdict(adapter.as_example(row))
         assert result.features["question"].dtype == "string"
+        assert result.features["gold"].dtype == "string"
 
     def test_empty_and_unicode_sources_and_no_truncation(self, data_cfg, raw):
         ids = ("FAKE_EXAMPLE_empty", "FAKE_EXAMPLE_b", "FAKE_EXAMPLE_g")

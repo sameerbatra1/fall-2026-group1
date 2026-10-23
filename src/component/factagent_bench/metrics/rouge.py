@@ -28,7 +28,11 @@ class RougeL(Metric):
         self._scorer = rouge_scorer.RougeScorer(["rougeL"], use_stemmer=cfg.rouge_l.use_stemmer)
 
     def _score_examples(
-        self, predictions: list[str], references: list[str], evidence: list[str]
+        self,
+        predictions: list[str],
+        references: list[str],
+        evidence: list[str],
+        gold: list[str | None],
     ) -> list[dict[str, float]]:
         rows = []
         for prediction, reference in zip(predictions, references, strict=True):

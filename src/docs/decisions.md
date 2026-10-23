@@ -3714,3 +3714,52 @@ give. The reported share shows how many outputs that affects.
 **Approved:** Sameer, 2026-10-23
 **Config:** none (scoring rule); the share is written to each run's `summary.json`
 **Supersedes:** —
+
+---
+
+### D-126 · 2026-10-23 · Shared contract: `Example.gold` for annotations one reference cannot hold; citation markers removed before scoring; two new run statistics
+
+**Decision:**
+1. **`Example.gold`.** `Example` and the common dataset schema gain one optional field, `gold`: a
+   JSON object as a string, or None. It holds gold annotations that a single `reference` string
+   cannot: for ASQA, the short answers of every sub-question (D-120) and both human answers
+   (D-123). Every Tier 1 dataset leaves it None.
+2. **Metrics receive it.** `Metric.score()` and `Metric.compute()` take an optional `gold`,
+   aligned with the predictions. A metric that cannot score without it declares
+   `NEEDS_GOLD = True` and refuses any example that lacks it. Every existing metric ignores it, so
+   its scores are unchanged.
+3. **Citation markers.** A new data setting, `data.strip_citations` (default False). When True,
+   the runner removes markers with ALCE's `remove_citations`, ported unchanged, before every
+   metric except those that declare `READS_CITATIONS = True` (the citation metrics of D-120). An
+   output with no text left after removal is recorded as a blank output and not scored (D-030).
+4. **Two run statistics,** written to every run's `summary.json`: `newline_rate`, the share of
+   outputs whose text, stripped of surrounding whitespace, contains a line break (D-125); and
+   `mean_output_tokens`, the mean completion tokens of the call whose text is the output, taken
+   from the trace (D-119).
+
+**Reason:**
+- *A new field rather than the alternatives.* Packing the annotations into `reference` as JSON
+  would make the existing ROUGE-L and BERTScore metrics score against JSON text without any error.
+  Letting ASQA's metrics re-read the ALCE file is not possible, because metrics never see example
+  IDs and so cannot match rows.
+- *Optional, defaulting to None,* so every Tier 1 dataset, metric and earlier run is unchanged.
+  Tier 3 datasets with structured labels (RAGTruth's spans) are expected to use the same field.
+- *Markers removed before scoring,* as ALCE does before exact match and ROUGE (`eval.py`, `main`).
+  A marker such as `[1]` is not part of the answer's claims, and a checker would otherwise read it
+  as text.
+- *Output tokens read from the trace,* not from a new `TopologyResult` field, so the topology
+  contract is unchanged. The output is one message's text verbatim (`Topology._assemble`), so the
+  latest message with that text is the call that wrote it.
+
+**Interfaces changed, every caller updated:**
+- `Example`: new optional field `gold`, after `question`; positional construction is unchanged.
+- `Metric.score` and `Metric.compute`: new optional argument `gold`. `Metric._score_examples`:
+  new parameter `gold`, added to all seven registered metrics and to the test stubs.
+- `DataConfig`: new field `strip_citations`.
+- `summary.json`: new keys `newline_rate` and `mean_output_tokens`.
+
+**Source:** D-030; D-119; D-120; D-123; D-125; ALCE repository commit `246c476` (`utils.py`,
+`remove_citations`; `eval.py`, `main`)
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/*.yaml` (`data.strip_citations`, default False)
+**Supersedes:** — (extends the common schema of AGENTS.md §4.2 and the metric interface of §4.5)

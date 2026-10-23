@@ -46,7 +46,11 @@ class BertScore(Metric):
         )
 
     def _score_examples(
-        self, predictions: list[str], references: list[str], evidence: list[str]
+        self,
+        predictions: list[str],
+        references: list[str],
+        evidence: list[str],
+        gold: list[str | None],
     ) -> list[dict[str, float]]:
         precision, recall, f1 = self._scorer.score(predictions, references)
         return [

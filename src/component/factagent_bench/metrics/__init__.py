@@ -7,6 +7,7 @@ each metric's constructor, so importing the package loads no models and download
 from .alignscore import AlignScore
 from .base import Metric, MetricError
 from .bertscore import BertScore
+from .citation_markers import remove_citations
 from .factcc import FactCC
 from .minicheck import MiniCheck
 from .rouge import RougeL
@@ -23,4 +24,5 @@ __all__ = [
     "RougeL",
     "SummaC",
     "WorkedExampleOverlap",
+    "remove_citations",
 ]

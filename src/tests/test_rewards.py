@@ -24,7 +24,7 @@ class StubAlignScore(Metric):
         self.scores = scores
         self.calls = []
 
-    def _score_examples(self, predictions, references, evidence):
+    def _score_examples(self, predictions, references, evidence, gold):
         self.calls.append((predictions, references, evidence))
         if self.scores is not None:
             return [{"alignscore": score} for score in self.scores]

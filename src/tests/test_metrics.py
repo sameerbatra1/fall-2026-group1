@@ -7,7 +7,7 @@ import math
 
 import pytest
 from factagent_bench.config import ConfigError, MetricsConfig, SummaCConfig, load_group
-from factagent_bench.metrics import Metric, MetricError, RougeL
+from factagent_bench.metrics import Metric, MetricError, RougeL, remove_citations
 from factagent_bench.metrics.artifacts import fetch_pinned, sha256_file
 from factagent_bench.metrics.validation import (
     balanced_accuracy,
@@ -27,7 +27,7 @@ class StubMetric(Metric):
         super().__init__(MetricsConfig(device="cpu"))
         self.rows = rows
 
-    def _score_examples(self, predictions, references, evidence):
+    def _score_examples(self, predictions, references, evidence, gold):
         if self.rows is not None:
             return self.rows
         return [{"stub": float(len(p))} for p in predictions]
@@ -67,6 +67,73 @@ class TestMetricContract:
     def test_invalid_outputs_are_rejected(self, rows):
         with pytest.raises(MetricError):
             StubMetric(rows).score(["a"], ["r"], ["e"])
+
+
+class GoldEcho(StubMetric):
+    """Records the gold it receives; optionally requires it."""
+
+    def _score_examples(self, predictions, references, evidence, gold):
+        self.seen = gold
+        return [{"stub": 1.0} for _ in predictions]
+
+
+class GoldRequired(GoldEcho):
+    NEEDS_GOLD = True
+
+
+class TestMetricGold:
+    def test_gold_reaches_the_metric_aligned_with_predictions(self):
+        metric = GoldEcho()
+        metric.score(["a", "b"], ["r", "r"], ["e", "e"], ['{"x": 1}', None])
+        assert metric.seen == ['{"x": 1}', None]
+
+    def test_without_gold_the_metric_sees_none_per_example(self):
+        metric = GoldEcho()
+        metric.score(["a", "b"], ["r", "r"], ["e", "e"])
+        assert metric.seen == [None, None]
+
+    def test_compute_passes_gold_through(self):
+        metric = GoldEcho()
+        assert metric.compute(["a"], ["r"], ["e"], ['{"x": 1}']) == {"stub": 1.0}
+        assert metric.seen == ['{"x": 1}']
+
+    @pytest.mark.parametrize(
+        ("gold", "message"),
+        [
+            (['{"x": 1}'], "misaligned"),
+            ([1, None], "JSON strings or None"),
+        ],
+    )
+    def test_invalid_gold_is_rejected(self, gold, message):
+        with pytest.raises(MetricError, match=message):
+            GoldEcho().score(["a", "b"], ["r", "r"], ["e", "e"], gold)
+
+    def test_a_metric_that_needs_gold_refuses_an_example_without_it(self):
+        with pytest.raises(MetricError, match="needs gold"):
+            GoldRequired().score(["a", "b"], ["r", "r"], ["e", "e"], ['{"x": 1}', None])
+        with pytest.raises(MetricError, match="needs gold"):
+            GoldRequired().score(["a"], ["r"], ["e"])
+
+    def test_defaults_read_no_gold_and_no_citations(self):
+        assert Metric.NEEDS_GOLD is False and Metric.READS_CITATIONS is False
+
+
+class TestRemoveCitations:
+    """ALCE's ``remove_citations`` behaviour (utils.py, commit 246c476), kept unchanged."""
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            ("Paris is the capital [1][2].", "Paris is the capital."),
+            ("One [1]. Two [3][4].", "One. Two."),
+            ("[2]Starts with a marker.", "Starts with a marker."),
+            ("No markers here.", "No markers here."),
+            ("Mid [12] sentence.", "Mid sentence."),
+            ("Pipes a | b and [x] brackets.", "Pipes a b and [x brackets."),
+        ],
+    )
+    def test_matches_alce(self, text, expected):
+        assert remove_citations(text) == expected
 
 
 class TestRougeL:
