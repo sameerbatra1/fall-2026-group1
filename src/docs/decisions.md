@@ -3143,3 +3143,70 @@ backbones with the revised prompt; these are those runs.
 **Approved:** Sameer, 2026-10-20
 **Config:** none changed
 **Supersedes:** the D-108 runs, as T1 results (D-109)
+
+---
+
+### D-115 · 2026-10-22 · Headline metric and aggregation: MiniCheck, paired per-article gain over T0, 95% bootstrap CI
+
+**Decision:**
+Every topology is compared with T0 on the same backbone and dataset, and the reported number is
+computed as follows.
+
+1. **Headline metric: MiniCheck** (D-024). AlignScore (D-023) is reported next to it as the second
+   primary metric for T0–T4 (D-045); for T5 it is labelled as the training reward (D-048).
+   SummaC-ZS, SummaC-Conv and FactCC stay secondary (D-045). ROUGE-L and BERTScore are NLG-quality
+   checks and are not read as factuality.
+2. **Unit: the per-article paired difference.** For article *i* of the frozen 500-article sample
+   (D-002), *d_i* = (mean of the topology's scores on *i* over seeds 0–2) − (mean of T0's scores on
+   *i* over seeds 0–2), on the same backbone. Seeds are averaged within each article before the
+   difference is taken, so seed indices are not matched across topologies.
+3. **Point estimate:** the mean of *d_i* over the 500 articles.
+4. **Uncertainty:** a 95% percentile bootstrap confidence interval. The 500 values of *d_i* are
+   resampled with replacement, the mean is recomputed for each resample, and the 2.5th and 97.5th
+   percentiles of those means are the interval. A gain is reported as present only when the interval
+   excludes 0.
+5. **Cost:** every gain is reported with the mean total tokens per article (all calls summed,
+   D-100) for the topology and for T0, and their ratio. Wall-clock time is reported alongside
+   (AGENTS.md §5).
+6. **Main comparisons are each topology against T0.** Pairwise topology-against-topology
+   comparisons go in the paper's appendix.
+7. **Across datasets, gains are compared, not raw scores.** Each dataset's gain is taken over that
+   dataset's own T0.
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| `analysis.bootstrap.n_resamples` | 10,000 | deliberate default (§12.1, reason 4): more resamples only reduce the Monte Carlo noise in the interval ends; the trade-off is computation time only | approved by Sameer, 2026-10-19 |
+| `analysis.bootstrap.seed` | 123 | the project's existing seed for the frozen evaluation sample, reused so no new arbitrary value is introduced | D-002; `src/configs/data/tier1_xsum_sample.yaml` |
+| `analysis.bootstrap.ci_level` | 0.95 | deliberate default (§12.1, reason 4): the conventional level; a wider level would make fewer gains count as present | approved by Sameer, 2026-10-16 |
+
+**Reason:**
+- **One headline metric, held out from training.** AlignScore is T5's training reward (D-048), so it
+  cannot judge T5 without circularity. MiniCheck is the held-out judge (D-048) and is validated on
+  XSum at 74.3 balanced accuracy, matching the published value (D-032, D-045). Using it for every
+  topology puts T0–T5 on one scale and keeps the confirmatory set small for the
+  multiple-comparisons correction (proposal, Week 13; D-045).
+- **Paired per-article differences.** Comparing the two topologies on the same article removes the
+  variation in difficulty between articles from the comparison. Generation is sampled at
+  temperature 0.7 (D-007), so a single article's score moves between seeds; averaging the three
+  seeds per article and then the 500 articles keeps one seed's draw from deciding a result.
+- **Bootstrap over articles.** The proposal (Week 13) and AGENTS.md §3 require bootstrapped
+  confidence intervals on every factuality delta. Articles are the resampling unit because the 500
+  articles are the sample drawn from the dataset (D-002); the seeds are not a sample of anything
+  beyond the run.
+- Instructor Review #4 (2026-10-11) asked for this unit to be declared: the per-example paired
+  difference against T0, averaged over seeds, with a bootstrap CI over the 500 items.
+
+**Scope:** XSum. Primary metrics for CNN/DailyMail and SAMSum are not decided (D-045); before this
+rule is applied to SAMSum, MiniCheck's validation coverage for dialogue is to be checked.
+
+**Not decided here:**
+- the multiple-comparisons correction (the proposal, Week 13, names Holm-Bonferroni or
+  Benjamini-Hochberg FDR);
+- an optional thresholded rate ("share of summaries judged faithful"); if adopted, its threshold is
+  fixed on human-labelled data, never on our outputs.
+
+**Source:** proposal, Week 13; AGENTS.md §3 and §5; D-002, D-007, D-024, D-032, D-045, D-048, D-100;
+Instructor Review #4 (2026-10-11)
+**Approved:** Sameer, 2026-10-16 (metric and method) and 2026-10-19 (bootstrap values)
+**Config:** `src/configs/analysis/aggregation.yaml` (to be created with the analysis code)
+**Supersedes:** — (narrows D-045 by naming MiniCheck as the single headline metric)
