@@ -38,7 +38,6 @@ class DatasetAdapter(ABC):
     TIER: ClassVar[int]
     TASK: ClassVar[str]
     TRAINABLE_SPLITS: ClassVar[frozenset[str]] = frozenset()
-    TRAINABLE_TRACKS: ClassVar[frozenset[str]] = frozenset()
     SCHEMA: ClassVar[tuple[str, ...]] = tuple(field.name for field in fields(Example))
     _TEXT_FIELDS: ClassVar[tuple[str, ...]] = ("id", "task", "source", "evidence", "reference")
 
@@ -48,6 +47,7 @@ class DatasetAdapter(ABC):
         self._hf_revision = cfg.hf_revision
         self._hf_config = cfg.hf_config
         self._dedupe_sources = cfg.dedupe_sources
+        self._exclude_split = cfg.exclude_sources_from_split
         self._split = cfg.split
         self._n_samples = cfg.n_samples
         self._n_strata = cfg.n_strata
@@ -103,6 +103,17 @@ class DatasetAdapter(ABC):
         )
         return selected
 
+    def eligible_pool(self) -> Dataset:
+        """Every example that survives this config's filters, in id order.
+
+        Returns:
+            The filtered pool frozen IDs are drawn from, in the common schema.
+
+        Raises:
+            DatasetError: If no example survives filtering.
+        """
+        return self._prepare_pool()
+
     def draw_sample_ids(self) -> tuple[str, ...]:
         """Prepare ordered IDs explicitly, without saving configuration or changing global seeds.
 
@@ -130,18 +141,20 @@ class DatasetAdapter(ABC):
         identifiers = pool["id"]
         return tuple(identifiers[index] for index in indices)
 
-    def assert_trainable(self, split: str, track: str) -> None:
-        """Reject training outside the adapter's declared split and track permissions.
+    def assert_trainable(self, split: str) -> None:
+        """Reject training outside the adapter's declared split permissions.
+
+        Every backbone is trained the same way (D-047), so eligibility depends on the dataset and
+        split alone.
 
         Args:
             split: Requested training split; must match the split bound to this adapter.
-            track: Backbone track, such as deep or shallow.
 
         Returns:
-            None when eligible. Future RL entrypoints must call this gate before training.
+            None when eligible. The RL training entrypoint calls this gate before loading a model.
 
         Raises:
-            DatasetError: For Tier 3, evaluation-only datasets, or disallowed split/track pairs.
+            DatasetError: For Tier 3, evaluation-only datasets, or a split not declared trainable.
         """
         if self._tier == 3:
             raise DatasetError("Tier 3 is never trainable")
@@ -149,8 +162,8 @@ class DatasetAdapter(ABC):
             raise DatasetError(
                 f"requested split {split!r} differs from loaded split {self._split!r}"
             )
-        if split not in self.TRAINABLE_SPLITS or track not in self.TRAINABLE_TRACKS:
-            raise DatasetError(f"{self._name} split={split!r}, track={track!r} is not trainable")
+        if split not in self.TRAINABLE_SPLITS:
+            raise DatasetError(f"{self._name} split={split!r} is not trainable")
 
     def as_example(self, row: Mapping[str, Any]) -> Example:
         """Validate and convert one row from the common dataset schema.
@@ -188,6 +201,8 @@ class DatasetAdapter(ABC):
         rows.sort(key=itemgetter("id"))
         if self._dedupe_sources:
             rows = self._drop_duplicate_sources(rows)
+        if self._exclude_split is not None:
+            rows = self._drop_sources_in_split(rows, self._exclude_split)
         kept = [
             row
             for row in rows
@@ -223,6 +238,22 @@ class DatasetAdapter(ABC):
             len(unique),
         )
         return unique
+
+    def _drop_sources_in_split(
+        self, rows: list[dict[str, Any]], split: str
+    ) -> list[dict[str, Any]]:
+        """Drop rows whose source text also appears in ``split`` (D-055)."""
+        excluded = {self._map_row(raw_row)["source"] for raw_row in self._load_split(split)}
+        kept = [row for row in rows if row["source"] not in excluded]
+        logger.info(
+            "%s/%s removal of sources also in %s: %s → %s",
+            self._name,
+            self._split,
+            split,
+            len(rows),
+            len(kept),
+        )
+        return kept
 
     def _normalize(self, raw_row: Mapping[str, Any]) -> dict[str, Any]:
         mapped = dict(self._map_row(raw_row))
@@ -273,11 +304,25 @@ class DatasetAdapter(ABC):
         Raises:
             DatasetError: If the loader does not return one non-streaming split.
         """
+        return self._load_split(self._split)
+
+    def _load_split(self, split: str) -> Dataset:
+        """Load any split of the pinned dataset; tests override this hook with an offline fixture.
+
+        Args:
+            split: The split to load.
+
+        Returns:
+            That split at the pinned revision, loaded without credentials.
+
+        Raises:
+            DatasetError: If the loader does not return one non-streaming split.
+        """
         raw = load_dataset(
             self._hf_path,
             name=self._hf_config,
             revision=self._hf_revision,
-            split=self._split,
+            split=split,
             token=False,
         )
         if not isinstance(raw, Dataset):

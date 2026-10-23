@@ -3,6 +3,7 @@
 from .backbones import BackboneSpec, ModelRegistryError, load_model_registry, select_backbone
 from .base import ChatClient, Completion, ServingError, endpoint_url, get_client
 from .launch import VLLMServer, build_serve_command
+from .training_model import load_training_model
 from .vllm_client import VLLMChatClient
 
 __all__ = [
@@ -17,5 +18,6 @@ __all__ = [
     "endpoint_url",
     "get_client",
     "load_model_registry",
+    "load_training_model",
     "select_backbone",
 ]

@@ -16,6 +16,7 @@ for it.
 from .data import DataConfig
 from .experiment import ExperimentConfig, LoggingConfig, RunConfig, SeedingConfig
 from .loading import apply_overrides, load_config, load_group, to_dict
+from .measurement import MeasurementConfig
 from .metrics import (
     AlignScoreConfig,
     BertScoreConfig,
@@ -27,9 +28,11 @@ from .metrics import (
     SummaCConfig,
     WorkedExampleOverlapConfig,
 )
+from .pool import PoolConfig
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
+from .training import TrainingConfig
 from .validation import ConfigError
 
 __all__ = [
@@ -41,9 +44,11 @@ __all__ = [
     "FactCCConfig",
     "RunConfig",
     "LoggingConfig",
+    "MeasurementConfig",
     "MetricValidationConfig",
     "MetricsConfig",
     "MiniCheckConfig",
+    "PoolConfig",
     "RewardConfig",
     "RougeLConfig",
     "SamplingConfig",
@@ -51,6 +56,7 @@ __all__ = [
     "ServingConfig",
     "SummaCConfig",
     "TopologyConfig",
+    "TrainingConfig",
     "ExperimentConfig",
     "load_config",
     "load_group",

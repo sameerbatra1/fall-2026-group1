@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 import torch
 from datasets import Dataset
-from factagent_bench.config import DataConfig, LoggingConfig
+from factagent_bench.config import ConfigError, DataConfig, LoggingConfig
 from factagent_bench.datasets import (
     CnnDailyMailAdapter,
     DatasetAdapter,
@@ -47,13 +47,8 @@ class FixtureTier3(FixtureXSum):
     TIER = 3
 
 
-class FixtureDeepOnly(FixtureXSum):
-    TRAINABLE_TRACKS = frozenset({"deep"})
-
-
 class FixtureEvaluationOnly(FixtureXSum):
     TRAINABLE_SPLITS = frozenset()
-    TRAINABLE_TRACKS = frozenset()
 
 
 class FixtureCnnDm(CnnDailyMailAdapter):
@@ -283,37 +278,64 @@ class TestSampling:
         assert len(FixtureXSum(cfg, raw).draw_sample_ids()) == 7
 
 
+class FixtureXSumWithTest(FixtureXSum):
+    """Also serves a test split, so sources shared with it can be excluded offline."""
+
+    def __init__(self, cfg: DataConfig, raw: Dataset, test_raw: Dataset) -> None:
+        super().__init__(cfg, raw)
+        self._test_raw = test_raw
+
+    def _load_split(self, split: str) -> Dataset:
+        assert split == "test"
+        return self._test_raw
+
+
+class TestExcludeSourcesFromSplit:
+    def test_a_source_also_in_the_test_split_is_dropped(self, data_cfg, raw):
+        cfg = replace(data_cfg, split="train", exclude_sources_from_split="test")
+        shared = next(row for row in raw.to_list() if row["id"] == "FAKE_EXAMPLE_c")
+        test_raw = Dataset.from_list([dict(shared, id="FAKE_EXAMPLE_test_copy")])
+        pool = FixtureXSumWithTest(cfg, raw, test_raw).eligible_pool()
+        unfiltered = FixtureXSum(replace(cfg, exclude_sources_from_split=None), raw)
+        assert "FAKE_EXAMPLE_c" not in pool["id"]
+        assert len(pool) == len(unfiltered.eligible_pool()) - 1
+
+    def test_no_shared_source_drops_nothing(self, data_cfg, raw):
+        cfg = replace(data_cfg, split="train", exclude_sources_from_split="test")
+        test_raw = Dataset.from_list([dict(raw[1], id="FAKE_EXAMPLE_x", document="Unseen text.")])
+        pool = FixtureXSumWithTest(cfg, raw, test_raw).eligible_pool()
+        assert len(pool) == len(
+            FixtureXSum(replace(cfg, exclude_sources_from_split=None), raw).eligible_pool()
+        )
+
+    @pytest.mark.parametrize("value", ["", "train"])
+    def test_invalid_split_is_refused(self, value):
+        with pytest.raises(ConfigError, match="exclude_sources_from_split"):
+            DataConfig(split="train", exclude_sources_from_split=value)
+
+
 class TestTrainability:
-    @pytest.mark.parametrize("track", ["deep", "shallow"])
-    def test_xsum_training_accepted(self, data_cfg, raw, track):
-        FixtureXSum(replace(data_cfg, split="train"), raw).assert_trainable("train", track)
+    def test_xsum_training_accepted(self, data_cfg, raw):
+        FixtureXSum(replace(data_cfg, split="train"), raw).assert_trainable("train")
 
     @pytest.mark.parametrize("split", ["test", "validation"])
     def test_evaluation_splits_refused(self, data_cfg, raw, split):
         with pytest.raises(DatasetError, match="not trainable"):
-            FixtureXSum(replace(data_cfg, split=split), raw).assert_trainable(split, "deep")
+            FixtureXSum(replace(data_cfg, split=split), raw).assert_trainable(split)
 
     def test_cannot_claim_a_different_split(self, data_cfg, raw):
         with pytest.raises(DatasetError, match="differs from loaded split"):
-            FixtureXSum(data_cfg, raw).assert_trainable("train", "deep")
+            FixtureXSum(data_cfg, raw).assert_trainable("train")
 
-    @pytest.mark.parametrize("track", ["deep", "shallow", "unknown"])
-    def test_tier3_refused_even_with_trainable_declarations(self, data_cfg, raw, track):
+    def test_tier3_refused_even_with_trainable_declarations(self, data_cfg, raw):
         adapter = FixtureTier3(replace(data_cfg, split="train"), raw)
         with pytest.raises(DatasetError, match="Tier 3 is never trainable"):
-            adapter.assert_trainable("train", track)
+            adapter.assert_trainable("train")
 
-    def test_deep_only_refuses_shallow(self, data_cfg, raw):
-        adapter = FixtureDeepOnly(replace(data_cfg, split="train"), raw)
-        adapter.assert_trainable("train", "deep")
-        with pytest.raises(DatasetError, match="not trainable"):
-            adapter.assert_trainable("train", "shallow")
-
-    @pytest.mark.parametrize("track", ["deep", "shallow"])
-    def test_evaluation_only_dataset_refuses_training(self, data_cfg, raw, track):
+    def test_evaluation_only_dataset_refuses_training(self, data_cfg, raw):
         adapter = FixtureEvaluationOnly(replace(data_cfg, split="train"), raw)
         with pytest.raises(DatasetError, match="not trainable"):
-            adapter.assert_trainable("train", track)
+            adapter.assert_trainable("train")
 
 
 @pytest.fixture
@@ -346,12 +368,11 @@ class TestCnnDailyMail:
         by_id = {row["id"]: row for row in rows}
         assert by_id["FAKE_EXAMPLE_cnn_c"]["reference"] == "Unicode words.\nCafé in 東京."
 
-    @pytest.mark.parametrize("track", ["deep", "shallow"])
     @pytest.mark.parametrize("split", ["train", "validation", "test"])
-    def test_no_split_is_trainable(self, cnndm_cfg, cnndm_raw, split, track):
+    def test_no_split_is_trainable(self, cnndm_cfg, cnndm_raw, split):
         adapter = FixtureCnnDm(replace(cnndm_cfg, split=split), cnndm_raw)
         with pytest.raises(DatasetError, match="not trainable"):
-            adapter.assert_trainable(split, track)
+            adapter.assert_trainable(split)
 
 
 @pytest.fixture
@@ -392,12 +413,11 @@ class TestSAMSum:
         assert "FAKE_EXAMPLE_sam_b-1" in ids
         assert all(isinstance(identifier, str) for identifier in ids)
 
-    @pytest.mark.parametrize("track", ["deep", "shallow"])
     @pytest.mark.parametrize("split", ["train", "validation", "test"])
-    def test_no_split_is_trainable(self, samsum_cfg, samsum_raw, split, track):
+    def test_no_split_is_trainable(self, samsum_cfg, samsum_raw, split):
         adapter = FixtureSAMSum(replace(samsum_cfg, split=split), samsum_raw)
         with pytest.raises(DatasetError, match="not trainable"):
-            adapter.assert_trainable(split, track)
+            adapter.assert_trainable(split)
 
 
 class TestDuplicateSources:

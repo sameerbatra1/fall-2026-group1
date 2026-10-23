@@ -1,0 +1,30 @@
+# Measurement articles for a 2048-token prompt cap -- evidence, not a parameter (D-055).
+#
+# The 10 longest eligible training articles whose T0 prompt, chat template
+# included, fits 2048 tokens under every measured backbone's tokenizer: the worst case
+# for memory at this cap. Produced by `python -m factagent_bench.rl.memory select`.
+#
+# adapter:          tier1_xsum
+# hf_revision:      7d4d486c2f8ef850b1a11aead99b894ff3dd7da9
+# split:            train
+# dedupe_sources:   True
+# exclude sources:  test
+# min_source_words: 20
+# prompt tokens:    2047 to 2048 (longest over backbones)
+# selected_on:      2026-10-09
+
+defaults: [grpo_xsum_memory]
+name: grpo_xsum_memory_2048
+
+data:
+  sample_ids:
+    - "34727383"
+    - "35171988"
+    - "35599789"
+    - "35969137"
+    - "37959730"
+    - "32084956"
+    - "33660969"
+    - "35723265"
+    - "36708583"
+    - "37183843"

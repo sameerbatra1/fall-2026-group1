@@ -10,7 +10,7 @@ import math
 import pytest
 from factagent_bench.config import MetricsConfig, RewardConfig
 from factagent_bench.metrics import Metric
-from factagent_bench.registry import REWARDS
+from factagent_bench.registry import METRICS, REWARDS
 from factagent_bench.rl import AlignScoreReward, RewardError, as_trl_reward
 
 
@@ -57,6 +57,10 @@ class TestRegistration:
 
     def test_declared_range_is_alignscores(self):
         assert AlignScoreReward.OUTPUT_RANGE == (0.0, 1.0)
+
+    def test_wraps_the_registered_alignscore_metric(self):
+        assert AlignScoreReward.METRIC == "alignscore"
+        assert METRICS.get(AlignScoreReward.METRIC).KEYS == (AlignScoreReward.KEY,)
 
 
 class TestScore:

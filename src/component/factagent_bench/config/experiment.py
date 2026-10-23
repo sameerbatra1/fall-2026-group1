@@ -5,10 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .data import DataConfig
+from .measurement import MeasurementConfig
 from .metrics import MetricsConfig
+from .pool import PoolConfig
 from .reward import RewardConfig
 from .serving import SamplingConfig, ServingConfig
 from .topology import TopologyConfig
+from .training import TrainingConfig
 from .validation import ConfigError
 
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
@@ -106,6 +109,9 @@ class ExperimentConfig:
             topology has that file; None for a topology that binds only its name.
         data: Dataset configuration, or None for infrastructure-only runs.
         reward: GRPO reward configuration, or None for runs that do not train.
+        training: GRPO training configuration, or None for runs that do not train.
+        measurement: The GRPO memory measurement grid, or None outside that measurement.
+        pool: The training pool's prompt-length filter, or None for runs that do not freeze one.
     """
 
     run: RunConfig
@@ -118,3 +124,6 @@ class ExperimentConfig:
     topology: TopologyConfig | None = None
     data: DataConfig | None = None
     reward: RewardConfig | None = None
+    training: TrainingConfig | None = None
+    measurement: MeasurementConfig | None = None
+    pool: PoolConfig | None = None

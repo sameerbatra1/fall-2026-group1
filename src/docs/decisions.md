@@ -2175,6 +2175,469 @@ is superseded": no *decision* is superseded, but these runs are.
 
 ---
 
+### D-053 · 2026-10-09 · T5 training code: TRL's GRPOTrainer, transformers rollouts, adapters outside results/
+
+**Decision:**
+
+| Item | Decision |
+| --- | --- |
+| Trainer | TRL 1.14.1 `GRPOTrainer` on a LoRA adapter over the 4-bit base (D-046), in `rl/trainer.py`; entry point `src/run_training.py` |
+| Rollout generation | TRL's built-in transformers `generate`, not vLLM inside training |
+| KL weight | `training.beta` must be > 0 |
+| Prompt | the dataset's T0 Generator template (D-016), sent as one user message, as T0 sends it |
+| Completion cap | `sampling.max_tokens` (D-012), the same cap as inference |
+| LoRA targets | all linear layers |
+| 4-bit base | NF4 with double quantization, loaded in `serving/` (D-008, D-041) |
+| Adapters | written to `training.adapter_root/<run_id>/`, default `~/.cache/factagent_bench/adapters`, outside the repository; the path is recorded in `summary.json` |
+| Unapproved values | group size, batch size, learning rate, KL weight, loss type, LoRA rank and alpha, rollout sampling, step count and the other GRPO settings are required config fields with no default |
+| Step log | one `metrics.csv` row per optimizer step from TRL's log, including reward and KL |
+| Training gate | `assert_trainable(split)`; the deep/shallow tracks are removed (D-047) |
+
+**Reason:**
+- *KL weight.* TRL 1.14.1 defaults `beta` to 0.0, and then neither builds a reference nor logs KL
+  (`grpo_trainer.py`: `ref_model = None` and the `kl` metric only when `beta != 0`). AGENTS.md
+  §4.6 requires KL every step, and D-049 relies on the KL penalty.
+- *Loss type.* TRL's default `loss_type` is `dapo`, not the original GRPO loss of Shao et al.
+  2024, so it is left to an explicit decision rather than inherited.
+- *Rollouts.* The transformers path needs no vLLM engine reserving part of the 24 GB beside the
+  policy and the reward model. Whether it is fast enough is not yet measured (Q-004).
+- *Prompt and cap.* T5 is T0 plus the adapter, so H5a compares like with like.
+- *LoRA targets.* LoRA on query and value only underperforms (Dettmers et al. 2023 §4; AGENTS.md
+  §12.1).
+- *Adapters.* `results/<run_id>/` holds exactly the five run files (`run.py`), and AGENTS.md §10.1
+  warns against committing adapter weights.
+- *Required fields.* The same mechanism as `run.owner`: the code can merge before the values are
+  approved, and a run cannot start until each is set in `src/configs/rl/` with a decision-log
+  entry behind it.
+- *Seed.* TRL's trainer calls transformers' `set_seed(args.seed)` when constructed; `args.seed` is
+  the run's seed, so it matches what `seeding.py` set.
+
+**Source:** TRL 1.14.1 `trl/trainer/grpo_config.py` and `trl/trainer/grpo_trainer.py`, read
+2026-10-09; AGENTS.md §4.6, §10.1, §12.1; `src/component/factagent_bench/run.py`; D-008, D-012,
+D-016, D-041, D-046, D-047, D-049
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/component/factagent_bench/config/training.py`; `src/configs/rl/grpo_xsum.yaml`
+once its values are approved
+**Supersedes:** —
+
+---
+
+### D-054 · 2026-10-09 · T5 GRPO settings: Dr. GRPO loss, KL 0.04, LR 1e-5, LoRA r16/α32, unmodified sampling
+
+**Decision:** These values are the defaults in `TrainingConfig`. Group size, batch size, gradient
+accumulation, step count and checkpoint interval stay undecided (Q-004, Q-011).
+
+| Setting | Value | Source |
+| --- | --- | --- |
+| `beta` (KL weight) | 0.04 | Shao et al. 2024 §4.2 |
+| `loss_type` / `scale_rewards` | `dr_grpo` / `none` | Liu et al. 2025 (Dr. GRPO) |
+| `epsilon` (ratio clipping) | 0.2 | Schulman et al. 2017 Table 1 |
+| `num_iterations` | 1 | Shao et al. 2024 §4.2 |
+| `learning_rate` | 1e-5 | Shao et al. 2024 §4.2 (1e-6, full fine-tuning) × ~10 for LoRA (Schulman / Thinking Machines 2025) |
+| `lr_scheduler_type` / `warmup_steps` | constant / 0 | Dettmers et al. 2023 App. B.2 (constant); no warmup is stated |
+| `optim` | `paged_adamw_32bit` | Dettmers et al. 2023 §3, App. B.2 |
+| `max_grad_norm` | 0.3 | Dettmers et al. 2023 App. B.2 |
+| `gradient_checkpointing` | true | Dettmers et al. 2023 §3 |
+| `mask_truncated_completions` | false | this decision |
+| `temperature` / `top_p` / `top_k` / `repetition_penalty` | 1.0 / 1.0 / 0 / 1.0 | Liu et al. 2025 (temperature 1.0); TRL 1.14.1 |
+| `lora_rank` / `lora_alpha` / `lora_dropout` | 16 / 32 / 0.0 | Hu et al. 2025 (SCRPO) §4.2; TRL 1.14.1 |
+| `compute_dtype` | bfloat16 | Dettmers et al. 2023 App. B.2 |
+
+**Reason:**
+- *Loss.* GRPO as published averages each completion's loss over its own length, so a short
+  completion with a positive advantage gets a larger per-token update and a long one with a
+  negative advantage a smaller one (Liu et al. 2025). Shortening is the main reward-hacking risk
+  for an entailment reward (Roit et al. 2023 §5), so the loss is divided by a constant instead
+  (`dr_grpo`). Advantages are not divided by the group's standard deviation (`none`), which would
+  enlarge small score differences in groups whose completions score alike. This is a departure
+  from GRPO as published in Shao et al. 2024 (D-046); Liu et al.'s evidence is on math reasoning
+  only, which the paper states.
+- *KL weight.* GRPO's own value. Liu et al. 2025 use 0, but T5 needs the KL penalty (D-049) and KL
+  logged (D-053).
+- *Learning rate.* Shao et al.'s 1e-6 is for full fine-tuning. Schulman / Thinking Machines 2025
+  find the best LoRA rate about 10 times the full fine-tuning rate, in RL as in supervised
+  learning (about 15 times for runs under ~100 steps). The value is derived, not taken from a
+  paper directly.
+- *LoRA.* SCRPO is the closest setup: Qwen2.5-7B-Instruct, LoRA, faithful summarization. Alpha 32
+  is also the value Schulman / Thinking Machines 2025 use. No source fits dropout for RL: TRL
+  notes that dropout makes the same input give different log-probabilities, which adds noise to
+  GRPO's probability ratio, so it is 0. Dettmers et al.'s 0.05 and 0.1 are for supervised
+  fine-tuning and disagree within that paper (App. A.1 and App. B.2).
+- *Sampling.* TRL 1.14.1 applies temperature both when sampling and when computing
+  log-probabilities, but top-p, top-k and repetition penalty only when sampling. Any other value
+  of those three would make the samples come from a different distribution than the one the
+  loss assumes. Temperature 1.0 samples the policy unchanged. Rollouts therefore differ from
+  T5's evaluation sampling, which uses each backbone's defaults (D-011).
+- *Optimizer and clipping.* Paged AdamW absorbs memory spikes under gradient checkpointing on the
+  24 GB card; QLoRA's gradient-clipping norm comes with it.
+- *Truncated completions.* A one-sentence summary that runs to the cap is a failure; leaving it in
+  the loss lets the reward score it.
+
+**Source:** Shao et al. 2024 (arXiv 2402.03300) §4.1–4.2; Liu et al. 2025 (arXiv 2503.20783) and
+its Table 6; Schulman et al. 2017 (arXiv 1707.06347) §6.1, Table 1; Schulman / Thinking Machines
+2025, "LoRA Without Regret" (thinkingmachines.ai/blog/lora); Dettmers et al. 2023 (arXiv
+2305.14314) §3, App. A.1 and B.2; Hu et al. 2025 (arXiv 2512.05387) §4.2; TRL 1.14.1
+`grpo_config.py` and `grpo_trainer.py`; all read 2026-10-09. Roit et al. 2023 §5; D-011, D-046,
+D-049, D-053
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/component/factagent_bench/config/training.py` (dataclass defaults);
+`src/configs/rl/grpo_xsum.yaml` once the undecided values exist
+**Supersedes:** — (refines D-046: GRPO with the Dr. GRPO loss aggregation)
+
+---
+
+### D-055 · 2026-10-09 · T5 trains on the XSum train split without test articles; the Q-004 memory measurement grid
+
+**Decision:**
+
+*Training data (answers Q-012 except the length cap and the draw seed):*
+
+| Item | Decision |
+| --- | --- |
+| Source | XSum train split, at the revision evaluation uses (D-006) |
+| Filters | the 20-word floor (D-005); duplicate articles dropped, lowest id kept (the D-035 rule); every article identical to a test-split article dropped (`data.exclude_sources_from_split: test`) |
+| Long articles | excluded above a cap in words, never truncated. The cap is chosen from the measurement below, in a new entry |
+| Size | a frozen list of 10,000 articles, drawn at random through the existing freezing tool with a recorded seed (seed decided with the cap); the same list for every backbone; each article used at most once |
+| Monitor set | a separate set of training-split articles for the held-out MiniCheck monitor, sized with Q-009 |
+| Prompt | T0's prompt (D-016, D-053), wrapped by each backbone's own chat template; no reference summary is shown |
+
+*Memory measurement (Q-004):*
+
+| Item | Decision |
+| --- | --- |
+| Backbones | Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3, Qwen2.5-7B-Instruct, in that order |
+| Prompt caps | 1,024 / 1,536 / 2,048 tokens, chat template included |
+| Articles | per cap, the 10 longest eligible training articles whose prompt fits the cap under all three tokenizers |
+| Group sizes | 2, 4, 8, ascending; a cell that runs out of memory skips the larger G at that backbone and cap |
+| Batch | per-device batch = G (one prompt per forward pass); gradient accumulation 1 |
+| Steps | 10 per cell; step 1 is left out of the seconds-per-step average |
+| GRPO settings | D-054 |
+| Execution | one process per cell; adapters deleted; every run directory kept |
+
+**Reason:**
+- *Test articles.* On the pinned train split, 6 articles are identical to a test article, 2 of them
+  in the frozen 500-article evaluation sample. Training on them would let T5 learn articles it is
+  later scored on. With all filters, the eligible pool is 204,045 → 203,846 (duplicates) →
+  203,840 (test overlap) → 203,679 (20-word floor).
+- *Length.* On the 203,793 train articles of at least 20 words, T0's prompt with the chat
+  template measures, in tokens, median / p99 / maximum: Qwen 420 / 1,777 / 35,595; Mistral
+  445 / 1,982 / 39,280; Llama 418 / 1,759 / 35,193. The proposal's 768–896-token range would
+  leave out 13–22% of articles, all from the long end, while the evaluation sample spans every
+  length (D-002). Excluding rather than truncating keeps the loader's no-truncation rule and the
+  reward's evidence intact; a cap in words gives all three backbones the same articles.
+- *Size.* 10,000 is SCRPO's training-set size (Hu et al. 2025 §4.2). Roit et al. 2023 report 20,000
+  RL steps at batch size 32 (App. A, Table 5) but not how many articles they used.
+- *Measurement.* The longest articles that fit are the worst case for memory at a cap. The group
+  sizes span 2-GRPO (Wu et al. 2025; math, code and vision reasoning only), the Week 2 gate's 4,
+  and Dr. GRPO's 8 (Liu et al. 2025, Table 6); DeepSeekMath's 64 cannot fit 24 GB (Q-004). A
+  process per cell keeps one cell's memory out of the next. Ten steps is a deliberate default:
+  every batch here is a longest batch, so peak memory is reached early; the trade-off is a
+  seconds-per-step average over nine steps.
+
+**Source:** XSum train and test splits at `7d4d486c2f8ef850b1a11aead99b894ff3dd7da9`, measured
+2026-10-09 (filter counts from the measurement's `select` log); Hu et al. 2025 (arXiv 2512.05387)
+§4.2; Roit et al. 2023 (arXiv 2306.00186) App. A; Wu et al. 2025 (arXiv 2510.00977); Liu et al.
+2025 (arXiv 2503.20783) Table 6; Q-004; Q-012; D-002, D-005, D-006, D-016, D-035, D-053, D-054
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum_memory.yaml` and its per-cap article lists;
+`data.exclude_sources_from_split` (`src/component/factagent_bench/config/data.py`)
+**Supersedes:** —
+
+---
+
+### D-056 · 2026-10-09 · Q-004 timing cells on median-length training articles
+
+**Decision:** In addition to the worst-case grid (D-055), time one cell per backbone on the 10
+training articles whose prompt is closest to the median prompt of the training pool. The pool is
+the eligible training articles whose prompt, chat template included, is within 1,536 tokens under
+all three tokenizers; the cells run at G = 8, per-device batch 8, 10 steps, with the D-054
+settings. They are capacity runs, exempt from the three-seed rule.
+
+**Reason:** The grid used the longest articles that fit each cap, so its seconds per step are the
+worst case. The 1,536-token G = 8 cells took 24.4 s (Qwen), 26.6 s (Llama) and 38.1 s
+(Mistral) per article (`20261009_190413_grpo_xsum_memory_1536_qwen2.5-7b-instruct_seed0`,
+`20261009_173514_grpo_xsum_memory_1536_llama-3.1-8b-instruct_seed0`,
+`20261009_181902_grpo_xsum_memory_1536_mistral-7b-instruct-v0.3_seed0`), so one pass over a
+10,000-article pool is bounded by about 68, 74 and 106 GPU-hours. The median training prompt is
+far shorter, so a typical step is expected to be faster; the timing cells measure by how much, so
+that the step count (Q-011) is planned from typical rather than worst-case cost. The 1,536-token
+pool and G = 8 are the values proposed from the grid and await approval; if either changes, the
+timing is re-run.
+
+**Source:** the 27 grid cells of D-055 (run IDs in `src/run_matrix.csv`, commit `1e57915`); Q-004;
+Q-011; D-054; D-055
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum_memory.yaml` (`measurement.typical_within_cap`,
+`measurement.typical_group_size`); `src/configs/rl/grpo_xsum_memory_typical.yaml`
+**Supersedes:** —
+
+---
+
+### D-057 · 2026-10-09 · T5 group size 8; training prompts capped at 1,536 tokens by a token filter; pool seed 123
+
+**Decision:**
+
+| Setting | Value |
+| --- | --- |
+| `training.num_generations` (G) | 8 |
+| `training.per_device_train_batch_size` | 8: one article's whole group per forward pass |
+| Length cap | an article is eligible for training only if its T0 prompt, chat template included, is at most 1,536 tokens under all three backbones' tokenizers. Applied once, when the 10,000-article pool is frozen. This replaces D-055's cap in words |
+| Pool draw seed | 123 |
+
+**Reason:**
+- *Memory.* No cell of the Q-004 grid ran out of memory (D-055). At 1,536 tokens and G = 8, on
+  the longest articles that fit, peak reserved memory was 15.5 GiB (Llama,
+  `20261009_173514_grpo_xsum_memory_1536_llama-3.1-8b-instruct_seed0`), 16.0 GiB (Mistral,
+  `20261009_181902_grpo_xsum_memory_1536_mistral-7b-instruct-v0.3_seed0`) and 17.79 GiB (Qwen,
+  `20261009_190413_grpo_xsum_memory_1536_qwen2.5-7b-instruct_seed0`), against the A10G's
+  22.49 GiB. That leaves at least 4.7 GiB for the CUDA context, which the figure excludes, and for
+  summaries longer than the 50–130 tokens measured. At 2,048 tokens, G = 8 peaked at 21.2–21.3 GiB,
+  too close to the limit; 1,024 tokens would keep only 87.7% of articles.
+- *Group size.* 8 is the largest group measured, and the group size Liu et al. 2025 use (Table 6).
+  A larger group gives a steadier group mean (Q-004).
+- *Token filter, not word cap.* Tokens per word vary between articles: one 552-word article needs
+  2,117 prompt tokens. Over the 203,679 eligible training articles, a word cap that guarantees
+  1,536 tokens (548 words) keeps 79.3% of them; filtering on tokens keeps 97.0%. Filtering on the
+  longest of the three prompts gives every backbone the same articles, which was D-055's reason
+  for counting words.
+- *Seed.* 123 is the seed the project's frozen samples already use (D-035).
+
+**Source:** the Q-004 grid (D-055) and timing cells (D-056), run IDs in `src/run_matrix.csv`;
+prompt lengths of the eligible training pool under the three tokenizers, measured 2026-10-09;
+Liu et al. 2025 (arXiv 2503.20783) Table 6; Q-004; D-035; D-055; D-056
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml` and the frozen training pool, both to be written
+**Supersedes:** D-055 — only its "Long articles" row (a cap in words)
+
+---
+
+### D-058 · 2026-10-09 · T5 XSum training length: 10,000 articles, 16 per step, 625 steps; checkpoints scored with MiniCheck
+
+**Decision:**
+
+| Setting | Value |
+| --- | --- |
+| Articles per fine-tune | 10,000: the whole frozen pool (D-057), each article used once |
+| Articles per optimizer step | 16: `per_device_train_batch_size` 8 (one article's group, D-057) × `gradient_accumulation_steps` 16, i.e. 128 summaries per update |
+| `training.max_steps` | 625 |
+| `training.save_steps` | 125: a checkpoint every 2,000 articles, five per fine-tune |
+| Checkpoint evaluation | every checkpoint is scored with MiniCheck on a held-out set of training-split articles, disjoint from the pool; the set's size is decided once its evaluation cost is measured (Q-009) |
+
+**Reason:**
+- *Size.* 10,000 is the training-set size of SCRPO, the closest prior work (Hu et al. 2025 §4.2).
+  One pass over the frozen pool keeps D-055's rule that no article repeats.
+- *Articles per step.* Shao et al. 2024 §4.2 train on 1,024 outputs per batch with 64 outputs per
+  question, i.e. 16 questions per step; at G = 8 that is 128 summaries per update. Gradient
+  accumulation adds no memory, so the measured per-step memory of D-057 still applies.
+- *Cost.* At the per-article cost of D-056 (12.0, 19.7 and 11.0 s for Llama, Mistral and Qwen,
+  interpolated to the pool's mean prompt of 517 tokens), one pass costs about 33, 55 and 31
+  GPU-hours. Sameer approved up to three to four days per fine-tune.
+- *Learning rate.* At 625 steps the approved 1e-5 (D-054) stands: the larger LoRA factor of
+  Schulman / Thinking Machines 2025 applies to runs under about 100 steps.
+- *Checkpoint evaluation.* Scoring each checkpoint on held-out articles shows whether 10,000
+  articles were enough: a plateau before 10,000 supports the size, a rising curve is reported as
+  a limitation. The same checkpoints give a training-size analysis without extra training.
+
+**Source:** Hu et al. 2025 (arXiv 2512.05387) §4.2; Shao et al. 2024 (arXiv 2402.03300) §4.2;
+Schulman / Thinking Machines 2025, "LoRA Without Regret"; D-054; D-055; D-056; D-057; Q-009; Q-011
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml` (to be written)
+**Supersedes:** —
+
+---
+
+### D-059 · 2026-10-09 · T5 training pool frozen; runs resume from checkpoints; forced-length worst-case cells; Sameer runs all six fine-tunes
+
+**Decision:**
+
+| Item | Decision |
+| --- | --- |
+| Training pool | frozen once, by `python -m factagent_bench.rl.pool`, into `src/configs/rl/grpo_xsum_pool.yaml`: the eligible XSum training articles (D-055), those whose T0 prompt is within 1,536 tokens under all three tokenizers, then 10,000 drawn at random with seed 123 through the project's isolated sampler (D-057, D-058). Training replays the IDs; it never re-filters or redraws |
+| Training config | `src/configs/rl/grpo_xsum.yaml`, one config for the three backbones |
+| Resume | `run_training.py --resume results/<run_id>` continues an interrupted run from its latest checkpoint, with that run's own resolved config. The continuation writes checkpoints into the same adapter directory and is recorded as a new run directory whose manifest names the first run (`resumed_from`) and the checkpoint used; no earlier run directory is changed. A run's GPU-hours are the sum over its continuations |
+| Forced-length cells | before the first fine-tune, the 10 longest 1,536-token articles (D-055) run once per backbone at G = 8 with every completion forced to the 256-token cap (`training.force_full_completions`, measurement only). An out-of-memory cell is recorded as a result |
+| Owner | Sameer runs all six T5 fine-tunes, one after another on his instance |
+
+**Reason:**
+- *Pool.* The filter needs three tokenizers, so it runs once at freeze time and the frozen list is
+  the evidence, as for the evaluation samples (D-006). The freeze measured 203,679 eligible
+  articles, 197,582 of them within 1,536 tokens.
+- *Resume.* A fine-tune runs for one to two and a half days (D-058). An interruption without
+  resume restarts it from zero; resuming within the same run directory would rewrite evidence,
+  which AGENTS.md §12.6 forbids. Lowering G after an out-of-memory error cannot be resumed
+  either: the run would mix two group sizes.
+- *Forced-length cells.* The grid's summaries were 50–130 tokens (D-055); training can lengthen
+  them up to the 256-token cap, and memory grows with summary length. These cells measure the
+  most memory any training step can need, before a day-long run depends on it.
+- *Owner.* Sameer owns the RL track (AGENTS.md §10) and chose to run it on his instance alone.
+
+**Source:** the pool freeze of 2026-10-09 (`src/configs/rl/grpo_xsum_pool.yaml` header); D-006,
+D-055, D-056, D-057, D-058; AGENTS.md §10, §12.6
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml`; `src/configs/rl/grpo_xsum_pool.yaml`;
+`src/configs/rl/grpo_xsum_memory.yaml` (`measurement.forced_cap`);
+`training.force_full_completions` (`src/component/factagent_bench/config/training.py`)
+**Supersedes:** —
+
+---
+
+### D-060 · 2026-10-09 · T5 is the final checkpoint; each fine-tune is trained once; no automatic stop
+
+**Decision:**
+
+| Item | Decision |
+| --- | --- |
+| Which checkpoint is T5 | the final checkpoint, step 625. The MiniCheck scores of the five checkpoints (D-058) are reported as analysis and never used to choose |
+| Training runs per fine-tune | one, at seed 0. T5 is evaluated on the frozen evaluation sample at inference seeds 0, 1 and 2, like every topology |
+| Stopping | every run trains all 625 steps; there is no automatic stop. Reward, KL and summary length, logged every step, are watched by hand. If summaries shorten, the run is stopped and D-049's length floor is switched on through a new entry |
+
+**Reason:**
+- *Final checkpoint.* Choosing among checkpoints after seeing their held-out scores would select on
+  held-out data. Fixing the final checkpoint before training removes that choice.
+- *One training run.* AGENTS.md §3 asks for three seeds per reported result. Three training seeds
+  for six fine-tunes would be 18 runs of one to two and a half days each (D-058), which the
+  schedule cannot hold. Inference seeds still give three runs per reported T5 result; the
+  variance between training runs is not measured, and the paper states it as a limitation.
+- *No automatic stop.* No cited source gives a threshold for halting on KL, reward or length
+  (Q-009; proposal §7 item 8 names the pattern only). A threshold chosen now could not be argued;
+  stopping by hand, with each intervention logged, keeps every decision on record.
+
+**Source:** AGENTS.md §3; proposal §7 item 8; D-049; D-058; Q-009; Q-011
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/rl/grpo_xsum.yaml` (`training.max_steps`, `run.seed`)
+**Supersedes:** —
+
+---
+
+### D-061 · 2026-10-09 · Deterministic torch kernels stay off for T5 training (answers Q-002)
+
+**Decision:** `seeding.deterministic` stays false, its default in `src/configs/base.yaml`, for every
+T5 run: `torch.use_deterministic_algorithms` is not enabled.
+
+**Reason:** Operations without a deterministic implementation raise once the switch is on, and
+`seeding.py` records that 4-bit QLoRA training may reach one; the switch also needs
+`CUBLAS_WORKSPACE_CONFIG` set before the process starts, and slows some operations by an amount
+not measured here. It governs PyTorch's own operations; whether custom kernels such as
+bitsandbytes' 4-bit matmuls honour it is not established. Each fine-tune is trained once (D-060),
+so a bit-exact rerun would not change what the paper claims: a run is reproducible from its
+config, seed and data up to GPU floating-point differences, and the variance between training
+seeds remains the limitation D-060 states.
+
+**Source:** `src/component/factagent_bench/seeding.py` (`set_seed`) and the `SeedingConfig`
+docstring; Q-002; D-060
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/configs/base.yaml` (`seeding.deterministic`)
+**Supersedes:** —
+
+---
+
+### D-062 · 2026-10-09 · Forced-length cells did not run out of memory; G = 8 and the 1,536-token cap stand
+
+**Decision:** D-057's group size and prompt cap stand. The forced-length cells of D-059 ran on all
+three backbones without running out of memory.
+
+| Backbone | Forced-length run | Peak reserved memory | Same articles, unforced (D-057) |
+| --- | --- | --- | --- |
+| Llama | `20261009_210316_grpo_xsum_memory_1536_forced_llama-3.1-8b-instruct_seed0` | 17.99 GiB | 15.5 GiB |
+| Mistral | `20261009_211351_grpo_xsum_memory_1536_forced_mistral-7b-instruct-v0.3_seed0` | 13.51 GiB | 16.0 GiB |
+| Qwen | `20261009_212439_grpo_xsum_memory_1536_forced_qwen2.5-7b-instruct_seed0` | 15.01 GiB | 17.79 GiB |
+
+**Reason:**
+- *Worst case.* Each cell trained 10 steps on the 10 longest 1,536-token articles at G = 8, and all
+  80 summaries per cell were exactly 256 tokens, the completion cap. No training step at this cap
+  and group size holds longer sequences.
+- *Headroom.* The highest peak of either kind, 17.99 GiB, leaves 4.07 GiB of the 22.06 GiB PyTorch
+  can use on the A10G. D-057 compared against 22.49 GiB, the total `nvidia-smi` reports; the
+  driver reserves 439 MiB of it.
+- *Lower forced peaks.* The figure is the memory PyTorch's allocator holds, its cache included.
+  Summaries of one fixed length can reuse the same blocks, while summaries of varying length
+  leave cached blocks of many sizes; this is the likely reason Mistral and Qwen peaked lower when
+  forced, and it was not measured. Training summaries vary in length, so planning uses the higher
+  figure per backbone.
+- *If memory still runs out.* The run is resumed from its latest checkpoint (D-059).
+
+**Source:** the three run directories above; `src/run_matrix.csv` rows `q004_*_1536_g8_forced`;
+D-057; D-059
+**Approved:** Sameer, 2026-10-09
+**Config:** none changed; `src/configs/rl/grpo_xsum.yaml` keeps G = 8 and the 1,536-token pool
+**Supersedes:** —
+
+---
+
+### D-063 · 2026-10-09 · T5 generates one article's group at a time
+
+**Decision:** During T5 training, completions are generated one forward pass at a time:
+`generation_batch_size` equals `per_device_train_batch_size`, so each generation call holds one
+article's group of G = 8. TRL's default, which generates all 16 articles of an optimizer step at
+once (128 completions), is not used. `grpo_args` derives the setting, and every manifest records it
+under `grpo_args`.
+
+**Reason:**
+- *The failure.* The first Qwen fine-tune, `20261009_213948_grpo_xsum_qwen2.5-7b-instruct_seed0`,
+  ran out of memory before step 1. TRL 1.14.1 sets `generation_batch_size` to
+  `per_device_train_batch_size × gradient_accumulation_steps`, here 128, unless told otherwise. The
+  Q-004 cells ran with gradient accumulation 1, so they generated 8 completions at a time; their
+  peaks (D-057, D-062) hold for that setting only.
+- *Same training.* With `num_iterations` 1 the policy does not change within an optimizer step, so
+  every completion of the step comes from the same model either way, and TRL applies no importance
+  correction in either case. The Dr. GRPO loss of each forward pass is divided by a constant and by
+  the accumulation steps, not by the generation batch, so a step's gradient is the same sum.
+  Advantages are computed within each article's group, which one call holds whole. Only the order
+  in which random samples are drawn changes.
+- *Time.* The timing cells (D-056) also generated 8 completions at a time, so D-058's estimates
+  stand.
+
+**Source:** run `20261009_213948_grpo_xsum_qwen2.5-7b-instruct_seed0`; TRL 1.14.1 `GRPOConfig`
+(`generation_batch_size`, `steps_per_generation`) and `GRPOTrainer` (`_prepare_inputs`, the
+`dr_grpo` loss); D-056; D-057; D-058; D-062
+**Approved:** Sameer, 2026-10-09
+**Config:** `src/component/factagent_bench/rl/trainer.py` (`grpo_args`);
+`training.per_device_train_batch_size` in `src/configs/rl/grpo_xsum.yaml`
+**Supersedes:** —
+
+---
+
+### D-068 · 2026-10-15 · T5 XSum fine-tunes complete; no evaluation article in the training pool; actual peak memory; driver change
+
+**Decision:** The three runs below are T5 for XSum as D-060 defines it: each run's `checkpoint-625`,
+whose weights are identical to its `final` adapter. No article of the frozen evaluation sample is in
+the training pool. No setting changes.
+
+| Backbone | Run | Steps | GPU-hours | Peak reserved memory |
+| --- | --- | --- | --- | --- |
+| Qwen | `20261009_214506_grpo_xsum_qwen2.5-7b-instruct_seed0` | 625 / 625 | 33.0 | 21.28 GiB |
+| Llama | `20261011_064822_grpo_xsum_llama-3.1-8b-instruct_seed0` | 625 / 625 | 36.1 | 18.64 GiB |
+| Mistral | `20261012_185905_grpo_xsum_mistral-7b-instruct-v0.3_seed0` | 625 / 625 | 58.0 | 21.43 GiB |
+
+All three started from commit `25c9d40` with a clean tree, and none was resumed. The adapters are
+outside git (D-053) and are backed up off the instance.
+
+**Reason:**
+- *Overlap check.* The evaluation sample (500 test-split IDs, `tier1_xsum_sample.yaml`) and the
+  training pool (10,000 train-split IDs, `grpo_xsum_pool.yaml`) were compared at revision `7d4d486`:
+  0 shared IDs, and none of the 500 IDs is in the train split; 0 identical article texts after
+  collapsing whitespace and lower-casing (also 0 pool articles identical to any test article, as
+  D-055 requires); 0 identical reference summaries; no pool article shares half or more of its
+  13-word sequences with the evaluation sample. 24 pool articles share 10–32%: different articles
+  about the same events, and BBC boilerplate such as its note on the term "migrant", each with a
+  different reference summary.
+- *Peak memory.* Qwen and Mistral reserved up to 21.28 and 21.43 GiB of the 22.06 GiB PyTorch can
+  use, against 17.99 GiB in the forced-length cells (D-062). The figure is the allocator's reserved
+  memory, cache included: over 625 steps of varying summary length the cache grew beyond what ten
+  fixed-length steps showed, as D-062 expected. No run ran out of memory; the margin was about
+  0.6 GiB.
+- *Driver.* After training, an automatic kernel update needed a matching NVIDIA module, and
+  installing it upgraded the driver from 595.91.07, which the three training manifests record, to
+  595.99.02, which later runs record. PyTorch 2.13.0 (CUDA 13.0) and the GPU are unchanged.
+
+**Source:** the three run directories above; the overlap check of 2026-10-15, method as stated;
+D-053, D-055, D-060, D-062
+**Approved:** Sameer, 2026-10-15
+**Config:** none changed
+**Supersedes:** —
+
+---
+
 ### D-100 · 2026-10-15 · Multi-round topology support: a `topology` config group, `trace.jsonl` as a sixth run file, and `TopologyResult.finish_reason`
 
 **Decision:**

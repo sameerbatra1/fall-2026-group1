@@ -22,5 +22,6 @@ class AlignScoreReward(MetricReward):
         metric: A constructed ``alignscore`` metric.
     """
 
+    METRIC = "alignscore"
     KEY = "alignscore"
     OUTPUT_RANGE = (0.0, 1.0)
