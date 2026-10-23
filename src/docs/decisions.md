@@ -3863,3 +3863,31 @@ D-126
 (`metrics.suite`)
 **Supersedes:** D-118 item 4 ("scored on every ASQA run against the drawn examples"), in which
 examples are checked
+
+---
+
+### D-129 · 2026-10-23 · ASQA judges validated: MiniCheck and AlignScore reproduce Tang et al. on LFQA and ClaimVerify
+
+**Decision:** the MiniCheck-FT5 and AlignScore-large ports are accepted as ASQA's judges (D-120).
+Run as D-124 specifies (`src/validate_metrics.py --metric minicheck_qa --metric alignscore_qa`,
+2026-10-23):
+
+| Port | Subset (test) | n | Balanced accuracy, threshold 0.5 | Published (Tang et al. 2024, Table 2) | Gap |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck-FT5 | LFQA | 1,911 | 85.2 | 85.2 | 0.0 |
+| MiniCheck-FT5 | ClaimVerify | 1,088 | 74.6 | 74.6 | 0.0 |
+| AlignScore-large | LFQA | 1,911 | 84.8 | 84.5 | +0.3 |
+| AlignScore-large | ClaimVerify | 1,088 | 69.3 | 69.6 | −0.3 |
+
+MiniCheck matches both published values exactly; AlignScore is within 0.3 points on both.
+
+**Note:** during the MiniCheck pass the PyTorch allocator logged three failed allocations of
+3–4 GB on long LFQA documents and retried; the run completed and the values match the published
+ones. The ASQA inputs are shorter (at most 567 words of passages, D-127).
+
+**Source:** validation records `minicheck_qa-20261023T133227Z.json` and
+`alignscore_qa-20261023T133707Z.json` in `~/.cache/factagent_bench/metrics/validation/`; Tang et
+al. 2024, Table 2; D-124
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/base.yaml` (`metrics.validation`)
+**Supersedes:** —
