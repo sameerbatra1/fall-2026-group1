@@ -3763,3 +3763,48 @@ give. The reported share shows how many outputs that affects.
 **Approved:** Sameer, 2026-10-23
 **Config:** `src/configs/data/*.yaml` (`data.strip_citations`, default False)
 **Supersedes:** — (extends the common schema of AGENTS.md §4.2 and the metric interface of §4.5)
+
+---
+
+### D-127 · 2026-10-23 · ASQA implementation: reference text, frozen sample, prompt delivery and prompt lengths
+
+**Decision:**
+1. **Reference.** `Example.reference` is ALCE's `answer` field, which is the second of the two
+   human answers for all 948 dev questions (checked). `Example.gold` holds `short_answers`, one
+   list of accepted answers per sub-question, and `long_answers`, both human answers in ASQA's
+   order (D-123 scores against both).
+2. **Frozen sample** (D-122). Pool: all 948 dev questions; no filter removes any. Drawn
+   2026-10-23: 167 / 167 / 166 per stratum; by number of sub-questions, 2: 167, 3: 79, 4: 88,
+   5: 60, 6: 106. The IDs are in `tier2_asqa_sample.yaml`.
+3. **Input** (D-117). `source` and `evidence` are the 5 passages, one per line in ALCE's format:
+   median 527 and maximum 567 whitespace words per question in the sample, including the
+   `Document [i](Title: …)` labels.
+4. **Prompt** (D-118). Template `asqa_alce_vanilla@v1`. The instruction and the four worked
+   examples are copied from ALCE's prompt file and checked byte for byte against it; a test pins
+   their SHA-256. Every user message is the instruction, `Question: <question>` and the passages,
+   separated by blank lines: ALCE's example layout without its `Answer:` label. Each run draws its
+   2 examples with the project's sampling stream (`make_sampling_rng`) from the run seed, and its
+   manifest lists them by ASQA train ID in the order sent. Seed 0 draws the *Planet of the Apes*
+   and US-independence examples; seed 1, US independence and the field-goal record; seed 2, the
+   rainiest place and *Planet of the Apes*.
+5. **Prompt lengths,** measured with each backbone's chat template on the 500 sample questions
+   for seeds 0–2: median 2,655 to 3,244 tokens, maximum 3,508 (Mistral-7B-Instruct-v0.3, seed 2).
+   With the 300-token cap (D-119) the longest request is 3,808 tokens, within the 32,768-token
+   serving context (D-039).
+
+**Reason:** these record how D-116 to D-122 were implemented and checked, so the paper can state
+the input, the prompt and the sample exactly. Using ALCE's `answer` field as the reference keeps
+the reference text the same as ALCE's.
+
+**Deviation from ALCE's delivery, stated for the paper:** ALCE sends the whole few-shot prompt as
+a single text. For ChatGPT it adds the system message "You are a helpful assistant that answers
+the following questions with proper citations."; for open models it applies no chat template
+(`run.py`). We send the examples as chat turns (D-110) with no system message (D-016), as D-118
+records.
+
+**Source:** D-016; D-039; D-110; D-116 to D-123; ALCE repository commit `246c476`
+(`prompts/asqa_default.json`, `run.py`); checks and measurements run 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml`, `src/configs/data/tier2_asqa_sample.yaml`;
+`agents/generator.py` (`ASQA_ALCE_VANILLA`), `agents/asqa_examples.py`
+**Supersedes:** —

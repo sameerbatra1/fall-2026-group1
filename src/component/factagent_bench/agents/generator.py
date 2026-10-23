@@ -7,13 +7,17 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 from ..config import AgentConfig
+from ..datasets.asqa import format_passages
 from ..registry import AGENTS
+from ..seeding import make_sampling_rng
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
+from .asqa_examples import ALCE_ASQA_EXAMPLES, QAExample
 from .base import Agent, AgentError, VersionedTemplate
 from .self_refine_examples import XSUM_SELF_REFINE_EXAMPLES, FewShotExample
 
 __all__ = [
+    "ASQA_ALCE_VANILLA",
     "CNNDM_CRITIQUE_REVISE",
     "CNNDM_THREE_SENTENCES",
     "CRITIQUE_REVISE_TEMPLATES",
@@ -24,6 +28,7 @@ __all__ = [
     "XSUM_ONE_SENTENCE",
     "XSUM_SELF_REFINE",
     "CritiqueRevisePromptTemplate",
+    "FewShotQAPromptTemplate",
     "Generator",
     "PromptTemplate",
     "SelfRefinePromptTemplate",
@@ -55,6 +60,79 @@ class PromptTemplate(VersionedTemplate):
             The instruction, a blank line, then the source text, with nothing else added.
         """
         return f"{self.instruction}\n\n{example.source}"
+
+    def drawn_examples(self, seed: int) -> tuple[()]:
+        """A zero-shot template shows no worked examples."""
+        return ()
+
+    def turns(self, seed: int) -> tuple[()]:
+        """A zero-shot template sends no earlier turns."""
+        return ()
+
+
+@dataclass(frozen=True, slots=True)
+class FewShotQAPromptTemplate(VersionedTemplate):
+    """A versioned few-shot prompt for grounded QA: worked examples as chat turns (D-110, D-118).
+
+    Every user message has the same form: the instruction, the question, then the passages, one
+    per line in ALCE's format. Each drawn worked example is one such user message answered by one
+    assistant message, its cited answer; the question under work is the final user message. A run
+    draws ``n_examples`` of ``examples`` once, from its seed, and sends the same ones with every
+    question (ALCE ``run.py``; Gao et al. 2023, App. C).
+
+    Attributes:
+        instruction: The task, at the top of every user message.
+        examples: The pool the worked examples are drawn from.
+        n_examples: How many are drawn per run.
+    """
+
+    instruction: str
+    examples: tuple[QAExample, ...]
+    n_examples: int
+
+    def drawn_examples(self, seed: int) -> tuple[QAExample, ...]:
+        """The run's worked examples: ``n_examples`` drawn without replacement, in draw order.
+
+        Args:
+            seed: The run seed.
+
+        Returns:
+            The same examples, in the same order, for the same seed.
+        """
+        return tuple(make_sampling_rng(seed).sample(self.examples, self.n_examples))
+
+    def turns(self, seed: int) -> tuple[tuple[str, str], ...]:
+        """The run's worked examples as (user, assistant) message pairs.
+
+        Args:
+            seed: The run seed.
+
+        Returns:
+            One pair per drawn example: its question and passages, then its cited answer.
+        """
+        return tuple(
+            (self._body(e.question, format_passages(e.passage_records())), e.answer)
+            for e in self.drawn_examples(seed)
+        )
+
+    def render(self, example: Example) -> str:
+        """The final user message: the question under work and its passages.
+
+        Args:
+            example: The item under work; ``question`` is asked and ``source`` holds the passages.
+
+        Returns:
+            The instruction, ``Question: `` with the question, then the passages.
+
+        Raises:
+            AgentError: If the example has no question.
+        """
+        if example.question is None:
+            raise AgentError(f"{self.label} needs a question; example {example.id!r} has none")
+        return self._body(example.question, example.source)
+
+    def _body(self, question: str, passages: str) -> str:
+        return f"{self.instruction}\n\nQuestion: {question}\n\n{passages}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -149,12 +227,32 @@ XSUM_SELF_REFINE = SelfRefinePromptTemplate(
     examples=XSUM_SELF_REFINE_EXAMPLES,
 )
 
+#: D-118: ALCE's ASQA prompt (``prompts/asqa_default.json``, commit in ``ALCE_COMMIT``): its
+#: instruction verbatim, and 2 of its 4 worked examples drawn per run from the run seed. Sent as
+#: chat turns (D-110): ALCE's open ``Answer:`` label is dropped, and there is no system message
+#: (D-016).
+ASQA_ALCE_VANILLA = FewShotQAPromptTemplate(
+    name="asqa_alce_vanilla",
+    version="v1",
+    instruction=(
+        "Instruction: Write an accurate, engaging, and concise answer for the given question using "
+        "only the provided search results (some of which might be irrelevant) and cite them "
+        "properly. Use an unbiased and journalistic tone. Always cite for any factual claim. When "
+        "citing several search results, use [1][2][3]. Cite at least one document and at most "
+        "three documents in each sentence. If multiple documents support the sentence, only cite "
+        "a minimum sufficient subset of the documents."
+    ),
+    examples=ALCE_ASQA_EXAMPLES,
+    n_examples=2,
+)
+
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
 #: its wording is decided when its loader arrives (D-016).
-TEMPLATES: dict[str, PromptTemplate] = {
+TEMPLATES: dict[str, PromptTemplate | FewShotQAPromptTemplate] = {
     "tier1_xsum": XSUM_ONE_SENTENCE,
     "tier1_cnndm": CNNDM_THREE_SENTENCES,
     "tier1_samsum": SAMSUM_DIALOGUE_SNIPPET,
+    "tier2_asqa": ASQA_ALCE_VANILLA,
 }
 
 #: Dataset name -> the refine template. XSum only (D-105): another dataset gets one with worked
@@ -275,11 +373,22 @@ class Generator(Agent):
             ) from None
         self._refine_template = REFINE_TEMPLATES.get(cfg.dataset)
         self._critique_revise_template = CRITIQUE_REVISE_TEMPLATES.get(cfg.dataset)
+        # Drawn once per run, so every question in the run sees the same worked examples (D-118).
+        self._drawn = self._template.drawn_examples(cfg.seed)
+        self._initial_turns = self._template.turns(cfg.seed)
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:
-        """Every template this role may send: the initial one, and T1's and T2's when present."""
+        """Every template this role may send, and the run's drawn worked examples, if any.
+
+        A few-shot initial template adds ``<name>_examples``: the drawn examples' source IDs, in
+        the order they are sent (D-118).
+        """
         templates = {self._template.name: self._template.label}
+        if self._drawn:
+            templates[f"{self._template.name}_examples"] = ",".join(
+                example.source_id for example in self._drawn
+            )
         if self._refine_template is not None:
             templates[self._refine_template.name] = self._refine_template.label
         if self._critique_revise_template is not None:
@@ -305,6 +414,7 @@ class Generator(Agent):
         turns: tuple[tuple[str, str], ...] = ()
         if not state.history:
             prompt = self._template.render(state.example)
+            turns = self._initial_turns
         elif state.history[-1].role == _SELF_FEEDBACK_ROLE:
             prompt, turns = self._refine_prompt(state)
         elif state.history[-1].role == _CRITIC_ROLE:
