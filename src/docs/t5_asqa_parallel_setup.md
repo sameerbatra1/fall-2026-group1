@@ -110,7 +110,7 @@ This instance (Qwen), from the worktree:
 tmux new-session -d -s t5_asqa_qwen 'cd ~/fall-2026-group1-t5 && export PYTHONPATH=$PWD/src/component HF_HUB_OFFLINE=1; ~/.local/bin/atlas run --job t5-asqa-qwen --stale-after 3600 -- ~/fall-2026-group1/.venv/bin/python src/run_training.py --config src/configs/rl/grpo_asqa.yaml --backbone qwen2.5-7b-instruct --set run.owner=sameer 2>&1 | tee -a ~/t5_asqa_qwen.log'
 ```
 
-One optimizer step is 16 questions, so the progress bar moves about once every 8 to 12 minutes;
+One optimizer step is 16 questions, so the progress bar moves about once every 7 to 13 minutes;
 `--stale-after 3600` leaves room for a checkpoint save on top.
 
 If a run stops (out of memory, instance restart), continue it on the same instance:
