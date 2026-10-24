@@ -18,18 +18,21 @@ from .self_refine_examples import XSUM_SELF_REFINE_EXAMPLES, FewShotExample
 
 __all__ = [
     "ASQA_ALCE_VANILLA",
+    "ASQA_ALCE_ZERO_SHOT",
     "CNNDM_CRITIQUE_REVISE",
     "CNNDM_THREE_SENTENCES",
     "CRITIQUE_REVISE_TEMPLATES",
     "REFINE_TEMPLATES",
     "SAMSUM_DIALOGUE_SNIPPET",
     "TEMPLATES",
+    "TEMPLATES_BY_NAME",
     "XSUM_CRITIQUE_REVISE",
     "XSUM_ONE_SENTENCE",
     "XSUM_SELF_REFINE",
     "CritiqueRevisePromptTemplate",
     "FewShotQAPromptTemplate",
     "Generator",
+    "InitialPromptMixin",
     "PromptTemplate",
     "SelfRefinePromptTemplate",
 ]
@@ -40,8 +43,35 @@ _SELF_FEEDBACK_ROLE = "self_feedback"
 _CRITIC_ROLE = "critic"
 
 
+class InitialPromptMixin:
+    """The whole first-generation conversation, for templates with ``turns`` and ``render``.
+
+    Training sends the conversation the Generator sends: the worked examples as earlier chat
+    turns, then the item under work (D-053, D-118). The token meter counts the same messages.
+    """
+
+    __slots__ = ()
+
+    def messages(self, example: Example, seed: int) -> list[dict[str, str]]:
+        """The chat messages of the first generation call for one example.
+
+        Args:
+            example: The item under work.
+            seed: Seed the worked examples are drawn from; ignored by a zero-shot template.
+
+        Returns:
+            One user and one assistant message per worked example, then one user message for
+            ``example``.
+        """
+        chat: list[dict[str, str]] = []
+        for user, assistant in self.turns(seed):  # type: ignore[attr-defined]
+            chat += [{"role": "user", "content": user}, {"role": "assistant", "content": assistant}]
+        chat.append({"role": "user", "content": self.render(example)})  # type: ignore[attr-defined]
+        return chat
+
+
 @dataclass(frozen=True, slots=True)
-class PromptTemplate(VersionedTemplate):
+class PromptTemplate(InitialPromptMixin, VersionedTemplate):
     """A versioned instruction placed above the source text.
 
     Attributes:
@@ -71,7 +101,7 @@ class PromptTemplate(VersionedTemplate):
 
 
 @dataclass(frozen=True, slots=True)
-class FewShotQAPromptTemplate(VersionedTemplate):
+class FewShotQAPromptTemplate(InitialPromptMixin, VersionedTemplate):
     """A versioned few-shot prompt for grounded QA: worked examples as chat turns (D-110, D-118).
 
     Every user message has the same form: the instruction, the question, then the passages, one
@@ -246,13 +276,30 @@ ASQA_ALCE_VANILLA = FewShotQAPromptTemplate(
     n_examples=2,
 )
 
+#: D-136: ALCE's ASQA instruction with no worked examples, the second setting of the ASQA GRPO
+#: memory test. Not an evaluation prompt: T0-T4 use ``ASQA_ALCE_VANILLA`` (D-118).
+ASQA_ALCE_ZERO_SHOT = FewShotQAPromptTemplate(
+    name="asqa_alce_zero_shot",
+    version="v1",
+    instruction=ASQA_ALCE_VANILLA.instruction,
+    examples=(),
+    n_examples=0,
+)
+
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
-#: its wording is decided when its loader arrives (D-016).
+#: its wording is decided when its loader arrives (D-016). ASQA's training split has its
+#: evaluation template, so T5 trains on T0's prompt (D-111, D-136).
 TEMPLATES: dict[str, PromptTemplate | FewShotQAPromptTemplate] = {
     "tier1_xsum": XSUM_ONE_SENTENCE,
     "tier1_cnndm": CNNDM_THREE_SENTENCES,
     "tier1_samsum": SAMSUM_DIALOGUE_SNIPPET,
     "tier2_asqa": ASQA_ALCE_VANILLA,
+    "tier2_asqa_train": ASQA_ALCE_VANILLA,
+}
+
+#: Template name -> every first-generation template, for ``training.prompt_template`` (D-136).
+TEMPLATES_BY_NAME: dict[str, PromptTemplate | FewShotQAPromptTemplate] = {
+    template.name: template for template in (*TEMPLATES.values(), ASQA_ALCE_ZERO_SHOT)
 }
 
 #: Dataset name -> the refine template. XSum only (D-105): another dataset gets one with worked

@@ -4091,3 +4091,53 @@ D-049, D-050, D-068, D-119, D-120, D-128, D-129, D-133, D-134
 **Config:** `src/configs/rl/grpo_asqa.yaml` (to be created; reward terms and weights);
 `src/configs/base.yaml` (`metrics.citation`, a judge field, to be added)
 **Supersedes:** — (answers Q-010 questions 2 and 3)
+
+---
+
+### D-136 · 2026-10-23 · ASQA GRPO memory test: two prompt settings on the longest training prompts, plus forced-length, timing, reward-signal and smoke checks
+
+**Decision:** before any ASQA fine-tune, measure which training prompt fits the A10G. Both settings
+are measured; the training prompt is then chosen from the results in a new entry.
+
+| Setting | Training prompt | Group size G |
+| --- | --- | --- |
+| 1 | ALCE instruction with 2 worked examples as chat turns, as evaluation sends it (D-118) | 4; 2 only if 4 runs out of memory |
+| 2 | the same instruction with no worked examples | 8 |
+
+| Parameter | Value | Source |
+| --- | --- | --- |
+| Questions per setting | the 10 training questions with the longest prompt, longest over the three tokenizers | D-055 |
+| Worked examples in setting 1 | seed 2's pair, which gives the longest prompts for every backbone | worst case, as D-055 |
+| Steps per cell | 10; step 1 left out of the seconds-per-step average | D-055 |
+| Completion cap | 300 tokens | D-119 |
+| Backbones, in order | Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3, Qwen2.5-7B-Instruct | D-055 |
+| Reward in every cell | the ASQA reward: three terms, AlignScore-judged citations above 0.5, equal weights, GDPO | D-133, D-134, D-135; D-129 |
+| GRPO settings | D-054, except advantage scaling (D-134) | D-054, D-134 |
+
+**Further checks, each run by Sameer after the GPU is free:**
+
+| Check | What | Why |
+| --- | --- | --- |
+| Forced-length cells | the setting chosen, its longest prompts, every completion forced to 300 tokens | the most memory a step can need (D-059); real XSum training peaked above its forced cells (21.43 against 17.99 GiB, D-062, D-068) |
+| Timing cells | the setting chosen, the 10 training questions closest to the median prompt | seconds per step with the citation judge loaded, for the step count and GPU-hours (Q-011), as D-056 |
+| Reward-signal check | the three reward terms scored on the outputs of the nine T0 ASQA runs; no new generation | agreement of AlignScore- and MiniCheck-judged citation recall; how often answers to one question tie on a term, which leaves GRPO no signal for it (D-134's untested concern) |
+| Smoke run | two optimizer steps of real ASQA training on one backbone | catches failures of the reward code on real outputs before a multi-day run |
+| Zero-shot citation pilot | 30 questions × 3 backbones, no worked examples, inference only | only if setting 1 does not fit: GRPO can learn citations only if some zero-shot answers cite |
+
+**Training data used by the cells:** ASQA's training questions with Huang et al.'s passages
+(D-132), downloaded from the original sources and checked against their SHA-256, with the four
+ALCE worked examples removed.
+
+**Reason:** the evaluation prompt with 2 worked examples measures up to 3,689 tokens on the training
+questions (Mistral; zero-shot maximum 1,415), measured 2026-10-23 with each chat template. GRPO
+memory was measured only up to 2,048-token prompts, where G = 8 peaked at 21.2–21.3 GiB (D-057),
+and XSum training at 1,536 tokens peaked at 21.43 GiB of 22.06 (D-068). Setting 1 keeps T5's
+prompt identical to T0's, as on XSum (D-111), and avoids teaching citations from zero-shot answers;
+setting 2 is the fallback, with the larger group of D-057.
+
+**Source:** D-054, D-055, D-056, D-057, D-059, D-062, D-068, D-111, D-118, D-119, D-129, D-132–D-135;
+Q-011; prompt lengths measured 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa_memory.yaml` and its per-setting files (to be created);
+`src/run_matrix.csv`
+**Supersedes:** —

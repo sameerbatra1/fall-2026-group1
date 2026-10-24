@@ -9,6 +9,8 @@ from .validation import ConfigError, _check_positive, _check_text
 
 #: Compute dtypes the 4-bit base may run its matmuls in.
 _COMPUTE_DTYPES = ("bfloat16", "float16", "float32")
+#: TRL 1.14.1's ways of combining several reward functions.
+_AGGREGATIONS = ("sum_then_normalize", "normalize_then_sum")
 
 
 def _check_finite(group: str, obj: object, names: tuple[str, ...], *, positive: bool) -> None:
@@ -81,6 +83,18 @@ class TrainingConfig:
         force_full_completions: Measurement only: no completion may end before
             ``sampling.max_tokens``, so every step holds the longest completions training can
             produce (D-059). Off for training.
+        multi_objective_aggregation: How TRL combines several reward terms.
+            ``sum_then_normalize`` (TRL's default; identical to a single reward) sums the
+            weighted terms, then scales as ``scale_rewards`` says. ``normalize_then_sum`` is
+            GDPO (Liu et al. 2026): each term is normalized within its group, the weighted sum
+            is normalized again (D-134). TRL then divides by standard deviations whatever
+            ``scale_rewards`` says, so it requires ``scale_rewards: group`` to state that.
+        prompt_template: Name of the Generator template training renders, for a prompt other
+            than the dataset's T0 template, such as ASQA without worked examples (D-136). None
+            trains on the dataset's T0 template, as T5 does on XSum (D-053).
+        worked_examples_seed: Seed the worked examples of a few-shot template are drawn from,
+            once per run, as evaluation draws them (D-118). None draws from ``run.seed``.
+            Safe range: >= 0.
     """
 
     num_generations: int
@@ -113,6 +127,9 @@ class TrainingConfig:
     double_quant: bool = True
     adapter_root: str = "~/.cache/factagent_bench/adapters"
     force_full_completions: bool = False
+    multi_objective_aggregation: str = "sum_then_normalize"
+    prompt_template: str | None = None
+    worked_examples_seed: int | None = None
 
     def __post_init__(self) -> None:
         group = "training"
@@ -184,3 +201,27 @@ class TrainingConfig:
         ):
             if type(getattr(self, name)) is not bool:
                 raise ConfigError(f"{group}.{name} must be a boolean")
+        self._check_prompt_and_aggregation(group)
+
+    def _check_prompt_and_aggregation(self, group: str) -> None:
+        if self.multi_objective_aggregation not in _AGGREGATIONS:
+            raise ConfigError(
+                f"{group}.multi_objective_aggregation must be one of {', '.join(_AGGREGATIONS)}, "
+                f"got {self.multi_objective_aggregation!r}"
+            )
+        if (
+            self.multi_objective_aggregation == "normalize_then_sum"
+            and self.scale_rewards != "group"
+        ):
+            raise ConfigError(
+                f"{group}.multi_objective_aggregation normalize_then_sum divides by group "
+                "standard deviations whatever scale_rewards says; set "
+                f"{group}.scale_rewards to group (D-134)"
+            )
+        if self.prompt_template is not None and (
+            not isinstance(self.prompt_template, str) or not self.prompt_template.strip()
+        ):
+            raise ConfigError(f"{group}.prompt_template must be None or a template name")
+        seed = self.worked_examples_seed
+        if seed is not None and (type(seed) is not int or seed < 0):
+            raise ConfigError(f"{group}.worked_examples_seed must be None or an integer >= 0")

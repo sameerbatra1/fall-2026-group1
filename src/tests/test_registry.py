@@ -3,7 +3,12 @@
 from __future__ import annotations
 
 import pytest
-from factagent_bench.datasets import CnnDailyMailAdapter, SAMSumAdapter, XSumAdapter
+from factagent_bench.datasets import (
+    ASQATrainAdapter,
+    CnnDailyMailAdapter,
+    SAMSumAdapter,
+    XSumAdapter,
+)
 from factagent_bench.registry import (
     ALL_REGISTRIES,
     DATASETS,
@@ -12,7 +17,12 @@ from factagent_bench.registry import (
     Registry,
     RegistryError,
 )
-from factagent_bench.rl import AlignScoreReward
+from factagent_bench.rl import (
+    AlignScoreReward,
+    CitationPrecisionReward,
+    CitationRecallReward,
+    ExactMatchRecallReward,
+)
 from factagent_bench.serving import VLLMChatClient
 
 
@@ -111,11 +121,21 @@ class TestTheSixRegistries:
         assert len(set(kinds)) == 6
 
     def test_shipped_implementations_are_registered(self):
-        assert DATASETS.names() == ("tier1_cnndm", "tier1_samsum", "tier1_xsum", "tier2_asqa")
+        assert DATASETS.names() == (
+            "tier1_cnndm",
+            "tier1_samsum",
+            "tier1_xsum",
+            "tier2_asqa",
+            "tier2_asqa_train",
+        )
         assert DATASETS.get("tier1_cnndm") is CnnDailyMailAdapter
         assert DATASETS.get("tier1_samsum") is SAMSumAdapter
         assert DATASETS.get("tier1_xsum") is XSumAdapter
         assert SERVING.names() == ("vllm_openai",)
         assert SERVING.get("vllm_openai") is VLLMChatClient
-        assert REWARDS.names() == ("alignscore",)
+        assert REWARDS.names() == ("alignscore", "citation_precision", "citation_recall", "str_em")
         assert REWARDS.get("alignscore") is AlignScoreReward
+        assert REWARDS.get("str_em") is ExactMatchRecallReward
+        assert REWARDS.get("citation_recall") is CitationRecallReward
+        assert REWARDS.get("citation_precision") is CitationPrecisionReward
+        assert DATASETS.get("tier2_asqa_train") is ASQATrainAdapter
