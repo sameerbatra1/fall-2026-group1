@@ -4166,3 +4166,50 @@ Both failures are `AlignScore needs a summary with at least one sentence`, raise
 **Approved:** Sameer, 2026-10-24
 **Config:** none; `src/component/factagent_bench/metrics/alignscore.py` (`claim_support`)
 **Supersedes:** — (the three runs above, as D-136 measurements)
+
+---
+
+### D-138 · 2026-10-24 · ASQA training prompt: the evaluation prompt with 2 worked examples, at G = 4
+
+**Decision:** T5 trains on ASQA with setting 1 of D-136: ALCE's instruction with 2 worked examples
+as chat turns, the prompt T0 is evaluated with (D-118), and G = 4. Setting 2 (no worked examples,
+G = 8) is not used. The G = 2 fallback cells were not needed.
+
+**Measurements** (peak reserved memory of the 22.06 GiB PyTorch can use; 10 steps per cell on
+the 10 longest training prompts, up to 3,689 tokens; runs from commits `0939d03` and `31125f5`,
+none dirty; run IDs in `src/run_matrix.csv`, rows `asqa_mem_*`):
+
+| Backbone | Setting 1 | Setting 1, every completion forced to 300 tokens | Setting 2 | Setting 1 s/step | Setting 2 s/step |
+| --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B-Instruct | 21.23 GiB | 18.16 GiB | 14.34 GiB | 35.3 | 43.0 |
+| Mistral-7B-Instruct-v0.3 | 19.79 GiB | 19.75 GiB | 17.80 GiB | 42.3 | 42.6 |
+| Qwen2.5-7B-Instruct | 21.66 GiB | 18.70 GiB | 20.55 GiB | 30.2 | 29.8 |
+
+Every cell completed 10 steps. The allocator freed its cache and retried an allocation in the
+setting-1 Llama and Qwen cells and in the setting-2 Qwen cell (`~/asqa_memtest.log`); no forced
+cell did.
+
+**Reason:**
+- *Same prompt as T0.* With setting 2, T5 would either be evaluated on a prompt it was not trained
+  on, which D-111 rules out on XSum, or be evaluated zero-shot while T0 is few-shot, so H5a could
+  not credit a difference to RL alone. Setting 1 keeps the comparison to one change, as D-136
+  preferred.
+- *It fits.* No setting-1 cell ran out of memory, including the forced cells, which hold the
+  longest sequences a training step can have. As on XSum (D-062), the forced cells peaked lower
+  than the unforced ones; the figure includes the allocator's cache, which completions of varying
+  length enlarge.
+- *Remaining risk.* XSum's fine-tunes peaked 0.65 to 5.43 GiB above the higher of their memory and
+  forced cells (D-057, D-062, D-068) and still completed. If an ASQA fine-tune runs out of memory,
+  it resumes from its latest checkpoint (D-059).
+- *Signal at G = 4* (from the setting-1 cells' per-term standard deviations): all four answers to
+  a question tied on exact-match recall in 6, 8 and 7 of 10 steps (Llama, Mistral, Qwen), on
+  citation recall in 2, 0 and 4, on citation precision in 2, 0 and 4, and on all three terms in
+  0, 0 and 2. GDPO normalizes each term within its group (D-134), so a tied term adds nothing to
+  that group's advantages and the other terms still do.
+
+**Source:** the run directories in `src/run_matrix.csv` rows `asqa_mem_*`; `~/asqa_memtest.log`,
+`~/asqa_forced.log`; D-057, D-059, D-062, D-068, D-111, D-118, D-134, D-136, D-137
+**Approved:** Sameer, 2026-10-24
+**Config:** `src/configs/rl/grpo_asqa_memory_fewshot.yaml` (worked-example seed 2, G = 4);
+the training config follows from it; `src/run_matrix.csv`
+**Supersedes:** —
