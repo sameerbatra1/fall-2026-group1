@@ -4141,3 +4141,28 @@ Q-011; prompt lengths measured 2026-10-23
 **Config:** `src/configs/rl/grpo_asqa_memory.yaml` and its per-setting files (to be created);
 `src/run_matrix.csv`
 **Supersedes:** —
+
+---
+
+### D-137 · 2026-10-24 · An empty claim scores 0.0 under the AlignScore citation judge; the ASQA memory test is re-run in full
+
+**Finding:** the first ASQA memory sweep (D-136), from commit `cda8343`, stopped after three cells:
+
+| Run | Status |
+| --- | --- |
+| `20261024_024429_grpo_asqa_memory_fewshot_4096_llama-3.1-8b-instruct_seed0` | success, 10 steps, peak 21.23 GiB |
+| `20261024_025118_grpo_asqa_memory_fewshot_4096_mistral-7b-instruct-v0.3_seed0` | failed at step 10 (9 steps logged), peak 18.56 GiB |
+| `20261024_030045_grpo_asqa_memory_zeroshot_4096_llama-3.1-8b-instruct_seed0` | failed at step 2 (1 step logged), peak 13.75 GiB |
+
+Both failures are `AlignScore needs a summary with at least one sentence`, raised by the citation reward, not running out of memory. A completion that places citation markers on their own after a sentence (`Paris is the capital [1]. [2]`) is split by NLTK into a sentence `[2]`, whose claim is empty once the markers are removed (ALCE's `compute_autoais` removes them the same way). MiniCheck, the evaluation judge, accepts an empty claim; AlignScore's port raises. The tests used stub judges and did not reach this path.
+
+**Decision:**
+1. Under the AlignScore judge, a claim with no text scores 0.0, so the sentence counts as unsupported and its citations as imprecise. It is applied in `AlignScore.claim_support`, the judge path only; AlignScore as a metric and every MiniCheck-judged score are unchanged.
+2. All six cells of D-136 are re-run from a commit that holds the fix. The three runs above stay in `results/` and are not used.
+
+**Reason:** an empty claim states nothing the passages could support; 0.0 is the bottom of the score range, so GRPO never rewards stray markers. Dropping empty sentences from the count instead would change how ALCE's algorithm counts sentences, and with it the reported, MiniCheck-judged citation scores (D-128).
+
+**Source:** the three run directories above (`summary.json`, error and traceback); `~/asqa_memtest.log`; ALCE `eval.py` (`compute_autoais`), commit `246c476`; D-128, D-135, D-136
+**Approved:** Sameer, 2026-10-24
+**Config:** none; `src/component/factagent_bench/metrics/alignscore.py` (`claim_support`)
+**Supersedes:** — (the three runs above, as D-136 measurements)

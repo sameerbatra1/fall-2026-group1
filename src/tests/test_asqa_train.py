@@ -37,6 +37,7 @@ from factagent_bench.datasets.asqa import format_passages
 from factagent_bench.metrics import Metric
 from factagent_bench.metrics import artifacts as artifacts_module
 from factagent_bench.metrics import citation as citation_module
+from factagent_bench.metrics.alignscore import AlignScore
 from factagent_bench.metrics.str_em import StrEM
 from factagent_bench.registry import DATASETS, REWARDS
 from factagent_bench.rl import (
@@ -601,3 +602,34 @@ class TestShippedMemoryConfigs:
             return sum(len(u.split()) + len(a.split()) for u, a in ASQA_ALCE_VANILLA.turns(seed))
 
         assert words(2) == max(words(seed) for seed in range(3))
+
+
+class PairScoreStub(AlignScore):
+    """AlignScore's judge path without the model: records every pair it would score."""
+
+    def __init__(self, cfg):
+        self.pairs = []
+
+    def _pair_score(self, document, summary):
+        self.pairs.append((document, summary))
+        return 1.0
+
+
+class TestEmptyClaims:
+    """D-137: a sentence that is only citation markers leaves an empty claim."""
+
+    def test_alignscore_scores_an_empty_claim_zero_without_the_model(self):
+        judge = PairScoreStub(None)
+        assert judge.claim_support("Some passage.", "") == 0.0
+        assert judge.claim_support("Some passage.", "  \n") == 0.0
+        assert judge.pairs == []
+        assert judge.claim_support("Some passage.", "A claim.") == 1.0
+
+    def test_a_marker_only_sentence_counts_as_unsupported(self, monkeypatch):
+        monkeypatch.setattr(citation_module, "AlignScore", PairScoreStub)
+        cfg = MetricsConfig(device="cpu", citation=CitationConfig(judge="alignscore"))
+        metric = citation_module.CitationQuality(cfg)
+        evidence = format_passages([{"title": "T", "text": "P1."}, {"title": "U", "text": "P2."}])
+        rows = metric.score(["Paris is the capital [1]. [2]"], ["r"], [evidence])
+        assert rows == [{"citation_recall": 0.5, "citation_precision": 0.5}]
+        assert [claim for _, claim in metric._judge.pairs] == ["Paris is the capital."]
