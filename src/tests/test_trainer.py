@@ -93,7 +93,7 @@ class StubAlignScore(Metric):
     def __init__(self) -> None:
         super().__init__(MetricsConfig(device="cpu"))
 
-    def _score_examples(self, predictions, references, evidence):
+    def _score_examples(self, predictions, references, evidence, gold):
         return [{"alignscore": min(len(p.split()), 10) / 10} for p in predictions]
 
 

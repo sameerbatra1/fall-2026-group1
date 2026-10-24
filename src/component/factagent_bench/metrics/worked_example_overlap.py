@@ -49,7 +49,11 @@ class WorkedExampleOverlap(Metric):
         self._example_ngrams = set().union(*(_ngrams(text, self._n) for text in texts))
 
     def _score_examples(
-        self, predictions: list[str], references: list[str], evidence: list[str]
+        self,
+        predictions: list[str],
+        references: list[str],
+        evidence: list[str],
+        gold: list[str | None],
     ) -> list[dict[str, float]]:
         rows = []
         for prediction, article in zip(predictions, evidence, strict=True):

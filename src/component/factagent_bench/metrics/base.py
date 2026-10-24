@@ -7,6 +7,10 @@ interface as the mean over examples.
 A blank generated output is never scored. Factual consistency is undefined for text that does not
 exist, and any number a scorer returned for it would be an artefact of that scorer's internals. The
 caller records a blank output as a generation failure instead.
+
+``gold`` carries annotations a single reference string cannot hold (``Example.gold``, D-126). It is
+optional: a metric that does not read it ignores it, and a metric that needs it says so with
+``NEEDS_GOLD``.
 """
 
 from __future__ import annotations
@@ -36,12 +40,21 @@ class Metric(ABC):
     """
 
     KEYS: ClassVar[tuple[str, ...]] = ()
+    #: True for a metric that cannot score without ``gold`` on every example.
+    NEEDS_GOLD: ClassVar[bool] = False
+    #: True for a metric that reads citation markers such as ``[1]``. On a dataset whose outputs
+    #: carry citations, every other metric scores the output with the markers removed (D-126).
+    READS_CITATIONS: ClassVar[bool] = False
 
     def __init__(self, cfg: MetricsConfig) -> None:
         self._device = cfg.device
 
     def score(
-        self, predictions: Sequence[str], references: Sequence[str], evidence: Sequence[str]
+        self,
+        predictions: Sequence[str],
+        references: Sequence[str],
+        evidence: Sequence[str],
+        gold: Sequence[str | None] | None = None,
     ) -> list[dict[str, float]]:
         """Score every example.
 
@@ -49,21 +62,30 @@ class Metric(ABC):
             predictions: Generated outputs. None may be blank.
             references: Gold references, aligned with ``predictions``.
             evidence: Grounding text each output is checked against, aligned with ``predictions``.
+            gold: Each example's ``Example.gold`` (a JSON object string, or None), aligned with
+                ``predictions``. None means no example has any.
 
         Returns:
             One flat dict per example holding exactly ``KEYS``, every value a finite float. Each
             subclass documents its output range.
 
         Raises:
-            MetricError: On misaligned or non-string inputs, a blank prediction, or a bad score.
+            MetricError: On misaligned or non-string inputs, a blank prediction, missing gold for
+                a metric that needs it, or a bad score.
         """
+        golds = [None] * len(predictions) if gold is None else list(gold)
         self._check_inputs(predictions, references, evidence)
-        rows = self._score_examples(list(predictions), list(references), list(evidence))
+        self._check_gold(golds, len(predictions))
+        rows = self._score_examples(list(predictions), list(references), list(evidence), golds)
         self._check_outputs(rows, len(predictions))
         return rows
 
     def compute(
-        self, predictions: Sequence[str], references: Sequence[str], evidence: Sequence[str]
+        self,
+        predictions: Sequence[str],
+        references: Sequence[str],
+        evidence: Sequence[str],
+        gold: Sequence[str | None] | None = None,
     ) -> dict[str, float]:
         """Mean of each key over the examples.
 
@@ -71,6 +93,7 @@ class Metric(ABC):
             predictions: Generated outputs.
             references: Gold references.
             evidence: Grounding text.
+            gold: Each example's ``Example.gold``, or None.
 
         Returns:
             Flat dict of the mean per key.
@@ -78,14 +101,26 @@ class Metric(ABC):
         Raises:
             MetricError: As for :meth:`score`.
         """
-        rows = self.score(predictions, references, evidence)
+        rows = self.score(predictions, references, evidence, gold)
         return {key: math.fsum(row[key] for row in rows) / len(rows) for key in self.KEYS}
 
     @abstractmethod
     def _score_examples(
-        self, predictions: list[str], references: list[str], evidence: list[str]
+        self,
+        predictions: list[str],
+        references: list[str],
+        evidence: list[str],
+        gold: list[str | None],
     ) -> list[dict[str, float]]:
-        """Score validated inputs; one dict per example, in order."""
+        """Score validated inputs; one dict per example, in order. ``gold`` may hold None."""
+
+    def _check_gold(self, gold: list[str | None], count: int) -> None:
+        if len(gold) != count:
+            raise MetricError(f"gold is misaligned: {count} predictions, {len(gold)} gold")
+        if any(value is not None and not isinstance(value, str) for value in gold):
+            raise MetricError("gold must hold JSON strings or None")
+        if self.NEEDS_GOLD and any(value is None for value in gold):
+            raise MetricError(f"{type(self).__name__} needs gold annotations on every example")
 
     def _check_inputs(
         self, predictions: Sequence[str], references: Sequence[str], evidence: Sequence[str]

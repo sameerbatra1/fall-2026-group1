@@ -95,7 +95,7 @@ class NoServer(VLLMServer):
 class CharCount(Metric):
     KEYS = ("stub_chars",)
 
-    def _score_examples(self, predictions, references, evidence):
+    def _score_examples(self, predictions, references, evidence, gold):
         return [{"stub_chars": float(len(p))} for p in predictions]
 
 
@@ -285,6 +285,122 @@ class TestRunnerEndToEnd:
         assert {r["finish_reason"] for r in rows} == {"length"}
         assert {r["hit_length_cap"] for r in rows} == {"True"}
         assert json.loads((path / "summary.json").read_text())["length_cap_rate"] == 1.0
+
+
+CITED_OUTPUTS = {
+    # id: (output, completion tokens of the call that wrote it)
+    "a": ("Paris is the capital [1][2].\nIt is on the Seine [3].", 7),
+    "b": ("[1][2]", 3),
+    "c": ("A plain answer.", 5),
+}
+
+
+class GoldAdapter(StubAdapter):
+    """A grounded-QA stub whose examples carry gold annotations (D-126)."""
+
+    TIER = 2
+    TASK = "grounded_qa"
+
+    def _map_row(self, row):
+        position = sorted(ARTICLES).index(row["id"]) + 1
+        return {
+            **super()._map_row(row),
+            "question": f"Question {row['id']}?",
+            "gold": json.dumps({"n": position}),
+        }
+
+
+class CitedAnswer(Topology):
+    """Answers with ALCE-style citation markers; one output is nothing but markers."""
+
+    ROLES = ()
+
+    def run(self, example, agents):
+        text, completion = CITED_OUTPUTS[example.id]
+        started = time.perf_counter()
+        message = Message("generator", text, 0, TokenCost(100, completion), 0.0, "stop")
+        return self._assemble(message, (message,), n_rounds=1, converged=True, started=started)
+
+
+class RawCharCount(Metric):
+    KEYS = ("raw_chars",)
+    READS_CITATIONS = True
+
+    def _score_examples(self, predictions, references, evidence, gold):
+        return [{"raw_chars": float(len(p))} for p in predictions]
+
+
+class GoldNumber(Metric):
+    KEYS = ("gold_n",)
+    NEEDS_GOLD = True
+
+    def _score_examples(self, predictions, references, evidence, gold):
+        return [{"gold_n": float(json.loads(g)["n"])} for g in gold]
+
+
+class TestCitationsGoldAndOutputStatistics:
+    """D-126: citation stripping per metric, gold passed to metrics, two new summary fields."""
+
+    CELL = BenchmarkCell(topology="cited_answer", backbone="stub-backbone", task="cite_task")
+
+    @pytest.fixture
+    def cited(self, stubs):
+        with (
+            DATASETS.temporary("cite_task", GoldAdapter),
+            TOPOLOGIES.temporary("cited_answer", CitedAnswer),
+            METRICS.temporary("raw_metric", RawCharCount),
+            METRICS.temporary("gold_metric", GoldNumber),
+        ):
+            yield stubs
+
+    @staticmethod
+    def _run(root, strip_citations):
+        cfg = _cfg()
+        cfg = dataclasses.replace(
+            cfg,
+            data=dataclasses.replace(cfg.data, name="cite_task", strip_citations=strip_citations),
+            metrics=MetricsConfig(device="cpu", suite=("stub_metric", "raw_metric", "gold_metric")),
+        )
+        path = BenchmarkRunner(cfg, root).run(TestCitationsGoldAndOutputStatistics.CELL)
+        rows = {r["example_id"]: r for r in _rows(path / "metrics.csv")}
+        return rows, json.loads((path / "summary.json").read_text())
+
+    def test_metrics_score_the_answer_without_markers_unless_they_read_citations(self, cited):
+        rows, _ = self._run(cited, strip_citations=True)
+        answer = "Paris is the capital.\nIt is on the Seine."
+        assert rows["a"]["stub_chars"] == str(float(len(answer)))
+        assert rows["a"]["raw_chars"] == str(float(len(CITED_OUTPUTS["a"][0])))
+
+    def test_an_output_of_markers_only_is_a_blank_output_when_stripping(self, cited):
+        rows, summary = self._run(cited, strip_citations=True)
+        assert rows["b"]["blank_output"] == "True"
+        assert rows["b"]["stub_chars"] == rows["b"]["raw_chars"] == ""
+        assert summary["n_blank_outputs"] == 1
+
+    def test_without_stripping_every_metric_scores_the_output_as_written(self, cited):
+        rows, summary = self._run(cited, strip_citations=False)
+        assert rows["a"]["stub_chars"] == rows["a"]["raw_chars"]
+        assert rows["b"]["blank_output"] == "False"
+        assert summary["n_blank_outputs"] == 0
+
+    def test_gold_reaches_the_metric_for_each_scored_example(self, cited):
+        rows, _ = self._run(cited, strip_citations=True)
+        assert (rows["a"]["gold_n"], rows["b"]["gold_n"], rows["c"]["gold_n"]) == ("1.0", "", "3.0")
+
+    def test_summary_reports_newline_rate_and_mean_output_tokens(self, cited):
+        _, summary = self._run(cited, strip_citations=True)
+        assert summary["newline_rate"] == pytest.approx(1 / 3)
+        assert summary["mean_output_tokens"] == pytest.approx(5.0)
+
+    def test_output_tokens_come_from_the_output_message_not_the_last(self, stubs):
+        cell = BenchmarkCell(
+            topology="draft_then_check", backbone="stub-backbone", task="stub_task"
+        )
+        with TOPOLOGIES.temporary("draft_then_check", DraftThenCheck):
+            path = BenchmarkRunner(_cfg(), stubs).run(cell)
+        summary = json.loads((path / "summary.json").read_text())
+        assert summary["mean_output_tokens"] == 1.0
+        assert summary["newline_rate"] == 0.0
 
 
 @pytest.mark.usefixtures("t1_templates")

@@ -3334,3 +3334,432 @@ Instructor Review #4 (2026-10-11)
 **Approved:** Sameer, 2026-10-16 (metric and method) and 2026-10-19 (bootstrap values)
 **Config:** `src/configs/analysis/aggregation.yaml` (to be created with the analysis code)
 **Supersedes:** — (narrows D-045 by naming MiniCheck as the single headline metric)
+
+---
+
+### D-116 · 2026-10-23 · Tier 2 data: ALCE's ASQA file at a pinned revision; ASQA before ELI5
+
+**Decision:**
+1. **Source.** Tier 2 ASQA is `asqa_eval_gtr_top100.json` from the ALCE release
+   (`princeton-nlp/ALCE-data` on the HuggingFace Hub), revision
+   `334fa2e7dd32040c3fef931a123c4be1a81e91a0`, file `ALCE-data.tar`, SHA-256
+   `eda837bf659a91b3648dc6e7ab6b17197664d93593857e8fdf3800b6aa6a98f0` (the value the Hub publishes for
+   that file). The loader refuses a file whose checksum differs. The file lives in the local Hub
+   cache and is never committed.
+2. **Split and IDs.** The file holds ASQA's development split: 948 questions. Each item is
+   identified by its `sample_id`. Checked against the official ASQA release
+   (`gs://gresearch/ASQA/data/ASQA.json`): all 948 `sample_id`s are the official dev IDs and all 948
+   question texts are identical.
+3. **Passages.** Each item carries ALCE's top-100 GTR retrieval results from the 2018-12-20
+   Wikipedia snapshot (ALCE §2, §4.1). We run no retriever: every topology, backbone and seed reads
+   the same passages from the pinned file.
+4. **Order.** ASQA first. ELI5 follows, also from ALCE (`eli5_eval_bm25_top100.json`), by its own
+   entry.
+
+**Reason:**
+- The proposal (§2) names ALCE (Gao et al. 2023) as the Tier 2 evaluation framework and rules out
+  live retrieval. ALCE ships retrieval results with the data, which satisfies both.
+- Self-RAG (Asai et al. 2024, §4.3), Huang et al. 2024 (App. B.2) and Trust-Align (Song et al. 2025,
+  §5) evaluate on these same ALCE files, so our inputs match theirs.
+- ALCE evaluates on the development set (§2). ASQA's training split stays available for T5 (D-047)
+  and does not overlap the evaluation questions.
+- ASQA before ELI5: ASQA's correctness metric is string matching and needs no model (D-120), and
+  T5's ASQA track (D-047) needs it. ELI5 is the weak-grounding contrast the proposal describes:
+  ALCE's top-5 passages contain 56.8% of ASQA's gold short answers but cover 9.6% of ELI5's gold
+  claims (ALCE Tables 12 and 14). The proposal's ELI5 link (`eli5_category`) has no passages, so
+  ELI5 needs ALCE's version.
+
+**Source:** proposal §2 (Tier 2 table, "Dataset / Pipeline Preparation"); Gao et al. 2023 (ALCE,
+EMNLP), §2, §4.1, Tables 12 and 14; Asai et al. 2024 (Self-RAG, ICLR), §4.3; Huang et al. 2024
+(arXiv 2402.04315), App. B.2; Song et al. 2025 (Trust-Align, ICLR), §5; Stelmakh et al. 2022
+(ASQA); D-047; checksum and ID checks run 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml` (to be created)
+**Supersedes:** — (replaces the proposal's ELI5 source `eli5_category`; no earlier D-entry)
+
+---
+
+### D-117 · 2026-10-23 · ASQA input: the top 5 of ALCE's retrieved passages
+
+**Decision:**
+The model reads the first 5 of ALCE's top-100 passages for each question, in ALCE's order. Each
+passage is formatted as in ALCE's prompt file: `Document [i](Title: <title>): <text>`, numbered from
+1. `Example.evidence` holds exactly these 5 passages, so every factuality check runs against the
+text the model saw. Measured on the 948 dev questions: every passage text is 100 words; with titles,
+the 5 passages total median 516 and maximum 557 words per question.
+
+**Reason:**
+- ALCE's VANILLA setting uses 5 passages for open models with a 4K context ("at most k = 5 for
+  models with 4K context window", §4.1, footnote 9), and its Llama-2 results use 5 (Table 4).
+- Self-RAG uses "the author-provided top 5 documents by GTR-XXL across all baselines for a fair
+  comparison" (§4.3). Huang et al. (App. B.2) and Trust-Align (§5) also use the top 5.
+- Using the same number keeps our results comparable with these four papers.
+
+**Known consequence:** the top 5 GTR passages contain 56.8% of ASQA's gold short answers; the top 20
+contain 70.3% (ALCE Table 12). Exact-match recall (D-120) therefore has a ceiling below 100% for an
+answer grounded only in the passages. Our 32,768-token serving context (D-039) could hold more
+passages; that is not adopted, to keep comparability.
+
+**Source:** Gao et al. 2023, §4.1 footnote 9, Table 4, Table 12; Asai et al. 2024, §4.3; Huang et
+al. 2024, App. B.2; Song et al. 2025, §5; passage lengths measured 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml` (to be created)
+**Supersedes:** —
+
+---
+
+### D-118 · 2026-10-23 · ASQA prompt: ALCE's instruction and two of its four worked examples, drawn per seed, sent as chat turns
+
+**Decision:**
+1. **Wording.** ALCE's `prompts/asqa_default.json` (ALCE repository, commit `246c476`, MIT
+   licence): its instruction verbatim and its passage format (D-117). The prompt file's four worked
+   examples are copied verbatim into the Generator module with that commit recorded.
+2. **Two examples per run, drawn per seed.** Each run draws 2 of the 4 examples, without
+   replacement, from the run's seed, and uses the same 2 for every question in that run, as ALCE's
+   `run.py` does. The two drawn examples are recorded in the run's manifest.
+3. **Layout (D-110).** Each example is one user turn (instruction, question, its 5 passages)
+   answered by one assistant turn (its cited answer). The final user turn holds the question under
+   work in the same form. ALCE's open `Answer:` label is dropped because the assistant turn is the
+   answer (D-110 item 4). No system message (D-016).
+4. **Leak check.** The worked-example overlap metric (D-110) is scored on every ASQA run against the
+   drawn examples.
+5. **Every topology uses this prompt for its generation step,** as D-016 does on XSum. T0 on ASQA
+   is therefore few-shot, while T0 on XSum, CNN/DailyMail and SAMSum is zero-shot.
+
+**Reason:**
+- *Why worked examples at all.* ALCE Table 16 (App. G.3) reports ChatGPT on ASQA with 0, 1 and 2
+  examples: correctness stays level (41.9, 39.8, 40.4) while citation recall rises from 69.3 with
+  none to 74.6 with one; "using at least one demonstration ensures high citation recall". For the
+  original LLaMA, "more demonstrations lead to better performance". Huang et al. 2024 (§2.1) found
+  that "even with in-context learning, a base LLaMA-2-7B can only generate citations for a very
+  small portion of sentences" (citation recall 14.12 on ASQA, Table 1). Without examples, low
+  citation scores would measure the output format rather than faithfulness.
+- *Why two.* Two is the standard setting: ALCE (§4.2), Huang et al. 2024 (§3.4) and Trust-Align
+  (§5), whose models include LLaMA-3-8B and Qwen-2.5-7B, two of our backbone families. Self-RAG
+  evaluates zero-shot (§4.1); we follow the majority setting.
+- *Why ALCE's examples.* They were written and published by ALCE's authors, so no example was chosen
+  by us or tuned on our outputs. All four are ASQA training questions, none in the dev split
+  (checked against the official release), so no evaluation question appears as an example.
+- *Why re-drawn per seed.* ALCE "run[s] each model three times with different seeds and each time
+  we sample two demonstrations from a pool of four" (App. C). Following it keeps our protocol the
+  same as the benchmark we compare with, and our three seeds (AGENTS.md §3) map onto ALCE's three
+  runs. Consequence: seed-to-seed spread on ASQA includes which examples were shown, as in ALCE, and
+  not sampling alone.
+- *Why chat turns and the leak check.* D-109 found that 7–8B backbones copy worked examples into
+  their output; D-110's layout and overlap metric are the project's fix, applied here before the
+  first run.
+
+**Source:** Gao et al. 2023, §4.2, App. C, App. G.3 (Table 16); ALCE repository commit `246c476`
+(`prompts/asqa_default.json`, `run.py`); Huang et al. 2024, §2.1, §3.4, Table 1; Song et al. 2025,
+§5; Asai et al. 2024, §4.1; D-016; D-109; D-110
+**Approved:** Sameer, 2026-10-23
+**Config:** Generator module (ASQA template and worked examples, to be created);
+`src/configs/data/tier2_asqa.yaml` (to be created)
+**Supersedes:** —
+
+---
+
+### D-119 · 2026-10-23 · ASQA completion cap: 300 tokens
+
+**Decision:**
+Generation requests on ASQA set `max_tokens` to **300**. Tier 1 keeps 256 (D-012). As D-012
+requires, each run reports the share of outputs stopped by the cap, and ASQA runs also report the
+mean output length in tokens next to exact-match recall (D-120).
+
+**Reason:**
+- *Published value.* ALCE generates with `max_new_tokens` 300 (the `run.py` default, used by its
+  configurations). Self-RAG describes it as "the original 300 tokens in the ALCE paper"
+  (App. B.2).
+- *Measured on ASQA.* The 1,896 human long answers in the dev split (two per question) run median
+  90 / 98 / 85 tokens and 99th percentile 217 / 239 / 205 tokens under the Qwen / Mistral / Llama
+  tokenizers. 3 / 5 / 2 of them (at most 0.26%) exceed 300 tokens. ALCE reports an average of 65
+  words (App. B); we measure a median of 62.
+- *Why not higher.* On ASQA, length is not neutral: exact-match recall rises with output length.
+  Self-RAG found Llama2-chat's longer outputs "resulting in inflated str-em scores" and cut its
+  baselines' cap to 100 tokens (App. B.2). Huang et al. 2024 used 200 "to control the conciseness of
+  answers" (App. C). A higher cap only gives verbose outputs more room to raise exact-match recall.
+  300 keeps ALCE's setting, and reporting length makes any length effect visible.
+
+**Source:** ALCE repository commit `246c476` (`run.py`, `--max_new_tokens`); Gao et al. 2023,
+App. B; Asai et al. 2024, App. B.2; Huang et al. 2024, App. C; ASQA dev answer lengths measured
+2026-10-23 with each backbone's tokenizer; D-012
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml` (to be created; overrides `sampling.max_tokens`)
+**Supersedes:** — (D-012 stands for Tier 1)
+
+---
+
+### D-120 · 2026-10-23 · ASQA metrics: MiniCheck headline, exact-match recall for correctness, MiniCheck-judged citations as secondary
+
+**Decision:**
+1. **Headline: MiniCheck** (D-024). Each output sentence, with citation markers removed, is checked
+   against the 5 passages the model saw (D-117). D-115's aggregation applies unchanged: paired
+   per-question gain over T0, 95% bootstrap CI.
+2. **Correctness: exact-match recall** (ALCE's `str_em`): for each question, the share of its
+   sub-questions for which at least one gold short answer appears in the output. Output and answers
+   are normalized as in SQuAD (lowercase; punctuation, articles and extra whitespace removed), and
+   citation markers are removed first (ALCE `eval.py`, `utils.py`). Reported next to every headline
+   number, with mean output length (D-119).
+3. **Second primary: AlignScore** (D-023), against the same 5 passages, as on XSum (D-045).
+4. **Secondary: citation recall and citation precision,** computed as ALCE defines them (§3.3; at
+   most 3 citations per sentence), with MiniCheck as the entailment judge in place of ALCE's TRUE
+   model.
+
+**Reason:**
+- *Two separate questions.* Exact-match recall asks whether the answer contains the right facts.
+  MiniCheck asks whether every sentence is supported by the passages given. ALCE separates the same
+  two dimensions, correctness and citation quality (§3). A model can answer correctly from
+  parametric knowledge without support in the passages, so the two can disagree, and reporting both
+  shows it.
+- *MiniCheck is validated on this setting.* LLM-AggreFact (Tang et al. 2024, Table 2) includes
+  three "retrieve-then-generate" datasets, model answers checked against retrieved documents.
+  Balanced accuracy, MiniCheck-FT5 vs T5-NLI-Mixed (TRUE, the T5-11B NLI model ALCE uses):
+  LFQA 85.2 vs 61.8, ClaimVerify 74.6 vs 59.5, ExpertQA 59.0 vs 55.6.
+- *One headline judge across tiers.* The same metric as XSum (D-115) keeps the confirmatory set
+  small and the tiers on one scale.
+- *Why MiniCheck judges citations.* ALCE's judge is TRUE, a T5-11B model (§3.2, App. C), which
+  scores below MiniCheck-FT5 on all three datasets above. Huang et al. 2024 also replaced TRUE with a
+  smaller NLI model, during training, for efficiency (App. C). Consequence: our citation scores are
+  not directly comparable with ALCE's published citation numbers, which is why they are secondary.
+- *Exact-match recall is the standard ASQA correctness metric* in ALCE (§3.2), Self-RAG (§4.1) and
+  Huang et al. 2024 (§3.2). ASQA's own QA-model metric (Disambig-F1; Stelmakh et al. 2022) is not
+  used: ALCE found it "not as stable" (App. C).
+
+**Known limitations:**
+- ExpertQA is close to chance for every checker in Tang et al. Table 2, GPT-4 included (59.2).
+- The top 5 passages contain 56.8% of gold short answers (D-117), which caps exact-match recall for
+  fully grounded answers.
+- Exact-match recall rises with output length (D-119).
+
+**Not decided here:** MAUVE; whether the other XSum metrics (FactCC, SummaC, ROUGE-L, BERTScore) are
+run on ASQA; ALCE's truncation of outputs at the first newline before evaluation.
+
+**Source:** Gao et al. 2023, §3, §3.2, §3.3, App. C; ALCE repository commit `246c476` (`eval.py`,
+`utils.py`); Tang et al. 2024 (MiniCheck, arXiv 2404.10774), Table 2; Asai et al. 2024, §4.1;
+Huang et al. 2024, §3.2, App. C; Stelmakh et al. 2022; D-023; D-024; D-045; D-115
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml` (metric suite, to be created)
+**Supersedes:** — (extends D-115's scope from XSum to ASQA)
+
+---
+
+### D-121 · 2026-10-23 · ASQA decoding: the project's own default sampling settings, not ALCE's
+
+**Decision:**
+ASQA generation uses the same sampling settings as every other run in the project: each
+backbone's own shipped defaults (D-011), recorded in `model_registry.csv`. At the pinned revisions
+these are temperature 0.7 and top-p 0.8 for Qwen2.5-7B-Instruct, 1.0 and 1.0 for
+Mistral-7B-Instruct-v0.3, and 0.6 and 0.9 for Llama-3.1-8B-Instruct. Requests send only the seed and
+`max_tokens` (D-119). ALCE's decoding settings are not adopted.
+
+**Reason:**
+- One decoding rule for every dataset and topology keeps decoding constant in every topology
+  comparison on a backbone (D-011).
+- ALCE has no single setting to adopt. Its decoding differs by model "based on preliminary
+  experiments": temperature 0.5 for ChatGPT and GPT-4, nucleus sampling with top-p 0.95 for
+  open-source models (App. C), with temperature 1.0 in its Llama-2 configuration. Taking it would
+  make ASQA the only dataset whose decoding is chosen by the project rather than by each model's
+  vendor.
+
+**Consequence:** absolute ASQA scores are not directly comparable with ALCE's published open-model
+results. Paired gains over T0 (D-115, D-120) compare runs with identical decoding and are
+unaffected.
+
+**Source:** D-011; `src/model_registry.csv`; Gao et al. 2023, App. C; ALCE repository commit
+`246c476` (`configs/asqa_llama2_shot2_ndoc5_gtr_default.yaml`)
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/model_registry.csv`; no sampling fields in `src/configs/`, by design (D-011)
+**Supersedes:** —
+
+---
+
+### D-122 · 2026-10-23 · ASQA evaluation sample: 500 dev questions in three strata by number of sub-questions, frozen as IDs
+
+**Decision:**
+1. **Pool:** the 948 dev questions of D-116.
+2. **Strata by number of sub-questions** (the length of each item's `qa_pairs`). The dev split has
+   2 to 6 sub-questions per question, none with 1. Three groups:
+
+   | Group | Sub-questions | Questions available | Drawn |
+   | --- | --- | --- | --- |
+   | Low ambiguity | 2 | 379 | 167 |
+   | Medium | 3–4 | 373 (170 + 203) | 167 |
+   | High | 5–6 | 196 (72 + 124) | 166 |
+
+   Equal draws follow D-002; the freeze tool gives the remainder to the first groups.
+3. **Seed 123,** the project's sample seed (D-002, `tier1_xsum_sample.yaml`).
+4. **Frozen as an explicit, ordered list of `sample_id`s** in `tier2_asqa_sample.yaml`, drawn once
+   and never re-drawn (D-006).
+
+**Reason:**
+- *Why not length.* D-002 stratifies by length so that "does critique help more on long inputs?"
+  can be answered. On ASQA, length barely varies: questions run median 8 and maximum 22 words, and
+  every passage is 100 words (D-117).
+- *Why sub-questions.* Ambiguity is what defines ASQA: each sub-question is one interpretation of
+  the ambiguous question (Stelmakh et al. 2022), and the number of sub-questions sets how many facts
+  a complete answer must cover. It is the denominator of exact-match recall (D-120). Stratifying on
+  it makes "does critique help more on more ambiguous questions?" answerable, as length does for
+  Tier 1.
+- *Why three groups.* Equal draws need at least 167 questions in each group. The 5-sub-question
+  level has 72, so one group per level is impossible. Of the three-group splits into consecutive
+  levels that leave at least 167 in every group, this one has the most even pools (196 to 379,
+  against 196 to 549 for {2–3}/{4}/{5–6} and 170 to 399 for {2}/{3}/{4–6}). Three groups also match
+  D-002's terciles.
+
+**Consequence:** high-ambiguity questions are over-represented relative to the dev split (33% of
+the sample against 21% of the pool), as long articles are on Tier 1 (D-002). Sample means are
+stratified, not weighted to the dev split's distribution.
+
+**Source:** D-002; D-006; D-116; Stelmakh et al. 2022; sub-question counts measured on the ALCE file
+2026-10-23; `datasets/base.py` (`draw_sample_ids`)
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml` and `src/configs/data/tier2_asqa_sample.yaml` (to be
+created)
+**Supersedes:** D-002's length stratification, for ASQA only
+
+---
+
+### D-123 · 2026-10-23 · ASQA secondary metrics: the full XSum metric suite is run and reported
+
+**Decision:**
+Every ASQA run computes and reports the full metric suite used on XSum (D-022), as secondary
+metrics next to the primary ones of D-120:
+- **SummaC-ZS, SummaC-Conv and FactCC** score the output, with citation markers removed, against
+  the 5 passages the model saw (D-117).
+- **ROUGE-L** (D-026) and **BERTScore** (D-019) score the output against ASQA's human long answers.
+  Each dev question has two; the output is scored against both and the higher score is kept, as
+  ALCE does for ROUGE (`eval.py`, `compute_rouge`).
+
+**Reason:** every dataset reports the same metric columns, so no metric is shown on one tier and
+hidden on another. The ports and their validation (D-032) are unchanged.
+
+**Known limitations, stated with the numbers:**
+- SummaC-ZS, SummaC-Conv and FactCC were validated on XSum (D-032), not on question answering.
+- Our ROUGE-L is F1 without stemming (D-026); ALCE uses ROUGE-Lsum with stemming. ASQA ROUGE values
+  are therefore not directly comparable with published ASQA ROUGE.
+
+**Not used: MAUVE.** ALCE reports MAUVE for fluency but "mainly employ[s] it as a sanity check",
+noting that it "is sensitive to output length and text style" (§3.1). Huang et al. 2024 leave it
+out of their main analysis "since it is sensitive to output length and unstable" (App. B.3). It
+would also add a new dependency (AGENTS.md §9) for a sanity check, while ROUGE-L and BERTScore
+already compare outputs with the human answers.
+
+ALCE's truncation of outputs at the first newline is decided in D-125.
+
+**Source:** D-019; D-022; D-026; D-032; D-117; D-120; ALCE repository commit `246c476`
+(`eval.py`, `compute_rouge`); Gao et al. 2023, §3.1; Huang et al. 2024, App. B.3
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml` (metric suite, to be created)
+**Supersedes:** — (settles D-120's open items on the other XSum metrics and MAUVE)
+
+---
+
+### D-124 · 2026-10-23 · Before the first ASQA run, the MiniCheck and AlignScore ports are validated on LLM-AggreFact's long-form QA data
+
+**Decision:**
+Before any ASQA run is made, the MiniCheck-FT5 port (D-024) and the AlignScore-large port (D-023)
+are scored on two test subsets of LLM-AggreFact, with the same tool and pinned file as D-032
+(`src/validate_metrics.py`; `lytang/LLM-AggreFact` at revision `981dfd0`, SHA-256 in
+`src/configs/base.yaml`). The statistic is balanced accuracy at threshold 0.5, the setting of Tang
+et al.'s Table 2 ("the midpoint of the output score range ... 0.5 for most fact-checkers", §4.1).
+
+| Subset | Test rows (pinned file) | Published MiniCheck-FT5 | Published AlignScore |
+| --- | --- | --- | --- |
+| LFQA | 1,911 | 85.2 | 84.5 |
+| ClaimVerify | 1,088 | 74.6 | 69.6 |
+
+Published values are from Tang et al. 2024, Table 2. The results are recorded in their own entry
+before ASQA runs begin.
+
+**Reason:** D-120 makes MiniCheck the ASQA headline and AlignScore the second primary metric,
+because Tang et al. evaluate both on retrieve-then-generate data. D-032 checked our ports only on
+XSum data (MiniCheck on AggreFact-XSum, 74.3, an exact match; AlignScore on XSumFaith by ROC AUC).
+This check shows that our ports, not only the published models, hold on answers checked against
+retrieved documents, the setting ASQA puts them in.
+
+**Note:** the pinned file is the dataset release used for D-032, which reproduced Tang et al.'s
+AggreFact-XSum value exactly. A difference on LFQA or ClaimVerify is checked first for a change in
+the subset between releases.
+
+**Source:** D-023; D-024; D-032; D-120; Tang et al. 2024, §4.1 and Table 2; row counts read from
+the pinned file 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/base.yaml` (`metrics.validation`, the subset name)
+**Supersedes:** —
+
+---
+
+### D-125 · 2026-10-23 · ASQA outputs are scored in full, not cut at the first line break; the share with a line break is reported
+
+**Decision:**
+Every ASQA metric (D-120, D-123) scores the whole output. ALCE's evaluation step that keeps only
+the text before the first line break (`eval.py`, `main`: `output.strip().split("\n")[0]`) is not
+applied. Each ASQA run reports, next to the length-cap share (D-012), the share of outputs that
+contain a line break.
+
+**Reason:**
+- ALCE gives its reason for the cut: "non-instruction-tuned models may generate more content after
+  new lines that are irrelevant" (App. C). Our three backbones are instruction-tuned chat models
+  whose answers can run over more than one paragraph.
+- Cutting would discard answer text a reader sees and lower exact-match recall and MiniCheck for a
+  formatting reason rather than a factual one. Tier 1 outputs are not cut either.
+- None of ALCE's four worked examples (D-118) contains a line break, so mostly single-paragraph
+  answers are expected; this is an expectation, not yet measured.
+
+**Consequence:** for outputs with a line break, our scores differ from what ALCE's evaluation would
+give. The reported share shows how many outputs that affects.
+
+**Source:** Gao et al. 2023, App. C; ALCE repository commit `246c476` (`eval.py`,
+`prompts/asqa_default.json`); D-012; D-118; D-120; D-123
+**Approved:** Sameer, 2026-10-23
+**Config:** none (scoring rule); the share is written to each run's `summary.json`
+**Supersedes:** —
+
+---
+
+### D-126 · 2026-10-23 · Shared contract: `Example.gold` for annotations one reference cannot hold; citation markers removed before scoring; two new run statistics
+
+**Decision:**
+1. **`Example.gold`.** `Example` and the common dataset schema gain one optional field, `gold`: a
+   JSON object as a string, or None. It holds gold annotations that a single `reference` string
+   cannot: for ASQA, the short answers of every sub-question (D-120) and both human answers
+   (D-123). Every Tier 1 dataset leaves it None.
+2. **Metrics receive it.** `Metric.score()` and `Metric.compute()` take an optional `gold`,
+   aligned with the predictions. A metric that cannot score without it declares
+   `NEEDS_GOLD = True` and refuses any example that lacks it. Every existing metric ignores it, so
+   its scores are unchanged.
+3. **Citation markers.** A new data setting, `data.strip_citations` (default False). When True,
+   the runner removes markers with ALCE's `remove_citations`, ported unchanged, before every
+   metric except those that declare `READS_CITATIONS = True` (the citation metrics of D-120). An
+   output with no text left after removal is recorded as a blank output and not scored (D-030).
+4. **Two run statistics,** written to every run's `summary.json`: `newline_rate`, the share of
+   outputs whose text, stripped of surrounding whitespace, contains a line break (D-125); and
+   `mean_output_tokens`, the mean completion tokens of the call whose text is the output, taken
+   from the trace (D-119).
+
+**Reason:**
+- *A new field rather than the alternatives.* Packing the annotations into `reference` as JSON
+  would make the existing ROUGE-L and BERTScore metrics score against JSON text without any error.
+  Letting ASQA's metrics re-read the ALCE file is not possible, because metrics never see example
+  IDs and so cannot match rows.
+- *Optional, defaulting to None,* so every Tier 1 dataset, metric and earlier run is unchanged.
+  Tier 3 datasets with structured labels (RAGTruth's spans) are expected to use the same field.
+- *Markers removed before scoring,* as ALCE does before exact match and ROUGE (`eval.py`, `main`).
+  A marker such as `[1]` is not part of the answer's claims, and a checker would otherwise read it
+  as text.
+- *Output tokens read from the trace,* not from a new `TopologyResult` field, so the topology
+  contract is unchanged. The output is one message's text verbatim (`Topology._assemble`), so the
+  latest message with that text is the call that wrote it.
+
+**Interfaces changed, every caller updated:**
+- `Example`: new optional field `gold`, after `question`; positional construction is unchanged.
+- `Metric.score` and `Metric.compute`: new optional argument `gold`. `Metric._score_examples`:
+  new parameter `gold`, added to all seven registered metrics and to the test stubs.
+- `DataConfig`: new field `strip_citations`.
+- `summary.json`: new keys `newline_rate` and `mean_output_tokens`.
+
+**Source:** D-030; D-119; D-120; D-123; D-125; ALCE repository commit `246c476` (`utils.py`,
+`remove_citations`; `eval.py`, `main`)
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/*.yaml` (`data.strip_citations`, default False)
+**Supersedes:** — (extends the common schema of AGENTS.md §4.2 and the metric interface of §4.5)

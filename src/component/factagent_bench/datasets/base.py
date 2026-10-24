@@ -267,6 +267,7 @@ class DatasetAdapter(ABC):
             evidence=mapped["evidence"],
             reference=mapped["reference"],
             question=mapped.get("question"),
+            gold=mapped.get("gold"),
         )
         return asdict(example)
 
@@ -278,6 +279,8 @@ class DatasetAdapter(ABC):
             raise DatasetError("example id must be non-empty")
         if row.get("question") is not None and not isinstance(row["question"], str):
             raise DatasetError("question must be a string or None")
+        if row.get("gold") is not None and not isinstance(row["gold"], str):
+            raise DatasetError("gold must be a JSON string or None")
 
     def _partition(self, pool: Dataset) -> tuple[tuple[int, ...], ...]:
         """Partition the filtered pool by linear empirical quantiles; boundary ties go lower."""
