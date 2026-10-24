@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -42,6 +44,7 @@ from ..env import load_env_file
 from ..logging_utils import configure_logging, get_logger
 from ..registry import DATASETS, METRICS, REWARDS
 from ..run import MetricsWriter, RunDirectory, make_run_id
+from ..seeding import MAX_SEED
 from ..serving import BackboneSpec, load_model_registry, load_training_model, select_backbone
 from ..types import Example
 from .base import (
@@ -63,6 +66,7 @@ __all__ = [
     "latest_checkpoint",
     "lora_config",
     "main",
+    "question_seed",
     "step_columns",
     "training_dataset",
 ]
@@ -149,8 +153,28 @@ def latest_checkpoint(adapter_dir: Path) -> Path:
     return steps[max(steps)]
 
 
+def question_seed(seed: int, example_id: str) -> int:
+    """The seed one question's worked examples are drawn from under ``per_question`` (D-139).
+
+    Derived from the run's seed and the question's ID alone, so a question gets the same draw
+    whatever the order of the pool, and a resumed run rebuilds the same prompts.
+
+    Args:
+        seed: The run's worked-example seed.
+        example_id: The question's ID.
+
+    Returns:
+        A seed in [0, MAX_SEED].
+    """
+    digest = hashlib.sha256(f"{seed}:{example_id}".encode()).digest()
+    return int.from_bytes(digest[:8], "big") % (MAX_SEED + 1)
+
+
 def training_dataset(
-    examples: Sequence[Example], template: InitialPromptMixin, seed: int = 0
+    examples: Sequence[Example],
+    template: InitialPromptMixin,
+    seed: int = 0,
+    per_question: bool = False,
 ) -> Dataset:
     """Turn examples into TRL's conversational prompt dataset, with the columns the reward reads.
 
@@ -160,15 +184,18 @@ def training_dataset(
             ``training.prompt_template`` names another (D-053, D-136).
         seed: Seed a few-shot template draws its worked examples from, once for every example,
             as evaluation draws them per run (D-118). A zero-shot template ignores it.
+        per_question: Draw each example's worked examples afresh, from
+            :func:`question_seed` (D-139), instead of once for every example.
 
     Returns:
         A dataset with ``prompt`` (the messages T0 sends: any worked examples as earlier turns,
         then one user message), ``evidence``, ``reference``, ``gold`` and ``id``, aligned row by
         row.
     """
+    seeds = [question_seed(seed, e.id) if per_question else seed for e in examples]
     return Dataset.from_dict(
         {
-            "prompt": [template.messages(e, seed) for e in examples],
+            "prompt": [template.messages(e, s) for e, s in zip(examples, seeds, strict=True)],
             "evidence": [e.evidence for e in examples],
             "reference": [e.reference for e in examples],
             "gold": [e.gold for e in examples],
@@ -386,8 +413,9 @@ class GRPOTrainingRun:
         adapter.assert_trainable(cfg.data.split)
         template = self._template()
         seed = worked_examples_seed(cfg)
+        per_question = cfg.training.worked_examples_draw == "per_question"
         examples = [adapter.as_example(row) for row in adapter.build()]
-        dataset = training_dataset(examples, template, seed)
+        dataset = training_dataset(examples, template, seed, per_question)
 
         load_env_file(self._repo_root / cfg.serving.env_file)
         registry = load_model_registry(self._repo_root / cfg.serving.model_registry)
@@ -403,9 +431,19 @@ class GRPOTrainingRun:
         args = grpo_args(cfg, output_dir)
         peft_config = lora_config(cfg.training)
         prompt = {template.name: template.label}
-        drawn = template.drawn_examples(seed)
-        if drawn:
-            prompt[f"{template.name}_examples"] = ",".join(e.source_id for e in drawn)
+        if per_question:
+            # How many questions drew each ordered pair, by the examples' source IDs (D-139).
+            draws = Counter(
+                ",".join(d.source_id for d in template.drawn_examples(question_seed(seed, e.id)))
+                for e in examples
+            )
+            if any(draws):
+                prompt[f"{template.name}_examples"] = "per_question"
+                prompt[f"{template.name}_example_draws"] = dict(sorted(draws.items()))
+        else:
+            drawn = template.drawn_examples(seed)
+            if drawn:
+                prompt[f"{template.name}_examples"] = ",".join(e.source_id for e in drawn)
         manifest = {
             "backbone": dataclasses.asdict(backbone),
             "task": cfg.data.name,

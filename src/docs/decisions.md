@@ -4213,3 +4213,59 @@ cell did.
 **Config:** `src/configs/rl/grpo_asqa_memory_fewshot.yaml` (worked-example seed 2, G = 4);
 the training config follows from it; `src/run_matrix.csv`
 **Supersedes:** —
+
+---
+
+### D-139 · 2026-10-24 · ASQA fine-tunes: one pass over 4,349 questions, 16 per step, per-question worked examples, three instances in parallel
+
+**Decision:**
+
+| Setting | Value |
+| --- | --- |
+| Training pool | all 4,349 training questions (D-132), frozen by `python -m factagent_bench.rl.pool` into `src/configs/rl/grpo_asqa_pool.yaml` in an order drawn with seed 123 (D-057). Every prompt fits the 4,096-token bound under all three tokenizers |
+| Questions per optimizer step | 16: `per_device_train_batch_size` 4 (one question's group, D-138) × `gradient_accumulation_steps` 16, i.e. 64 answers per update |
+| `training.max_steps` | 271: one pass over 4,336 questions, each used once; the last 13 do not fill a step |
+| `training.save_steps` | 50: checkpoints at steps 50, 100, 150, 200 and 250, plus the final adapter at 271 |
+| Learning rate | 1e-5 (D-054) |
+| Worked examples | `training.worked_examples_draw: per_question`: each question draws its own 2 of ALCE's 4 examples, from a seed derived from the run seed and the question's ID (`rl/trainer.py`, `question_seed`). All 12 ordered pairs occur, 341 to 377 questions each; the manifest records the counts |
+| Reward-signal check | runs before the fine-tunes, on the six T0 ASQA runs that completed (Qwen and Mistral, seeds 0 to 2; D-136): `python -m factagent_bench.rl.reward_check`. The three Llama T0 ASQA runs of 2026-10-23 failed before generating (vLLM did not start; the server log was in `/tmp` and is gone) |
+| Smoke run | 2 optimizer steps of `grpo_asqa.yaml` on Qwen, before the fine-tunes (D-136) |
+| Where | each backbone on its own `g5.2xlarge` (one A10G), at the same time, from the same pushed commit: Qwen on Sameer's instance, Llama and Mistral on two new instances set up as `src/docs/t5_asqa_parallel_setup.md` describes. Sameer runs all three |
+
+**Timing cells** (D-136; the 10 training questions closest to the 3,242-token median prompt, G = 4,
+10 steps, commit `7d92e55`, none dirty; rows `asqa_mem_*_typical` in `src/run_matrix.csv`):
+
+| Backbone | Seconds per question | Peak reserved memory | Mean answer | Seconds per question, forced to 300 tokens (D-138) |
+| --- | --- | --- | --- | --- |
+| Llama | 32.5 | 18.32 GiB | 77 tokens | 43.7 |
+| Mistral | 40.7 | 20.26 GiB | 110 tokens | 47.3 |
+| Qwen | 29.3 | 21.70 GiB | 71 tokens | 41.1 |
+
+The Qwen cell's allocator freed its cache and retried once (step 5, `~/asqa_timing.log`).
+
+**Cost:** 4,336 questions at the typical rate take about 39 (Llama), 49 (Mistral) and 35 (Qwen)
+GPU-hours; if answers lengthen to the 300-token cap during training, up to 53, 57 and 50. In
+parallel the three finish in about 1.5 to 2.4 days of wall clock, against 5 to 7 back to back.
+
+**Reason:**
+- *One pass, each question once.* D-055 and D-058 on XSum: no question repeats, so no reward is
+  earned by memorizing an answer. ASQA has 4,349 training questions, fewer than XSum's 10,000, so
+  the whole split is used.
+- *16 questions per step.* As D-058, from Shao et al. 2024 §4.2 (16 questions per step). At G = 4
+  that is 64 answers per update. Gradient accumulation adds no memory (D-055).
+- *Learning rate.* 271 steps is above the roughly 100 steps under which D-058 would raise it.
+- *Per-question worked examples.* T0 and T5 are evaluated with seeds 0, 1 and 2, each drawing its
+  own pair (D-118). One pair for the whole of training would let T5 see the other seeds' pairs only
+  at evaluation. The longest prompt under per-question draws is 3,634 tokens, within the 3,689 the
+  memory and forced cells used (D-138), measured 2026-10-24 with all three tokenizers.
+- *Three instances.* Back to back, a failure in the last backbone would surface only after four to
+  five days. In parallel, a failure on any backbone surfaces within hours. Identical instance
+  type, pinned packages and commit keep the runs comparable; each manifest records its GPU,
+  driver and host.
+
+**Source:** the timing run directories (`src/run_matrix.csv`); D-054, D-055, D-057, D-058, D-059,
+D-118, D-132, D-136, D-138; Shao et al. 2024 (arXiv 2402.03300) §4.2
+**Approved:** Sameer, 2026-10-24
+**Config:** `src/configs/rl/grpo_asqa.yaml`; `src/configs/rl/grpo_asqa_pool.yaml`;
+`src/configs/rl/asqa_reward_check.yaml`; `src/run_matrix.csv`
+**Supersedes:** D-059's "one after another on his instance", for the ASQA fine-tunes only

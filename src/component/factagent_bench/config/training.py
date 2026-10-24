@@ -11,6 +11,7 @@ from .validation import ConfigError, _check_positive, _check_text
 _COMPUTE_DTYPES = ("bfloat16", "float16", "float32")
 #: TRL 1.14.1's ways of combining several reward functions.
 _AGGREGATIONS = ("sum_then_normalize", "normalize_then_sum")
+_EXAMPLE_DRAWS = ("per_run", "per_question")
 
 
 def _check_finite(group: str, obj: object, names: tuple[str, ...], *, positive: bool) -> None:
@@ -95,6 +96,10 @@ class TrainingConfig:
         worked_examples_seed: Seed the worked examples of a few-shot template are drawn from,
             once per run, as evaluation draws them (D-118). None draws from ``run.seed``.
             Safe range: >= 0.
+        worked_examples_draw: ``per_run`` sends one draw with every question, as evaluation
+            does (D-118). ``per_question`` draws afresh for each question, from a seed derived
+            from ``worked_examples_seed`` and the question's ID, so training covers the pairs
+            every evaluation seed draws (D-139).
     """
 
     num_generations: int
@@ -130,6 +135,7 @@ class TrainingConfig:
     multi_objective_aggregation: str = "sum_then_normalize"
     prompt_template: str | None = None
     worked_examples_seed: int | None = None
+    worked_examples_draw: str = "per_run"
 
     def __post_init__(self) -> None:
         group = "training"
@@ -225,3 +231,8 @@ class TrainingConfig:
         seed = self.worked_examples_seed
         if seed is not None and (type(seed) is not int or seed < 0):
             raise ConfigError(f"{group}.worked_examples_seed must be None or an integer >= 0")
+        if self.worked_examples_draw not in _EXAMPLE_DRAWS:
+            raise ConfigError(
+                f"{group}.worked_examples_draw must be one of {', '.join(_EXAMPLE_DRAWS)}, "
+                f"got {self.worked_examples_draw!r}"
+            )

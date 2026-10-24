@@ -49,7 +49,14 @@ from factagent_bench.rl import (
     training_template,
 )
 from factagent_bench.rl.memory import PromptLengths
-from factagent_bench.rl.trainer import STEP_COLUMNS, grpo_args, step_columns, training_dataset
+from factagent_bench.rl.trainer import (
+    STEP_COLUMNS,
+    grpo_args,
+    question_seed,
+    step_columns,
+    training_dataset,
+)
+from factagent_bench.seeding import MAX_SEED
 from test_trainer import (
     BACKBONE,
     CPU_ONLY,
@@ -602,6 +609,75 @@ class TestShippedMemoryConfigs:
             return sum(len(u.split()) + len(a.split()) for u, a in ASQA_ALCE_VANILLA.turns(seed))
 
         assert words(2) == max(words(seed) for seed in range(3))
+
+
+class TestPerQuestionDraws:
+    """D-139: each training question draws its own pair of worked examples."""
+
+    def test_question_seed_is_stable_in_range_and_depends_on_both_inputs(self):
+        assert question_seed(0, "q1") == question_seed(0, "q1")
+        assert len({question_seed(0, "q1"), question_seed(1, "q1"), question_seed(0, "q2")}) == 3
+        assert all(0 <= question_seed(s, str(i)) <= MAX_SEED for s in (0, 7) for i in range(50))
+
+    def test_each_question_sends_its_own_draw_whatever_the_order(self, tmp_path):
+        examples = _example(_data(tmp_path))
+        dataset = training_dataset(examples, ASQA_ALCE_VANILLA, seed=0, per_question=True)
+        for row, example in zip(dataset, examples, strict=True):
+            assert row["prompt"] == ASQA_ALCE_VANILLA.messages(
+                example, question_seed(0, example.id)
+            )
+        reversed_rows = training_dataset(
+            examples[::-1], ASQA_ALCE_VANILLA, seed=0, per_question=True
+        )
+        assert list(reversed_rows["prompt"]) == list(dataset["prompt"])[::-1]
+
+    def test_draws_vary_between_questions(self):
+        pairs = {
+            tuple(e.source_id for e in ASQA_ALCE_VANILLA.drawn_examples(question_seed(0, str(i))))
+            for i in range(200)
+        }
+        assert len(pairs) == 12  # every ordered pair of the four examples
+
+    def test_per_run_stays_the_default(self, tmp_path):
+        examples = _example(_data(tmp_path))
+        dataset = training_dataset(examples, ASQA_ALCE_VANILLA, seed=2)
+        assert {len(p) for p in dataset["prompt"]} == {5}
+        assert all(p[:4] == dataset["prompt"][0][:4] for p in dataset["prompt"])
+        assert TrainingConfig(**SMOKE_UNDECIDED).worked_examples_draw == "per_run"
+
+    def test_an_unknown_draw_is_refused(self):
+        with pytest.raises(ConfigError, match="worked_examples_draw"):
+            TrainingConfig(**SMOKE_UNDECIDED, worked_examples_draw="per_step")
+
+    def test_the_manifest_counts_each_pairs_questions(self, tmp_path, cpu_only):  # noqa: F811
+        cfg = _asqa_config(tmp_path, worked_examples_draw="per_question")
+        path = ASQAOfflineRun(cfg, BACKBONE, tmp_path).run()
+        manifest = json.loads((path / "manifest.json").read_text())
+        prompt = manifest["prompt_templates"]["generator"]
+        assert prompt["asqa_alce_vanilla_examples"] == "per_question"
+        draws = prompt["asqa_alce_vanilla_example_draws"]
+        assert sum(draws.values()) == manifest["n_examples"]
+        assert all(len(pair.split(",")) == 2 for pair in draws)
+
+
+class TestShippedTrainingConfig:
+    def test_resolves_to_the_approved_values(self):
+        cfg = load_config(CONFIGS / "rl" / "grpo_asqa.yaml", ["run.owner=sameer"])
+        assert cfg.name == "grpo_asqa"
+        assert cfg.data.name == "tier2_asqa_train"
+        assert len(cfg.data.sample_ids) == len(set(cfg.data.sample_ids)) == 4349
+        assert cfg.reward.terms == ("str_em", "citation_recall", "citation_precision")
+        assert cfg.reward.weights == (1.0, 1.0, 1.0)
+        assert cfg.metrics.citation.judge == "alignscore"
+        t = cfg.training
+        assert (t.num_generations, t.per_device_train_batch_size) == (4, 4)
+        assert (t.multi_objective_aggregation, t.scale_rewards) == ("normalize_then_sum", "group")
+        assert (t.prompt_template, t.worked_examples_draw) == (None, "per_question")
+        assert (t.gradient_accumulation_steps, t.max_steps, t.save_steps) == (16, 271, 50)
+        assert (t.learning_rate, t.loss_type) == (1e-5, "dr_grpo")
+        assert cfg.sampling.max_tokens == 300
+        # One pass: no question is used twice (D-058, D-139).
+        assert t.max_steps * t.gradient_accumulation_steps <= len(cfg.data.sample_ids)
 
 
 class PairScoreStub(AlignScore):
