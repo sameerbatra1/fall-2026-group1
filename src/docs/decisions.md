@@ -4269,3 +4269,55 @@ D-118, D-132, D-136, D-138; Shao et al. 2024 (arXiv 2402.03300) §4.2
 **Config:** `src/configs/rl/grpo_asqa.yaml`; `src/configs/rl/grpo_asqa_pool.yaml`;
 `src/configs/rl/asqa_reward_check.yaml`; `src/run_matrix.csv`
 **Supersedes:** D-059's "one after another on his instance", for the ASQA fine-tunes only
+
+---
+
+### D-140 · 2026-10-24 · Reward-signal check: AlignScore and MiniCheck agree at r ≈ 0.7; the fine-tunes proceed and the gap is reported
+
+**Finding** (run `20261024_190842_asqa_reward_check_seed0`, commit `a66655d`, not dirty): the 3,000
+answers of the six completed T0 ASQA runs (Qwen and Mistral, seeds 0 to 2; D-139) rescored with the
+reward's citation judge, AlignScore above 0.5 (D-135), against the MiniCheck-judged scores the T0
+runs recorded (D-120).
+
+| Over all 3,000 answers | Citation recall | Citation precision |
+| --- | --- | --- |
+| Pearson correlation | 0.73 | 0.67 |
+| Spearman correlation | 0.74 | 0.66 |
+| Answers scored exactly the same | 71.9% | 62.2% |
+| Mean, MiniCheck | 0.597 | 0.557 |
+| Mean, AlignScore | 0.652 | 0.607 |
+
+Per backbone, Pearson is 0.74 and 0.67 (Mistral; recall, precision) and 0.71 and 0.65 (Qwen), and
+AlignScore's mean is higher on both terms for both backbones, by 0.04 to 0.07.
+
+Ties across a question's three seeds, each seed with its own pair of worked examples:
+
+| Backbone | Exact-match recall | Citation recall (AlignScore) | Citation precision (AlignScore) |
+| --- | --- | --- | --- |
+| Mistral | 62.6% | 8.8% | 7.2% |
+| Qwen | 82.6% | 51.0% | 39.0% |
+
+**Decision:**
+1. The fine-tunes of D-139 proceed with AlignScore as the citation judge (D-135 stands).
+2. T5's ASQA results report both the training reward (AlignScore-judged) and the evaluation scores
+   (MiniCheck-judged) per checkpoint, so that any gain that appears under AlignScore but not under
+   MiniCheck is visible. That gap is reported as a limitation, not hidden.
+
+**Reason:**
+- *Agreement.* The judges rank answers alike (Spearman 0.66 to 0.74), so raising AlignScore-judged
+  citation scores is expected to raise MiniCheck-judged ones. Judging training with MiniCheck
+  instead would remove the held-out evaluation judge (D-135).
+- *Leniency.* AlignScore accepts more citations than MiniCheck on the same answers. A policy can
+  learn citations that only the lenient judge accepts; reporting both judges per checkpoint is the
+  check for it.
+- *Ties.* Exact-match recall ties for most questions, so the citation terms carry most of the
+  signal. GDPO normalizes each term within its group (D-134), so a tied term drops out of that
+  group without cancelling the others. Qwen's answers tie more often, which may slow its learning;
+  its training curve is read with that in mind. These ties are across T0 seeds with different
+  worked examples, an approximation of a GRPO group, not a measurement of one.
+
+**Source:** run `20261024_190842_asqa_reward_check_seed0` (`summary.json`); the six T0 runs named
+in its manifest; D-120, D-134, D-135, D-136, D-139
+**Approved:** Sameer, 2026-10-24
+**Config:** none changed; `src/configs/rl/asqa_reward_check.yaml`
+**Supersedes:** —
