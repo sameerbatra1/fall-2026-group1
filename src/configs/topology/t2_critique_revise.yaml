@@ -1,0 +1,8 @@
+# T2 Critique-Revise, Critic with the NLI tool (D-043). Merged by the runner for
+# --topology t2_critique_revise (D-100).
+topology:
+  name: t2_critique_revise
+  # Maximum critique -> revise iterations. The loop stops earlier when the Critic replies that
+  # the summary has no factual problems; the last revision is not critiqued again.
+  # Same budget as T1 (D-102). Safe range: >= 1.
+  max_rounds: 4
