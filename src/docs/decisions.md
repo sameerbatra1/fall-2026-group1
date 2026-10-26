@@ -3891,3 +3891,116 @@ al. 2024, Table 2; D-124
 **Approved:** Sameer, 2026-10-23
 **Config:** `src/configs/base.yaml` (`metrics.validation`)
 **Supersedes:** —
+
+---
+
+### D-130 · 2026-10-26 · ASQA T0 results: nine runs; three Llama starts that ran out of memory stay on record
+
+**Decision:** the nine runs below are T0's ASQA results under D-116 to D-128 (3 backbones × seeds
+0–2, D-122's 500 questions, `asqa_alce_vanilla@v1`). Each finished with status `success`, 500 rows
+and `git.dirty: false`, all from commit `cbb57f7`.
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261026_132201_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261026_134546_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261026_140655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_150629_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_160249_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_165920_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_144555_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_153956_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_163758_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+The first three Llama runs below failed at vLLM startup (`ServingError`: vLLM exited with code 1
+before becoming ready) and wrote no rows. They are committed with the successful runs and are not
+T0 results.
+
+| Run ID | Backbone | Seed | Commit | Status |
+| --- | --- | --- | --- | --- |
+| `20261023_153655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` | failed |
+| `20261023_163448_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` | failed |
+| `20261023_172833_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` | failed |
+
+**Cause and fix:** `--backbone all` runs the three backbones in one process, and that process kept
+about 326 MiB of GPU memory after the first two backbones' metrics; Llama ran third and its
+128k-token vocabulary needs the most memory at startup, so vLLM found too little free memory. The
+server logs (`/tmp/factagent_vllm_<run_id>.log`) are no longer on disk, so the run folders record
+the error type and message only. Llama was re-run on 2026-10-26 with one process per run; the
+three re-runs are the Llama rows in the first table. Qwen and Mistral were not re-run. Their
+numbers do not depend on the fix, because their startup had free memory. Open item: the runner
+should free GPU memory between backbones (or run each backbone in its own process).
+
+**Checks on the nine runs** (from each run's `summary.json`): no blank outputs, `worked_example_overlap`
+0.0 (D-128's leak check), and a length-cap rate of at most 0.006 (D-119).
+
+Mean over the three seeds, computed from the runs above. These are diagnostics only; the headline
+comparison is D-115's paired gain over T0.
+
+| Backbone | MiniCheck | AlignScore | `str_em` | Citation recall | Citation precision | Mean output tokens |
+| --- | --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B-Instruct | 0.768 | 0.786 | 0.388 | 0.578 | 0.602 | 68 |
+| Mistral-7B-Instruct-v0.3 | 0.731 | 0.759 | 0.389 | 0.519 | 0.497 | 104 |
+| Qwen2.5-7B-Instruct | 0.822 | 0.817 | 0.358 | 0.676 | 0.617 | 57 |
+
+**Reason:** D-124 required the judges to be validated first (D-129); with that done and the pilot
+clean, T0 was run on the full 500 questions with every backbone and seed.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-119, D-122, D-128, D-129
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** the three failed Llama runs above, as T0 results
+
+---
+
+### D-131 · 2026-10-26 · T5 transfer results: eighteen runs on CNN/DM and SAMSum, each backbone served with its XSum adapter
+
+**Decision:** the eighteen runs below are T5's transfer results under D-111 (3 backbones × seeds
+0–2 on each of CNN/DM and SAMSum, `data/tier1_cnndm.yaml` and `data/tier1_samsum.yaml`, 500
+articles each). Each backbone is served with its XSum GRPO adapter `checkpoint-625` (D-114); no
+model was trained for this. Each run finished with status `success`, 500 rows and
+`git.dirty: false`, all from commit `cbb57f7`. Each run's `manifest.json` records the adapter path
+and sha256.
+
+CNN/DM:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_184340_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261023_202957_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261023_221601_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_180301_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_194907_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_213544_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_173133_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_191814_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_210442_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+SAMSum:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_233312_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261024_003444_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261024_013556_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_231052_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261024_001222_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261024_011344_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_225111_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_235217_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261024_005342_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+**Checks on the eighteen runs** (from each run's `summary.json`): no blank outputs, and a
+length-cap rate of at most 0.018. No run failed.
+
+**What these are for:** D-047 keeps CNN/DM and SAMSum evaluation-only, as transfer checks of an
+adapter trained on XSum. This entry records the T5 side. The comparison with T0 on the same
+articles is D-115's paired gain, in the aggregation step, and is not made here.
+
+**Reason:** D-047 sets T5's scope as standalone on three backbones, with CNN/DM and SAMSum as
+transfer checks; the XSum adapters (D-114) are complete.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-047, D-111, D-114, D-115
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** —
