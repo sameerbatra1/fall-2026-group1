@@ -4192,3 +4192,68 @@ length is the existing 8 (D-110), unchanged.
 `src/component/factagent_bench/metrics/worked_example_overlap.py` (`ASQASelfRefineExampleOverlap`);
 `src/configs/base.yaml` (`metrics.worked_example_overlap.ngram`)
 **Supersedes:** —
+
+---
+
+### D-152 · 2026-10-26 · ASQA T1 pilot: the pipeline works on all three backbones; the nine runs go ahead with D-150's prompts and D-101's stop rule unchanged
+
+**Decision:** the nine T1 ASQA runs (3 backbones × seeds 0–2, D-122's 500 questions) are run with
+`asqa_self_feedback@v1` and `asqa_self_refine@v1` as D-150 sets them, and with D-101's stop rule
+unchanged: the loop stops only when a feedback reply, stripped and with one trailing full stop
+removed, is the word `NONE`.
+
+**Pilot.** One run per backbone at seed 0 on 30 of the 500 questions, spread evenly over the frozen
+sample so all three strata appear, with the full ASQA metric suite, at commit `a3b1dac`
+(`git.dirty: false`). The pilot is a check of the pipeline. It writes to the git-ignored
+`instance/pilot/` and is not a reported result. Run IDs: `20261026_174840_…_qwen2.5-7b-instruct_seed0`,
+`20261026_175212_…_mistral-7b-instruct-v0.3_seed0`, `20261026_180154_…_llama-3.1-8b-instruct_seed0`
+(`…` = `t1_self_refine_tier2_asqa`). The T0 runs compared are the seed-0 runs of D-130.
+
+| | Qwen2.5-7B | Mistral-7B-v0.3 | Llama-3.1-8B |
+| --- | --- | --- | --- |
+| Leaks, `worked_example_overlap` / `self_refine_example_overlap` | 0 / 0 of 30 | 0 / 0 of 30 | 0 / 0 of 30 |
+| T1 draft identical to T0's answer | 30 / 30 | 19 / 30 | 30 / 30 |
+| Questions stopped with `NONE` | 24 / 30 | 19 / 30 | 0 / 30 |
+| Answers written per question (count of questions) | 1: 24, 5: 6 | 1: 8, 2: 6, 3: 4, 5: 12 | 5: 30 |
+| Non-stop feedback replies that contain `NONE` or say every sentence is supported | 1 of 30 | 12 of 73 | 0 of 150 |
+| Calls cut at the 300-token cap (feedback, generator) | 0, 0 | 11, 3 | 0, 0 |
+| Largest prompt, tokens (generator, feedback) | 4,800, 4,018 | 6,484, 4,423 | 5,112, 3,845 |
+| `str_em`, T1 draft → T1 final | 0.331 → 0.331 | 0.406 → 0.364 | 0.337 → 0.314 |
+| Generation time per question | 3.06 s | 10.33 s | 13.79 s |
+
+The "contain `NONE` or say every sentence is supported" count is a pattern match on the reply text
+(the word `NONE` anywhere, or "all"/"every" followed by "supported"/"correct" in a reply without a
+bullet); it is a diagnostic, not a metric. Examples from Mistral: "All sentences are supported by the
+given search results. NONE", "NONE (every sentence is supported by the cited search results)", and
+bullets ending in a line "- NONE".
+
+**Findings:**
+- The pipeline works: no leaks, no blank outputs, every prompt within the 32,768-token context.
+- For Qwen and Llama the T1 draft is T0's answer token for token, so their T1-vs-T0 comparison
+  differs only by the feedback-and-rewrite loop. For Mistral, 11 of 30 drafts differ from T0's
+  answer. The cause is not verified; Mistral samples at temperature 1.0 with no top-k (D-011,
+  `model_registry.csv`), which makes small numerical differences between runs more likely to change
+  the text. Mistral's loop effect is therefore also reported as T1 final against T1 draft from the
+  same run, as D-150 planned.
+- Llama never returns the stop word on these 30 questions, as on XSum (D-109: 5 / 4 / 5 of 500).
+- Mistral often signals "no problems" in a form the stop rule does not accept, so the loop continues
+  and rewrites answers the feedback did not fault.
+
+**Reason:**
+- *Prompts unchanged.* No mechanical failure was found. Changing the wording because of the scores
+  on evaluation questions would tune the prompt on the test set. D-109's prompt change differs: it
+  fixed a mechanical failure (copied worked examples), not a score.
+- *Stop rule unchanged.* It is D-101's rule, the rule the XSum T1 results use. Loosening it for
+  ASQA would make T1 a different procedure on the two tiers. Mistral's non-conforming stop replies
+  are reported as a finding, with the share of feedback replies affected in the full runs.
+
+**Time estimate** (written to `run_matrix.csv`): per run, the pilot's generation time per question
+× 500 plus the scoring and start-up time of the same backbone's seed-0 T0 run (D-130): Qwen 0.63 h,
+Mistral 1.73 h, Llama 2.14 h; 13.5 GPU-hours for the nine runs. Rough: Mistral's and Llama's time
+per question depends on the number of rounds.
+
+**Source:** the three pilot runs' `summary.json`, `manifest.json`, `metrics.csv` and `trace.jsonl`;
+`instance/pilot/asqa_t1_pilot.py` (report); D-101, D-109, D-122, D-130, D-150, D-151
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed; `src/run_matrix.csv` (GPU-hour estimates)
+**Supersedes:** —
