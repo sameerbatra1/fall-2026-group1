@@ -4321,3 +4321,66 @@ in its manifest; D-120, D-134, D-135, D-136, D-139
 **Approved:** Sameer, 2026-10-24
 **Config:** none changed; `src/configs/rl/asqa_reward_check.yaml`
 **Supersedes:** —
+
+---
+
+### D-141 · 2026-10-26 · T5 on ASQA, Qwen2.5-7B-Instruct: fine-tune finished; on the 500 dev questions it beats T0 on faithfulness and citations and ties it on correctness
+
+**Decision:** the Qwen ASQA fine-tune of D-139 is complete, and its `final` adapter (byte-identical to
+`checkpoint-271`, checked 2026-10-26) is the T5 adapter for Qwen on ASQA. It was evaluated as
+`t5_rl_agent` (D-111) on the 500 frozen dev questions (D-122), seeds 0, 1 and 2, with T0's prompt,
+sampling and metric suite (D-118, D-119, D-120). The adapter was named on the command line
+(`--set serving.lora_adapters=qwen2.5-7b-instruct=<adapter>/final`); the shipped
+`topology/t5_rl_agent.yaml` still lists only the XSum adapters.
+
+**Fine-tune** (run `20261024_213959_grpo_asqa_qwen2.5-7b-instruct_seed0`, commit `599eec6`, not dirty):
+271 of 271 steps, 35.1 GPU-hours, peak reserved memory 21.68 GiB of 22.06, no out-of-memory,
+resume or NaN. Training reward, mean of the first 20 steps against the last 20:
+
+| Term | Steps 1–20 | Steps 252–271 |
+| --- | --- | --- |
+| Citation recall | 0.68 | 0.80 |
+| Citation precision | 0.61 | 0.75 |
+| Exact-match recall | 0.39 | 0.32 |
+| KL from the base model | 0.001 | 0.063 |
+
+These are training questions in a rotating order, not a held-out measure.
+
+**Evaluation** (runs `20261026_160800`, `20261026_163028`, `20261026_165035`, `…t5_rl_agent_tier2_asqa_qwen2.5-7b-instruct_seed0/1/2`,
+commit `599eec6`, not dirty; 500 answers each, none blank, none at the 300-token cap) against T0 on the same
+questions and seeds (runs `20261023_144555`, `20261023_153956`, `20261023_163758`,
+`…t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0/1/2`). Mean over the three seeds, seed values in brackets:
+
+| Metric | T0 | T5 | Difference |
+| --- | --- | --- | --- |
+| MiniCheck (headline) | 0.822 (0.820, 0.820, 0.826) | 0.865 (0.869, 0.863, 0.863) | +0.043 |
+| AlignScore | 0.817 | 0.857 | +0.040 |
+| Citation recall, MiniCheck-judged | 0.676 (0.679, 0.657, 0.691) | 0.786 (0.792, 0.780, 0.785) | +0.110 |
+| Citation precision, MiniCheck-judged | 0.617 (0.609, 0.607, 0.635) | 0.736 (0.743, 0.732, 0.734) | +0.119 |
+| Exact-match recall | 0.358 (0.350, 0.372, 0.352) | 0.358 (0.356, 0.363, 0.356) | 0.000 |
+| ROUGE-L F1 | 0.317 | 0.317 | +0.001 |
+| BERTScore F1 | 0.894 | 0.895 | +0.001 |
+| Mean answer length, tokens | 57.3 | 53.9 | −3.4 |
+
+The worked-example overlap check (D-118) scored 0.0 on all three T5 runs.
+
+**Reading:**
+- The headline gain is under the evaluation judge, which training never used (D-135); the citation
+  scores reported here are MiniCheck-judged (D-120), and they rose by about 0.11. D-140's concern, a
+  gain that appears only under the lenient training judge, is not seen on this backbone.
+- Correctness, as exact-match recall, is unchanged.
+- Each difference exceeds the seed-to-seed range of either system, which is at most 0.034, for
+  MiniCheck, AlignScore, citation recall and citation precision. The paired per-question gain over T0
+  with its 95% bootstrap interval (D-115) is not yet computed.
+- One backbone and one fine-tune: this does not yet say anything about H5a across backbones.
+
+**Not used:** three first attempts to evaluate (`20261026_160404`, `20261026_160409`,
+`20261026_160414`, `…t5_rl_agent_tier2_asqa_qwen2.5-7b-instruct_seed0/1/2`) stopped before generation because the worktree has no
+`.env` and `FACTAGENT_VLLM_URL` was unset; they stay in `results/` as failed, and the three runs above
+set it in the command.
+
+**Source:** the run directories above (`summary.json`, `manifest.json`, `metrics.csv`); `src/run_matrix.csv`
+rows `t5_asqa_qwen2.5-7b-instruct`, `t5_eval_asqa_*`; D-111, D-118, D-119, D-120, D-122, D-135, D-139, D-140
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed; `src/configs/topology/t5_rl_agent.yaml` (adapter named on the command line)
+**Supersedes:** —
