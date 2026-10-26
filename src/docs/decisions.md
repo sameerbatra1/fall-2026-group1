@@ -4004,3 +4004,191 @@ transfer checks; the XSum adapters (D-114) are complete.
 **Approved:** Sameer, 2026-10-26
 **Config:** none changed
 **Supersedes:** —
+
+---
+
+### D-150 · 2026-10-26 · T1 Self-Refine on ASQA: feedback checks each sentence against the passages it cites; prompts `asqa_self_feedback@v1` and `asqa_self_refine@v1`; three worked examples checked by MiniCheck
+
+*Numbering:* D-132 to D-141 are used by the T5 work on branch `t5-asqa`, and D-142 to D-149 are
+left for it. The T1 ASQA entries start at D-150.
+
+**Decision:**
+
+1. **Feedback scope.** The feedback checks one thing: whether every sentence of the answer is
+   supported by the search results it cites. A sentence that cites none counts as unsupported.
+   Completeness is out of scope, meaning parts of an ambiguous question that the answer leaves
+   out, and so are length and style.
+2. **`asqa_self_feedback@v1` instruction:** "Check whether every sentence of the answer is
+   supported by the search results it cites. For each sentence that cites no search result, or
+   whose cited search results do not support it, write one line starting with "- " that quotes the
+   unsupported words and says which search result supports them, or that none does. If every
+   sentence is supported by the search results it cites, reply with only the word NONE."
+3. **`asqa_self_refine@v1` instruction:** "Rewrite the latest answer so that it fixes every problem
+   listed in its feedback. Use only information stated in the search results. Write an accurate,
+   engaging, and concise answer in an unbiased and journalistic tone. Always cite for any factual
+   claim. When citing several search results, use [1][2][3]. Cite at least one document and at most
+   three documents in each sentence. If multiple documents support the sentence, only cite a
+   minimum sufficient subset of the documents. Reply with only the rewritten answer." The first two
+   sentences and the last follow `xsum_self_refine` (D-104). The middle sentences restate T0's ALCE
+   instruction (D-118), as D-104 restates D-016's "one sentence": its four citation sentences
+   ("Always cite …" to the end) word for word, and its first two sentences shortened to one
+   ("Write an accurate, engaging, and concise answer in an unbiased and journalistic tone"), whose
+   "using only the provided search results" the second sentence already states.
+4. **Layout:** as D-104 and D-110. Worked examples are sent as chat turns, and the item under work
+   is labelled "Now check the answer to the question below." (feedback) and "Now rewrite the latest
+   answer to the question below." (refine). `Question:` and the five passages in ALCE's format
+   (D-117) take the place of `Article:`, and `Answer` takes the place of `Summary`.
+5. **Draft prompt unchanged.** T1's draft is generated with `asqa_alce_vanilla@v1` (D-118), the
+   same template object T0 uses, with the same two worked examples drawn from the run seed (D-101).
+6. **Worked examples.** There are three, taken from ALCE's four ASQA examples (D-118: train split,
+   none in the evaluation sample), in the order D-103 fixes. The feedback prompt shows the first and
+   third as draft with feedback, and the second as its correct answer with `NONE`. The refine prompt
+   shows all three as draft, feedback, then revision. Each draft carries two errors, each from this
+   list: a wrong citation number, a missing citation, or a fact that no passage states. The
+   questions, passages and the ALCE answers used as revisions are ALCE's text, unchanged. The
+   drafts, the feedback and the field-goal revision were written for this project.
+
+   | Order | ALCE question (train `sample_id`) | Draft errors | Revision |
+   | --- | --- | --- | --- |
+   | 1 | "Who played galen in planet of the apes?" (`-8254578338731748300`) | wrong citation ([3] for [2]); missing citation (sentence 2) | ALCE's answer |
+   | 2 | "When did the us break away from england?" (`-3207884824372475669`) | fact no passage states (1777 for 1776); missing citation (sentence 2) | ALCE's answer; the feedback prompt shows it with `NONE` |
+   | 3 | "Who set the record for longest field goal?" (`3219470493874132834`) | fact no passage states (65 for 64 yards); wrong citation ([4] for [2]) | written for this project |
+
+   - Example 1 draft: "In the 1968 film Planet of the Apes, Galen was played by Wright King [3].
+     In the 1974 television series, Galen was played by Roddy McDowall." Feedback: "- "Galen was
+     played by Wright King [3]": search result [3] does not mention Galen or Wright King; search
+     result [2] supports it." and "- "In the 1974 television series, Galen was played by Roddy
+     McDowall.": this sentence cites no search result; search result [1] supports it."
+   - Example 2 draft: "The United States declared independence from Great Britain on July 2, 1777
+     [2]. The Treaty of Paris was later signed on September 3, 1783, formally separating the United
+     States from the British Empire." Feedback: "- "July 2, 1777": no search result says this;
+     search result [2] states that the United States declared independence on July 2, 1776." and
+     "- "The Treaty of Paris was later signed on September 3, 1783, formally separating the United
+     States from the British Empire.": this sentence cites no search result; search result [3]
+     supports it."
+   - Example 3 draft: "Matt Prater set the NFL record for the longest field goal, 65 yards, on
+     December 8, 2013 [1]. The longest field goal in recorded football history was 69 yards, kicked
+     by collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [4]." Feedback: "- "65 yards": no search result says this; search
+     result [1] states that Matt Prater's record kick was 64 yards." and "- "69 yards, kicked by
+     collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [4]": search result [4] does not mention Ove Johansson; search result [2]
+     supports it." Revision: "Matt Prater set the NFL record for the longest field goal, 64 yards, on
+     December 8, 2013 [1]. The longest field goal in recorded football history was 69 yards, kicked
+     by collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [2]."
+7. **Check of the examples.** Every draft and revision was scored with the project's citation
+   metric (D-120: ALCE's citation recall, MiniCheck judge, threshold 0.5) on CPU at commit
+   `67a0ace`. All four ALCE answers were also scored, to choose among them.
+
+   | Text | Citation recall | MiniCheck per cited sentence |
+   | --- | --- | --- |
+   | Example 1 draft | 0.00 | 0.025; no citation |
+   | Example 1 revision (ALCE) | 1.00 | 0.972, 0.976 |
+   | Example 2 draft | 0.00 | 0.050; no citation |
+   | Example 2 revision (ALCE), the `NONE` case | 1.00 | 0.909, 0.982 |
+   | Example 3 draft | 0.00 | 0.060, 0.016 |
+   | Example 3 revision (written here) | 1.00 | 0.972, 0.871 |
+   | ALCE's field-goal answer, not used | 0.00 | 0.482 (one sentence citing [1][2]) |
+   | ALCE's rainiest-place answer, not used | 0.50 | 0.196; 0.897 |
+
+   Every revision and the `NONE` answer pass the judge, and every injected error fails it. ALCE's
+   rainiest-place and field-goal answers do not pass, so neither is shown as a correct answer; the
+   rainiest-place question is left out.
+
+**How T1 compares with T0 on ASQA:**
+
+- *Same draft.* The draft uses T0's template object and seeded example draw, so T1's first answer
+  is produced exactly as T0's is. It need not match T0's text token for token, because sampling
+  under vLLM is not guaranteed to repeat across runs. How often the two match is measured before the
+  full runs.
+- *Same rules for the rewrite.* The refine prompt restates T0's instruction, so a rewritten answer
+  is held to the same task and citation rules as T0's answer. A difference from T0 then comes from
+  the feedback-and-rewrite loop, not from different instructions.
+- *Same decoding, backbones, seeds, 500 questions and metrics* as D-130 (D-011, D-119, D-120,
+  D-122).
+- *What differs and is reported:* T1 makes up to 10 model calls per question (D-101, D-102), so its
+  token cost, latency and mean output length are reported next to T0's. Feedback limited to support
+  may lead the model to delete claims, which would lower `str_em`. So `str_em` is also reported for
+  each question's draft and final answer, taken from `trace.jsonl`.
+
+**Taken from Madaan et al. (2023) and the project's own choice.** Everything D-107 lists as taken
+from the paper applies unchanged: the loop and its order, the feedback and refine inputs, the last
+answer as output, the `NONE` stop signal, at most 4 rounds, three few-shot examples, and specific,
+actionable feedback. Self-Refine was not evaluated on question answering. Its seven tasks are
+sentiment reversal, dialogue response, code optimization, code readability, math reasoning, acronym
+generation and constrained generation (§3). So there is no published Self-Refine prompt for ASQA to
+reuse. The project's own choices are:
+
+| Element | T1 on ASQA | Basis |
+| --- | --- | --- |
+| Task and data | ASQA with ALCE's passages | not among the paper's seven tasks; D-116 |
+| Feedback scope | support by the cited passages only | D-104's single aspect, with ALCE's definition of support for a cited sentence (Gao et al. 2023, §3.3) |
+| Instruction wording | D-104's sentences with ALCE's citation rules | D-104, D-118 |
+| Worked examples | ALCE's ASQA examples; drafts, feedback and one revision written here | D-103's method; D-118's pool |
+| Example check | MiniCheck citation recall: revisions 1.00, drafts fail | this entry |
+
+**Reason:**
+
+- *Scope:* one factual-support aspect keeps T1 the same intervention on XSum and ASQA (D-104).
+  "Supported by the passages it cites" is how T0's own instruction defines a good answer ("Always
+  cite for any factual claim"), and it is ALCE's definition of citation recall (§3.3).
+- *Scope, what was rejected:* adding completeness would push answers to grow longer. `str_em` rises
+  with length (D-119, D-120), so a gain could not be told apart from length. It would also add a
+  second aspect for 7–8B models, which Self-Refine reports struggle to keep feedback in the required
+  format (§4, Vicuna-13B). Checking support against all five passages, ignoring citations, was also
+  rejected: it misses the uncited and miscited sentences that T0's instruction forbids.
+- *Wording:* every sentence comes from, or shortens, a prompt the project has already approved
+  (D-104, D-118), so the only new choices are where the paper and T0 give none.
+- *Examples:* scoring them with the evaluation's own judge means the examples never teach the model
+  that a revision the metric rejects is correct.
+- *Caveat:* the headline MiniCheck score removes citation markers (D-120). A rewrite that only fixes
+  a citation therefore moves citation recall and precision, which are secondary, but not the
+  headline.
+
+**Not decided here:** the leak check for the new examples (it gets its own metric key, so T0's
+`asqa_worked_example_overlap` keeps the definition D-128 gave it), the pilot, and the T2 ASQA
+critic, whose scope should match this one.
+
+**Source:** Madaan et al. (2023), arXiv 2303.17651v2, §2, §3, §3.1, §4; Gao et al. 2023, §3.3,
+App. C; ALCE repository commit `246c476` (`prompts/asqa_default.json`); D-101, D-103, D-104, D-107,
+D-110, D-117, D-118, D-119, D-120, D-122, D-128, D-130; MiniCheck check of the examples, 2026-10-26
+**Approved:** Sameer, 2026-10-26
+**Config:** `src/component/factagent_bench/agents/self_feedback.py` (`ASQA_SELF_FEEDBACK`),
+`src/component/factagent_bench/agents/generator.py` (`ASQA_SELF_REFINE`),
+`src/component/factagent_bench/agents/self_refine_examples.py` (`ASQA_SELF_REFINE_EXAMPLES`)
+**Supersedes:** —
+
+---
+
+### D-151 · 2026-10-26 · ASQA T1 leak check: `asqa_self_refine_example_overlap`, key `self_refine_example_overlap`, against the text written for T1's ASQA examples
+
+**Decision:** a metric registered as `asqa_self_refine_example_overlap`, emitting
+`self_refine_example_overlap`, is added to the ASQA suite after `asqa_worked_example_overlap`. It
+is D-110's leak check (1.0 when an output shares a sequence of `metrics.worked_example_overlap.ngram`
+words with a worked example and that sequence is not in the output's own passages; otherwise 0.0;
+the run mean is the leak rate). The texts checked are those written for D-150's examples: each
+draft, each feedback, and the field-goal revision, with citation markers removed. The ALCE
+questions, passages and answers stay with `asqa_worked_example_overlap` (D-128). The word-sequence
+length is the existing 8 (D-110), unchanged.
+
+**Reason:**
+- *Why a check is needed.* D-109 found Llama and Mistral copying T1's XSum worked examples into a
+  large share of outputs, which is why D-110 scores a leak check on every run. T1's ASQA prompts
+  show text that T0's do not (the drafts, feedback and one revision), and D-128's check does not
+  cover it.
+- *Why a separate key.* T0's ASQA leak rate (0.0 in every D-130 run) was computed against ALCE's
+  four examples. Adding T1's texts to that check would change what `worked_example_overlap` means on
+  ASQA between T0 and T1, and AGENTS.md §4.5 keeps a key's meaning fixed once a run has used it.
+- *Overlap between the two checks.* The drafts were written from ALCE's answers, so some phrases
+  occur in both (for example, "Planet of the Apes, Galen was played by"). An output copying such a
+  phrase is flagged by both checks. This is expected and is covered by a test.
+- *On T0 runs.* T0's prompts never show these texts, so on T0 the metric measures chance overlap,
+  a baseline for T1's value. The nine D-130 runs predate the metric and are not re-scored.
+
+**Source:** D-109, D-110, D-128, D-130, D-150; AGENTS.md §4.5
+**Approved:** Sameer, 2026-10-26
+**Config:** `src/configs/data/tier2_asqa.yaml` (`metrics.suite`);
+`src/component/factagent_bench/metrics/worked_example_overlap.py` (`ASQASelfRefineExampleOverlap`);
+`src/configs/base.yaml` (`metrics.worked_example_overlap.ngram`)
+**Supersedes:** —
