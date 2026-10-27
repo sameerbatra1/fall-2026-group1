@@ -3763,3 +3763,244 @@ give. The reported share shows how many outputs that affects.
 **Approved:** Sameer, 2026-10-23
 **Config:** `src/configs/data/*.yaml` (`data.strip_citations`, default False)
 **Supersedes:** — (extends the common schema of AGENTS.md §4.2 and the metric interface of §4.5)
+
+---
+
+### D-127 · 2026-10-23 · ASQA implementation: reference text, frozen sample, prompt delivery and prompt lengths
+
+**Decision:**
+1. **Reference.** `Example.reference` is ALCE's `answer` field, which is the second of the two
+   human answers for all 948 dev questions (checked). `Example.gold` holds `short_answers`, one
+   list of accepted answers per sub-question, and `long_answers`, both human answers in ASQA's
+   order (D-123 scores against both).
+2. **Frozen sample** (D-122). Pool: all 948 dev questions; no filter removes any. Drawn
+   2026-10-23: 167 / 167 / 166 per stratum; by number of sub-questions, 2: 167, 3: 79, 4: 88,
+   5: 60, 6: 106. The IDs are in `tier2_asqa_sample.yaml`.
+3. **Input** (D-117). `source` and `evidence` are the 5 passages, one per line in ALCE's format:
+   median 527 and maximum 567 whitespace words per question in the sample, including the
+   `Document [i](Title: …)` labels.
+4. **Prompt** (D-118). Template `asqa_alce_vanilla@v1`. The instruction and the four worked
+   examples are copied from ALCE's prompt file and checked byte for byte against it; a test pins
+   their SHA-256. Every user message is the instruction, `Question: <question>` and the passages,
+   separated by blank lines: ALCE's example layout without its `Answer:` label. Each run draws its
+   2 examples with the project's sampling stream (`make_sampling_rng`) from the run seed, and its
+   manifest lists them by ASQA train ID in the order sent. Seed 0 draws the *Planet of the Apes*
+   and US-independence examples; seed 1, US independence and the field-goal record; seed 2, the
+   rainiest place and *Planet of the Apes*.
+5. **Prompt lengths,** measured with each backbone's chat template on the 500 sample questions
+   for seeds 0–2: median 2,655 to 3,244 tokens, maximum 3,508 (Mistral-7B-Instruct-v0.3, seed 2).
+   With the 300-token cap (D-119) the longest request is 3,808 tokens, within the 32,768-token
+   serving context (D-039).
+
+**Reason:** these record how D-116 to D-122 were implemented and checked, so the paper can state
+the input, the prompt and the sample exactly. Using ALCE's `answer` field as the reference keeps
+the reference text the same as ALCE's.
+
+**Deviation from ALCE's delivery, stated for the paper:** ALCE sends the whole few-shot prompt as
+a single text. For ChatGPT it adds the system message "You are a helpful assistant that answers
+the following questions with proper citations."; for open models it applies no chat template
+(`run.py`). We send the examples as chat turns (D-110) with no system message (D-016), as D-118
+records.
+
+**Source:** D-016; D-039; D-110; D-116 to D-123; ALCE repository commit `246c476`
+(`prompts/asqa_default.json`, `run.py`); checks and measurements run 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml`, `src/configs/data/tier2_asqa_sample.yaml`;
+`agents/generator.py` (`ASQA_ALCE_VANILLA`), `agents/asqa_examples.py`
+**Supersedes:** —
+
+---
+
+### D-128 · 2026-10-23 · ASQA metrics: keys, two-answer scoring, and the leak check against all four ALCE examples
+
+**Decision:**
+1. **Keys,** fixed from the first run: `str_em` (metric `str_em`); `citation_recall` and
+   `citation_precision` (metric `citation`); the ASQA leak check is metric
+   `asqa_worked_example_overlap` and emits the existing key `worked_example_overlap` (D-110).
+2. **`str_em`** is ALCE's `compute_str_em`, `exact_presence` and `normalize_answer`, unchanged,
+   reported in [0, 1] rather than as a percentage. It reads `short_answers` from `Example.gold`
+   and scores the output with citation markers removed (D-126) and not cut at a line break
+   (D-125).
+3. **`citation`** is ALCE's `compute_autoais` algorithm (§3.3):
+   - sentences split by NLTK;
+   - at most 3 citations read per sentence (`metrics.citation.max_citations_per_sentence`);
+   - cited passages given to the judge as `Title: <title>`, the text on the next line, joined by
+     newlines.
+   The judge is the MiniCheck port's `claim_support` above the 0.5 threshold (D-024, D-120).
+   Passages are recovered from the evidence, which must render back to the same text. One
+   deliberate difference: a citation `[0]` counts as out of range, where ALCE's code would read it
+   as the last passage.
+4. **ROUGE-L and BERTScore** score the output against both human answers. They keep the
+   precision, recall and F1 of the answer with the higher F1; on a tie, the later answer's, as
+   ALCE's `compute_rouge` does. BERTScore's own multi-reference mode is not used, because it takes
+   the maximum of each of the three separately. With one reference (Tier 1), both metrics run
+   exactly as before.
+5. **Leak check against all four ALCE examples.** It checks each example's question, each of its
+   passages (title and text) and its answer without markers, as separate texts, with D-110's
+   8-word rule and the question's own passages excluded.
+
+**Reason for item 5:** D-118 said the check runs against the drawn examples, but metrics do not
+receive the run seed. A match with an example the run did not show can only be a coincidence, so
+checking all four never misses a leak that a check on the drawn pair would catch.
+
+**Checks** (2026-10-23, CPU):
+- The tests reproduce ALCE's worked examples: Figure 2 gives `str_em` 1/3, and Figure 3 gives
+  citation recall 2/3 and precision 4/6 (with a stub judge).
+- Scoring the first human answer of each of the 500 sample questions as if it were an output:
+  mean `str_em` 0.972, and ROUGE-L F1 1.0 for every question (it matches itself).
+- The real MiniCheck judge on ALCE's four worked answers against their own passages gives
+  citation recall 0.50, 1.00, 0.00 and 1.00 (rainiest place, US independence, field goal,
+  *Planet of the Apes*). The field-goal answer is a single sentence citing [1][2] that MiniCheck
+  scores 0.482, just under the threshold. This shows how much one borderline judgment moves the
+  recall of a short answer. Whether the judge agrees with people is what D-124 tests.
+
+**Source:** Gao et al. 2023, §3.2, §3.3, Figures 2 and 3; ALCE repository commit `246c476`
+(`eval.py`: `compute_str_em`, `exact_presence`, `compute_autoais`, `compute_rouge`; `utils.py`:
+`normalize_answer`); `bert-score` (`BERTScorer.score`); D-024; D-110; D-118; D-120; D-123; D-125;
+D-126
+**Approved:** Sameer, 2026-10-23 (key names; the leak check against all four examples)
+**Config:** `src/configs/base.yaml` (`metrics.citation`); `src/configs/data/tier2_asqa.yaml`
+(`metrics.suite`)
+**Supersedes:** D-118 item 4 ("scored on every ASQA run against the drawn examples"), in which
+examples are checked
+
+---
+
+### D-129 · 2026-10-23 · ASQA judges validated: MiniCheck and AlignScore reproduce Tang et al. on LFQA and ClaimVerify
+
+**Decision:** the MiniCheck-FT5 and AlignScore-large ports are accepted as ASQA's judges (D-120).
+Run as D-124 specifies (`src/validate_metrics.py --metric minicheck_qa --metric alignscore_qa`,
+2026-10-23):
+
+| Port | Subset (test) | n | Balanced accuracy, threshold 0.5 | Published (Tang et al. 2024, Table 2) | Gap |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck-FT5 | LFQA | 1,911 | 85.2 | 85.2 | 0.0 |
+| MiniCheck-FT5 | ClaimVerify | 1,088 | 74.6 | 74.6 | 0.0 |
+| AlignScore-large | LFQA | 1,911 | 84.8 | 84.5 | +0.3 |
+| AlignScore-large | ClaimVerify | 1,088 | 69.3 | 69.6 | −0.3 |
+
+MiniCheck matches both published values exactly; AlignScore is within 0.3 points on both.
+
+**Note:** during the MiniCheck pass the PyTorch allocator logged three failed allocations of
+3–4 GB on long LFQA documents and retried; the run completed and the values match the published
+ones. The ASQA inputs are shorter (at most 567 words of passages, D-127).
+
+**Source:** validation records `minicheck_qa-20261023T133227Z.json` and
+`alignscore_qa-20261023T133707Z.json` in `~/.cache/factagent_bench/metrics/validation/`; Tang et
+al. 2024, Table 2; D-124
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/base.yaml` (`metrics.validation`)
+**Supersedes:** —
+
+---
+
+### D-130 · 2026-10-26 · ASQA T0 results: nine runs; three Llama starts that ran out of memory stay on record
+
+**Decision:** the nine runs below are T0's ASQA results under D-116 to D-128 (3 backbones × seeds
+0–2, D-122's 500 questions, `asqa_alce_vanilla@v1`). Each finished with status `success`, 500 rows
+and `git.dirty: false`, all from commit `cbb57f7`.
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261026_132201_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261026_134546_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261026_140655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_150629_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_160249_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_165920_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_144555_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_153956_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_163758_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+The first three Llama runs below failed at vLLM startup (`ServingError`: vLLM exited with code 1
+before becoming ready) and wrote no rows. They are committed with the successful runs and are not
+T0 results.
+
+| Run ID | Backbone | Seed | Commit | Status |
+| --- | --- | --- | --- | --- |
+| `20261023_153655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` | failed |
+| `20261023_163448_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` | failed |
+| `20261023_172833_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` | failed |
+
+**Cause and fix:** `--backbone all` runs the three backbones in one process, and that process kept
+about 326 MiB of GPU memory after the first two backbones' metrics; Llama ran third and its
+128k-token vocabulary needs the most memory at startup, so vLLM found too little free memory. The
+server logs (`/tmp/factagent_vllm_<run_id>.log`) are no longer on disk, so the run folders record
+the error type and message only. Llama was re-run on 2026-10-26 with one process per run; the
+three re-runs are the Llama rows in the first table. Qwen and Mistral were not re-run. Their
+numbers do not depend on the fix, because their startup had free memory. Open item: the runner
+should free GPU memory between backbones (or run each backbone in its own process).
+
+**Checks on the nine runs** (from each run's `summary.json`): no blank outputs, `worked_example_overlap`
+0.0 (D-128's leak check), and a length-cap rate of at most 0.006 (D-119).
+
+Mean over the three seeds, computed from the runs above. These are diagnostics only; the headline
+comparison is D-115's paired gain over T0.
+
+| Backbone | MiniCheck | AlignScore | `str_em` | Citation recall | Citation precision | Mean output tokens |
+| --- | --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B-Instruct | 0.768 | 0.786 | 0.388 | 0.578 | 0.602 | 68 |
+| Mistral-7B-Instruct-v0.3 | 0.731 | 0.759 | 0.389 | 0.519 | 0.497 | 104 |
+| Qwen2.5-7B-Instruct | 0.822 | 0.817 | 0.358 | 0.676 | 0.617 | 57 |
+
+**Reason:** D-124 required the judges to be validated first (D-129); with that done and the pilot
+clean, T0 was run on the full 500 questions with every backbone and seed.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-119, D-122, D-128, D-129
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** the three failed Llama runs above, as T0 results
+
+---
+
+### D-131 · 2026-10-26 · T5 transfer results: eighteen runs on CNN/DM and SAMSum, each backbone served with its XSum adapter
+
+**Decision:** the eighteen runs below are T5's transfer results under D-111 (3 backbones × seeds
+0–2 on each of CNN/DM and SAMSum, `data/tier1_cnndm.yaml` and `data/tier1_samsum.yaml`, 500
+articles each). Each backbone is served with its XSum GRPO adapter `checkpoint-625` (D-114); no
+model was trained for this. Each run finished with status `success`, 500 rows and
+`git.dirty: false`, all from commit `cbb57f7`. Each run's `manifest.json` records the adapter path
+and sha256.
+
+CNN/DM:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_184340_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261023_202957_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261023_221601_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_180301_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_194907_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_213544_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_173133_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_191814_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_210442_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+SAMSum:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_233312_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261024_003444_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261024_013556_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_231052_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261024_001222_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261024_011344_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_225111_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_235217_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261024_005342_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+**Checks on the eighteen runs** (from each run's `summary.json`): no blank outputs, and a
+length-cap rate of at most 0.018. No run failed.
+
+**What these are for:** D-047 keeps CNN/DM and SAMSum evaluation-only, as transfer checks of an
+adapter trained on XSum. This entry records the T5 side. The comparison with T0 on the same
+articles is D-115's paired gain, in the aggregation step, and is not made here.
+
+**Reason:** D-047 sets T5's scope as standalone on three backbones, with CNN/DM and SAMSum as
+transfer checks; the XSum adapters (D-114) are complete.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-047, D-111, D-114, D-115
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** —

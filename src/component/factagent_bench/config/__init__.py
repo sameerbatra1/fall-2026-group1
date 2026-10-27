@@ -20,6 +20,7 @@ from .measurement import MeasurementConfig
 from .metrics import (
     AlignScoreConfig,
     BertScoreConfig,
+    CitationConfig,
     FactCCConfig,
     MetricsConfig,
     MetricValidationConfig,
@@ -39,6 +40,7 @@ __all__ = [
     "AgentConfig",
     "AlignScoreConfig",
     "BertScoreConfig",
+    "CitationConfig",
     "ConfigError",
     "DataConfig",
     "FactCCConfig",

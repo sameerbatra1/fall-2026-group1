@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
+import tarfile
 from abc import ABC, abstractmethod
 from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import asdict, fields
 from operator import itemgetter
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 from datasets import Dataset, Features, Value, load_dataset
+from huggingface_hub import hf_hub_download
 
 from ..config import DataConfig
 from ..logging_utils import get_logger
@@ -46,11 +50,17 @@ class DatasetAdapter(ABC):
         self._hf_path = cfg.hf_path
         self._hf_revision = cfg.hf_revision
         self._hf_config = cfg.hf_config
+        self._hf_filename = cfg.hf_filename
+        self._hf_file_sha256 = cfg.hf_file_sha256
+        self._archive_member = cfg.archive_member
+        self._n_passages = cfg.n_passages
         self._dedupe_sources = cfg.dedupe_sources
         self._exclude_split = cfg.exclude_sources_from_split
         self._split = cfg.split
         self._n_samples = cfg.n_samples
         self._n_strata = cfg.n_strata
+        self._stratify_by = cfg.stratify_by
+        self._strata = cfg.strata
         self._sample_seed = cfg.sample_seed
         self._minimum = cfg.min_source_words
         self._maximum = cfg.max_source_words
@@ -284,6 +294,8 @@ class DatasetAdapter(ABC):
 
     def _partition(self, pool: Dataset) -> tuple[tuple[int, ...], ...]:
         """Partition the filtered pool by linear empirical quantiles; boundary ties go lower."""
+        if self._stratify_by != "whitespace_words":
+            raise DatasetError(f"{self._name} cannot stratify by {self._stratify_by!r}")
         lengths = pool["source_words"]
         fractions = np.arange(1, self._n_strata) / self._n_strata
         boundaries = np.quantile(lengths, fractions, method="linear").tolist()
@@ -331,6 +343,53 @@ class DatasetAdapter(ABC):
         if not isinstance(raw, Dataset):
             raise DatasetError(f"{self._name} requires one non-streaming dataset split")
         return raw
+
+    def _read_pinned_file(self) -> bytes:
+        """Read ``data.hf_filename`` at the pinned revision, verified, for file-shipped datasets.
+
+        The file is downloaded into the local Hub cache, its SHA-256 is checked against
+        ``data.hf_file_sha256``, and either its bytes or, for a tar archive, the bytes of
+        ``data.archive_member`` are returned. Nothing is extracted to disk (D-116).
+
+        Returns:
+            The file's or the archive member's content.
+
+        Raises:
+            DatasetError: If no file is configured, the checksum differs, or the member is missing
+                or not a regular file.
+        """
+        if self._hf_filename is None:
+            raise DatasetError(f"{self._name} has no data.hf_filename to read")
+        path = Path(
+            hf_hub_download(
+                repo_id=self._hf_path,
+                filename=self._hf_filename,
+                repo_type="dataset",
+                revision=self._hf_revision,
+                token=False,
+            )
+        )
+        with path.open("rb") as handle:
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        if digest != self._hf_file_sha256:
+            raise DatasetError(
+                f"{self._hf_path}/{self._hf_filename} at {self._hf_revision} has SHA-256 {digest}, "
+                f"expected {self._hf_file_sha256}; refusing to load a changed file"
+            )
+        if self._archive_member is None:
+            return path.read_bytes()
+        with tarfile.open(path) as archive:
+            try:
+                member = archive.getmember(self._archive_member)
+            except KeyError as exc:
+                raise DatasetError(
+                    f"{self._hf_filename} has no member {self._archive_member}"
+                ) from exc
+            handle = archive.extractfile(member) if member.isfile() else None
+            if handle is None:
+                raise DatasetError(f"{self._archive_member} is not a regular file")
+            with handle:
+                return handle.read()
 
     @abstractmethod
     def _map_row(self, row: Mapping[str, Any]) -> Mapping[str, Any]:
