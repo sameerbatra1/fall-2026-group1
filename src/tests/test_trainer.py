@@ -32,7 +32,6 @@ from factagent_bench.config import (
 )
 from factagent_bench.datasets import CnnDailyMailAdapter, DatasetError, XSumAdapter
 from factagent_bench.metrics import Metric
-from factagent_bench.rl import AlignScoreReward
 from factagent_bench.rl import trainer as trainer_module
 from factagent_bench.rl.trainer import (
     STEP_COLUMNS,
@@ -136,8 +135,8 @@ class OfflineRun(GRPOTrainingRun):
     def _build_adapter(self):
         return self.adapter_class(self._cfg.data)
 
-    def _build_reward(self):
-        return AlignScoreReward(self._cfg.reward, StubAlignScore())
+    def _build_metric(self, name):
+        return StubAlignScore()
 
     def _load_model(self, backbone):
         self.model_loaded = True
@@ -205,12 +204,13 @@ class TestTrlWiring:
         adapter = FixtureXSum(cfg.data)
         examples = [adapter.as_example(row) for row in adapter.build()]
         dataset = training_dataset(examples, TEMPLATES["tier1_xsum"])
-        assert dataset.column_names == ["prompt", "evidence", "reference", "id"]
+        assert dataset.column_names == ["prompt", "evidence", "reference", "gold", "id"]
         for row, example in zip(dataset, examples, strict=True):
             content = TEMPLATES["tier1_xsum"].render(example)
             assert row["prompt"] == [{"role": "user", "content": content}]
             assert row["evidence"] == example.evidence
             assert row["reference"] == example.reference
+            assert row["gold"] is None
             assert row["id"] == example.id
 
     def test_completions_are_generated_one_forward_pass_at_a_time(self, tmp_path):

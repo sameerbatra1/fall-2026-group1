@@ -15,9 +15,10 @@ all counted citations (0 when none are counted). At most ``max_citations_per_sen
 are read per sentence. Passages are given to the judge as ``Title: <title>`` and the text on the
 next line, joined by newlines, as ALCE gives them to its judge.
 
-The judge is MiniCheck (D-024) at its 0.5 threshold, in place of ALCE's TRUE model (D-120). One
-deliberate difference: a citation ``[0]`` counts as out of range; ALCE's code would read it as the
-last passage.
+The judge is MiniCheck (D-024) at its 0.5 threshold, in place of ALCE's TRUE model (D-120). T5's
+ASQA reward runs the same algorithm with AlignScore as the judge (``metrics.citation.judge``), so
+that MiniCheck stays held out (D-135). One deliberate difference: a citation ``[0]`` counts as out
+of range; ALCE's code would read it as the last passage.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ from __future__ import annotations
 from ..config import MetricsConfig
 from ..datasets.asqa import parse_passages
 from ..registry import METRICS
+from .alignscore import AlignScore
 from .base import Metric, MetricError
 from .citation_markers import CITATION, remove_citations
 from .minicheck import MiniCheck
@@ -42,7 +44,8 @@ class CitationQuality(Metric):
     Output range: ``citation_recall`` and ``citation_precision`` in [0, 1].
 
     Args:
-        cfg: Metric configuration; reads ``cfg.citation``, ``cfg.minicheck`` and ``cfg.device``.
+        cfg: Metric configuration; reads ``cfg.citation``, the judge's own group
+            (``cfg.minicheck`` or ``cfg.alignscore``) and ``cfg.device``.
     """
 
     KEYS = ("citation_recall", "citation_precision")
@@ -50,8 +53,12 @@ class CitationQuality(Metric):
 
     def __init__(self, cfg: MetricsConfig) -> None:
         super().__init__(cfg)
-        self._judge = MiniCheck(cfg)
-        self._threshold = cfg.minicheck.threshold
+        if cfg.citation.judge == "alignscore":
+            self._judge: MiniCheck | AlignScore = AlignScore(cfg)
+            self._threshold = cfg.alignscore.threshold
+        else:
+            self._judge = MiniCheck(cfg)
+            self._threshold = cfg.minicheck.threshold
         self._max_citations = cfg.citation.max_citations_per_sentence
 
     def _entails(self, passages: list[dict[str, str]], cited: list[int], claim: str) -> bool:

@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 
 from .validation import _SHA40, _SHA256, ConfigError, _check_digest, _check_positive, _check_text
 
+#: Entailment judges the citation metric can use (D-120, D-135).
+_CITATION_JUDGES = ("minicheck", "alignscore")
+
 
 @dataclass(frozen=True, slots=True)
 class SummaCConfig:
@@ -115,6 +118,9 @@ class AlignScoreConfig:
         backbone_revision: Pinned commit of ``backbone``.
         chunk_words: Target article-chunk size in whitespace words.
         batch_size: (chunk, sentence) pairs per forward pass.
+        threshold: Score above which a claim counts as supported, where AlignScore judges
+            entailment (the citation reward, D-135): the midpoint of its [0, 1] range, the
+            setting it was validated at on long-form QA (D-129). Safe: (0, 1).
     """
 
     checkpoint_repo: str = "yzha/AlignScore"
@@ -125,6 +131,7 @@ class AlignScoreConfig:
     backbone_revision: str = "722cf37b1afa9454edce342e7895e588b6ff1d59"
     chunk_words: int = 350
     batch_size: int = 32
+    threshold: float = 0.5
 
     def __post_init__(self) -> None:
         _check_text("metrics.alignscore", self, ("checkpoint_repo", "checkpoint_file", "backbone"))
@@ -133,6 +140,10 @@ class AlignScoreConfig:
         )
         _check_digest("metrics.alignscore", self, ("checkpoint_sha256",), _SHA256)
         _check_positive("metrics.alignscore", self, ("chunk_words", "batch_size"))
+        if not isinstance(self.threshold, (int, float)) or not 0.0 < self.threshold < 1.0:
+            raise ConfigError(
+                f"metrics.alignscore.threshold must lie in (0, 1), got {self.threshold!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -201,17 +212,25 @@ class RougeLConfig:
 
 @dataclass(frozen=True, slots=True)
 class CitationConfig:
-    """Citation recall and precision as ALCE defines them, judged by MiniCheck (D-120).
+    """Citation recall and precision as ALCE defines them (D-120).
 
     Attributes:
         max_citations_per_sentence: Citations read per sentence; later ones are ignored, as in
             ALCE's evaluation (``--at_most_citations``, default 3; Gao et al. 2023, §2). >= 1.
+        judge: The entailment judge. ``minicheck`` for every reported citation score (D-120);
+            ``alignscore`` for T5's ASQA reward, which keeps MiniCheck held out (D-135).
     """
 
     max_citations_per_sentence: int = 3
+    judge: str = "minicheck"
 
     def __post_init__(self) -> None:
         _check_positive("metrics.citation", self, ("max_citations_per_sentence",))
+        if self.judge not in _CITATION_JUDGES:
+            raise ConfigError(
+                f"metrics.citation.judge must be one of {', '.join(_CITATION_JUDGES)}, "
+                f"got {self.judge!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True)

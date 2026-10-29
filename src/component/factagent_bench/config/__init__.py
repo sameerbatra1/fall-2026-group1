@@ -14,7 +14,7 @@ for it.
 """
 
 from .analysis import AnalysisConfig, BootstrapConfig
-from .data import DataConfig
+from .data import DataConfig, SourceFile
 from .experiment import ExperimentConfig, LoggingConfig, RunConfig, SeedingConfig
 from .loading import apply_overrides, load_config, load_group, to_dict
 from .measurement import MeasurementConfig
@@ -46,6 +46,7 @@ __all__ = [
     "CitationConfig",
     "ConfigError",
     "DataConfig",
+    "SourceFile",
     "FactCCConfig",
     "RunConfig",
     "LoggingConfig",

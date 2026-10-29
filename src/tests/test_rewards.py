@@ -52,7 +52,7 @@ def _assistant(text):
 
 class TestRegistration:
     def test_alignscore_reward_is_registered(self):
-        assert REWARDS.names() == ("alignscore",)
+        assert "alignscore" in REWARDS.names()
         assert REWARDS.get("alignscore") is AlignScoreReward
 
     def test_declared_range_is_alignscores(self):

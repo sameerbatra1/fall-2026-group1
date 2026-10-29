@@ -44,7 +44,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from ..agents.generator import TEMPLATES, PromptTemplate
+from ..agents.generator import InitialPromptMixin
 from ..config import DataConfig, ExperimentConfig, LoggingConfig, load_config
 from ..datasets import DatasetAdapter
 from ..env import load_env_file
@@ -53,6 +53,7 @@ from ..registry import DATASETS
 from ..run import STATUS_OOM, STATUS_SUCCESS
 from ..serving import load_model_registry, select_backbone
 from ..types import Example
+from .base import training_template, worked_examples_seed
 
 __all__ = [
     "CellResult",
@@ -146,18 +147,25 @@ def closest_to_median(
 
 
 class PromptLengths:
-    """T0 prompt length in tokens, chat template included, measured for several backbones.
+    """Training prompt length in tokens, chat template included, for several backbones.
+
+    The prompt is every message of the first generation call: any worked examples as earlier
+    turns, then the item (D-118, D-136). A zero-shot template sends one user message.
 
     Args:
         tokenizers: Backbone name to tokenizer.
         template: The Generator template whose prompt is measured.
+        seed: Seed a few-shot template draws its worked examples from; ignored otherwise.
     """
 
-    def __init__(self, tokenizers: Mapping[str, Any], template: PromptTemplate) -> None:
+    def __init__(
+        self, tokenizers: Mapping[str, Any], template: InitialPromptMixin, seed: int = 0
+    ) -> None:
         if not tokenizers:
             raise MeasurementError("at least one tokenizer is needed")
         self._tokenizers = dict(tokenizers)
         self._template = template
+        self._seed = seed
 
     def longest(self, examples: Sequence[Example]) -> list[int]:
         """Each example's longest prompt over the backbones.
@@ -186,7 +194,7 @@ class PromptLengths:
         for start in range(0, len(examples), _CHUNK):
             rendered = [
                 tokenizer.apply_chat_template(
-                    [{"role": "user", "content": self._template.render(example)}],
+                    self._template.messages(example, self._seed),
                     add_generation_prompt=True,
                     tokenize=False,
                 )
@@ -422,7 +430,9 @@ class MeasurementArticles:
         adapter = self._build_adapter()
         adapter.assert_trainable(cfg.data.split)
         examples = [adapter.as_example(row) for row in adapter.eligible_pool()]
-        meter = PromptLengths(self._load_tokenizers(), TEMPLATES[cfg.data.name])
+        meter = PromptLengths(
+            self._load_tokenizers(), training_template(cfg), worked_examples_seed(cfg)
+        )
         return dict(zip((e.id for e in examples), meter.longest(examples), strict=True))
 
     def _build_adapter(self) -> DatasetAdapter:

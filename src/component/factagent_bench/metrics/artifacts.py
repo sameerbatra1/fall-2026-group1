@@ -37,13 +37,15 @@ def sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def fetch_pinned(url: str, sha256: str, directory: Path) -> Path:
+def fetch_pinned(url: str, sha256: str, directory: Path, filename: str | None = None) -> Path:
     """Return a local copy of ``url``, downloading it once and verifying its digest every time.
 
     Args:
-        url: Address of the artifact, pinned to a commit.
+        url: Address of the artifact, pinned to a commit or by ``sha256``.
         sha256: Digest the artifact must match.
         directory: Cache directory; created if absent.
+        filename: Name of the cached copy. None uses the last segment of ``url``, which suits
+            addresses that end in a file name.
 
     Returns:
         Path to the verified file.
@@ -52,7 +54,7 @@ def fetch_pinned(url: str, sha256: str, directory: Path) -> Path:
         MetricError: If the download fails or the digest does not match.
     """
     directory.mkdir(parents=True, exist_ok=True)
-    target = directory / url.rsplit("/", 1)[-1]
+    target = directory / (filename or url.rsplit("/", 1)[-1])
     if target.is_file():
         if sha256_file(target) == sha256:
             return target
