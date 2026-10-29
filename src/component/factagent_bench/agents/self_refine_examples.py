@@ -12,13 +12,26 @@ encoding errors. D-103 records how the three articles were chosen and who checke
 
 Changing any example changes results, so it requires a version bump of both templates that use
 them: ``xsum_self_feedback`` and ``xsum_self_refine``.
+
+The ASQA examples (D-150) are built on three of ALCE's four ASQA worked examples (D-118), which are
+referenced, not copied: the question, passages and ALCE answer come from ``ALCE_ASQA_EXAMPLES``.
+The drafts, the feedback and the field-goal revision were written for this project. Changing any
+of them requires a version bump of ``asqa_self_feedback`` and ``asqa_self_refine``.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-__all__ = ["EXAMPLE_SEPARATOR", "XSUM_SELF_REFINE_EXAMPLES", "FewShotExample"]
+from .asqa_examples import ALCE_ASQA_EXAMPLES, QAExample
+
+__all__ = [
+    "ASQA_SELF_REFINE_EXAMPLES",
+    "EXAMPLE_SEPARATOR",
+    "XSUM_SELF_REFINE_EXAMPLES",
+    "FewShotExample",
+    "QASelfRefineExample",
+]
 
 #: Separates the worked examples from each other and from the item under work, in both prompts.
 EXAMPLE_SEPARATOR = "\n\n###\n\n"
@@ -185,6 +198,94 @@ XSUM_SELF_REFINE_EXAMPLES: tuple[FewShotExample, ...] = (
         revised=(
             "A craftsman in Ledbury, Herefordshire, has made a replica of a 7th-Century brooch "
             "that a ploughman found at Sutton in Suffolk in the 1840s."
+        ),
+    ),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class QASelfRefineExample:
+    """One ASQA worked example: an ALCE question with its passages, a flawed draft, the feedback on
+    it, and the revision (D-150).
+
+    Attributes:
+        qa: ALCE's worked example, for its question, passages and ``source_id`` (D-118).
+        draft: A cited answer with two errors, each a wrong citation number, a missing citation,
+            or a fact that no passage states.
+        feedback: One line per error, each starting with ``- ``, quoting the words from ``draft``
+            and saying which search result supports them, or that none does.
+        revised: A cited answer whose every sentence is supported by the passages it cites.
+    """
+
+    qa: QAExample
+    draft: str
+    feedback: str
+    revised: str
+
+    @property
+    def source_id(self) -> str:
+        """The question's ``sample_id`` in ASQA's train split, for audit."""
+        return self.qa.source_id
+
+
+_ALCE_BY_ID = {example.source_id: example for example in ALCE_ASQA_EXAMPLES}
+_GALEN = _ALCE_BY_ID["-8254578338731748300"]
+_INDEPENDENCE = _ALCE_BY_ID["-3207884824372475669"]
+_FIELD_GOAL = _ALCE_BY_ID["3219470493874132834"]
+
+#: D-150: three of ALCE's ASQA examples, in the order the prompts send them. The feedback prompt
+#: shows the second as its revision with the stop word (D-103's pattern).
+ASQA_SELF_REFINE_EXAMPLES: tuple[QASelfRefineExample, ...] = (
+    QASelfRefineExample(
+        qa=_GALEN,
+        draft=(
+            "In the 1968 film Planet of the Apes, Galen was played by Wright King [3]. In the 1974 "
+            "television series, Galen was played by Roddy McDowall."
+        ),
+        feedback=(
+            '- "Galen was played by Wright King [3]": search result [3] does not mention Galen or '
+            "Wright King; search result [2] supports it.\n"
+            '- "In the 1974 television series, Galen was played by Roddy McDowall.": this sentence '
+            "cites no search result; search result [1] supports it."
+        ),
+        revised=_GALEN.answer,
+    ),
+    QASelfRefineExample(
+        qa=_INDEPENDENCE,
+        draft=(
+            "The United States declared independence from Great Britain on July 2, 1777 [2]. The "
+            "Treaty of Paris was later signed on September 3, 1783, formally separating the United "
+            "States from the British Empire."
+        ),
+        feedback=(
+            '- "July 2, 1777": no search result says this; search result [2] states that the '
+            "United States declared independence on July 2, 1776.\n"
+            '- "The Treaty of Paris was later signed on September 3, 1783, formally separating the '
+            'United States from the British Empire.": this sentence cites no search result; search '
+            "result [3] supports it."
+        ),
+        revised=_INDEPENDENCE.answer,
+    ),
+    QASelfRefineExample(
+        qa=_FIELD_GOAL,
+        draft=(
+            "Matt Prater set the NFL record for the longest field goal, 65 yards, on December 8, "
+            "2013 [1]. The longest field goal in recorded football history was 69 yards, kicked by "
+            "collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University "
+            "against East Texas State University [4]."
+        ),
+        feedback=(
+            '- "65 yards": no search result says this; search result [1] states that Matt '
+            "Prater's record kick was 64 yards.\n"
+            '- "69 yards, kicked by collegiate kicker Ove Johansson in a 1976 game for Abilene '
+            'Christian University against East Texas State University [4]": search result [4] '
+            "does not mention Ove Johansson; search result [2] supports it."
+        ),
+        revised=(
+            "Matt Prater set the NFL record for the longest field goal, 64 yards, on December 8, "
+            "2013 [1]. The longest field goal in recorded football history was 69 yards, kicked by "
+            "collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University "
+            "against East Texas State University [2]."
         ),
     ),
 )

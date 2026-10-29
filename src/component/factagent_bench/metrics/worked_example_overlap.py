@@ -3,7 +3,8 @@
 T1's feedback and refine prompts carry worked examples (D-103). D-109 found Llama and Mistral
 outputs that summarize one of those examples instead of the article under work. This metric flags
 such an output automatically, so the leak rate is part of every run's ``summary.json``. The ASQA
-variant checks ALCE's four worked examples (D-118, D-128).
+variant checks ALCE's four worked examples (D-118, D-128). The ASQA Self-Refine variant checks the
+text written for T1's ASQA examples, under its own key (D-150, D-151).
 """
 
 from __future__ import annotations
@@ -12,13 +13,13 @@ import re
 from collections.abc import Iterable
 
 from ..agents.asqa_examples import ALCE_ASQA_EXAMPLES
-from ..agents.self_refine_examples import XSUM_SELF_REFINE_EXAMPLES
+from ..agents.self_refine_examples import ASQA_SELF_REFINE_EXAMPLES, XSUM_SELF_REFINE_EXAMPLES
 from ..config import MetricsConfig
 from ..registry import METRICS
 from .base import Metric
 from .citation_markers import remove_citations
 
-__all__ = ["ASQAWorkedExampleOverlap", "WorkedExampleOverlap"]
+__all__ = ["ASQASelfRefineExampleOverlap", "ASQAWorkedExampleOverlap", "WorkedExampleOverlap"]
 
 _WORD = re.compile(r"\w+")
 
@@ -68,7 +69,7 @@ class WorkedExampleOverlap(Metric):
             copied = (_ngrams(prediction, self._n) & self._example_ngrams) - _ngrams(
                 article, self._n
             )
-            rows.append({"worked_example_overlap": 1.0 if copied else 0.0})
+            rows.append({self.KEYS[0]: 1.0 if copied else 0.0})
         return rows
 
 
@@ -90,3 +91,25 @@ class ASQAWorkedExampleOverlap(WorkedExampleOverlap):
             yield example.question
             yield from (f"{title} {text}" for title, text in example.passages)
             yield remove_citations(example.answer)
+
+
+@METRICS.register("asqa_self_refine_example_overlap")
+class ASQASelfRefineExampleOverlap(WorkedExampleOverlap):
+    """``worked_example_overlap`` against the text written for T1's ASQA examples (D-150, D-151).
+
+    Checks each example's draft and feedback, and its revision where that is not ALCE's answer,
+    without citation markers. ALCE's questions, passages and answers are left to
+    ``asqa_worked_example_overlap``, so its key keeps the meaning D-128 gave it, and this metric
+    has its own key. The evidence is the question's own passages, as there.
+
+    Output range: ``self_refine_example_overlap`` is 0.0 or 1.0; its run mean is the leak rate.
+    """
+
+    KEYS = ("self_refine_example_overlap",)
+
+    def _example_texts(self) -> Iterable[str]:
+        for example in ASQA_SELF_REFINE_EXAMPLES:
+            yield remove_citations(example.draft)
+            yield remove_citations(example.feedback)
+            if example.revised != example.qa.answer:
+                yield remove_citations(example.revised)

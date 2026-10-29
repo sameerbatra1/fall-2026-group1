@@ -14,9 +14,14 @@ from .minicheck import MiniCheck
 from .rouge import RougeL
 from .str_em import StrEM
 from .summac import SummaC
-from .worked_example_overlap import ASQAWorkedExampleOverlap, WorkedExampleOverlap
+from .worked_example_overlap import (
+    ASQASelfRefineExampleOverlap,
+    ASQAWorkedExampleOverlap,
+    WorkedExampleOverlap,
+)
 
 __all__ = [
+    "ASQASelfRefineExampleOverlap",
     "ASQAWorkedExampleOverlap",
     "AlignScore",
     "BertScore",

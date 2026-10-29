@@ -141,6 +141,7 @@ class TestMessages:
         assert dict(generator.prompt_templates) == {
             "asqa_alce_vanilla": "asqa_alce_vanilla@v1",
             "asqa_alce_vanilla_examples": ",".join(DRAWS[1]),
+            "asqa_self_refine": "asqa_self_refine@v1",
         }
 
     def test_an_example_without_a_question_is_refused(self):

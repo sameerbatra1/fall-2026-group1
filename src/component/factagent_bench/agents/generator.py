@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import ClassVar
 
 from ..config import AgentConfig
 from ..datasets.asqa import format_passages
@@ -14,11 +15,17 @@ from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .asqa_examples import ALCE_ASQA_EXAMPLES, QAExample
 from .base import Agent, AgentError, VersionedTemplate
-from .self_refine_examples import XSUM_SELF_REFINE_EXAMPLES, FewShotExample
+from .self_refine_examples import (
+    ASQA_SELF_REFINE_EXAMPLES,
+    XSUM_SELF_REFINE_EXAMPLES,
+    FewShotExample,
+    QASelfRefineExample,
+)
 
 __all__ = [
     "ASQA_ALCE_VANILLA",
     "ASQA_ALCE_ZERO_SHOT",
+    "ASQA_SELF_REFINE",
     "CNNDM_CRITIQUE_REVISE",
     "CNNDM_THREE_SENTENCES",
     "CRITIQUE_REVISE_TEMPLATES",
@@ -34,6 +41,8 @@ __all__ = [
     "Generator",
     "InitialPromptMixin",
     "PromptTemplate",
+    "QASelfRefinePromptTemplate",
+    "QASourceMixin",
     "SelfRefinePromptTemplate",
 ]
 
@@ -183,19 +192,23 @@ class SelfRefinePromptTemplate(VersionedTemplate):
         examples: Worked examples, all sent, in this order.
     """
 
+    #: What each output in the history is called (D-104).
+    OUTPUT_LABEL: ClassVar[str] = "Summary"
+
     instruction: str
     target_label: str
-    examples: tuple[FewShotExample, ...]
+    examples: tuple[FewShotExample, ...] | tuple[QASelfRefineExample, ...]
 
     def turns(self) -> tuple[tuple[str, str], ...]:
         """The worked examples as (user, assistant) message pairs, oldest first.
 
         Returns:
-            One pair per example: the instruction with its article, draft and feedback, then its
-            revised summary.
+            One pair per example: the instruction with its source, draft and feedback, then its
+            revision.
         """
         return tuple(
-            (self._body(e.article, [(e.draft, e.feedback)]), e.revised) for e in self.examples
+            (self._body(self._example_source(e), [(e.draft, e.feedback)]), e.revised)
+            for e in self.examples
         )
 
     def render(self, example: Example, history: Sequence[Message]) -> str:
@@ -203,22 +216,56 @@ class SelfRefinePromptTemplate(VersionedTemplate):
 
         Args:
             example: The item under work; its ``source`` is the article.
-            history: Summaries and feedback alternating, oldest first, ending in feedback.
+            history: Outputs and feedback alternating, oldest first, ending in feedback.
 
         Returns:
-            The instruction, ``target_label``, then the article and the numbered summaries and
+            The instruction, ``target_label``, then the source and the numbered outputs and
             feedback.
         """
         pairs = [(s.content, f.content) for s, f in zip(history[0::2], history[1::2], strict=True)]
-        return self._body(example.source, pairs, self.target_label)
+        return self._body(self._item_source(example), pairs, self.target_label)
 
-    def _body(
-        self, article: str, pairs: Sequence[tuple[str, str]], label: str | None = None
-    ) -> str:
-        blocks = [self.instruction, *([label] if label else []), f"Article:\n{article}"]
-        for number, (summary, feedback) in enumerate(pairs, start=1):
-            blocks += [f"Summary {number}:\n{summary}", f"Feedback {number}:\n{feedback}"]
+    def _example_source(self, example: FewShotExample) -> str:
+        return f"Article:\n{example.article}"
+
+    def _item_source(self, example: Example) -> str:
+        return f"Article:\n{example.source}"
+
+    def _body(self, source: str, pairs: Sequence[tuple[str, str]], label: str | None = None) -> str:
+        blocks = [self.instruction, *([label] if label else []), source]
+        for number, (output, feedback) in enumerate(pairs, start=1):
+            blocks += [
+                f"{self.OUTPUT_LABEL} {number}:\n{output}",
+                f"Feedback {number}:\n{feedback}",
+            ]
         return "\n\n".join(blocks)
+
+
+class QASourceMixin:
+    """Shows a grounded-QA source as the question, then its passages in ALCE's format (D-150).
+
+    The same layout as :class:`FewShotQAPromptTemplate`'s user messages (D-118), shared by T1's
+    ASQA feedback and refine templates in place of their ``Article:`` block.
+    """
+
+    __slots__ = ()
+
+    def _example_source(self, example: QASelfRefineExample) -> str:
+        passages = format_passages(example.qa.passage_records())
+        return f"Question: {example.qa.question}\n\n{passages}"
+
+    def _item_source(self, example: Example) -> str:
+        if example.question is None:
+            raise AgentError(f"{self.label} needs a question; example {example.id!r} has none")
+        return f"Question: {example.question}\n\n{example.source}"
+
+
+@dataclass(frozen=True, slots=True)
+class QASelfRefinePromptTemplate(QASourceMixin, SelfRefinePromptTemplate):
+    """Self-Refine's refine step for grounded QA: the question and passages replace the article,
+    and the history numbers answers instead of summaries (D-150)."""
+
+    OUTPUT_LABEL: ClassVar[str] = "Answer"
 
 
 #: D-016: one user message, no system message and no examples.
@@ -286,6 +333,23 @@ ASQA_ALCE_ZERO_SHOT = FewShotQAPromptTemplate(
     n_examples=0,
 )
 
+#: D-150: D-104's refine sentences around T0's ALCE instruction (D-118), word for word, so a rewrite
+#: is held to the same task and citation rules as the draft. D-110 layout.
+ASQA_SELF_REFINE = QASelfRefinePromptTemplate(
+    name="asqa_self_refine",
+    version="v1",
+    instruction=(
+        "Rewrite the latest answer so that it fixes every problem listed in its feedback. Use only "
+        "information stated in the search results. Write an accurate, engaging, and concise "
+        "answer in an unbiased and journalistic tone. Always cite for any factual claim. When "
+        "citing several search results, use [1][2][3]. Cite at least one document and at most "
+        "three documents in each sentence. If multiple documents support the sentence, only cite "
+        "a minimum sufficient subset of the documents. Reply with only the rewritten answer."
+    ),
+    target_label="Now rewrite the latest answer to the question below.",
+    examples=ASQA_SELF_REFINE_EXAMPLES,
+)
+
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
 #: its wording is decided when its loader arrives (D-016). ASQA's training split has its
 #: evaluation template, so T5 trains on T0's prompt (D-111, D-136).
@@ -302,9 +366,12 @@ TEMPLATES_BY_NAME: dict[str, PromptTemplate | FewShotQAPromptTemplate] = {
     template.name: template for template in (*TEMPLATES.values(), ASQA_ALCE_ZERO_SHOT)
 }
 
-#: Dataset name -> the refine template. XSum only (D-105): another dataset gets one with worked
-#: examples from its own train split.
-REFINE_TEMPLATES: dict[str, SelfRefinePromptTemplate] = {"tier1_xsum": XSUM_SELF_REFINE}
+#: Dataset name -> the refine template. XSum (D-105) and ASQA (D-150); another dataset gets one
+#: with worked examples from its own train split.
+REFINE_TEMPLATES: dict[str, SelfRefinePromptTemplate] = {
+    "tier1_xsum": XSUM_SELF_REFINE,
+    "tier2_asqa": ASQA_SELF_REFINE,
+}
 
 
 @dataclass(frozen=True, slots=True)

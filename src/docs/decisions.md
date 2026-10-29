@@ -3894,6 +3894,119 @@ al. 2024, Table 2; D-124
 
 ---
 
+### D-130 · 2026-10-26 · ASQA T0 results: nine runs; three Llama starts that ran out of memory stay on record
+
+**Decision:** the nine runs below are T0's ASQA results under D-116 to D-128 (3 backbones × seeds
+0–2, D-122's 500 questions, `asqa_alce_vanilla@v1`). Each finished with status `success`, 500 rows
+and `git.dirty: false`, all from commit `cbb57f7`.
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261026_132201_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261026_134546_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261026_140655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_150629_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_160249_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_165920_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_144555_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_153956_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_163758_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+The first three Llama runs below failed at vLLM startup (`ServingError`: vLLM exited with code 1
+before becoming ready) and wrote no rows. They are committed with the successful runs and are not
+T0 results.
+
+| Run ID | Backbone | Seed | Commit | Status |
+| --- | --- | --- | --- | --- |
+| `20261023_153655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` | failed |
+| `20261023_163448_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` | failed |
+| `20261023_172833_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` | failed |
+
+**Cause and fix:** `--backbone all` runs the three backbones in one process, and that process kept
+about 326 MiB of GPU memory after the first two backbones' metrics; Llama ran third and its
+128k-token vocabulary needs the most memory at startup, so vLLM found too little free memory. The
+server logs (`/tmp/factagent_vllm_<run_id>.log`) are no longer on disk, so the run folders record
+the error type and message only. Llama was re-run on 2026-10-26 with one process per run; the
+three re-runs are the Llama rows in the first table. Qwen and Mistral were not re-run. Their
+numbers do not depend on the fix, because their startup had free memory. Open item: the runner
+should free GPU memory between backbones (or run each backbone in its own process).
+
+**Checks on the nine runs** (from each run's `summary.json`): no blank outputs, `worked_example_overlap`
+0.0 (D-128's leak check), and a length-cap rate of at most 0.006 (D-119).
+
+Mean over the three seeds, computed from the runs above. These are diagnostics only; the headline
+comparison is D-115's paired gain over T0.
+
+| Backbone | MiniCheck | AlignScore | `str_em` | Citation recall | Citation precision | Mean output tokens |
+| --- | --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B-Instruct | 0.768 | 0.786 | 0.388 | 0.578 | 0.602 | 68 |
+| Mistral-7B-Instruct-v0.3 | 0.731 | 0.759 | 0.389 | 0.519 | 0.497 | 104 |
+| Qwen2.5-7B-Instruct | 0.822 | 0.817 | 0.358 | 0.676 | 0.617 | 57 |
+
+**Reason:** D-124 required the judges to be validated first (D-129); with that done and the pilot
+clean, T0 was run on the full 500 questions with every backbone and seed.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-119, D-122, D-128, D-129
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** the three failed Llama runs above, as T0 results
+
+---
+
+### D-131 · 2026-10-26 · T5 transfer results: eighteen runs on CNN/DM and SAMSum, each backbone served with its XSum adapter
+
+**Decision:** the eighteen runs below are T5's transfer results under D-111 (3 backbones × seeds
+0–2 on each of CNN/DM and SAMSum, `data/tier1_cnndm.yaml` and `data/tier1_samsum.yaml`, 500
+articles each). Each backbone is served with its XSum GRPO adapter `checkpoint-625` (D-114); no
+model was trained for this. Each run finished with status `success`, 500 rows and
+`git.dirty: false`, all from commit `cbb57f7`. Each run's `manifest.json` records the adapter path
+and sha256.
+
+CNN/DM:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_184340_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261023_202957_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261023_221601_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_180301_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_194907_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_213544_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_173133_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_191814_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_210442_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+SAMSum:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_233312_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261024_003444_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261024_013556_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_231052_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261024_001222_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261024_011344_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_225111_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_235217_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261024_005342_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+**Checks on the eighteen runs** (from each run's `summary.json`): no blank outputs, and a
+length-cap rate of at most 0.018. No run failed.
+
+**What these are for:** D-047 keeps CNN/DM and SAMSum evaluation-only, as transfer checks of an
+adapter trained on XSum. This entry records the T5 side. The comparison with T0 on the same
+articles is D-115's paired gain, in the aggregation step, and is not made here.
+
+**Reason:** D-047 sets T5's scope as standalone on three backbones, with CNN/DM and SAMSum as
+transfer checks; the XSum adapters (D-114) are complete.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-047, D-111, D-114, D-115
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** —
+
+---
+
 ### D-132 · 2026-10-23 · ASQA training passages: Huang et al. 2024's GTR top-5 release
 
 **Decision:**
@@ -4485,4 +4598,378 @@ runs; `src/run_matrix.csv` rows `t5_asqa_*`, `t5_eval_asqa_*`; D-111, D-115, D-1
 D-122, D-130, D-133, D-135, D-139, D-141
 **Approved:** Sameer, 2026-10-29
 **Config:** none changed; `src/configs/topology/t5_rl_agent.yaml` (adapter named on the command line)
+**Supersedes:** —
+
+---
+
+### D-150 · 2026-10-26 · T1 Self-Refine on ASQA: feedback checks each sentence against the passages it cites; prompts `asqa_self_feedback@v1` and `asqa_self_refine@v1`; three worked examples checked by MiniCheck
+
+*Numbering:* D-132 to D-141 are used by the T5 work on branch `t5-asqa`, and D-142 to D-149 are
+left for it. The T1 ASQA entries start at D-150.
+
+**Decision:**
+
+1. **Feedback scope.** The feedback checks one thing: whether every sentence of the answer is
+   supported by the search results it cites. A sentence that cites none counts as unsupported.
+   Completeness is out of scope, meaning parts of an ambiguous question that the answer leaves
+   out, and so are length and style.
+2. **`asqa_self_feedback@v1` instruction:** "Check whether every sentence of the answer is
+   supported by the search results it cites. For each sentence that cites no search result, or
+   whose cited search results do not support it, write one line starting with "- " that quotes the
+   unsupported words and says which search result supports them, or that none does. If every
+   sentence is supported by the search results it cites, reply with only the word NONE."
+3. **`asqa_self_refine@v1` instruction:** "Rewrite the latest answer so that it fixes every problem
+   listed in its feedback. Use only information stated in the search results. Write an accurate,
+   engaging, and concise answer in an unbiased and journalistic tone. Always cite for any factual
+   claim. When citing several search results, use [1][2][3]. Cite at least one document and at most
+   three documents in each sentence. If multiple documents support the sentence, only cite a
+   minimum sufficient subset of the documents. Reply with only the rewritten answer." The first two
+   sentences and the last follow `xsum_self_refine` (D-104). The middle sentences restate T0's ALCE
+   instruction (D-118), as D-104 restates D-016's "one sentence": its four citation sentences
+   ("Always cite …" to the end) word for word, and its first two sentences shortened to one
+   ("Write an accurate, engaging, and concise answer in an unbiased and journalistic tone"), whose
+   "using only the provided search results" the second sentence already states.
+4. **Layout:** as D-104 and D-110. Worked examples are sent as chat turns, and the item under work
+   is labelled "Now check the answer to the question below." (feedback) and "Now rewrite the latest
+   answer to the question below." (refine). `Question:` and the five passages in ALCE's format
+   (D-117) take the place of `Article:`, and `Answer` takes the place of `Summary`.
+5. **Draft prompt unchanged.** T1's draft is generated with `asqa_alce_vanilla@v1` (D-118), the
+   same template object T0 uses, with the same two worked examples drawn from the run seed (D-101).
+6. **Worked examples.** There are three, taken from ALCE's four ASQA examples (D-118: train split,
+   none in the evaluation sample), in the order D-103 fixes. The feedback prompt shows the first and
+   third as draft with feedback, and the second as its correct answer with `NONE`. The refine prompt
+   shows all three as draft, feedback, then revision. Each draft carries two errors, each from this
+   list: a wrong citation number, a missing citation, or a fact that no passage states. The
+   questions, passages and the ALCE answers used as revisions are ALCE's text, unchanged. The
+   drafts, the feedback and the field-goal revision were written for this project.
+
+   | Order | ALCE question (train `sample_id`) | Draft errors | Revision |
+   | --- | --- | --- | --- |
+   | 1 | "Who played galen in planet of the apes?" (`-8254578338731748300`) | wrong citation ([3] for [2]); missing citation (sentence 2) | ALCE's answer |
+   | 2 | "When did the us break away from england?" (`-3207884824372475669`) | fact no passage states (1777 for 1776); missing citation (sentence 2) | ALCE's answer; the feedback prompt shows it with `NONE` |
+   | 3 | "Who set the record for longest field goal?" (`3219470493874132834`) | fact no passage states (65 for 64 yards); wrong citation ([4] for [2]) | written for this project |
+
+   - Example 1 draft: "In the 1968 film Planet of the Apes, Galen was played by Wright King [3].
+     In the 1974 television series, Galen was played by Roddy McDowall." Feedback: "- "Galen was
+     played by Wright King [3]": search result [3] does not mention Galen or Wright King; search
+     result [2] supports it." and "- "In the 1974 television series, Galen was played by Roddy
+     McDowall.": this sentence cites no search result; search result [1] supports it."
+   - Example 2 draft: "The United States declared independence from Great Britain on July 2, 1777
+     [2]. The Treaty of Paris was later signed on September 3, 1783, formally separating the United
+     States from the British Empire." Feedback: "- "July 2, 1777": no search result says this;
+     search result [2] states that the United States declared independence on July 2, 1776." and
+     "- "The Treaty of Paris was later signed on September 3, 1783, formally separating the United
+     States from the British Empire.": this sentence cites no search result; search result [3]
+     supports it."
+   - Example 3 draft: "Matt Prater set the NFL record for the longest field goal, 65 yards, on
+     December 8, 2013 [1]. The longest field goal in recorded football history was 69 yards, kicked
+     by collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [4]." Feedback: "- "65 yards": no search result says this; search
+     result [1] states that Matt Prater's record kick was 64 yards." and "- "69 yards, kicked by
+     collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [4]": search result [4] does not mention Ove Johansson; search result [2]
+     supports it." Revision: "Matt Prater set the NFL record for the longest field goal, 64 yards, on
+     December 8, 2013 [1]. The longest field goal in recorded football history was 69 yards, kicked
+     by collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [2]."
+7. **Check of the examples.** Every draft and revision was scored with the project's citation
+   metric (D-120: ALCE's citation recall, MiniCheck judge, threshold 0.5) on CPU at commit
+   `67a0ace`. All four ALCE answers were also scored, to choose among them.
+
+   | Text | Citation recall | MiniCheck per cited sentence |
+   | --- | --- | --- |
+   | Example 1 draft | 0.00 | 0.025; no citation |
+   | Example 1 revision (ALCE) | 1.00 | 0.972, 0.976 |
+   | Example 2 draft | 0.00 | 0.050; no citation |
+   | Example 2 revision (ALCE), the `NONE` case | 1.00 | 0.909, 0.982 |
+   | Example 3 draft | 0.00 | 0.060, 0.016 |
+   | Example 3 revision (written here) | 1.00 | 0.972, 0.871 |
+   | ALCE's field-goal answer, not used | 0.00 | 0.482 (one sentence citing [1][2]) |
+   | ALCE's rainiest-place answer, not used | 0.50 | 0.196; 0.897 |
+
+   Every revision and the `NONE` answer pass the judge, and every injected error fails it. ALCE's
+   rainiest-place and field-goal answers do not pass, so neither is shown as a correct answer; the
+   rainiest-place question is left out.
+
+**How T1 compares with T0 on ASQA:**
+
+- *Same draft.* The draft uses T0's template object and seeded example draw, so T1's first answer
+  is produced exactly as T0's is. It need not match T0's text token for token, because sampling
+  under vLLM is not guaranteed to repeat across runs. How often the two match is measured before the
+  full runs.
+- *Same rules for the rewrite.* The refine prompt restates T0's instruction, so a rewritten answer
+  is held to the same task and citation rules as T0's answer. A difference from T0 then comes from
+  the feedback-and-rewrite loop, not from different instructions.
+- *Same decoding, backbones, seeds, 500 questions and metrics* as D-130 (D-011, D-119, D-120,
+  D-122).
+- *What differs and is reported:* T1 makes up to 10 model calls per question (D-101, D-102), so its
+  token cost, latency and mean output length are reported next to T0's. Feedback limited to support
+  may lead the model to delete claims, which would lower `str_em`. So `str_em` is also reported for
+  each question's draft and final answer, taken from `trace.jsonl`.
+
+**Taken from Madaan et al. (2023) and the project's own choice.** Everything D-107 lists as taken
+from the paper applies unchanged: the loop and its order, the feedback and refine inputs, the last
+answer as output, the `NONE` stop signal, at most 4 rounds, three few-shot examples, and specific,
+actionable feedback. Self-Refine was not evaluated on question answering. Its seven tasks are
+sentiment reversal, dialogue response, code optimization, code readability, math reasoning, acronym
+generation and constrained generation (§3). So there is no published Self-Refine prompt for ASQA to
+reuse. The project's own choices are:
+
+| Element | T1 on ASQA | Basis |
+| --- | --- | --- |
+| Task and data | ASQA with ALCE's passages | not among the paper's seven tasks; D-116 |
+| Feedback scope | support by the cited passages only | D-104's single aspect, with ALCE's definition of support for a cited sentence (Gao et al. 2023, §3.3) |
+| Instruction wording | D-104's sentences with ALCE's citation rules | D-104, D-118 |
+| Worked examples | ALCE's ASQA examples; drafts, feedback and one revision written here | D-103's method; D-118's pool |
+| Example check | MiniCheck citation recall: revisions 1.00, drafts fail | this entry |
+
+**Reason:**
+
+- *Scope:* one factual-support aspect keeps T1 the same intervention on XSum and ASQA (D-104).
+  "Supported by the passages it cites" is how T0's own instruction defines a good answer ("Always
+  cite for any factual claim"), and it is ALCE's definition of citation recall (§3.3).
+- *Scope, what was rejected:* adding completeness would push answers to grow longer. `str_em` rises
+  with length (D-119, D-120), so a gain could not be told apart from length. It would also add a
+  second aspect for 7–8B models, which Self-Refine reports struggle to keep feedback in the required
+  format (§4, Vicuna-13B). Checking support against all five passages, ignoring citations, was also
+  rejected: it misses the uncited and miscited sentences that T0's instruction forbids.
+- *Wording:* every sentence comes from, or shortens, a prompt the project has already approved
+  (D-104, D-118), so the only new choices are where the paper and T0 give none.
+- *Examples:* scoring them with the evaluation's own judge means the examples never teach the model
+  that a revision the metric rejects is correct.
+- *Caveat:* the headline MiniCheck score removes citation markers (D-120). A rewrite that only fixes
+  a citation therefore moves citation recall and precision, which are secondary, but not the
+  headline.
+
+**Not decided here:** the leak check for the new examples (it gets its own metric key, so T0's
+`asqa_worked_example_overlap` keeps the definition D-128 gave it), the pilot, and the T2 ASQA
+critic, whose scope should match this one.
+
+**Source:** Madaan et al. (2023), arXiv 2303.17651v2, §2, §3, §3.1, §4; Gao et al. 2023, §3.3,
+App. C; ALCE repository commit `246c476` (`prompts/asqa_default.json`); D-101, D-103, D-104, D-107,
+D-110, D-117, D-118, D-119, D-120, D-122, D-128, D-130; MiniCheck check of the examples, 2026-10-26
+**Approved:** Sameer, 2026-10-26
+**Config:** `src/component/factagent_bench/agents/self_feedback.py` (`ASQA_SELF_FEEDBACK`),
+`src/component/factagent_bench/agents/generator.py` (`ASQA_SELF_REFINE`),
+`src/component/factagent_bench/agents/self_refine_examples.py` (`ASQA_SELF_REFINE_EXAMPLES`)
+**Supersedes:** —
+
+---
+
+### D-151 · 2026-10-26 · ASQA T1 leak check: `asqa_self_refine_example_overlap`, key `self_refine_example_overlap`, against the text written for T1's ASQA examples
+
+**Decision:** a metric registered as `asqa_self_refine_example_overlap`, emitting
+`self_refine_example_overlap`, is added to the ASQA suite after `asqa_worked_example_overlap`. It
+is D-110's leak check (1.0 when an output shares a sequence of `metrics.worked_example_overlap.ngram`
+words with a worked example and that sequence is not in the output's own passages; otherwise 0.0;
+the run mean is the leak rate). The texts checked are those written for D-150's examples: each
+draft, each feedback, and the field-goal revision, with citation markers removed. The ALCE
+questions, passages and answers stay with `asqa_worked_example_overlap` (D-128). The word-sequence
+length is the existing 8 (D-110), unchanged.
+
+**Reason:**
+- *Why a check is needed.* D-109 found Llama and Mistral copying T1's XSum worked examples into a
+  large share of outputs, which is why D-110 scores a leak check on every run. T1's ASQA prompts
+  show text that T0's do not (the drafts, feedback and one revision), and D-128's check does not
+  cover it.
+- *Why a separate key.* T0's ASQA leak rate (0.0 in every D-130 run) was computed against ALCE's
+  four examples. Adding T1's texts to that check would change what `worked_example_overlap` means on
+  ASQA between T0 and T1, and AGENTS.md §4.5 keeps a key's meaning fixed once a run has used it.
+- *Overlap between the two checks.* The drafts were written from ALCE's answers, so some phrases
+  occur in both (for example, "Planet of the Apes, Galen was played by"). An output copying such a
+  phrase is flagged by both checks. This is expected and is covered by a test.
+- *On T0 runs.* T0's prompts never show these texts, so on T0 the metric measures chance overlap,
+  a baseline for T1's value. The nine D-130 runs predate the metric and are not re-scored.
+
+**Source:** D-109, D-110, D-128, D-130, D-150; AGENTS.md §4.5
+**Approved:** Sameer, 2026-10-26
+**Config:** `src/configs/data/tier2_asqa.yaml` (`metrics.suite`);
+`src/component/factagent_bench/metrics/worked_example_overlap.py` (`ASQASelfRefineExampleOverlap`);
+`src/configs/base.yaml` (`metrics.worked_example_overlap.ngram`)
+**Supersedes:** —
+
+---
+
+### D-152 · 2026-10-26 · ASQA T1 pilot: the pipeline works on all three backbones; the nine runs go ahead with D-150's prompts and D-101's stop rule unchanged
+
+**Decision:** the nine T1 ASQA runs (3 backbones × seeds 0–2, D-122's 500 questions) are run with
+`asqa_self_feedback@v1` and `asqa_self_refine@v1` as D-150 sets them, and with D-101's stop rule
+unchanged: the loop stops only when a feedback reply, stripped and with one trailing full stop
+removed, is the word `NONE`.
+
+**Pilot.** One run per backbone at seed 0 on 30 of the 500 questions, spread evenly over the frozen
+sample so all three strata appear, with the full ASQA metric suite, at commit `a3b1dac`
+(`git.dirty: false`). The pilot is a check of the pipeline. It writes to the git-ignored
+`instance/pilot/` and is not a reported result. Run IDs: `20261026_174840_…_qwen2.5-7b-instruct_seed0`,
+`20261026_175212_…_mistral-7b-instruct-v0.3_seed0`, `20261026_180154_…_llama-3.1-8b-instruct_seed0`
+(`…` = `t1_self_refine_tier2_asqa`). The T0 runs compared are the seed-0 runs of D-130.
+
+| | Qwen2.5-7B | Mistral-7B-v0.3 | Llama-3.1-8B |
+| --- | --- | --- | --- |
+| Leaks, `worked_example_overlap` / `self_refine_example_overlap` | 0 / 0 of 30 | 0 / 0 of 30 | 0 / 0 of 30 |
+| T1 draft identical to T0's answer | 30 / 30 | 19 / 30 | 30 / 30 |
+| Questions stopped with `NONE` | 24 / 30 | 19 / 30 | 0 / 30 |
+| Answers written per question (count of questions) | 1: 24, 5: 6 | 1: 8, 2: 6, 3: 4, 5: 12 | 5: 30 |
+| Non-stop feedback replies that contain `NONE` or say every sentence is supported | 1 of 30 | 12 of 73 | 0 of 150 |
+| Calls cut at the 300-token cap (feedback, generator) | 0, 0 | 11, 3 | 0, 0 |
+| Largest prompt, tokens (generator, feedback) | 4,800, 4,018 | 6,484, 4,423 | 5,112, 3,845 |
+| `str_em`, T1 draft → T1 final | 0.331 → 0.331 | 0.406 → 0.364 | 0.337 → 0.314 |
+| Generation time per question | 3.06 s | 10.33 s | 13.79 s |
+
+The "contain `NONE` or say every sentence is supported" count is a pattern match on the reply text
+(the word `NONE` anywhere, or "all"/"every" followed by "supported"/"correct" in a reply without a
+bullet); it is a diagnostic, not a metric. Examples from Mistral: "All sentences are supported by the
+given search results. NONE", "NONE (every sentence is supported by the cited search results)", and
+bullets ending in a line "- NONE".
+
+**Findings:**
+- The pipeline works: no leaks, no blank outputs, every prompt within the 32,768-token context.
+- For Qwen and Llama the T1 draft is T0's answer token for token, so their T1-vs-T0 comparison
+  differs only by the feedback-and-rewrite loop. For Mistral, 11 of 30 drafts differ from T0's
+  answer. The cause is not verified; Mistral samples at temperature 1.0 with no top-k (D-011,
+  `model_registry.csv`), which makes small numerical differences between runs more likely to change
+  the text. Mistral's loop effect is therefore also reported as T1 final against T1 draft from the
+  same run, as D-150 planned.
+- Llama never returns the stop word on these 30 questions, as on XSum (D-109: 5 / 4 / 5 of 500).
+- Mistral often signals "no problems" in a form the stop rule does not accept, so the loop continues
+  and rewrites answers the feedback did not fault.
+
+**Reason:**
+- *Prompts unchanged.* No mechanical failure was found. Changing the wording because of the scores
+  on evaluation questions would tune the prompt on the test set. D-109's prompt change differs: it
+  fixed a mechanical failure (copied worked examples), not a score.
+- *Stop rule unchanged.* It is D-101's rule, the rule the XSum T1 results use. Loosening it for
+  ASQA would make T1 a different procedure on the two tiers. Mistral's non-conforming stop replies
+  are reported as a finding, with the share of feedback replies affected in the full runs.
+
+**Time estimate** (written to `run_matrix.csv`): per run, the pilot's generation time per question
+× 500 plus the scoring and start-up time of the same backbone's seed-0 T0 run (D-130): Qwen 0.63 h,
+Mistral 1.73 h, Llama 2.14 h; 13.5 GPU-hours for the nine runs. Rough: Mistral's and Llama's time
+per question depends on the number of rounds.
+
+**Source:** the three pilot runs' `summary.json`, `manifest.json`, `metrics.csv` and `trace.jsonl`;
+`instance/pilot/asqa_t1_pilot.py` (report); D-101, D-109, D-122, D-130, D-150, D-151
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed; `src/run_matrix.csv` (GPU-hour estimates)
+**Supersedes:** —
+
+---
+
+### D-153 · 2026-10-27 · ASQA T1 results: nine runs; no gain on Qwen, a loss on Mistral, a gain on Llama; two Mistral outputs copy example text
+
+**Decision:** the nine runs below are T1's ASQA results (3 backbones × seeds 0–2), under D-150's
+prompts and D-101's stop rule, unchanged from the D-152 pilot. All nine have status `success`, 500
+rows, no blank outputs, and `git.dirty: false` from commit `6224d4f` on branch `tier2-asqa-t1`.
+Each is compared with the T0 run of the same backbone and seed.
+
+| Run ID | Backbone | Seed | Paired T0 run | Wall-clock |
+| --- | --- | --- | --- | --- |
+| `20261026_182356_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | `20261023_144555` | 0.64 h |
+| `20261026_190239_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | `20261023_153956` | 0.65 h |
+| `20261026_194132_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | `20261023_163758` | 0.61 h |
+| `20261026_201800_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | `20261023_150629` | 1.81 h |
+| `20261026_220654_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | `20261023_160249` | 1.99 h |
+| `20261027_000618_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | `20261023_165920` | 1.83 h |
+| `20261027_015610_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | `20261026_132201` | 2.33 h |
+| `20261027_041612_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | `20261026_134546` | 2.42 h |
+| `20261027_064127_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | `20261026_140655` | 2.26 h |
+
+Total 14.5 h against the 13.5 h estimated in D-152.
+
+**Results (D-115: seeds averaged per question, paired difference against T0, 95% percentile
+bootstrap over the 500 questions, 10,000 resamples, seed 123):**
+
+| Backbone | Metric | T0 | T1 | Paired gain | 95% CI |
+| --- | --- | --- | --- | --- | --- |
+| Qwen | MiniCheck | 0.822 | 0.826 | +0.0041 | −0.0037, +0.0119 |
+| Qwen | AlignScore | 0.817 | 0.818 | +0.0011 | −0.0056, +0.0078 |
+| Qwen | `str_em` | 0.358 | 0.352 | −0.0054 | −0.0094, −0.0016 |
+| Qwen | citation recall | 0.676 | 0.682 | +0.0060 | −0.0025, +0.0148 |
+| Qwen | citation precision | 0.617 | 0.622 | +0.0049 | −0.0043, +0.0142 |
+| Mistral | MiniCheck | 0.731 | 0.700 | −0.0313 | −0.0420, −0.0212 |
+| Mistral | AlignScore | 0.759 | 0.721 | −0.0373 | −0.0471, −0.0278 |
+| Mistral | `str_em` | 0.389 | 0.373 | −0.0160 | −0.0245, −0.0074 |
+| Mistral | citation recall | 0.519 | 0.449 | −0.0702 | −0.0867, −0.0545 |
+| Mistral | citation precision | 0.497 | 0.447 | −0.0498 | −0.0665, −0.0336 |
+| Llama | MiniCheck | 0.768 | 0.803 | +0.0352 | +0.0209, +0.0493 |
+| Llama | AlignScore | 0.786 | 0.818 | +0.0319 | +0.0195, +0.0445 |
+| Llama | `str_em` | 0.388 | 0.376 | −0.0124 | −0.0214, −0.0036 |
+| Llama | citation recall | 0.578 | 0.604 | +0.0268 | +0.0040, +0.0493 |
+| Llama | citation precision | 0.602 | 0.614 | +0.0124 | −0.0110, +0.0360 |
+
+Cost, mean over the three seeds:
+
+| Backbone | Tokens per question, T0 → T1 | Ratio | Generation time per run, T0 → T1 |
+| --- | --- | --- | --- |
+| Qwen | 2,905 → 12,928 | 4.5× | 521 s → 1,636 s |
+| Mistral | 3,160 → 29,043 | 9.2× | 791 s → 5,722 s |
+| Llama | 2,814 → 40,416 | 14.4× | 610 s → 7,746 s |
+
+**The loop, by backbone (per seed, or pooled over the three seeds):**
+
+| | Qwen | Mistral | Llama |
+| --- | --- | --- | --- |
+| Questions ending with `NONE` (500 per seed) | 418 / 423 / 428 | 340 / 299 / 292 | 3 / 0 / 8 |
+| Questions that stop after the first answer | 388 / 386 / 389 | 140 / 132 / 148 | 1 / 0 / 3 |
+| Questions that reach the 4-round cap (5 answers written) | 82 / 78 / 73 | 179 / 230 / 233 | 498 / 500 / 494 |
+| Feedback replies, total | 2,564 | 4,849 | 7,472 |
+| … `NONE` | 1,269 | 931 | 11 |
+| … well-formed bullets | 1,203 | 1,716 | 7,447 |
+| … `NONE` followed by more text | — | 383 | — |
+| … other prose | 82 | 1,527 | 9 |
+| … cut at the 300-token cap | 10 | 292 | 5 |
+| Calls cut at the cap: feedback / first draft / refine | 22 / 0 / 0 | 595 / 5 / 200 | 67 / 0 / 6 |
+| Final answers cut at the cap (T0) | 0.0% (0.0%) | 5.4–6.0% (0.0–0.6%) | 0.0–0.4% (0.0%) |
+
+`str_em` of the first draft against the final answer, pooled over 1,500 answers per backbone:
+
+| Backbone | Draft | Final | Final lower on | Final higher on |
+| --- | --- | --- | --- | --- |
+| Qwen | 0.358 | 0.352 | 33 | 12 |
+| Mistral | 0.386 | 0.373 | 98 | 45 |
+| Llama | 0.389 | 0.376 | 138 | 85 |
+
+MiniCheck is computed on final answers only; the drafts are not scored by it, so there is no T1-draft
+MiniCheck to compare with.
+
+**Leak checks (D-110, D-128, D-151):** 0 flagged answers in eight of the nine runs. In
+`20261026_201800_…mistral…_seed0` one final answer is flagged by `worked_example_overlap` (8-word
+overlap with an ALCE example) and two by `self_refine_example_overlap`:
+- question `-3176814404414677007` (field goal): the answer repeats the sentences written for the
+  field-goal worked example (MiniCheck 0.04);
+- question `-2934971361413993618`: the final output contains the checker's feedback text and a
+  line "Answer 3:", i.e. the model reproduced the loop's turn format (MiniCheck 0.61).
+
+That is 1 and 2 of the 1,500 Mistral answers, in one run. These answers stay in the means above;
+nothing was filtered.
+
+**Findings:**
+- **Qwen:** no detectable gain on MiniCheck, AlignScore or citation scores; `str_em` falls by 0.005.
+  The checker answers `NONE` on most questions (about 77% of questions stop after the first answer),
+  so the loop rarely changes the draft.
+- **Mistral:** T1 is below T0 on every metric, with intervals that exclude 0. 45% of its feedback
+  replies are not `NONE` or `- "…"` bullets (pilot: 12 of 73). 5–6% of final answers hit the
+  300-token cap, against at most 0.6% for T0. The strict stop rule (D-152) leaves many questions
+  running to the cap; each rewrite lowers citation recall.
+- **Llama:** T1 is above T0 on MiniCheck, AlignScore and citation recall. Llama writes `NONE` on 11 of
+  1,500 questions, so the gain comes from four forced rounds, not from the checker clearing
+  answers; the checker's well-formed bullets (99.7% of replies) mean it always reports a fault. The
+  cost is 14.4× the tokens.
+- **`str_em`** is lower after the loop on all three backbones (final below draft on more answers than
+  above it), which fits rewrites that remove claims the cited passages do not support.
+- **Against XSum (D-113):** Qwen +0.02 on XSum and none on ASQA; Mistral flat on XSum and −0.031 on
+  ASQA; Llama +0.04 on XSum and +0.035 on ASQA. Token ratio against T0 on XSum is 5.9× / 14.7× /
+  23.3× (Qwen / Mistral / Llama), against 4.5× / 9.2× / 14.4× on ASQA. The XSum T0 runs used for that
+  comparison are the 13–14 September runs, not re-checked against the current T0 setup.
+- **Not established:** why Mistral's replies deviate more on ASQA than on XSum; the cause was not
+  traced answer by answer. Llama's gain is not attributed to error-finding.
+
+**Reason:** these runs follow D-152's decision to run the nine without changing the prompts or the
+stop rule; the results are reported as they came out, including the Mistral loss and the two
+flagged answers.
+
+**Source:** the nine runs' `summary.json`, `manifest.json`, `metrics.csv` and `trace.jsonl`; the
+paired T0 runs listed above; D-101, D-110, D-113, D-115, D-128, D-150, D-151, D-152
+**Approved:** Sameer, 2026-10-29
+**Config:** none changed; `src/run_matrix.csv` (run IDs and statuses for the nine rows)
 **Supersedes:** —
