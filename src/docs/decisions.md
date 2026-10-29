@@ -4384,3 +4384,105 @@ rows `t5_asqa_qwen2.5-7b-instruct`, `t5_eval_asqa_*`; D-111, D-118, D-119, D-120
 **Approved:** Sameer, 2026-10-26
 **Config:** none changed; `src/configs/topology/t5_rl_agent.yaml` (adapter named on the command line)
 **Supersedes:** —
+
+---
+
+### D-142 · 2026-10-29 · T5 on ASQA, Llama-3.1-8B and Mistral-7B-v0.3: fine-tunes finished; on all three backbones T5 beats T0 on faithfulness and citations, with mixed correctness
+
+**Decision:** the Llama and Mistral ASQA fine-tunes of D-139 are complete, and each one's `final`
+adapter (byte-identical to its `checkpoint-271`, checked 2026-10-29) is the T5 adapter for that
+backbone on ASQA. Both were evaluated exactly as Qwen was in D-141: `t5_rl_agent` (D-111) on the 500
+frozen dev questions (D-122), seeds 0, 1 and 2, with T0's prompt, sampling and metric suite (D-118,
+D-119, D-120), the adapter named on the command line
+(`--set serving.lora_adapters=<backbone>=<adapter>/final`). This entry also adds the paired
+per-question gain over T0 with its 95% bootstrap interval (D-115) for all three backbones, which
+D-141 left open.
+
+**Fine-tunes** (commit `599eec6`, not dirty; 271 of 271 steps; no out-of-memory, resume or NaN):
+
+| | Llama-3.1-8B | Mistral-7B-v0.3 |
+| --- | --- | --- |
+| Run | `20261025_190010_grpo_asqa_llama-3.1-8b-instruct_seed0` | `20261025_202728_grpo_asqa_mistral-7b-instruct-v0.3_seed0` |
+| GPU-hours (wall clock) | 39.6 | 49.7 |
+| Peak reserved memory | 19.87 GiB | 21.67 GiB |
+
+Training reward, mean of the first 20 steps against the last 20 (Qwen from D-141 for comparison):
+
+| Term | Qwen | Llama | Mistral |
+| --- | --- | --- | --- |
+| Citation recall | 0.68 → 0.80 | 0.56 → 0.85 | 0.63 → 0.86 |
+| Citation precision | 0.61 → 0.75 | 0.56 → 0.85 | 0.63 → 0.85 |
+| Exact-match recall | 0.39 → 0.32 | 0.42 → 0.36 | 0.43 → 0.39 |
+| KL from the base model | 0.001 → 0.063 | 0.001 → 0.088 | 0.032 → 0.092 |
+| Mean completion length, tokens | 65 → 61 | 82 → 65 | 101 → 118 |
+
+These are training questions in a rotating order, not a held-out measure. A first Llama attempt
+(`20261025_184748_grpo_asqa_llama-3.1-8b-instruct_seed0`) failed after 113 s, before step 1: Triton's
+gcc build of its CUDA helper exited with status 1. It stays in `results/` as failed and is not used.
+
+**Evaluation** (commit `e772c53`, not dirty; 500 answers each, none blank; the worked-example overlap
+check, D-118, scored 0.0 on all six runs):
+
+| Backbone | T5 runs (seeds 0, 1, 2) | Paired T0 runs (D-130) |
+| --- | --- | --- |
+| Llama-3.1-8B | `20261027_205944`, `20261027_212417`, `20261027_214458` | `20261026_132201`, `20261026_134546`, `20261026_140655` |
+| Mistral-7B-v0.3 | `20261029_131518`, `20261029_135144`, `20261029_142439` | `20261023_150629`, `20261023_160249`, `20261023_165920` |
+
+Full IDs are `<timestamp>_t5_rl_agent_tier2_asqa_<backbone>_seed<n>` and
+`<timestamp>_t0_single_agent_tier2_asqa_<backbone>_seed<n>`. Answers at the 300-token cap: Llama 0 of
+1,500; Mistral 1 of 1,500 (T0: 4 of 1,500).
+
+**Results (D-115: seeds averaged per question, paired difference against T0, 95% percentile
+bootstrap over the 500 questions, 10,000 resamples, seed 123).** Qwen's means are D-141's; its
+intervals are new here.
+
+| Backbone | Metric | T0 | T5 | Paired gain | 95% CI |
+| --- | --- | --- | --- | --- | --- |
+| Qwen | MiniCheck (headline) | 0.822 | 0.865 | +0.0426 | +0.0314, +0.0540 |
+| Qwen | AlignScore | 0.817 | 0.857 | +0.0402 | +0.0308, +0.0499 |
+| Qwen | Citation recall | 0.676 | 0.786 | +0.1101 | +0.0883, +0.1321 |
+| Qwen | Citation precision | 0.617 | 0.736 | +0.1192 | +0.0971, +0.1413 |
+| Qwen | `str_em` | 0.358 | 0.358 | +0.0004 | −0.0090, +0.0098 |
+| Mistral | MiniCheck (headline) | 0.731 | 0.887 | +0.1553 | +0.1402, +0.1705 |
+| Mistral | AlignScore | 0.759 | 0.889 | +0.1301 | +0.1176, +0.1429 |
+| Mistral | Citation recall | 0.519 | 0.806 | +0.2865 | +0.2656, +0.3075 |
+| Mistral | Citation precision | 0.497 | 0.801 | +0.3043 | +0.2841, +0.3244 |
+| Mistral | `str_em` | 0.389 | 0.407 | +0.0181 | +0.0050, +0.0313 |
+| Llama | MiniCheck (headline) | 0.768 | 0.908 | +0.1405 | +0.1239, +0.1575 |
+| Llama | AlignScore | 0.786 | 0.909 | +0.1225 | +0.1082, +0.1372 |
+| Llama | Citation recall | 0.578 | 0.818 | +0.2406 | +0.2138, +0.2669 |
+| Llama | Citation precision | 0.602 | 0.827 | +0.2247 | +0.1991, +0.2495 |
+| Llama | `str_em` | 0.388 | 0.370 | −0.0183 | −0.0299, −0.0069 |
+
+Citation scores are MiniCheck-judged (D-120). Seed values, MiniCheck: Mistral T0 0.750, 0.722, 0.723
+and T5 0.887, 0.895, 0.878; Llama T0 0.761, 0.775, 0.768 and T5 0.915, 0.912, 0.899.
+
+Secondary metrics and cost, mean over the three seeds:
+
+| Backbone | ROUGE-L F1, T0 → T5 | BERTScore F1, T0 → T5 | Mean answer length, tokens | Tokens per question |
+| --- | --- | --- | --- | --- |
+| Qwen | 0.317 → 0.317 | 0.894 → 0.895 | 57.3 → 53.9 | 2,905 → 2,901 |
+| Mistral | 0.298 → 0.316 | 0.885 → 0.887 | 103.7 → 109.2 | 3,160 → 3,166 |
+| Llama | 0.320 → 0.330 | 0.891 → 0.894 | 67.6 → 57.9 | 2,814 → 2,805 |
+
+**Reading:**
+- On all three backbones T5 is above T0 on MiniCheck, the held-out evaluation judge (D-135), with
+  intervals that exclude 0; the gain is more than three times larger on Mistral and Llama (+0.155,
+  +0.141) than on Qwen (+0.043), the backbone with the highest T0 score.
+- Citation recall and precision rise by 0.11–0.30 on every backbone, under MiniCheck as judge.
+- AlignScore judged the citation terms of the training reward (D-135), and exact-match recall is
+  itself a reward term (D-133); neither is independent of training in the way MiniCheck is.
+- Correctness, as exact-match recall, is mixed: unchanged on Qwen, +0.018 on Mistral, −0.018 on Llama.
+  Mistral's answers got longer (training completions 101 → 118 tokens; evaluation answers 103.7 →
+  109.2) and Llama's shorter (67.6 → 57.9), and exact-match recall rises with length (D-119), so these
+  two changes may be partly length effects; this was not tested.
+- T5 costs the same tokens per question as T0: one call, no added rounds.
+- This is one fine-tune per backbone (seed 0); the three evaluation seeds measure sampling variation,
+  not training variation.
+
+**Source:** the run directories above (`summary.json`, `manifest.json`, `metrics.csv`); D-141's Qwen
+runs; `src/run_matrix.csv` rows `t5_asqa_*`, `t5_eval_asqa_*`; D-111, D-115, D-118, D-119, D-120,
+D-122, D-130, D-133, D-135, D-139, D-141
+**Approved:** Sameer, 2026-10-29
+**Config:** none changed; `src/configs/topology/t5_rl_agent.yaml` (adapter named on the command line)
+**Supersedes:** —
