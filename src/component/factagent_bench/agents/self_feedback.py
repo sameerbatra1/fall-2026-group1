@@ -11,19 +11,27 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import ClassVar
 
 from ..config import AgentConfig
 from ..registry import AGENTS
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
-from .generator import Generator
-from .self_refine_examples import XSUM_SELF_REFINE_EXAMPLES, FewShotExample
+from .generator import Generator, QASourceMixin
+from .self_refine_examples import (
+    ASQA_SELF_REFINE_EXAMPLES,
+    XSUM_SELF_REFINE_EXAMPLES,
+    FewShotExample,
+    QASelfRefineExample,
+)
 
 __all__ = [
+    "ASQA_SELF_FEEDBACK",
     "FEEDBACK_TEMPLATES",
     "STOP_WORD",
     "XSUM_SELF_FEEDBACK",
+    "QASelfFeedbackPromptTemplate",
     "SelfFeedback",
     "SelfFeedbackPromptTemplate",
 ]
@@ -58,9 +66,12 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
         ValueError: If there are not exactly three examples.
     """
 
+    #: What the output under check is called (D-104).
+    OUTPUT_LABEL: ClassVar[str] = "Summary"
+
     instruction: str
     target_label: str
-    examples: tuple[FewShotExample, ...]
+    examples: tuple[FewShotExample, ...] | tuple[QASelfRefineExample, ...]
 
     def __post_init__(self) -> None:
         if len(self.examples) != _N_EXAMPLES:
@@ -73,34 +84,49 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
         """The worked examples as (user, assistant) message pairs, oldest first.
 
         Returns:
-            Three pairs: the instruction with an example's article and summary, then that
-            summary's feedback.
+            Three pairs: the instruction with an example's source and output, then that output's
+            feedback.
         """
         first, second, third = self.examples
         shown = (
-            (first.article, first.draft, first.feedback),
-            (second.article, second.revised, STOP_WORD),
-            (third.article, third.draft, third.feedback),
+            (first, first.draft, first.feedback),
+            (second, second.revised, STOP_WORD),
+            (third, third.draft, third.feedback),
         )
         return tuple(
-            (self._body(article, summary), feedback) for article, summary, feedback in shown
+            (self._body(self._example_source(example), output), feedback)
+            for example, output, feedback in shown
         )
 
     def render(self, example: Example, summary: str) -> str:
         """The final user message for one feedback call.
 
         Args:
-            example: The item under work; its ``source`` is the article to check against.
-            summary: The latest summary of that article, and only that one (Eq. 2).
+            example: The item under work; its ``source`` is the text to check against.
+            summary: The latest output for that item, and only that one (Eq. 2).
 
         Returns:
-            The instruction, ``target_label``, then the article and the summary.
+            The instruction, ``target_label``, then the source and the output.
         """
-        return self._body(example.source, summary, self.target_label)
+        return self._body(self._item_source(example), summary, self.target_label)
 
-    def _body(self, article: str, summary: str, label: str | None = None) -> str:
-        blocks = [self.instruction, *([label] if label else []), f"Article:\n{article}"]
-        return "\n\n".join([*blocks, f"Summary:\n{summary}"])
+    def _example_source(self, example: FewShotExample) -> str:
+        return f"Article:\n{example.article}"
+
+    def _item_source(self, example: Example) -> str:
+        return f"Article:\n{example.source}"
+
+    def _body(self, source: str, output: str, label: str | None = None) -> str:
+        blocks = [self.instruction, *([label] if label else []), source]
+        return "\n\n".join([*blocks, f"{self.OUTPUT_LABEL}:\n{output}"])
+
+
+@dataclass(frozen=True, slots=True)
+class QASelfFeedbackPromptTemplate(QASourceMixin, SelfFeedbackPromptTemplate):
+    """The feedback step for grounded QA: the question and passages replace the article, and the
+    output under check is the answer (D-150)."""
+
+    OUTPUT_LABEL: ClassVar[str] = "Answer"
 
 
 #: D-104 wording; D-110 layout: chat turns, and the item under work labelled explicitly.
@@ -118,9 +144,28 @@ XSUM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
     examples=XSUM_SELF_REFINE_EXAMPLES,
 )
 
-#: Dataset name -> the feedback template. XSum only (D-105): T1 on another dataset fails at
-#: construction until that dataset has worked examples from its own train split.
-FEEDBACK_TEMPLATES: dict[str, SelfFeedbackPromptTemplate] = {"tier1_xsum": XSUM_SELF_FEEDBACK}
+#: D-150: checks each sentence against the passages it cites, in D-104's form; a sentence that cites
+#: none is unsupported. D-110 layout.
+ASQA_SELF_FEEDBACK = QASelfFeedbackPromptTemplate(
+    name="asqa_self_feedback",
+    version="v1",
+    instruction=(
+        "Check whether every sentence of the answer is supported by the search results it cites. "
+        "For each sentence that cites no search result, or whose cited search results do not "
+        'support it, write one line starting with "- " that quotes the unsupported words and '
+        "says which search result supports them, or that none does. If every sentence is "
+        f"supported by the search results it cites, reply with only the word {STOP_WORD}."
+    ),
+    target_label="Now check the answer to the question below.",
+    examples=ASQA_SELF_REFINE_EXAMPLES,
+)
+
+#: Dataset name -> the feedback template. XSum (D-105) and ASQA (D-150): T1 on another dataset
+#: fails at construction until that dataset has worked examples from its own train split.
+FEEDBACK_TEMPLATES: dict[str, SelfFeedbackPromptTemplate] = {
+    "tier1_xsum": XSUM_SELF_FEEDBACK,
+    "tier2_asqa": ASQA_SELF_FEEDBACK,
+}
 
 
 @AGENTS.register("self_feedback")

@@ -5,13 +5,16 @@ from __future__ import annotations
 
 import inspect
 import json
+from pathlib import Path
 
 import pytest
 import torch
 from factagent_bench.agents.asqa_examples import ALCE_ASQA_EXAMPLES
-from factagent_bench.config import CitationConfig, ConfigError, MetricsConfig
+from factagent_bench.agents.self_refine_examples import ASQA_SELF_REFINE_EXAMPLES
+from factagent_bench.config import CitationConfig, ConfigError, MetricsConfig, load_config
 from factagent_bench.datasets.asqa import format_passages, parse_passages
 from factagent_bench.metrics import (
+    ASQASelfRefineExampleOverlap,
     ASQAWorkedExampleOverlap,
     BertScore,
     CitationQuality,
@@ -26,6 +29,7 @@ from factagent_bench.metrics.str_em import normalize_answer
 from factagent_bench.registry import METRICS
 
 CPU = MetricsConfig(device="cpu")
+CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 
 
 def _gold(short_answers=(("x",),), long_answers=("First answer.", "Second answer.")):
@@ -222,6 +226,49 @@ class TestASQALeakCheck:
     def test_registered_under_its_own_name_with_the_shared_key(self):
         assert METRICS.get("asqa_worked_example_overlap") is ASQAWorkedExampleOverlap
         assert ASQAWorkedExampleOverlap.KEYS == ("worked_example_overlap",)
+
+
+class TestASQASelfRefineLeakCheck:
+    def _score(self, output, evidence=PASSAGES):
+        return ASQASelfRefineExampleOverlap(CPU).score([output], ["r"], [evidence])[0]
+
+    def test_copying_a_draft_is_flagged_under_its_own_key(self):
+        draft = remove_citations(ASQA_SELF_REFINE_EXAMPLES[0].draft)
+        assert self._score(" ".join(draft.split()[:10])) == {"self_refine_example_overlap": 1.0}
+
+    def test_copying_feedback_is_flagged(self):
+        feedback = remove_citations(ASQA_SELF_REFINE_EXAMPLES[1].feedback)
+        copied = " ".join(feedback.split("\n")[1].split()[-12:])
+        assert self._score(copied)["self_refine_example_overlap"] == 1.0
+
+    def test_copying_the_written_revision_is_flagged(self):
+        revised = remove_citations(ASQA_SELF_REFINE_EXAMPLES[2].revised)
+        assert self._score(" ".join(revised.split()[-12:]))["self_refine_example_overlap"] == 1.0
+
+    def test_alces_own_answers_are_left_to_the_alce_check(self):
+        # A clause of ALCE's answer that no draft or feedback repeats; drafts built from an ALCE
+        # answer share some of its phrases, and copying those is flagged by both checks.
+        answer = ASQA_SELF_REFINE_EXAMPLES[1].qa.answer
+        copied = answer[answer.index("although") :].split("Congress")[0]
+        assert self._score(copied)["self_refine_example_overlap"] == 0.0
+        alce = ASQAWorkedExampleOverlap(CPU).score([copied], ["r"], [PASSAGES])[0]
+        assert alce["worked_example_overlap"] == 1.0
+
+    def test_text_also_in_the_questions_own_passages_is_not_flagged(self):
+        draft = remove_citations(ASQA_SELF_REFINE_EXAMPLES[0].draft)
+        copied = " ".join(draft.split()[:10])
+        own = format_passages([{"title": "T", "text": copied}])
+        assert self._score(copied, own)["self_refine_example_overlap"] == 0.0
+
+    def test_an_original_answer_is_not_flagged(self):
+        assert self._score("Passage 1 says so [1].")["self_refine_example_overlap"] == 0.0
+
+    def test_registered_under_its_own_name_and_key_and_in_the_asqa_suite(self):
+        assert METRICS.get("asqa_self_refine_example_overlap") is ASQASelfRefineExampleOverlap
+        assert ASQASelfRefineExampleOverlap.KEYS == ("self_refine_example_overlap",)
+        cfg = load_config(CONFIGS / "data" / "tier2_asqa.yaml", ["run.owner=sameer"])
+        suite = cfg.metrics.suite
+        assert suite[-2:] == ("asqa_worked_example_overlap", "asqa_self_refine_example_overlap")
 
 
 class TestCitationConfig:
