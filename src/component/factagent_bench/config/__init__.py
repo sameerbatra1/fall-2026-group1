@@ -13,6 +13,7 @@ and reward groups arrive with their modules, each carrying the parameter table t
 for it.
 """
 
+from .analysis import AnalysisConfig, BootstrapConfig
 from .data import DataConfig
 from .experiment import ExperimentConfig, LoggingConfig, RunConfig, SeedingConfig
 from .loading import apply_overrides, load_config, load_group, to_dict
@@ -39,7 +40,9 @@ from .validation import ConfigError
 __all__ = [
     "AgentConfig",
     "AlignScoreConfig",
+    "AnalysisConfig",
     "BertScoreConfig",
+    "BootstrapConfig",
     "CitationConfig",
     "ConfigError",
     "DataConfig",
