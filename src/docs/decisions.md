@@ -4257,3 +4257,124 @@ per question depends on the number of rounds.
 **Approved:** Sameer, 2026-10-26
 **Config:** none changed; `src/run_matrix.csv` (GPU-hour estimates)
 **Supersedes:** —
+
+---
+
+### D-153 · 2026-10-27 · ASQA T1 results: nine runs; no gain on Qwen, a loss on Mistral, a gain on Llama; two Mistral outputs copy example text
+
+**Decision:** the nine runs below are T1's ASQA results (3 backbones × seeds 0–2), under D-150's
+prompts and D-101's stop rule, unchanged from the D-152 pilot. All nine have status `success`, 500
+rows, no blank outputs, and `git.dirty: false` from commit `6224d4f` on branch `tier2-asqa-t1`.
+Each is compared with the T0 run of the same backbone and seed.
+
+| Run ID | Backbone | Seed | Paired T0 run | Wall-clock |
+| --- | --- | --- | --- | --- |
+| `20261026_182356_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | `20261023_144555` | 0.64 h |
+| `20261026_190239_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | `20261023_153956` | 0.65 h |
+| `20261026_194132_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | `20261023_163758` | 0.61 h |
+| `20261026_201800_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | `20261023_150629` | 1.81 h |
+| `20261026_220654_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | `20261023_160249` | 1.99 h |
+| `20261027_000618_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | `20261023_165920` | 1.83 h |
+| `20261027_015610_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | `20261026_132201` | 2.33 h |
+| `20261027_041612_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | `20261026_134546` | 2.42 h |
+| `20261027_064127_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | `20261026_140655` | 2.26 h |
+
+Total 14.5 h against the 13.5 h estimated in D-152.
+
+**Results (D-115: seeds averaged per question, paired difference against T0, 95% percentile
+bootstrap over the 500 questions, 10,000 resamples, seed 123):**
+
+| Backbone | Metric | T0 | T1 | Paired gain | 95% CI |
+| --- | --- | --- | --- | --- | --- |
+| Qwen | MiniCheck | 0.822 | 0.826 | +0.0041 | −0.0037, +0.0119 |
+| Qwen | AlignScore | 0.817 | 0.818 | +0.0011 | −0.0056, +0.0078 |
+| Qwen | `str_em` | 0.358 | 0.352 | −0.0054 | −0.0094, −0.0016 |
+| Qwen | citation recall | 0.676 | 0.682 | +0.0060 | −0.0025, +0.0148 |
+| Qwen | citation precision | 0.617 | 0.622 | +0.0049 | −0.0043, +0.0142 |
+| Mistral | MiniCheck | 0.731 | 0.700 | −0.0313 | −0.0420, −0.0212 |
+| Mistral | AlignScore | 0.759 | 0.721 | −0.0373 | −0.0471, −0.0278 |
+| Mistral | `str_em` | 0.389 | 0.373 | −0.0160 | −0.0245, −0.0074 |
+| Mistral | citation recall | 0.519 | 0.449 | −0.0702 | −0.0867, −0.0545 |
+| Mistral | citation precision | 0.497 | 0.447 | −0.0498 | −0.0665, −0.0336 |
+| Llama | MiniCheck | 0.768 | 0.803 | +0.0352 | +0.0209, +0.0493 |
+| Llama | AlignScore | 0.786 | 0.818 | +0.0319 | +0.0195, +0.0445 |
+| Llama | `str_em` | 0.388 | 0.376 | −0.0124 | −0.0214, −0.0036 |
+| Llama | citation recall | 0.578 | 0.604 | +0.0268 | +0.0040, +0.0493 |
+| Llama | citation precision | 0.602 | 0.614 | +0.0124 | −0.0110, +0.0360 |
+
+Cost, mean over the three seeds:
+
+| Backbone | Tokens per question, T0 → T1 | Ratio | Generation time per run, T0 → T1 |
+| --- | --- | --- | --- |
+| Qwen | 2,905 → 12,928 | 4.5× | 521 s → 1,636 s |
+| Mistral | 3,160 → 29,043 | 9.2× | 791 s → 5,722 s |
+| Llama | 2,814 → 40,416 | 14.4× | 610 s → 7,746 s |
+
+**The loop, by backbone (per seed, or pooled over the three seeds):**
+
+| | Qwen | Mistral | Llama |
+| --- | --- | --- | --- |
+| Questions ending with `NONE` (500 per seed) | 418 / 423 / 428 | 340 / 299 / 292 | 3 / 0 / 8 |
+| Questions that stop after the first answer | 388 / 386 / 389 | 140 / 132 / 148 | 1 / 0 / 3 |
+| Questions that reach the 4-round cap (5 answers written) | 82 / 78 / 73 | 179 / 230 / 233 | 498 / 500 / 494 |
+| Feedback replies, total | 2,564 | 4,849 | 7,472 |
+| … `NONE` | 1,269 | 931 | 11 |
+| … well-formed bullets | 1,203 | 1,716 | 7,447 |
+| … `NONE` followed by more text | — | 383 | — |
+| … other prose | 82 | 1,527 | 9 |
+| … cut at the 300-token cap | 10 | 292 | 5 |
+| Calls cut at the cap: feedback / first draft / refine | 22 / 0 / 0 | 595 / 5 / 200 | 67 / 0 / 6 |
+| Final answers cut at the cap (T0) | 0.0% (0.0%) | 5.4–6.0% (0.0–0.6%) | 0.0–0.4% (0.0%) |
+
+`str_em` of the first draft against the final answer, pooled over 1,500 answers per backbone:
+
+| Backbone | Draft | Final | Final lower on | Final higher on |
+| --- | --- | --- | --- | --- |
+| Qwen | 0.358 | 0.352 | 33 | 12 |
+| Mistral | 0.386 | 0.373 | 98 | 45 |
+| Llama | 0.389 | 0.376 | 138 | 85 |
+
+MiniCheck is computed on final answers only; the drafts are not scored by it, so there is no T1-draft
+MiniCheck to compare with.
+
+**Leak checks (D-110, D-128, D-151):** 0 flagged answers in eight of the nine runs. In
+`20261026_201800_…mistral…_seed0` one final answer is flagged by `worked_example_overlap` (8-word
+overlap with an ALCE example) and two by `self_refine_example_overlap`:
+- question `-3176814404414677007` (field goal): the answer repeats the sentences written for the
+  field-goal worked example (MiniCheck 0.04);
+- question `-2934971361413993618`: the final output contains the checker's feedback text and a
+  line "Answer 3:", i.e. the model reproduced the loop's turn format (MiniCheck 0.61).
+
+That is 1 and 2 of the 1,500 Mistral answers, in one run. These answers stay in the means above;
+nothing was filtered.
+
+**Findings:**
+- **Qwen:** no detectable gain on MiniCheck, AlignScore or citation scores; `str_em` falls by 0.005.
+  The checker answers `NONE` on most questions (about 77% of questions stop after the first answer),
+  so the loop rarely changes the draft.
+- **Mistral:** T1 is below T0 on every metric, with intervals that exclude 0. 45% of its feedback
+  replies are not `NONE` or `- "…"` bullets (pilot: 12 of 73). 5–6% of final answers hit the
+  300-token cap, against at most 0.6% for T0. The strict stop rule (D-152) leaves many questions
+  running to the cap; each rewrite lowers citation recall.
+- **Llama:** T1 is above T0 on MiniCheck, AlignScore and citation recall. Llama writes `NONE` on 11 of
+  1,500 questions, so the gain comes from four forced rounds, not from the checker clearing
+  answers; the checker's well-formed bullets (99.7% of replies) mean it always reports a fault. The
+  cost is 14.4× the tokens.
+- **`str_em`** is lower after the loop on all three backbones (final below draft on more answers than
+  above it), which fits rewrites that remove claims the cited passages do not support.
+- **Against XSum (D-113):** Qwen +0.02 on XSum and none on ASQA; Mistral flat on XSum and −0.031 on
+  ASQA; Llama +0.04 on XSum and +0.035 on ASQA. Token ratio against T0 on XSum is 5.9× / 14.7× /
+  23.3× (Qwen / Mistral / Llama), against 4.5× / 9.2× / 14.4× on ASQA. The XSum T0 runs used for that
+  comparison are the 13–14 September runs, not re-checked against the current T0 setup.
+- **Not established:** why Mistral's replies deviate more on ASQA than on XSum; the cause was not
+  traced answer by answer. Llama's gain is not attributed to error-finding.
+
+**Reason:** these runs follow D-152's decision to run the nine without changing the prompts or the
+stop rule; the results are reported as they came out, including the Mistral loss and the two
+flagged answers.
+
+**Source:** the nine runs' `summary.json`, `manifest.json`, `metrics.csv` and `trace.jsonl`; the
+paired T0 runs listed above; D-101, D-110, D-113, D-115, D-128, D-150, D-151, D-152
+**Approved:** Sameer, 2026-10-29
+**Config:** none changed; `src/run_matrix.csv` (run IDs and statuses for the nine rows)
+**Supersedes:** —
