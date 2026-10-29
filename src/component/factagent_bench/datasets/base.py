@@ -65,6 +65,9 @@ class DatasetAdapter(ABC):
         self._minimum = cfg.min_source_words
         self._maximum = cfg.max_source_words
         self._sample_ids = cfg.sample_ids
+        self._source_files = {entry.name: entry for entry in cfg.source_files or ()}
+        self._cache_dir = Path(cfg.cache_dir).expanduser()
+        self._exclude_ids = cfg.exclude_ids
         self._tier = self.TIER
         self._task = self.TASK
         if type(self._tier) is not int or self._tier not in (1, 2, 3) or not self._task:
@@ -209,6 +212,8 @@ class DatasetAdapter(ABC):
             seen.add(row["id"])
             rows.append(row)
         rows.sort(key=itemgetter("id"))
+        if self._exclude_ids is not None:
+            rows = self._drop_excluded_ids(rows)
         if self._dedupe_sources:
             rows = self._drop_duplicate_sources(rows)
         if self._exclude_split is not None:
@@ -231,6 +236,18 @@ class DatasetAdapter(ABC):
         if not kept:
             raise DatasetError("no examples remain after source-word filtering")
         return Dataset.from_list(kept, features=self._features)
+
+    def _drop_excluded_ids(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Drop ``data.exclude_ids``; each must exist, so a mistyped ID cannot pass silently."""
+        excluded = set(self._exclude_ids or ())
+        missing = excluded - {row["id"] for row in rows}
+        if missing:
+            raise DatasetError(f"data.exclude_ids not in {self._name}: {sorted(missing)}")
+        kept = [row for row in rows if row["id"] not in excluded]
+        logger.info(
+            "%s/%s removal of excluded IDs: %s → %s", self._name, self._split, len(rows), len(kept)
+        )
+        return kept
 
     def _drop_duplicate_sources(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Keep the first row per identical source text; rows arrive sorted by id (D-035)."""
@@ -390,6 +407,35 @@ class DatasetAdapter(ABC):
                 raise DatasetError(f"{self._archive_member} is not a regular file")
             with handle:
                 return handle.read()
+
+    def _read_source_file(self, name: str) -> bytes:
+        """Read one of ``data.source_files``, fetched from its address and verified (D-132).
+
+        The file is downloaded once into ``data.cache_dir`` and its SHA-256 is checked on every
+        read, so a changed or corrupted copy is refused. A copy placed in the cache by hand (a
+        backup) is accepted when its checksum matches.
+
+        Args:
+            name: The file's configured name.
+
+        Returns:
+            The file's bytes.
+
+        Raises:
+            DatasetError: If the file is not configured, cannot be fetched, or its checksum differs.
+        """
+        # Imported here: metrics/ imports datasets/ at module level (the citation metric).
+        from ..metrics.artifacts import fetch_pinned
+        from ..metrics.base import MetricError
+
+        entry = self._source_files.get(name)
+        if entry is None:
+            raise DatasetError(f"{self._name} needs data.source_files to include {name!r}")
+        try:
+            path = fetch_pinned(entry.url, entry.sha256, self._cache_dir, filename=entry.name)
+        except MetricError as exc:
+            raise DatasetError(f"{self._name} could not read {name!r}: {exc}") from exc
+        return path.read_bytes()
 
     @abstractmethod
     def _map_row(self, row: Mapping[str, Any]) -> Mapping[str, Any]:
