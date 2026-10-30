@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from .data import SourceFile
 from .validation import _SHA40, _SHA256, ConfigError, _check_digest, _check_positive, _check_text
 
 #: Entailment judges the citation metric can use (D-120, D-135).
@@ -273,6 +274,10 @@ class BertScoreConfig:
 class MetricValidationConfig:
     """Published data and numbers each metric port is validated against (D-018, D-023 to D-025).
 
+    The Tier 3 judge checks (D-163), the fields from ``aggrefact_ragtruth_subsets`` on, are set in
+    ``src/configs/data/tier3_ragtruth.yaml``, not in ``base.yaml`` (D-166). Left empty, those
+    checks refuse to run.
+
     Attributes:
         xsumfaith_url: XSumFaith annotation file at a pinned commit.
         xsumfaith_sha256: Digest the annotation file must match.
@@ -296,6 +301,17 @@ class MetricValidationConfig:
         target_alignscore_qa_bacc: Tang et al. 2024, Table 2, AlignScore, one per subset.
         alignscore_threshold: AlignScore's fixed threshold for those subsets: the midpoint of
             its score range, as Tang et al. set every checker's (§4.1). Safe: (0, 1).
+        aggrefact_ragtruth_subsets: LLM-AggreFact's RAGTruth subset, as the pinned file names it.
+        target_minicheck_ragtruth_bacc: LLM-AggreFact leaderboard value, one per subset.
+        target_alignscore_ragtruth_bacc: As above for AlignScore; None where no value is published.
+        ragtruth_files: RAGTruth's two files, the same entries as ``data.source_files`` (D-157).
+        ragtruth_split: Split whose labelled responses are scored.
+        ragtruth_task_types: Task types checked, each on its own.
+        halueval_files: HaluEval's QA and summarization files (D-157).
+        halueval_subsets: HaluEval subsets checked, each on its own.
+        halueval_qa_join: Text joining a HaluEval question to its answer into one claim.
+        halueval_short_answer_words: Answers of this many words or fewer count as short in the
+            report of right answers accepted by length. >= 1.
     """
 
     xsumfaith_url: str = (
@@ -320,6 +336,16 @@ class MetricValidationConfig:
     target_minicheck_qa_bacc: tuple[float, ...] = (85.2, 74.6)
     target_alignscore_qa_bacc: tuple[float, ...] = (84.5, 69.6)
     alignscore_threshold: float = 0.5
+    aggrefact_ragtruth_subsets: tuple[str, ...] = ()
+    target_minicheck_ragtruth_bacc: tuple[float | None, ...] = ()
+    target_alignscore_ragtruth_bacc: tuple[float | None, ...] = ()
+    ragtruth_files: tuple[SourceFile, ...] | None = None
+    ragtruth_split: str | None = None
+    ragtruth_task_types: tuple[str, ...] = ()
+    halueval_files: tuple[SourceFile, ...] | None = None
+    halueval_subsets: tuple[str, ...] = ()
+    halueval_qa_join: str | None = None
+    halueval_short_answer_words: int | None = None
 
     def __post_init__(self) -> None:
         group = "metrics.validation"
@@ -342,6 +368,32 @@ class MetricValidationConfig:
         threshold = self.alignscore_threshold
         if not isinstance(threshold, (int, float)) or not 0.0 < threshold < 1.0:
             raise ConfigError(f"{group}.alignscore_threshold must lie strictly between 0 and 1")
+        self._check_tier3(group)
+
+    def _check_tier3(self, group: str) -> None:
+        for name in (
+            "aggrefact_ragtruth_subsets",
+            "ragtruth_task_types",
+            "halueval_subsets",
+        ):
+            if any(not isinstance(v, str) or not v.strip() for v in getattr(self, name)):
+                raise ConfigError(f"{group}.{name} entries must be non-empty strings")
+        for name in ("target_minicheck_ragtruth_bacc", "target_alignscore_ragtruth_bacc"):
+            if len(getattr(self, name)) != len(self.aggrefact_ragtruth_subsets):
+                raise ConfigError(
+                    f"{group}.{name} needs one target (or null) per aggrefact_ragtruth_subsets"
+                    " entry"
+                )
+        for name in ("ragtruth_files", "halueval_files"):
+            files = getattr(self, name)
+            if files is not None and (not files or len({f.name for f in files}) != len(files)):
+                raise ConfigError(f"{group}.{name} must be None or entries with unique names")
+        for name in ("ragtruth_split", "halueval_qa_join"):
+            value = getattr(self, name)
+            if value is not None and (not isinstance(value, str) or not value):
+                raise ConfigError(f"{group}.{name} must be None or a non-empty string")
+        if self.halueval_short_answer_words is not None:
+            _check_positive(group, self, ("halueval_short_answer_words",))
 
 
 @dataclass(frozen=True, slots=True)
