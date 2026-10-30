@@ -1,0 +1,13 @@
+# RAGTruth Summary (D-158): news articles, 100 from CNN/DM and 50 recent ones in the test split.
+# Shared settings are in tier3_ragtruth.yaml. The frozen 150-ID sample lives in
+# tier3_ragtruth_summary_sample.yaml and composes in below. Never set data.sample_ids in this
+# file -- a file's own keys beat its defaults.
+defaults: [tier3_ragtruth, tier3_ragtruth_summary_sample]
+name: tier3_ragtruth_summary
+
+data:
+  name: tier3_ragtruth_summary
+
+metrics:
+  # D-162: SummaC and FactCC, built and validated for summarization, run on Summary only.
+  suite: [summac, factcc, alignscore, minicheck]

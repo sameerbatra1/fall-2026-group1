@@ -43,7 +43,10 @@ __all__ = [
     "PromptTemplate",
     "QASelfRefinePromptTemplate",
     "QASourceMixin",
+    "RAGTRUTH_RELEASED_PROMPT",
     "SelfRefinePromptTemplate",
+    "VerbatimPromptTemplate",
+    "ZeroShotMixin",
 ]
 
 #: Role whose message the refine step answers (D-101).
@@ -79,8 +82,22 @@ class InitialPromptMixin:
         return chat
 
 
+class ZeroShotMixin:
+    """No worked examples and no earlier turns, for templates that send one user message."""
+
+    __slots__ = ()
+
+    def drawn_examples(self, seed: int) -> tuple[()]:
+        """A zero-shot template shows no worked examples."""
+        return ()
+
+    def turns(self, seed: int) -> tuple[()]:
+        """A zero-shot template sends no earlier turns."""
+        return ()
+
+
 @dataclass(frozen=True, slots=True)
-class PromptTemplate(InitialPromptMixin, VersionedTemplate):
+class PromptTemplate(ZeroShotMixin, InitialPromptMixin, VersionedTemplate):
     """A versioned instruction placed above the source text.
 
     Attributes:
@@ -100,13 +117,25 @@ class PromptTemplate(InitialPromptMixin, VersionedTemplate):
         """
         return f"{self.instruction}\n\n{example.source}"
 
-    def drawn_examples(self, seed: int) -> tuple[()]:
-        """A zero-shot template shows no worked examples."""
-        return ()
 
-    def turns(self, seed: int) -> tuple[()]:
-        """A zero-shot template sends no earlier turns."""
-        return ()
+@dataclass(frozen=True, slots=True)
+class VerbatimPromptTemplate(ZeroShotMixin, InitialPromptMixin, VersionedTemplate):
+    """The dataset's own released prompt, sent unchanged as the one user message (D-159).
+
+    For datasets whose ``source`` already is the complete prompt, such as RAGTruth's ``prompt``
+    field. Nothing is added, so the wording stays the dataset authors'.
+    """
+
+    def render(self, example: Example) -> str:
+        """The full user message for one example.
+
+        Args:
+            example: The item to generate for; its ``source`` is the released prompt.
+
+        Returns:
+            ``example.source``, unchanged.
+        """
+        return example.source
 
 
 @dataclass(frozen=True, slots=True)
@@ -333,6 +362,10 @@ ASQA_ALCE_ZERO_SHOT = FewShotQAPromptTemplate(
     n_examples=0,
 )
 
+#: D-159: RAGTruth's released prompt for each source, sent unchanged; one template for its three
+#: task types.
+RAGTRUTH_RELEASED_PROMPT = VerbatimPromptTemplate(name="ragtruth_released_prompt", version="v1")
+
 #: D-150: D-104's refine sentences around T0's ALCE instruction (D-118), word for word, so a rewrite
 #: is held to the same task and citation rules as the draft. D-110 layout.
 ASQA_SELF_REFINE = QASelfRefinePromptTemplate(
@@ -352,17 +385,22 @@ ASQA_SELF_REFINE = QASelfRefinePromptTemplate(
 
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
 #: its wording is decided when its loader arrives (D-016). ASQA's training split has its
-#: evaluation template, so T5 trains on T0's prompt (D-111, D-136).
-TEMPLATES: dict[str, PromptTemplate | FewShotQAPromptTemplate] = {
+#: evaluation template, so T5 trains on T0's prompt (D-111, D-136). RAGTruth's three datasets send
+#: the released prompt unchanged (D-159).
+TEMPLATES: dict[str, PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate] = {
     "tier1_xsum": XSUM_ONE_SENTENCE,
     "tier1_cnndm": CNNDM_THREE_SENTENCES,
     "tier1_samsum": SAMSUM_DIALOGUE_SNIPPET,
     "tier2_asqa": ASQA_ALCE_VANILLA,
     "tier2_asqa_train": ASQA_ALCE_VANILLA,
+    **{
+        name: RAGTRUTH_RELEASED_PROMPT
+        for name in ("tier3_ragtruth_qa", "tier3_ragtruth_data2txt", "tier3_ragtruth_summary")
+    },
 }
 
 #: Template name -> every first-generation template, for ``training.prompt_template`` (D-136).
-TEMPLATES_BY_NAME: dict[str, PromptTemplate | FewShotQAPromptTemplate] = {
+TEMPLATES_BY_NAME: dict[str, PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate] = {
     template.name: template for template in (*TEMPLATES.values(), ASQA_ALCE_ZERO_SHOT)
 }
 

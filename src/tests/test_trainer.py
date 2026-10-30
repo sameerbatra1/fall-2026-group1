@@ -32,6 +32,7 @@ from factagent_bench.config import (
 )
 from factagent_bench.datasets import CnnDailyMailAdapter, DatasetError, XSumAdapter
 from factagent_bench.metrics import Metric
+from factagent_bench.registry import DATASETS
 from factagent_bench.rl import trainer as trainer_module
 from factagent_bench.rl.trainer import (
     STEP_COLUMNS,
@@ -179,6 +180,15 @@ class TestTierGate:
     def test_tier3_is_refused(self, tmp_path):
         run = OfflineRun(_config(tmp_path), BACKBONE, tmp_path)
         run.adapter_class = FixtureTier3
+        self._refused(tmp_path, run, "Tier 3 is never trainable")
+
+    @pytest.mark.parametrize(
+        "name", ["tier3_ragtruth_qa", "tier3_ragtruth_data2txt", "tier3_ragtruth_summary"]
+    )
+    def test_every_real_tier3_dataset_is_refused(self, tmp_path, name):
+        data = DataConfig(name=name, split="test", n_samples=1, n_strata=1)
+        run = OfflineRun(_config(tmp_path, data), BACKBONE, tmp_path)
+        run.adapter_class = DATASETS.get(name)
         self._refused(tmp_path, run, "Tier 3 is never trainable")
 
     def test_evaluation_split_is_refused(self, tmp_path):

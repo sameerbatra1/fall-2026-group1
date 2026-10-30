@@ -1,0 +1,8 @@
+# RAGTruth QA (D-158): MS MARCO questions, each with three retrieved passages. Shared settings are
+# in tier3_ragtruth.yaml. The frozen 150-ID sample lives in tier3_ragtruth_qa_sample.yaml and
+# composes in below. Never set data.sample_ids in this file -- a file's own keys beat its defaults.
+defaults: [tier3_ragtruth, tier3_ragtruth_qa_sample]
+name: tier3_ragtruth_qa
+
+data:
+  name: tier3_ragtruth_qa
