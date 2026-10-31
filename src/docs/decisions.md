@@ -5575,3 +5575,43 @@ RAGTruth files in one class means the generation data and the judge check cannot
 **Approved:** Sameer, 2026-10-30
 **Config:** none
 **Supersedes:** —
+
+---
+
+### D-167 · 2026-10-31 · RAGTruth Data2txt dropped: Tier 3 generates on QA and Summary only; 54 runs
+
+**Decision:**
+- **Tasks:** Tier 3 generates on RAGTruth **QA and Summary** only. Data2txt is not run, for any
+  topology, backbone or seed.
+- **Code:** the `tier3_ragtruth_data2txt` adapter, its data config and its frozen 150-ID sample are
+  removed. `RAGTruthFiles` still reads and checks Data2txt rows, since they are part of the pinned
+  files (D-157).
+- **Runs:** this phase is 2 tasks × 3 backbones × 3 seeds × 3 systems (T0, T5-XSum, T5-ASQA) =
+  **54 runs**, down from 81.
+- **Claim:** Tier 3 tests whether results carry over to new data *within the task types the systems
+  were built and trained for* (grounded QA, summarization), not to a new task type. The paper states
+  this scope. Cross-task transfer is still tested in a narrower form: the XSum adapter on RAGTruth QA
+  and the ASQA adapter on RAGTruth Summary.
+- **Backbones:** unchanged for now (D-156); whether to keep all three is decided after the pilot,
+  once its GPU-hour estimate exists.
+
+**Reason:**
+- *Task fit.* Every Tier 1 and Tier 2 dataset and both T5 training sets are summarization or grounded
+  QA. Data2txt asks for prose from a JSON business record (Niu et al. 2024, §3.2), so a Data2txt
+  result would mix "new data" with "new task" and could not be read against Tiers 1–2.
+- *The judges are at chance on it.* In the D-163 judge check (atlas run `20261030-180941-ad2c`,
+  exit 0), balanced accuracy on RAGTruth's 900 labelled Data2txt test responses was **50.5**
+  (MiniCheck) and **51.9** (AlignScore), against 67.7 / 69.8 on QA and 70.9 / 72.2 on Summary
+  (files `minicheck_ragtruth-20261030T194301Z.json`, `alignscore_ragtruth-20261030T195901Z.json`).
+  Neither judge separates faithful from hallucinated Data2txt responses, so a Data2txt gain or loss
+  would not be measurable. Godbole & Jia 2025 (§3.3–3.4) likewise report that metric error on
+  RAGTruth differs by subset.
+- *Cost.* It removes 27 of the 81 runs.
+
+**Source:** judge-check output above; Niu et al. 2024 (RAGTruth), §3.2; Godbole & Jia 2025 (Findings
+ACL), §3.3–3.4; D-155, D-156, D-158, D-163
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth_data2txt.yaml` and
+`tier3_ragtruth_data2txt_sample.yaml` removed; `tier3_ragtruth.yaml` header
+**Supersedes:** D-155 item 2 and D-156 (task list: Data2txt removed); D-158 (three datasets become
+two; the QA and Summary samples are unchanged)

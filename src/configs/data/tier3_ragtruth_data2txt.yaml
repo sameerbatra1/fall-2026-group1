@@ -1,9 +1,0 @@
-# RAGTruth Data2txt (D-158): Yelp business records, each written up as an overview. Shared
-# settings are in tier3_ragtruth.yaml. The frozen 150-ID sample lives in
-# tier3_ragtruth_data2txt_sample.yaml and composes in below. Never set data.sample_ids in this
-# file -- a file's own keys beat its defaults.
-defaults: [tier3_ragtruth, tier3_ragtruth_data2txt_sample]
-name: tier3_ragtruth_data2txt
-
-data:
-  name: tier3_ragtruth_data2txt

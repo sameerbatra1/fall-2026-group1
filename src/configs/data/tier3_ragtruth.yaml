@@ -1,5 +1,5 @@
-# RAGTruth (Niu et al. 2024), Tier 3's generation test: the settings its three task types share
-# (D-155 to D-162). Each task config composes this file and its own frozen sample; this file is
+# RAGTruth (Niu et al. 2024), Tier 3's generation test: the settings its QA and Summary tasks share
+# (D-155 to D-162, D-167). Each task config composes this file and its own frozen sample; this file is
 # not a dataset on its own. Tier 3 is never trained on (D-155). Owner remains required via an
 # override.
 defaults: [../base]
@@ -48,10 +48,11 @@ metrics:
     aggrefact_ragtruth_subsets: [RAGTruth]
     target_minicheck_ragtruth_bacc: [78.0]
     target_alignscore_ragtruth_bacc: [null]
-    # 2. RAGTruth's labelled test responses, six models x 150 sources per task type.
+    # 2. RAGTruth's labelled test responses, six models x 150 sources per task type. Data2txt was
+    # checked before it was dropped (D-167) and has no adapter now.
     ragtruth_files: *ragtruth_files
     ragtruth_split: test
-    ragtruth_task_types: [QA, Data2txt, Summary]
+    ragtruth_task_types: [QA, Summary]
     # 3. HaluEval at commit b7253db (2024-02-12), every row of QA and summarization (D-157).
     halueval_files:
       - name: halueval_qa_data.json

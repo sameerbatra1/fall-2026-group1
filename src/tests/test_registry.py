@@ -127,7 +127,6 @@ class TestTheSixRegistries:
             "tier1_xsum",
             "tier2_asqa",
             "tier2_asqa_train",
-            "tier3_ragtruth_data2txt",
             "tier3_ragtruth_qa",
             "tier3_ragtruth_summary",
         )

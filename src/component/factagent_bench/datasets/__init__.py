@@ -5,7 +5,6 @@ from .base import DatasetAdapter, DatasetError
 from .cnndm import CnnDailyMailAdapter
 from .ragtruth import (
     RAGTruthAdapter,
-    RAGTruthData2txtAdapter,
     RAGTruthFiles,
     RAGTruthQAAdapter,
     RAGTruthSummaryAdapter,
@@ -20,7 +19,6 @@ __all__ = [
     "DatasetAdapter",
     "DatasetError",
     "RAGTruthAdapter",
-    "RAGTruthData2txtAdapter",
     "RAGTruthFiles",
     "RAGTruthQAAdapter",
     "RAGTruthSummaryAdapter",

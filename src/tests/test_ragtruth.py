@@ -30,7 +30,6 @@ from factagent_bench.config import (
 from factagent_bench.datasets import (
     DatasetError,
     RAGTruthAdapter,
-    RAGTruthData2txtAdapter,
     RAGTruthFiles,
     RAGTruthQAAdapter,
     RAGTruthSummaryAdapter,
@@ -51,12 +50,10 @@ CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 
 ADAPTERS = {
     "tier3_ragtruth_qa": RAGTruthQAAdapter,
-    "tier3_ragtruth_data2txt": RAGTruthData2txtAdapter,
     "tier3_ragtruth_summary": RAGTruthSummaryAdapter,
 }
 TASK_TYPES = {
     "tier3_ragtruth_qa": "QA",
-    "tier3_ragtruth_data2txt": "Data2txt",
     "tier3_ragtruth_summary": "Summary",
 }
 
@@ -248,9 +245,6 @@ class TestAdapters:
         qa = _adapter(tmp_path, "tier3_ragtruth_qa").eligible_pool()[0]
         assert qa["evidence"] == _source(100, "QA")["source_info"]["passages"]
         assert qa["question"] == "FAKE_EXAMPLE question 100?"
-        data = _adapter(tmp_path, "tier3_ragtruth_data2txt").eligible_pool()[0]
-        assert data["evidence"] == str(_source(200, "Data2txt")["source_info"])
-        assert data["question"] is None
         summary = _adapter(tmp_path, "tier3_ragtruth_summary").eligible_pool()[0]
         assert summary["evidence"] == _source(300, "Summary")["source_info"]
         assert summary["question"] is None
@@ -343,12 +337,12 @@ class TestShippedConfigs:
             expected = ("summac", "factcc", *expected)
         assert cfg.metrics.suite == expected
 
-    def test_the_three_samples_do_not_share_a_source(self):
-        ids = [
+    def test_the_samples_do_not_share_a_source(self):
+        qa, summary = (
             set(load_config(CONFIGS / "data" / f"{n}.yaml", ["run.owner=sameer"]).data.sample_ids)
             for n in ADAPTERS
-        ]
-        assert not (ids[0] & ids[1] or ids[0] & ids[2] or ids[1] & ids[2])
+        )
+        assert not qa & summary
 
 
 # Judge checks (D-163). The fake judge accepts any sentence without "invented" in it.
@@ -598,7 +592,7 @@ class TestJudgeCheckConfig:
         assert validation.target_alignscore_ragtruth_bacc == (None,)
         assert (validation.ragtruth_split, validation.ragtruth_task_types) == (
             "test",
-            ("QA", "Data2txt", "Summary"),
+            ("QA", "Summary"),
         )
         assert {(f.name, f.sha256) for f in validation.halueval_files} == {
             (

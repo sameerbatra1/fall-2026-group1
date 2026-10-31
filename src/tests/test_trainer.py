@@ -182,9 +182,7 @@ class TestTierGate:
         run.adapter_class = FixtureTier3
         self._refused(tmp_path, run, "Tier 3 is never trainable")
 
-    @pytest.mark.parametrize(
-        "name", ["tier3_ragtruth_qa", "tier3_ragtruth_data2txt", "tier3_ragtruth_summary"]
-    )
+    @pytest.mark.parametrize("name", ["tier3_ragtruth_qa", "tier3_ragtruth_summary"])
     def test_every_real_tier3_dataset_is_refused(self, tmp_path, name):
         data = DataConfig(name=name, split="test", n_samples=1, n_strata=1)
         run = OfflineRun(_config(tmp_path, data), BACKBONE, tmp_path)
