@@ -251,6 +251,18 @@ class WorkedExampleOverlapConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class RefusalConfig:
+    """The fallback sentence a dataset's prompt asks for when the answer is missing (D-162).
+
+    Attributes:
+        fallback: The sentence, as the prompt words it. Empty unless the dataset's config sets it;
+            the ``refusal`` metric refuses to run without it.
+    """
+
+    fallback: str = ""
+
+
+@dataclass(frozen=True, slots=True)
 class BertScoreConfig:
     """BERTScore at its English default (D-019).
 
@@ -413,6 +425,7 @@ class MetricsConfig:
         bertscore: BERTScore.
         worked_example_overlap: Whether an output copies a prompt's worked examples (D-110).
         citation: ALCE citation recall and precision (D-120).
+        refusal: The fallback sentence the refusal counts look for (D-162).
         validation: Published data and targets for validating the ports.
     """
 
@@ -437,6 +450,7 @@ class MetricsConfig:
         default_factory=WorkedExampleOverlapConfig
     )
     citation: CitationConfig = field(default_factory=CitationConfig)
+    refusal: RefusalConfig = field(default_factory=RefusalConfig)
     validation: MetricValidationConfig = field(default_factory=MetricValidationConfig)
 
     def __post_init__(self) -> None:

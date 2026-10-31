@@ -23,6 +23,7 @@ from factagent_bench.config import (
     DataConfig,
     MetricsConfig,
     MetricValidationConfig,
+    RefusalConfig,
     SourceFile,
     load_config,
     load_group,
@@ -35,7 +36,7 @@ from factagent_bench.datasets import (
     RAGTruthSummaryAdapter,
 )
 from factagent_bench.datasets.freeze import render_sample_yaml
-from factagent_bench.metrics import MetricError
+from factagent_bench.metrics import MetricError, Refusal
 from factagent_bench.metrics import artifacts as artifacts_module
 from factagent_bench.metrics.minicheck import sentence_min
 from factagent_bench.metrics.validation import (
@@ -44,7 +45,7 @@ from factagent_bench.metrics.validation import (
     load_halueval,
     load_ragtruth_responses,
 )
-from factagent_bench.registry import DATASETS
+from factagent_bench.registry import DATASETS, METRICS
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 
@@ -333,6 +334,9 @@ class TestShippedConfigs:
         assert len(set(data.sample_ids)) == 150
         assert cfg.sampling.max_tokens == 512
         expected = ("alignscore", "minicheck")
+        if name == "tier3_ragtruth_qa":
+            expected = (*expected, "refusal")
+            assert cfg.metrics.refusal.fallback == "Unable to answer based on given passages."
         if name == "tier3_ragtruth_summary":
             expected = ("summac", "factcc", *expected)
         assert cfg.metrics.suite == expected
@@ -648,3 +652,47 @@ class TestJudgeCheckConfig:
         entries = _write(tmp_path, _sources(), _responses(_sources()))
         with pytest.raises(ConfigError, match="unique names"):
             MetricValidationConfig(ragtruth_files=(entries[0], entries[0]))
+
+
+# Refusal counts (D-162, D-169).
+
+FALLBACK = "Unable to answer based on given passages."
+
+
+def _refusal(fallback=FALLBACK):
+    return Refusal(MetricsConfig(device="cpu", refusal=RefusalConfig(fallback=fallback)))
+
+
+class TestRefusal:
+    @pytest.mark.parametrize(
+        ("output", "refusal", "mention"),
+        [
+            ("Unable to answer based on given passages.", 1.0, 1.0),
+            ("unable to answer, based on given passages", 1.0, 1.0),
+            (
+                "Unable to answer based on given passages. The passages do not mention it.",
+                1.0,
+                1.0,
+            ),
+            ("Unable to answer based on given\npassages!", 1.0, 1.0),
+            ("Paris. Unable to answer based on given passages for the rest.", 0.0, 1.0),
+            ("To fix a door that doesn't lock, remove the door stop.", 0.0, 0.0),
+            ("I am unable to answer the question based on the given passages.", 0.0, 0.0),
+            ("Unable to answer based on given passagesque", 0.0, 0.0),
+        ],
+    )
+    def test_starts_with_and_mentions(self, output, refusal, mention):
+        assert _refusal().score([output], [""], ["passages"]) == [
+            {"refusal": refusal, "refusal_mention": mention}
+        ]
+
+    def test_shares_over_outputs(self):
+        means = _refusal().compute([FALLBACK, "An answer."], ["", ""], ["e", "e"])
+        assert means == {"refusal": 0.5, "refusal_mention": 0.5}
+
+    def test_no_fallback_configured_raises(self):
+        with pytest.raises(MetricError, match="metrics.refusal.fallback"):
+            _refusal(fallback=" .. ")
+
+    def test_registered(self):
+        assert METRICS.get("refusal") is Refusal

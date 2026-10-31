@@ -6,3 +6,10 @@ name: tier3_ragtruth_qa
 
 data:
   name: tier3_ragtruth_qa
+
+metrics:
+  # D-162, D-169: refusal counts beside the judges. RAGTruth's QA prompt words its fallback reply
+  # exactly so (Niu et al. 2024, App. B, Table 9).
+  suite: [alignscore, minicheck, refusal]
+  refusal:
+    fallback: Unable to answer based on given passages.

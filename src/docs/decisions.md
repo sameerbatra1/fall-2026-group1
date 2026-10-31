@@ -5673,3 +5673,80 @@ accessed 2026-10-30); Tang et al. 2024 (MiniCheck), Table 2; D-163, D-165, D-167
 **Config:** `src/configs/data/tier3_ragtruth.yaml` (`metrics.validation`; `ragtruth_task_types` is
 `[QA, Summary]` since D-167)
 **Supersedes:** —
+
+---
+
+### D-169 · 2026-10-31 · Tier 3 pilot: the pipeline works on all three backbones and systems; `refusal` is "starts with the fallback sentence"; all three backbones kept, 54 runs
+
+**Decision:**
+1. **Refusal rule** (fixed after the pilot, as D-162 required). Text is lower-cased, punctuation
+   removed and whitespace collapsed. `refusal` = the output **starts with** RAGTruth's fallback
+   sentence, "Unable to answer based on given passages."; `refusal_mention` = it contains the
+   sentence anywhere. Implemented as the `refusal` metric (`metrics/refusal.py`, keys `refusal` and
+   `refusal_mention`), run on QA only; the sentence is `metrics.refusal.fallback` in
+   `tier3_ragtruth_qa.yaml`.
+2. **Backbones:** all three are kept (D-156 unchanged), so this phase is the **54 runs** of D-167.
+3. **One run per command.** Each of the 54 runs is started by its own `run_benchmark.py` command
+   (its own atlas job), never several cells in one process.
+4. **No other change.** Prompt (D-159), 512-token cap (D-161) and metric suites (D-162) stand.
+
+**Pilot.** Each backbone × {QA, Summary} × {T0, T5-XSum, T5-ASQA} at seed 0, 18 runs, on 30 of the
+150 frozen sources per task spread evenly over the sample, with each task's full metric suite, at
+commit `115748c` through the real `BenchmarkRunner` (`instance/pilot/tier3_pilot.py`, git-ignored).
+The pilot is a check of the pipeline. It writes to `instance/pilot/tier3/` and is not a reported
+result.
+
+| | Qwen2.5-7B | Mistral-7B-v0.3 | Llama-3.1-8B |
+| --- | --- | --- | --- |
+| Runs finished | 6 / 6 | 6 / 6 | 6 / 6 |
+| Blank outputs | 0 | 0 | 0 |
+| Outputs cut at the 512-token cap, QA / Summary (each system) | 0 / 0 | 0 / 1 of 30 | 0 / 0 |
+| Largest prompt, tokens, QA / Summary | 604 / 2,091 | 628 / 2,323 | 593 / 2,071 |
+| QA `refusal`, T0 / T5-XSum / T5-ASQA (of 30) | 4 / 4 / 4 | 1 / 2 / 1 | 10 / 8 / 6 |
+| Generation time per source, QA / Summary, T0 | 1.5 s / 1.8 s | 2.0 s / 3.3 s | 1.1 s / 2.5 s |
+
+Every T5 run recorded its adapter path and the SHA-256 of its weights in `manifest.json`; the ASQA
+adapters' hashes equal those of the D-141/D-142 evaluation runs.
+
+**Findings:**
+- *Pipeline.* No blank output, no prompt near the 32,768-token context, and the cap is reached by
+  one Mistral summary in 30 per system.
+- *Refusals.* All 43 QA outputs matching a broad keyword search were read. 40 are refusals and every
+  one **begins with** the fallback sentence: 33 are exactly the sentence, 7 add an explanation
+  ("The passages do not mention …") or, once, advice to look elsewhere. None refuses in its own
+  words. The other 3 are Mistral answers that only matched the search ("a door that doesn't
+  lock"). One more Mistral (T5-XSum) answer carries the fallback sentence after a numbered answer;
+  it is a `refusal_mention`, not a `refusal`. On the 270 pilot QA outputs the metric gives 40
+  `refusal` and 41 `refusal_mention`, matching this reading.
+- *Refusals move the all-items score.* Llama refuses 10 of 30 at T0 and 6 of 30 with the ASQA
+  adapter. A refusal scores about 0.1 under MiniCheck (D-162), so part of an all-items difference is
+  a difference in refusals; the answered-items headline of D-162 is needed.
+- *Two failed starts, from the pilot script only.* T0 Summary on Qwen and Llama first failed: vLLM
+  ran out of GPU memory in its start-up sampler test. The pilot ran six cells in one Python process;
+  after scoring the earlier runs, that process still held about 316 MiB of GPU memory, and T0 leaves
+  vLLM at its default 0.92 memory share (T5 sets 0.85, D-112). Qwen's and Llama's vocabularies
+  (≈152k and 128k tokens) need more memory for that test than Mistral's (32k). Both runs succeeded
+  when started in their own process (`20261031_153011_…_qwen2.5-7b-instruct_seed0`,
+  `20261031_155245_…_llama-3.1-8b-instruct_seed0`, `…` = `t0_single_agent_tier3_ragtruth_summary`).
+  Every reported run so far started one cell per command; decision 3 keeps it so.
+
+**Reason:**
+- *Refusal rule.* "Starts with" catches every refusal in the pilot and none of the answers, and
+  matches RAGTruth's own responses, where 235 refusals are exactly the sentence and Llama-2-7B's 370
+  answers that carry it inside real content would be wrong under "contains" (D-162). Exact matching
+  would miss the 7 refusals with an explanation.
+- *Three backbones.* The pilot's time gives about 24 GPU-hours for the 54 runs (below), under a day
+  on one instance, so there is no cost reason to narrow the claim to one model (D-156).
+
+**Time estimate** (written to `run_matrix.csv`): per run, 5 × (the pilot's seed-0 T0 run time for
+that backbone and task, with this system's generation time in place of T0's). This is an upper
+bound, because start-up does not grow with the sample. 24.4 GPU-hours for the 54 runs: Qwen 8.0,
+Mistral 8.6, Llama 7.8.
+
+**Source:** the 18 pilot runs' `summary.json`, `manifest.json` and `metrics.csv` under
+`instance/pilot/tier3/`; vLLM logs of the two failed starts
+(`/tmp/factagent_vllm_20261031_142227_…`, `…_151033_…`); D-112, D-156, D-159, D-161, D-162, D-167
+**Approved:** Sameer, 2026-10-31
+**Config:** `src/configs/data/tier3_ragtruth_qa.yaml` (`metrics.suite`, `metrics.refusal`);
+`metrics/refusal.py`; `config/metrics.py` (`RefusalConfig`); `src/run_matrix.csv` (54 rows)
+**Supersedes:** —
