@@ -1,4 +1,6 @@
-"""RAGTruth (Niu et al. 2024): Tier 3's generation test, one dataset per task type (D-155, D-158).
+"""RAGTruth (Niu et al. 2024): Tier 3's generation test, one dataset each for QA and Summary.
+
+Data2txt has no adapter: Tier 3 generates on QA and Summary only (D-158, D-167).
 
 RAGTruth releases two files: its source items with the prompt used for each, and six models'
 annotated responses, which carry the train/test split. Both are ``data.source_files`` pinned to a
@@ -24,7 +26,6 @@ from .base import DatasetAdapter, DatasetError
 
 __all__ = [
     "RAGTruthAdapter",
-    "RAGTruthData2txtAdapter",
     "RAGTruthFiles",
     "RAGTruthQAAdapter",
     "RAGTruthSummaryAdapter",
@@ -65,7 +66,8 @@ class RAGTruthFiles:
     #: ``dataset/source_info.jsonl`` and ``dataset/response.jsonl``.
     SOURCES_FILE: ClassVar[str] = "ragtruth_source_info.jsonl"
     RESPONSES_FILE: ClassVar[str] = "ragtruth_response.jsonl"
-    #: RAGTruth's three task types (Niu et al. 2024, §3.2).
+    #: RAGTruth's three task types (Niu et al. 2024, §3.2). Data2txt is read and checked with
+    #: the rest of the file but has no adapter (D-167).
     TASK_TYPES: ClassVar[tuple[str, ...]] = ("QA", "Data2txt", "Summary")
 
     def __init__(self, read: Callable[[str], bytes]) -> None:
@@ -206,17 +208,6 @@ class RAGTruthQAAdapter(RAGTruthAdapter):
 
     def _question(self, source_info: Any) -> str | None:
         return source_info["question"]
-
-
-@DATASETS.register("tier3_ragtruth_data2txt")
-class RAGTruthData2txtAdapter(RAGTruthAdapter):
-    """RAGTruth Data2txt: a Yelp business record, written in the prompt as a Python mapping."""
-
-    TASK = "data_to_text"
-    TASK_TYPE = "Data2txt"
-
-    def _evidence(self, source_info: Any) -> str:
-        return str(source_info)
 
 
 @DATASETS.register("tier3_ragtruth_summary")

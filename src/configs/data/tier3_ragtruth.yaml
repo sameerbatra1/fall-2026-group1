@@ -1,5 +1,5 @@
-# RAGTruth (Niu et al. 2024), Tier 3's generation test: the settings its three task types share
-# (D-155 to D-162). Each task config composes this file and its own frozen sample; this file is
+# RAGTruth (Niu et al. 2024), Tier 3's generation test: the settings its QA and Summary tasks share
+# (D-155 to D-162, D-167). Each task config composes this file and its own frozen sample; this file is
 # not a dataset on its own. Tier 3 is never trained on (D-155). Owner remains required via an
 # override.
 defaults: [../base]

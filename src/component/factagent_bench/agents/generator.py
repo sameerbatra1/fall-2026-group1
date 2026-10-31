@@ -385,18 +385,15 @@ ASQA_SELF_REFINE = QASelfRefinePromptTemplate(
 
 #: Dataset name -> the Generator's template. A dataset without an entry cannot be generated for;
 #: its wording is decided when its loader arrives (D-016). ASQA's training split has its
-#: evaluation template, so T5 trains on T0's prompt (D-111, D-136). RAGTruth's three datasets send
-#: the released prompt unchanged (D-159).
+#: evaluation template, so T5 trains on T0's prompt (D-111, D-136). RAGTruth's datasets send the
+#: released prompt unchanged (D-159).
 TEMPLATES: dict[str, PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate] = {
     "tier1_xsum": XSUM_ONE_SENTENCE,
     "tier1_cnndm": CNNDM_THREE_SENTENCES,
     "tier1_samsum": SAMSUM_DIALOGUE_SNIPPET,
     "tier2_asqa": ASQA_ALCE_VANILLA,
     "tier2_asqa_train": ASQA_ALCE_VANILLA,
-    **{
-        name: RAGTRUTH_RELEASED_PROMPT
-        for name in ("tier3_ragtruth_qa", "tier3_ragtruth_data2txt", "tier3_ragtruth_summary")
-    },
+    **{name: RAGTRUTH_RELEASED_PROMPT for name in ("tier3_ragtruth_qa", "tier3_ragtruth_summary")},
 }
 
 #: Template name -> every first-generation template, for ``training.prompt_template`` (D-136).
