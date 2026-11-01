@@ -148,10 +148,12 @@ def _write_registry(tmp_path, rows):
 
 
 class TestModelRegistry:
-    def test_shipped_registry_holds_three_pinned_backbones(self):
+    def test_shipped_registry_holds_four_pinned_backbones(self):
         registry = load_model_registry(REGISTRY)
+        # D-170 adds Qwen2.5-1.5B-Instruct, T5's small-model arm.
         assert tuple(registry) == (
             "qwen2.5-7b-instruct",
+            "qwen2.5-1.5b-instruct",
             "mistral-7b-instruct-v0.3",
             "llama-3.1-8b-instruct",
         )
@@ -159,6 +161,7 @@ class TestModelRegistry:
         # D-039/D-040: 32,768 for every backbone, verified on the real A10G -- leaves room for
         # multi-round (T1-T4) prompts without per-dataset re-measurement.
         assert registry["qwen2.5-7b-instruct"].max_model_len == 32768
+        assert registry["qwen2.5-1.5b-instruct"].max_model_len == 32768
         assert registry["mistral-7b-instruct-v0.3"].max_model_len == 32768
         assert registry["llama-3.1-8b-instruct"].max_model_len == 32768
         assert registry["llama-3.1-8b-instruct"].gated is True
