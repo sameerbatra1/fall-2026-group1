@@ -3158,7 +3158,8 @@ label) and D-105's "every T1 call is a single user message"; D-105's "no system 
 
 **Scope:** these are the three 7–8B fine-tunes. The instructor's 10-06 recommendation of a small
 language model for T5 (Reviews #4 and #5) is put to the instructor on the Review #5 issue, with
-the case for keeping the same three backbones; the instructor's ruling is pending.
+the case for keeping the same three backbones; the instructor kept the ruling (Review #6), and
+D-170 sets the small-model arm.
 
 **Not yet verified:** vLLM serving a LoRA adapter on these bitsandbytes 4-bit backbones has not
 been run on the instance; the first T5 run is that check.
@@ -4973,3 +4974,33 @@ paired T0 runs listed above; D-101, D-110, D-113, D-115, D-128, D-150, D-151, D-
 **Approved:** Sameer, 2026-10-29
 **Config:** none changed; `src/run_matrix.csv` (run IDs and statuses for the nine rows)
 **Supersedes:** —
+### D-170 · 2026-11-01 · T5 small-model arm: Qwen2.5-1.5B-Instruct with its own T0 baseline, per the instructor's ruling; the 7–8B fine-tunes become an additional comparison
+
+**Decision:** following the instructor's ruling (10-06 working session, confirmed 10-11, restated
+in Review #6 on issue #71 and in Review #7), T5's arm is **Qwen2.5-1.5B-Instruct**, evaluated
+against its own T0 baseline. The 7–8B fine-tunes (D-114 on XSum, D-141 and D-142 on ASQA) are
+kept and reported as an additional comparison, labelled as such.
+
+| Item | Value | Reason |
+| --- | --- | --- |
+| Model | Qwen2.5-1.5B-Instruct | in the ruling's 0.5–1.5B range, from one of the three families |
+| Tier | XSum (Tier 1) first | the ruling names XSum-500 × 3 seeds; ASQA is decided after the XSum results |
+| T0 | XSum-500 (D-011 sample), seeds 0, 1, 2 | the baseline the T5 gain is measured against |
+| T5 training | GRPO with the D-048 to D-050 reward and the D-054, D-057, D-058 settings on the frozen 10,000-article pool | the same recipe as the 7–8B fine-tunes, so only model size changes |
+| T5 evaluation | `t5_rl_agent` (D-111), seeds 0, 1, 2, scored by MiniCheck | identical to T0, so T5 − T0 isolates the training |
+| Aggregation | paired per-article gain over T0, 95% bootstrap interval (D-115), beside Qwen2.5-7B | the comparison the ruling asks for |
+
+**Reason:** Mistral has no instruct model in the 0.5–1.5B range. Qwen2.5-1.5B-Instruct shares
+Qwen2.5-7B-Instruct's generation, tokenizer and post-training, while Llama-3.2-1B is a later
+generation than Llama-3.1-8B; with Qwen, the small and the 7B T5 arms differ only in size. The
+backbone family with the best T5 MiniCheck (Llama, D-114 and D-142) was considered and not chosen
+for that reason.
+
+**Not yet verified:** the training time and memory of the 1.5B fine-tune on the A10G, and that
+every pool prompt stays within the D-057 cap under this model's tokenizer; a smoke run checks both
+before the full run.
+
+**Source:** instructor Reviews #6 (2026-10-25) and #7 (2026-11-01); D-047, D-111, D-114, D-142
+**Approved:** Sameer, 2026-11-01
+**Config:** none yet; the backbone and its configs are added with the runs
+**Supersedes:** D-047 — only its three-backbone T5 scope; D-111 — only its sentence that the ruling is pending
