@@ -1,6 +1,7 @@
 """Reproduce the published validation number of each metric port (D-018, D-023 to D-025, D-124).
 
     python3 src/validate_metrics.py --metric summac --metric alignscore
+    python3 src/validate_metrics.py --metric claude_judge     # D-172 pilot; bills Amazon Bedrock
 
 This checks the ports; it is not a run, so nothing goes to ``results/``. The summary and every
 per-item score go to ``<metrics.cache_dir>/validation/`` so each reported number can be traced.
@@ -165,6 +166,50 @@ def _reproduce_minicheck(
     return [result], {"labels": labels, "scores": scores}
 
 
+def _reproduce_claude_judge(
+    cfg: MetricsConfig, cache: dict[str, object]
+) -> tuple[list[Reproduction], Details]:
+    """D-172's pilot: each Claude labeler on AggreFact-XSum's human labels.
+
+    The target is MiniCheck-FT5's published balanced accuracy on the same split, the judge the
+    labels are meant to check. Balanced accuracy is over the labelled items; unlabelled items are
+    counted in the details.
+    """
+    from .claude_judge import PROMPT_VERSION, ClaudeJudge
+
+    docs, claims, labels = _columns(load_aggrefact(cfg.validation), "claim")
+    results, details = [], {"prompt_version": PROMPT_VERSION, "labels": labels}
+    for model in cfg.claude_judge.models:
+        verdicts = ClaudeJudge(cfg, model=model).judge_many(list(zip(docs, claims, strict=True)))
+        kept = [(y, v.label) for y, v in zip(labels, verdicts, strict=True) if v.label is not None]
+        if not kept:
+            raise MetricError(f"{model} labelled none of the {len(labels)} items")
+        results.append(
+            Reproduction(
+                score=f"claude_judge {model}",
+                dataset=f"LLM-AggreFact {cfg.validation.aggrefact_dataset}, test split",
+                statistic=f"balanced accuracy, {PROMPT_VERSION}; target is MiniCheck-FT5's",
+                achieved=100.0 * balanced_accuracy([y for y, _ in kept], [int(p) for _, p in kept]),
+                target=cfg.validation.target_minicheck_bacc,
+                n_items=len(kept),
+            )
+        )
+        details[model] = {
+            "unlabelled": len(labels) - len(kept),
+            "verdicts": [
+                {
+                    "label": v.label,
+                    "failure": v.failure,
+                    "claims": json.loads(v.claims_json()),
+                    "input_tokens": v.input_tokens,
+                    "output_tokens": v.output_tokens,
+                }
+                for v in verdicts
+            ],
+        }
+    return results, details
+
+
 def _qa_reproducer(key: str) -> Reproducer:
     """MiniCheck or AlignScore on LLM-AggreFact's long-form QA subsets, as ASQA's judges (D-124).
 
@@ -221,7 +266,11 @@ REPRODUCERS: dict[str, Reproducer] = {
     "minicheck": _reproduce_minicheck,
     "minicheck_qa": _qa_reproducer("minicheck"),
     "alignscore_qa": _qa_reproducer("alignscore"),
+    "claude_judge": _reproduce_claude_judge,
 }
+
+#: Reproductions that bill an external API; they run only when named with ``--metric``.
+PAID = frozenset({"claude_judge"})
 
 
 def reproduce(cfg: MetricsConfig, names: list[str], out_dir: Path) -> list[Reproduction]:
@@ -298,7 +347,8 @@ def main(argv: list[str] | None, repo_root: Path, default_config: Path) -> int:
         dest="metrics",
         action="append",
         choices=sorted(REPRODUCERS),
-        help="metric to validate; repeat for several; default all",
+        help="metric to validate; repeat for several; default all except claude_judge, which "
+        "bills Amazon Bedrock",
     )
     parser.add_argument("--config", type=Path, default=default_config, help="config file to use")
     parser.add_argument("--set", dest="overrides", action="append", help="key.path=value")
@@ -309,7 +359,7 @@ def main(argv: list[str] | None, repo_root: Path, default_config: Path) -> int:
         serving = load_group(args.config, "serving", ServingConfig, args.overrides)
         # LLM-AggreFact is gated; the HuggingFace token comes from the same .env serving uses.
         load_env_file(repo_root / serving.env_file)
-        names = args.metrics or list(REPRODUCERS)
+        names = args.metrics or [name for name in REPRODUCERS if name not in PAID]
         reproduce(cfg, names, Path(cfg.cache_dir).expanduser() / "validation")
     except (ConfigError, EnvFileError, MetricError) as exc:
         logger.error("metric validation failed: %s", exc)

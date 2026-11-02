@@ -127,6 +127,16 @@ metrics:
     # Reported citation scores are judged by MiniCheck (D-120); T5's ASQA reward sets alignscore
     # in its own config, so MiniCheck stays held out (D-135).
     judge: minicheck
+  # D-172. Claude on Bedrock labels the ground-truth sample; not in any suite. Model IDs are the
+  # ones the account may call, primary labeler first. Credentials come from the AWS chain.
+  claude_judge:
+    models: [anthropic.claude-opus-5-5, anthropic.claude-sonnet-5-5]
+    aws_region: us-east-1
+    effort: high
+    max_tokens: 16000
+    max_concurrent_requests: 8
+    sample_size: 100
+    sample_seed: 123
   # Published data and numbers the ports are validated against (D-018, D-023 to D-025).
   validation:
     xsumfaith_url: https://raw.githubusercontent.com/google-research-datasets/xsum_hallucination_annotations/4abdbb2c807cb93c1df1188a1992d20a55cdcc34/hallucination_annotations_xsum_summaries.csv

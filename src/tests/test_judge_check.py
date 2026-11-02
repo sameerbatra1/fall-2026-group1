@@ -1,0 +1,317 @@
+"""The Claude labeler and the ground-truth check (D-172).
+
+CPU only, no network: every Claude call goes to a fake client that answers from the summary's
+text, and the dataset adapter is replaced by one that returns fixed examples.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+from collections import Counter
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+from factagent_bench.config import ConfigError, MetricsConfig, load_config
+from factagent_bench.config.metrics import ClaudeJudgeConfig
+from factagent_bench.metrics import judge_check as check_module
+from factagent_bench.metrics.base import MetricError
+from factagent_bench.metrics.claude_judge import (
+    PROMPT_VERSION,
+    Claim,
+    ClaudeJudge,
+    label_from_claims,
+)
+from factagent_bench.metrics.judge_check import (
+    JudgeCheck,
+    JudgeCheckError,
+    cohen_kappa,
+    draw_articles,
+    label_key,
+    read_source_run,
+)
+from factagent_bench.metrics.reproduce import PAID, REPRODUCERS
+from factagent_bench.types import Example
+
+CONFIG = Path(__file__).resolve().parents[1] / "configs" / "metrics" / "xsum_ground_truth.yaml"
+MODELS = ("anthropic.claude-opus-5-5", "anthropic.claude-sonnet-5-5")
+COLUMNS = ("run_id", "output", "example_id", "blank_output", "minicheck", "alignscore")
+
+
+class FakeClient:
+    """Answers like the Bedrock client: a claim per sentence, unsupported when it says 'bad'.
+
+    ``stop_reason`` replaces the answer with that stop reason; ``strict`` makes 'odd' unsupported
+    too, so two fakes can disagree.
+    """
+
+    def __init__(self, stop_reason="end_turn", strict=False, claims=None):
+        self.calls = []
+        self._stop_reason = stop_reason
+        self._strict = strict
+        self._claims = claims
+        self.messages = SimpleNamespace(create=self._create)
+
+    def _create(self, **request):
+        self.calls.append(request)
+        content = request["messages"][0]["content"]
+        summary = content.split("<summary>\n", 1)[1].split("\n</summary>", 1)[0]
+        claims = self._claims
+        if claims is None:
+            claims = [
+                {
+                    "claim": s,
+                    "supported": "bad" not in s and not (self._strict and "odd" in s),
+                    "evidence": "",
+                    "note": "",
+                }
+                for s in summary.split(". ")
+            ]
+        return SimpleNamespace(
+            stop_reason=self._stop_reason,
+            usage=SimpleNamespace(input_tokens=100, output_tokens=40),
+            content=[
+                SimpleNamespace(type="thinking", thinking=""),
+                SimpleNamespace(type="text", text=json.dumps({"claims": claims})),
+            ],
+        )
+
+
+def _metrics_cfg(**judge):
+    return MetricsConfig(claude_judge=ClaudeJudgeConfig(models=MODELS, **judge))
+
+
+class TestClaudeJudge:
+    def test_every_claim_supported_is_faithful(self):
+        assert label_from_claims([Claim("a", True, "", ""), Claim("b", True, "", "")]) == (1.0, 1.0)
+
+    def test_one_unsupported_claim_is_unfaithful(self):
+        claims = [Claim("a", True, "", ""), Claim("b", False, "", "")]
+        assert label_from_claims(claims) == (0.0, 0.5)
+
+    def test_no_claims_has_no_label(self):
+        with pytest.raises(MetricError):
+            label_from_claims([])
+
+    def test_labels_from_the_claims_and_sends_a_blind_request(self):
+        client = FakeClient()
+        judge = ClaudeJudge(_metrics_cfg(), client=client)
+        result = judge.judge("The article.", "Fine claim. bad claim")
+        assert (result.label, result.supported_fraction, result.failure) == (0.0, 0.5, None)
+        request = client.calls[0]
+        assert request["model"] == MODELS[0]
+        assert request["output_config"]["effort"] == "high"
+        assert request["output_config"]["format"]["type"] == "json_schema"
+        assert request["max_tokens"] == 16000
+        assert "The article." in request["messages"][0]["content"]
+        assert json.loads(result.claims_json())[1]["supported"] is False
+
+    @pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
+    def test_a_refusal_or_cut_off_reply_has_no_label(self, stop_reason):
+        judge = ClaudeJudge(_metrics_cfg(), client=FakeClient(stop_reason=stop_reason))
+        result = judge.judge("A.", "B.")
+        assert result.label is None and result.failure == f"stop_reason {stop_reason}"
+
+    def test_a_reply_with_no_claims_has_no_label(self):
+        judge = ClaudeJudge(_metrics_cfg(), client=FakeClient(claims=[]))
+        assert judge.judge("A.", "B.").failure == "no claims"
+
+    def test_score_raises_on_an_unlabelled_output(self):
+        judge = ClaudeJudge(_metrics_cfg(), client=FakeClient(stop_reason="refusal"))
+        with pytest.raises(MetricError, match="no label"):
+            judge.score(["B."], ["r"], ["A."])
+
+    def test_judge_many_keeps_the_input_order(self):
+        judge = ClaudeJudge(_metrics_cfg(max_concurrent_requests=4), client=FakeClient())
+        labels = [r.label for r in judge.judge_many([("A.", "ok"), ("A.", "bad"), ("A.", "ok")])]
+        assert labels == [1.0, 0.0, 1.0]
+
+    def test_refuses_a_model_not_in_the_config(self):
+        with pytest.raises(MetricError):
+            ClaudeJudge(_metrics_cfg(), model="anthropic.other", client=FakeClient())
+
+    def test_the_pilot_never_runs_by_default(self):
+        assert "claude_judge" in REPRODUCERS and "claude_judge" in PAID
+
+
+class TestConfig:
+    def test_defaults_match_d172(self):
+        cfg = load_config(CONFIG, ["run.owner=sameer"]).metrics
+        judge = cfg.claude_judge
+        assert judge.models == MODELS
+        assert (judge.aws_region, judge.effort, judge.max_tokens) == ("us-east-1", "high", 16000)
+        assert (judge.sample_size, judge.sample_seed) == (100, 123)
+        assert "claude_judge" not in cfg.suite
+
+    def test_the_models_are_overridable(self):
+        cfg = load_config(
+            CONFIG, ["run.owner=sameer", "metrics.claude_judge.models=anthropic.claude-opus-5"]
+        )
+        assert cfg.metrics.claude_judge.models == ("anthropic.claude-opus-5",)
+
+    @pytest.mark.parametrize(
+        "bad",
+        [{"models": ()}, {"models": ("a", "a")}, {"effort": "huge"}, {"max_tokens": 10}],
+    )
+    def test_rejects_bad_values(self, bad):
+        with pytest.raises(ConfigError):
+            ClaudeJudgeConfig(**bad)
+
+
+class TestDraw:
+    def test_draws_by_stratum_without_repeats(self):
+        ids = [f"id{i}" for i in range(500)]
+        drawn = draw_articles(ids, 3, 100, 123)
+        assert len({i for i, _ in drawn}) == 100
+        assert Counter(s for _, s in drawn) == {1: 34, 2: 33, 3: 33}
+        positions = {i: int(i[2:]) for i, _ in drawn}
+        for example_id, stratum in drawn:
+            assert {1: range(0, 167), 2: range(167, 334), 3: range(334, 500)}[stratum].count(
+                positions[example_id]
+            )
+
+    def test_the_draw_is_deterministic(self):
+        ids = [f"id{i}" for i in range(500)]
+        assert draw_articles(ids, 3, 100, 123) == draw_articles(ids, 3, 100, 123)
+        assert draw_articles(ids, 3, 100, 123) != draw_articles(ids, 3, 100, 124)
+
+    def test_refuses_an_impossible_size(self):
+        with pytest.raises(JudgeCheckError):
+            draw_articles(["a", "b"], 3, 2, 123)
+
+
+def test_cohen_kappa():
+    assert cohen_kappa([1, 0, 1, 0], [1, 0, 1, 0]) == 1.0
+    assert cohen_kappa([1, 1, 0, 0], [1, 0, 1, 0]) == 0.0
+    assert cohen_kappa([1, 1], [1, 1]) is None
+
+
+def test_label_key():
+    assert label_key("anthropic.claude-opus-5-5") == "claude_opus_5_5"
+
+
+def _run_dir(tmp_path, name, topology, backbone, rows, status="success", task="tier1_xsum"):
+    """An XSum run directory: (example_id, output, blank, minicheck, alignscore) rows."""
+    path = tmp_path / name
+    path.mkdir()
+    (path / "summary.json").write_text(
+        json.dumps({"run_id": name, "status": status, "seed": 0}), encoding="utf-8"
+    )
+    cell = {"topology": topology, "backbone": backbone, "task": task}
+    (path / "manifest.json").write_text(json.dumps({"cell": cell}), encoding="utf-8")
+    with (path / "metrics.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(COLUMNS)
+        for example_id, output, blank, minicheck, alignscore in rows:
+            writer.writerow([name, output, example_id, blank, minicheck, alignscore])
+    return path
+
+
+class FixedAdapter:
+    def __init__(self, ids):
+        self._rows = [
+            Example(
+                id=i, tier=1, task="summarization", source="Art.", evidence="Art.", reference="r"
+            )
+            for i in ids
+        ]
+
+    def build(self):
+        return self._rows
+
+    def as_example(self, row):
+        return row
+
+
+class TestReadSourceRun:
+    def test_skips_blank_outputs(self, tmp_path):
+        path = _run_dir(
+            tmp_path,
+            "r0",
+            "t0_single_agent",
+            "b",
+            [("a", "x", "False", 0.9, 0.8), ("b", "", "True", 0, 0)],
+        )
+        run = read_source_run(path)
+        assert list(run.outputs) == ["a"] and run.topology == "t0_single_agent"
+
+    @pytest.mark.parametrize(
+        ("status", "task"), [("failed", "tier1_xsum"), ("success", "tier2_asqa")]
+    )
+    def test_refuses_failed_or_other_runs(self, tmp_path, status, task):
+        path = _run_dir(tmp_path, "r0", "t0", "b", [("a", "x", "False", 0, 0)], status, task)
+        with pytest.raises(JudgeCheckError):
+            read_source_run(path)
+
+
+class TestJudgeCheck:
+    def _setup(self, monkeypatch, tmp_path, size=4):
+        cfg = load_config(
+            CONFIG,
+            [
+                "run.owner=sameer",
+                f"run.output_root={tmp_path / 'out'}",
+                f"metrics.claude_judge.sample_size={size}",
+            ],
+        )
+        ids = list(cfg.data.sample_ids)
+        monkeypatch.setattr(check_module.DATASETS, "build", lambda name, data: FixedAdapter(ids))
+        drawn = {i for i, _ in draw_articles(ids, 3, size, 123)}
+
+        def rows(text_for):
+            return [(i, text_for(i), "False", 0.9, 0.8) for i in ids]
+
+        runs = [
+            _run_dir(tmp_path, "t0", "t0_single_agent", "qwen", rows(lambda i: "ok")),
+            _run_dir(tmp_path, "t5", "t5_rl_agent", "qwen", rows(lambda i: "odd")),
+            _run_dir(tmp_path, "t1", "t1_self_refine", "qwen", rows(lambda i: "bad")),
+        ]
+        clients = {MODELS[0]: FakeClient(), MODELS[1]: FakeClient(strict=True)}
+        return cfg, runs, clients, drawn
+
+    def test_labels_every_drawn_output_with_both_models(self, monkeypatch, tmp_path):
+        cfg, runs, clients, drawn = self._setup(monkeypatch, tmp_path)
+        out = JudgeCheck(cfg, tmp_path, clients).run(runs)
+        with (out / "metrics.csv").open(encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        assert len(rows) == 12 and {r["example_id"] for r in rows} == drawn
+        summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+        assert summary["prompt_version"] == PROMPT_VERSION
+        assert summary["agreement"]["n"] == 12
+        assert summary["agreement"]["needs_human_review"] == 4  # the 'odd' outputs
+        assert summary["by_cell"]["t1_self_refine|qwen"]["agreed"] == 0.0
+        assert summary["t5_minus_t0"]["qwen"]["claude_opus_5_5"]["mean"] == 0.0
+        assert summary["t5_minus_t0"]["qwen"]["claude_sonnet_5_5"]["mean"] == -1.0
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        assert manifest["judge_models"] == list(MODELS)
+        assert sorted(manifest["sampled_articles"]) == sorted(drawn)
+
+    def test_the_review_file_is_blind_and_lists_disagreements(self, monkeypatch, tmp_path):
+        cfg, runs, clients, _ = self._setup(monkeypatch, tmp_path)
+        out = JudgeCheck(cfg, tmp_path, clients).run(runs)
+        with (out / "human_review.csv").open(encoding="utf-8") as handle:
+            review = list(csv.DictReader(handle))
+        assert len(review) == 4 and all(r["summary"] == "odd" for r in review)
+        assert not {"topology", "backbone", "source_run_id"} & set(review[0])
+        assert {"human_label", "human_note"} <= set(review[0])
+
+    def test_outputs_are_labelled_in_a_shuffled_order(self, monkeypatch, tmp_path):
+        cfg, runs, clients, _ = self._setup(monkeypatch, tmp_path, size=30)
+        out = JudgeCheck(cfg, tmp_path, clients).run(runs)
+        with (out / "metrics.csv").open(encoding="utf-8") as handle:
+            topologies = [r["topology"] for r in csv.DictReader(handle)]
+        assert topologies != sorted(
+            topologies, key=["t0_single_agent", "t5_rl_agent", "t1_self_refine"].index
+        )
+
+    def test_refuses_a_repeated_topology_and_backbone(self, monkeypatch, tmp_path):
+        cfg, runs, clients, _ = self._setup(monkeypatch, tmp_path)
+        with pytest.raises(JudgeCheckError, match="appear twice"):
+            JudgeCheck(cfg, tmp_path, clients).run([runs[0], runs[0]])
+
+    def test_refuses_a_run_missing_a_drawn_article(self, monkeypatch, tmp_path):
+        cfg, _, clients, drawn = self._setup(monkeypatch, tmp_path)
+        short = _run_dir(tmp_path, "short", "t0_single_agent", "x", [("nope", "ok", "False", 1, 1)])
+        with pytest.raises(JudgeCheckError, match="no output"):
+            JudgeCheck(cfg, tmp_path, clients).run([short])

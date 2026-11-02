@@ -4973,3 +4973,41 @@ paired T0 runs listed above; D-101, D-110, D-113, D-115, D-128, D-150, D-151, D-
 **Approved:** Sameer, 2026-10-29
 **Config:** none changed; `src/run_matrix.csv` (run IDs and statuses for the nine rows)
 **Supersedes:** —
+### D-172 · 2026-11-02 · Ground truth for the judges: Claude labels 1,100 XSum outputs from 100 articles, two labelers, human review of disagreements
+
+**Decision:** an independent label of factual consistency is collected for a sample of XSum
+outputs, to test whether MiniCheck and AlignScore can be trusted on them, T5's outputs in
+particular, and whether T5's gain over T0 holds under that label. Approved by the instructor at
+the 10-27 working session ("100 samples as ground truth, with Opus/Sonnet"); asked for again in
+Review #7.
+
+| Item | Value | Reason |
+| --- | --- | --- |
+| Articles | 100 of the frozen 500 XSum test articles (D-002, D-006), 34/33/33 from the source-length terciles, seed 123 | the instructor's 100; the evaluation sample's strata and seed (D-002) |
+| Outputs | seed 0 of T0 and T5 on Llama-3.1-8B, Mistral-7B, Qwen2.5-7B and Qwen2.5-1.5B (D-170), and T1 on the three 7–8B: 1,100 outputs | every XSum topology with results; T2 is added after its re-runs |
+| Labelers | `metrics.claude_judge.models`: Claude Opus (primary) and Claude Sonnet on Amazon Bedrock, `us-east-1` | two independent labels give the labels' own reliability; model IDs are config, set to what the account may call |
+| Prompt | `xsum_claim_check@v1`: the summary split into atomic claims, each marked supported or unsupported with the article sentence it rests on; outside knowledge counts as unsupported even when true | claim-level checking; XSum's main error is extrinsic content (Maynez et al. 2020) |
+| Label | faithful (1) only when every claim is supported, computed from the claims, not asked for | one rule, applied in code |
+| Output | JSON schema enforced by the API (`output_config.format`) | no parsing failures |
+| Blinding | article and summary only; outputs judged in a shuffled order | the labeler cannot favour a topology or model |
+| Effort / max output tokens | `high` / 16,000, both labelers | accuracy-sensitive; equal settings so the labelers differ only by model |
+| Refusal | no label, counted and reported; no fallback model | a fallback would change the labeler |
+| Ground truth | the label where both labelers agree; Sameer labels every disagreement and refusal by hand | a human decides the uncertain cases |
+
+**Pilot before the run:** both labelers first judge LLM-AggreFact's AggreFact-XSum test split
+(558 human-labelled summary sentences, 285 supported). Their balanced accuracy is reported against
+MiniCheck-FT5's 74.3 (D-024). The prompt may change only on this pilot; it is then frozen as
+`@v1` before any of the 1,100 outputs is judged.
+
+**Reported:** labeler agreement (percent, Cohen's κ); MiniCheck and AlignScore against the ground
+truth per topology (ROC AUC, balanced accuracy at 0.5); the faithful rate per topology and backbone,
+and T5 − T0 on the same articles under the ground truth.
+
+**Not yet verified:** which Claude models the university's Bedrock account permits; the pilot's
+first call checks both IDs.
+
+**Source:** instructor's 10-27 session notes and Review #7 (2026-11-01); D-002, D-006, D-024, D-048, D-140,
+D-170; Maynez et al. 2020
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge`); `src/configs/metrics/xsum_ground_truth.yaml`
+**Supersedes:** —

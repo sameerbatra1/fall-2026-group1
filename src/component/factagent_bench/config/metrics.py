@@ -8,6 +8,8 @@ from .validation import _SHA40, _SHA256, ConfigError, _check_digest, _check_posi
 
 #: Entailment judges the citation metric can use (D-120, D-135).
 _CITATION_JUDGES = ("minicheck", "alignscore")
+#: Effort levels the Claude API accepts.
+_EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 
 @dataclass(frozen=True, slots=True)
@@ -270,6 +272,50 @@ class BertScoreConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class ClaudeJudgeConfig:
+    """Claude on Amazon Bedrock as the ground-truth labeler of factual consistency (D-172).
+
+    Not in any run's ``suite``: it is called only by the ground-truth check and its pilot.
+    Credentials come from the standard AWS chain and are never read into this config.
+
+    Attributes:
+        models: Bedrock model IDs, primary labeler first; each labels every output. Set to the
+            models the account may call.
+        aws_region: Bedrock region.
+        effort: ``output_config.effort`` for every call. One of low, medium, high, xhigh, max.
+        max_tokens: Output-token cap per call, thinking included. Safe: >= 1024; a cap reached
+            leaves the output unlabelled.
+        max_concurrent_requests: Calls in flight at once. Changes speed only. Safe: >= 1.
+        sample_size: Articles drawn from the evaluation sample for the check. Safe: >= the number
+            of strata.
+        sample_seed: Seed of that draw.
+    """
+
+    models: tuple[str, ...] = ("anthropic.claude-opus-5-5", "anthropic.claude-sonnet-5-5")
+    aws_region: str = "us-east-1"
+    effort: str = "high"
+    max_tokens: int = 16000
+    max_concurrent_requests: int = 8
+    sample_size: int = 100
+    sample_seed: int = 123
+
+    def __post_init__(self) -> None:
+        group = "metrics.claude_judge"
+        _check_text(group, self, ("aws_region",))
+        if not self.models or any(not isinstance(m, str) or not m.strip() for m in self.models):
+            raise ConfigError(f"{group}.models must be non-empty model IDs")
+        if len(set(self.models)) != len(self.models):
+            raise ConfigError(f"{group}.models must not repeat a model")
+        if self.effort not in _EFFORTS:
+            raise ConfigError(f"{group}.effort must be one of {', '.join(_EFFORTS)}")
+        _check_positive(group, self, ("max_concurrent_requests", "sample_size"))
+        if type(self.max_tokens) is not int or self.max_tokens < 1024:
+            raise ConfigError(f"{group}.max_tokens must be an integer >= 1024")
+        if type(self.sample_seed) is not int:
+            raise ConfigError(f"{group}.sample_seed must be an integer")
+
+
+@dataclass(frozen=True, slots=True)
 class MetricValidationConfig:
     """Published data and numbers each metric port is validated against (D-018, D-023 to D-025).
 
@@ -361,6 +407,7 @@ class MetricsConfig:
         bertscore: BERTScore.
         worked_example_overlap: Whether an output copies a prompt's worked examples (D-110).
         citation: ALCE citation recall and precision (D-120).
+        claude_judge: Claude as the ground-truth labeler (D-172); not part of any suite.
         validation: Published data and targets for validating the ports.
     """
 
@@ -385,6 +432,7 @@ class MetricsConfig:
         default_factory=WorkedExampleOverlapConfig
     )
     citation: CitationConfig = field(default_factory=CitationConfig)
+    claude_judge: ClaudeJudgeConfig = field(default_factory=ClaudeJudgeConfig)
     validation: MetricValidationConfig = field(default_factory=MetricValidationConfig)
 
     def __post_init__(self) -> None:
