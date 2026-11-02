@@ -315,7 +315,7 @@ class ClaudeJudgeConfig:
     max_concurrent_requests: int = 8
     sample_size: int = 100
     sample_seed: int = 123
-    prompt_version: str = "xsum_claim_check@v1"
+    prompt_version: str = "xsum_claim_check@v2"
     pilot_items: str = "all"
     pilot_read_items: tuple[int, ...] = (
         0, 1, 2, 54, 55, 73, 259, 260, 292, 320, 327, 334, 338, 362, 364, 366, 370, 505, 510, 525,

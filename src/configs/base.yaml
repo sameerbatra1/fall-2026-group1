@@ -140,8 +140,8 @@ metrics:
     max_concurrent_requests: 8
     sample_size: 100
     sample_seed: 123
-    # Labelling instruction: v1 (D-172) or v2, v1 plus the well-known-fact exception (D-175).
-    prompt_version: xsum_claim_check@v1
+    # Labelling instruction: v2, v1 (D-172) plus the well-known-fact exception (D-175); frozen by D-176.
+    prompt_version: xsum_claim_check@v2
     # Pilot items: all, or heldout -- the half never read while writing a prompt (D-175).
     pilot_items: all
     # AggreFact-XSum positions read on 2026-11-02 while writing v2 (D-175); never held out.

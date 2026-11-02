@@ -377,7 +377,7 @@ class TestJudgeCheck:
             rows = list(csv.DictReader(handle))
         assert len(rows) == 12 and {r["example_id"] for r in rows} == drawn
         summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
-        assert summary["prompt_version"] == "xsum_claim_check@v1"
+        assert summary["prompt_version"] == "xsum_claim_check@v2"
         assert summary["agreement"]["n"] == 12
         assert summary["agreement"]["needs_human_review"] == 4  # the 'odd' outputs
         assert summary["by_cell"]["t1_self_refine|qwen"]["agreed"] == 0.0

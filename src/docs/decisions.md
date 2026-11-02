@@ -5121,8 +5121,29 @@ accepts no temperature, so its requests are unchanged. Temperature 0 makes label
 repeatable, not exactly. To settle v1 against v2 for Sonnet, Sonnet runs both prompts again at
 temperature 0 on the same 279 items; the prompt is frozen from those two runs and Opus's above.
 
+**Result at temperature 0** (Sonnet only, same 279 items, records
+`claude_judge-20261102T212121Z.json` (v1) and `claude_judge-20261102T212410Z.json` (v2), no
+unlabelled item):
+
+| Sonnet 4.5 run | Balanced accuracy | Recall, unfaithful | Recall, faithful |
+| --- | --- | --- | --- |
+| v1, API default temperature | 74.0 | 0.906 | 0.574 |
+| v2, API default temperature | 71.2 | 0.899 | 0.525 |
+| v1, temperature 0 | 72.6 | 0.906 | 0.546 |
+| v2, temperature 0 | 73.3 | 0.899 | 0.567 |
+
+At temperature 0, v2 − v1 = +0.7 (−1.1, +2.4); 5 labels moved to faithful and 1 to unfaithful.
+The same prompt run at the default temperature and at 0 differs on 3.6% (v1) and 5.0% (v2) of
+items, which is the size of the earlier drop: it was run-to-run variation, not v2.
+
+**Frozen:** `xsum_claim_check@v2` for both labelers; Opus 5 effort high with no temperature,
+Sonnet 4.5 at temperature 0. On the held-out items Opus v2 and Sonnet v2 at temperature 0 agree on
+90.0% (v1, default temperature: 81.0%). Both labelers are kept: their disagreements select the
+outputs for human review, and their agreement is the reliability reported for the labels.
+
 **Source:** the D-175 and D-176 records; D-173, D-175
 **Approved:** Sameer, 2026-11-02
-**Config:** `src/configs/base.yaml` (`metrics.claude_judge.temperatures: [none, "0"]`);
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge.prompt_version: xsum_claim_check@v2`,
+`metrics.claude_judge.temperatures: [none, "0"]`);
 `src/component/factagent_bench/metrics/claude_judge.py` (`extra_body`)
 **Supersedes:** D-173 — only its Sonnet sampling setting (no temperature → 0)
