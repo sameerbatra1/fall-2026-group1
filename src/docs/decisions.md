@@ -4973,3 +4973,45 @@ paired T0 runs listed above; D-101, D-110, D-113, D-115, D-128, D-150, D-151, D-
 **Approved:** Sameer, 2026-10-29
 **Config:** none changed; `src/run_matrix.csv` (run IDs and statuses for the nine rows)
 **Supersedes:** —
+### D-171 · 2026-11-02 · Small-model T5 results on XSum: Qwen2.5-1.5B gains +0.162 MiniCheck over its T0, five times the 7B's gain
+
+**Decision:** the seven runs below are the D-170 small-model arm. Each finished `success`,
+`git.dirty: false`, commit `26ee88b`. The T5 runs serve the fine-tune's `checkpoint-625`.
+
+| Role | Run IDs |
+| --- | --- |
+| T0, seeds 0–2 | `20261101_202236`, `20261101_202837`, `20261101_203339` |
+| GRPO fine-tune | `20261101_203902` (625/625 steps, 16.3 GPU-h, peak 11.9 GiB) |
+| T5, seeds 0–2 | `20261102_125516`, `20261102_130127`, `20261102_130703` |
+
+Full IDs: `<timestamp>_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed<n>`,
+`<timestamp>_grpo_xsum_qwen2.5-1.5b-instruct_seed0`,
+`<timestamp>_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed<n>`. No output is blank or at the
+length cap; worked-example overlap is 0.0. The 5-step smoke run `20261101_200222` is dirty and
+is not a result.
+
+**Results** (D-115: seeds averaged per article, paired T5 − T0, 95% percentile bootstrap over the
+500 articles, 10,000 resamples, seed 123). The 7B uses D-114's T5 runs and its T0 runs
+`20260913_180527`, `20260913_181546`, `20260913_182607`.
+
+| | Qwen2.5-1.5B | Qwen2.5-7B (additional comparison) |
+| --- | --- | --- |
+| MiniCheck, T0 → T5 | 0.575 → 0.738 | 0.647 → 0.677 |
+| MiniCheck gain (headline) | +0.162 [+0.141, +0.184] | +0.031 [+0.017, +0.044] |
+| AlignScore gain | +0.150 [+0.130, +0.171] | +0.038 [+0.025, +0.051] |
+| ROUGE-L F1 / BERTScore F1 gain | +0.001 / −0.000 | −0.002 / −0.001 |
+| Mean output, tokens, T0 → T5 | 31.5 → 29.5 | 47.0 → 47.5 |
+| Training reward, first → last 20 steps | 0.648 → 0.817 | 0.848 → 0.884 |
+| KL, first → last 20 steps | 0.003 → 0.052 | 0.001 → 0.008 |
+| Training GPU-hours | 16.3 | 33.0 |
+
+Seed MiniCheck: T0 0.578, 0.573, 0.575; T5 0.738, 0.761, 0.714.
+
+**Reading:** the 1.5B's T5 scores above the 7B's T0 and T5 on MiniCheck. The 2-token drop in
+length is too small to explain the gain. One fine-tune per backbone: the intervals measure
+sampling, not training. The larger KL makes these outputs a priority for the human check.
+
+**Source:** the seven runs' `summary.json`, `manifest.json` and `metrics.csv`; D-114, D-115, D-170
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (the 1.5B adapter); `src/run_matrix.csv` (seven rows plus the smoke run)
+**Supersedes:** —
