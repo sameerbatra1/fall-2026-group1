@@ -5088,3 +5088,41 @@ labeler(s) used, without lowering unfaithful-recall by more than it gains on fai
 `src/component/factagent_bench/metrics/reproduce.py` (`_pilot_indices`)
 **Supersedes:** D-172 — only its labelling rule for well-known facts, and only once the held-out
 test supports v2
+
+### D-176 · 2026-11-02 · Prompt v2 on the held-out half: Opus improves, Sonnet drops on items v2 does not touch; Sonnet labels at temperature 0
+
+**Finding:** both labelers ran `xsum_claim_check@v2` on the 279 held-out items of D-175 (7.5 min,
+0.97 M tokens, no unlabelled item). Record:
+`~/.cache/factagent_bench/metrics/validation/claude_judge-20261102T210557Z.json`. v1 is scored on
+the same items from D-175's record. Paired 95% interval: bootstrap over the 279 items, 2,000
+resamples, seed 123.
+
+| Labeler | v1 | v2 | v2 − v1 (95% CI) | Recall, unfaithful v1 → v2 | Recall, faithful v1 → v2 |
+| --- | --- | --- | --- | --- | --- |
+| Opus 5 | 71.6 | 74.8 | +3.2 (−0.6, +7.2) | 0.978 → 0.942 | 0.454 → 0.553 |
+| Sonnet 4.5 | 74.0 | 71.2 | −2.8 (−5.6, −0.2) | 0.906 → 0.899 | 0.574 → 0.525 |
+
+MiniCheck-FT5's target is 74.3. Agreement between the labelers rose from 81.0% to 87.1%.
+
+Opus: 26 labels moved to faithful (20 of them faithful to the human annotators), 7 moved to
+unfaithful (1). This is the effect v2 was written for, and Opus passes D-175's rule.
+
+Sonnet: 5 labels moved to faithful and 11 to unfaithful. None of the 11 involves a well-known
+fact, the only thing v2 changed; they are borderline calls ("Port Talbot" for "Neath Port Talbot",
+"a teachers' union" for a head teacher speaking at its conference), and one reply calls a claim's
+timing "correct" and still marks it unsupported. Sonnet already accepted well-known names under v1
+(D-175: all 54 Opus-only rejections). The requests sent no temperature, so each label is a fresh
+sample at the API default; the drop is consistent with run-to-run variation, which neither run
+measures. By D-175's rule as written, Sonnet fails.
+
+**Decision:** Sonnet labels at temperature 0, sent per model through `extra_body` (anthropic 1.x
+has no temperature argument; Bedrock serves Sonnet 4.5 on the API version that accepts it). Opus 5
+accepts no temperature, so its requests are unchanged. Temperature 0 makes labels close to
+repeatable, not exactly. To settle v1 against v2 for Sonnet, Sonnet runs both prompts again at
+temperature 0 on the same 279 items; the prompt is frozen from those two runs and Opus's above.
+
+**Source:** the D-175 and D-176 records; D-173, D-175
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge.temperatures: [none, "0"]`);
+`src/component/factagent_bench/metrics/claude_judge.py` (`extra_body`)
+**Supersedes:** D-173 — only its Sonnet sampling setting (no temperature → 0)

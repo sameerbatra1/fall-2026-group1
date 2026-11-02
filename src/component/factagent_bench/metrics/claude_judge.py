@@ -208,6 +208,7 @@ class ClaudeJudge(Metric):
         if self.model not in self._cfg.models:
             raise MetricError(f"{self.model!r} is not in metrics.claude_judge.models")
         self._effort = self._cfg.efforts[self._cfg.models.index(self.model)]
+        self._temperature = self._cfg.temperature_for(self.model)
         self.prompt_version = self._cfg.prompt_version
         try:
             self._system = PROMPTS[self.prompt_version]
@@ -238,6 +239,9 @@ class ClaudeJudge(Metric):
         output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": _SCHEMA}}
         if self._effort != "none":
             output_config["effort"] = self._effort
+        # anthropic 1.x has no temperature argument; Bedrock still serves the API version that
+        # takes it for Claude models below 4.7, such as Sonnet 4.5 (D-176).
+        extra_body = {} if self._temperature is None else {"temperature": self._temperature}
         try:
             response = self._client.messages.create(
                 model=self.model,
@@ -247,6 +251,7 @@ class ClaudeJudge(Metric):
                     {"role": "user", "content": _USER.format(article=article, summary=summary)}
                 ],
                 output_config=output_config,
+                extra_body=extra_body or None,
             )
         except anthropic.APIError as exc:
             raise MetricError(f"{self.model}: the API call failed: {exc}") from exc

@@ -287,6 +287,9 @@ class ClaudeJudgeConfig:
         efforts: ``output_config.effort`` per model, aligned with ``models``: one of low, medium,
             high, xhigh, max, or ``none`` for a model that accepts no effort setting; ``none``
             sends neither effort nor thinking (D-173).
+        temperatures: Sampling temperature per model, aligned with ``models``: a number in
+            [0, 1], or ``none`` to send none and keep the API default, which a model that takes no
+            temperature (Opus 5) requires (D-176).
         max_tokens: Output-token cap per call, thinking included. Safe: >= 1024; a cap reached
             leaves the output unlabelled.
         max_concurrent_requests: Calls in flight at once. Changes speed only. Safe: >= 1.
@@ -307,6 +310,7 @@ class ClaudeJudgeConfig:
     )
     aws_region: str = "us-east-1"
     efforts: tuple[str, ...] = ("high", "none")
+    temperatures: tuple[str, ...] = ("none", "0")
     max_tokens: int = 16000
     max_concurrent_requests: int = 8
     sample_size: int = 100
@@ -334,11 +338,35 @@ class ClaudeJudgeConfig:
             raise ConfigError(
                 f"{group}.efforts needs one of {', '.join(_EFFORTS)} per entry of models"
             )
+        if len(self.temperatures) != len(self.models):
+            raise ConfigError(f"{group}.temperatures needs one entry per entry of models")
+        for model in self.models:
+            self.temperature_for(model)
         _check_positive(group, self, ("max_concurrent_requests", "sample_size"))
         if type(self.max_tokens) is not int or self.max_tokens < 1024:
             raise ConfigError(f"{group}.max_tokens must be an integer >= 1024")
         if type(self.sample_seed) is not int:
             raise ConfigError(f"{group}.sample_seed must be an integer")
+
+    def temperature_for(self, model: str) -> float | None:
+        """The temperature to send with ``model``'s requests, or None to send none.
+
+        Raises:
+            ConfigError: If the entry is neither ``none`` nor a number in [0, 1].
+        """
+        entry = self.temperatures[self.models.index(model)]
+        if entry == "none":
+            return None
+        try:
+            value = float(entry)
+        except ValueError:
+            value = -1.0
+        if not 0 <= value <= 1:
+            raise ConfigError(
+                "metrics.claude_judge.temperatures entries must be none or in [0, 1], "
+                f"got {entry!r}"
+            )
+        return value
 
 
 @dataclass(frozen=True, slots=True)

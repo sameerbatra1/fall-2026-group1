@@ -134,6 +134,8 @@ metrics:
     models: [us.anthropic.claude-opus-5, us.anthropic.claude-sonnet-4-5-20250929-v1:0]
     aws_region: us-east-1
     efforts: [high, none]
+    # Per model: none sends no temperature (Opus 5 accepts none); Sonnet at 0 for repeatable labels (D-176).
+    temperatures: [none, "0"]
     max_tokens: 16000
     max_concurrent_requests: 8
     sample_size: 100

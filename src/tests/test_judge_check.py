@@ -156,6 +156,13 @@ class TestClaudeJudge:
         assert v1.split("For each claim")[0] == v2.split("For each claim")[0]
         assert v1.split("Judge only against")[1] == v2.split("Judge only against")[1]
 
+    def test_sonnet_is_sent_temperature_zero_and_opus_none(self):
+        opus, sonnet = FakeClient(), FakeClient()
+        ClaudeJudge(_metrics_cfg(), model=MODELS[0], client=opus).judge("A.", "B.")
+        ClaudeJudge(_metrics_cfg(), model=MODELS[1], client=sonnet).judge("A.", "B.")
+        assert opus.calls[0]["extra_body"] is None
+        assert sonnet.calls[0]["extra_body"] == {"temperature": 0.0}
+
     def test_refuses_an_unknown_prompt_version(self):
         with pytest.raises(MetricError, match="prompt_version"):
             ClaudeJudge(_metrics_cfg(prompt_version="xsum_claim_check@v9"), client=FakeClient())
@@ -214,6 +221,7 @@ class TestConfig:
             16000,
         )
         assert (judge.sample_size, judge.sample_seed) == (100, 123)
+        assert judge.temperatures == ("none", "0")
         assert "claude_judge" not in cfg.suite
 
     def test_the_models_are_overridable(self):
@@ -223,6 +231,7 @@ class TestConfig:
                 "run.owner=sameer",
                 "metrics.claude_judge.models=us.anthropic.claude-opus-5",
                 "metrics.claude_judge.efforts=high",
+                "metrics.claude_judge.temperatures=none",
             ],
         )
         assert cfg.metrics.claude_judge.models == ("us.anthropic.claude-opus-5",)
@@ -238,6 +247,9 @@ class TestConfig:
             {"pilot_items": "some"},
             {"pilot_read_items": (-1,)},
             {"prompt_version": " "},
+            {"temperatures": ("none",)},
+            {"temperatures": ("none", "hot")},
+            {"temperatures": ("none", "1.5")},
         ],
     )
     def test_rejects_bad_values(self, bad):
