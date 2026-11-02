@@ -6,7 +6,7 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from ..config import TopologyConfig
 from ..types import AgentSet, Example, Message, SupportsAct, TokenCost, TopologyResult
@@ -140,6 +140,10 @@ class StagedTopology(Topology):
     @abstractmethod
     def finish(self, example: Example, trace: Sequence[Message]) -> TopologyResult:
         """Build the result once every stage has run for ``example``."""
+
+    def summary_fields(self, results: Sequence[TopologyResult]) -> dict[str, Any]:
+        """Run-level counts this topology adds to ``summary.json``; none by default."""
+        return {}
 
     def run(self, example: Example, agents: AgentSet) -> TopologyResult:
         """Run every stage for one example, in order.

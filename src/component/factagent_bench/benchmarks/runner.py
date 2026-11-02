@@ -197,6 +197,8 @@ class BenchmarkRunner:
                     **row_scores,
                 )
             run.add_summary(**self._summarize(results, scores))
+            if isinstance(topology, StagedTopology):
+                run.add_summary(**topology.summary_fields(results))
         return run.path
 
     def _generate(
@@ -232,6 +234,7 @@ class BenchmarkRunner:
         served exactly as in single-backbone runs.
         """
         traces: list[list[Message]] = [[] for _ in examples]
+        n_stages, n_examples, stages_done = len(topology.stages()), len(examples), 0
         blocks = [
             (name, list(group))
             for name, group in itertools.groupby(
@@ -246,8 +249,16 @@ class BenchmarkRunner:
             with self.server_class(spec, self._cfg.serving, log_path):
                 for stage in stages:
                     agent = agents[stage.role]
-                    for index, example in enumerate(examples):
-                        traces[index] += topology.step(stage, example, tuple(traces[index]), agent)
+                    for index, example in enumerate(examples, start=1):
+                        traces[index - 1] += topology.step(
+                            stage, example, tuple(traces[index - 1]), agent
+                        )
+                        if index % _PROGRESS_EVERY == 0 or index == n_examples:
+                            # Whole-run progress in T0's "generated N / M" form, which atlas
+                            # reads: the share of all stage-by-example steps done, in examples.
+                            done = (stages_done * n_examples + index) // n_stages
+                            logger.info("generated %d / %d", done, n_examples)
+                    stages_done += 1
                     logger.info("stage %s round %d done", stage.role, stage.round_index)
         return [
             topology.finish(example, tuple(trace))

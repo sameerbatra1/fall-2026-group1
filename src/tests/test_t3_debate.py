@@ -15,7 +15,7 @@ from factagent_bench.agents import generator as generator_module
 from factagent_bench.agents import judge as judge_module
 from factagent_bench.agents.debater import XSUM_DEBATE
 from factagent_bench.agents.generator import XSUM_ONE_SENTENCE
-from factagent_bench.agents.judge import XSUM_JUDGE
+from factagent_bench.agents.judge import XSUM_JUDGE, XSUM_JUDGE_PAIRWISE
 from factagent_bench.benchmarks import BenchmarkCell, BenchmarkError, BenchmarkRunner
 from factagent_bench.benchmarks.judge_selection import JudgeSelection, selection_scores
 from factagent_bench.config import (
@@ -150,9 +150,15 @@ class TestJudge:
     def test_tie_break_is_fixed_by_seed_and_example(self):
         first = Judge(AGENT_CFG, ScriptedClient([]))
         again = Judge(AGENT_CFG, ScriptedClient([]))
-        picks = [first.tie_break(_example(f"id{i}"), 2) for i in range(40)]
-        assert picks == [again.tie_break(_example(f"id{i}"), 2) for i in range(40)]
+        picks = [first.tie_break(_example(f"id{i}"), 2, "order") for i in range(40)]
+        assert picks == [again.tie_break(_example(f"id{i}"), 2, "order") for i in range(40)]
         assert set(picks) == {0, 1}
+
+    @pytest.mark.parametrize(
+        ("reply", "expected"), [("A", 0), ("b.\nBecause.", 1), ("**B**", 1), ("Neither", None)]
+    )
+    def test_choice_reads_only_the_first_word(self, reply, expected):
+        assert Judge(AGENT_CFG, ScriptedClient([])).choice(_msg("judge", reply)) == expected
 
     def test_empty_history_is_refused(self):
         with pytest.raises(AgentError, match="needs a summary"):
@@ -197,21 +203,52 @@ class TestDebateTopology:
         ]
         decision = result.trace[-1]
         assert decision.role == "judge_decision"
-        assert decision.content == "chosen=debater_b; verdicts=no,yes; coin_flip=false"
+        assert decision.content == "chosen=debater_b; verdicts=no,yes; decided_by=verdict"
         assert decision.token_cost == TokenCost.zero()
 
-    @pytest.mark.parametrize("verdicts", [["Yes", "Yes"], ["No", "No"], ["Maybe", "Yes."]])
-    def test_a_tie_or_unreadable_reply_goes_to_the_coin_flip(self, verdicts):
-        agents, _ = _agents(["a0", "a1", "a2"], ["b0", "b1", "b2"], verdicts)
-        if verdicts == ["Maybe", "Yes."]:
-            result = Debate(T3).run(_example(), agents)
-            assert result.output == "b2"
-            assert result.trace[-1].content.endswith("verdicts=unreadable,yes; coin_flip=false")
-            return
+    def test_an_unreadable_verdict_beside_a_yes_is_decided_by_the_yes(self):
+        agents, _ = _agents(["a0", "a1", "a2"], ["b0", "b1", "b2"], ["Maybe", "Yes."])
         result = Debate(T3).run(_example(), agents)
-        pick = agents["judge"].tie_break(_example(), 2)
+        assert result.output == "b2"
+        assert result.trace[-1].content.endswith("verdicts=unreadable,yes; decided_by=verdict")
+
+    @pytest.mark.parametrize("verdicts", [["Yes", "Yes"], ["No", "No"]])
+    def test_a_tie_goes_to_a_comparison_with_its_reason_kept(self, verdicts):
+        agents, clients = _agents(
+            ["a0", "a1", "a2"], ["b0", "b1", "b2"], [*verdicts, "B\nIt keeps the date right."]
+        )
+        result = Debate(T3).run(_example(), agents)
+        shown_first = agents["judge"].tie_break(_example(), 2, "order")
+        order = ("b2", "a2") if shown_first else ("a2", "b2")
+        assert clients[2].calls[2] == XSUM_JUDGE_PAIRWISE.render(_example(), *order)
+        assert result.output == order[1]
+        comparison = result.trace[-2]
+        assert (comparison.role, comparison.content) == ("judge", "B\nIt keeps the date right.")
+        assert result.trace[-1].content.endswith("decided_by=comparison")
+
+    def test_an_unreadable_comparison_falls_back_to_the_coin_flip(self):
+        agents, _ = _agents(["a0", "a1", "a2"], ["b0", "b1", "b2"], ["No", "No", "Both."])
+        result = Debate(T3).run(_example(), agents)
+        pick = agents["judge"].tie_break(_example(), 2, "coin_flip")
         assert result.output == ("a2", "b2")[pick]
-        assert result.trace[-1].content.endswith("coin_flip=true")
+        assert result.trace[-1].content.endswith("decided_by=coin_flip")
+
+    def test_summary_counts_how_each_output_was_chosen(self):
+        results = [
+            Debate(T3).run(_example(), _agents(["a0", "a1", "x"], ["b0", "b1", "x"], [])[0]),
+            Debate(T3).run(
+                _example(), _agents(["a0", "a1", "a2"], ["b0", "b1", "b2"], ["No", "Yes"])[0]
+            ),
+            Debate(T3).run(
+                _example(), _agents(["a0", "a1", "a2"], ["b0", "b1", "b2"], ["No", "No", "A"])[0]
+            ),
+        ]
+        assert Debate(T3).summary_fields(results) == {
+            "decided_by_verdict": 1,
+            "decided_by_comparison": 1,
+            "decided_by_coin_flip": 0,
+            "converged": 1,
+        }
 
     def test_cost_counts_every_debater_and_judge_call(self):
         agents, _ = _agents(["a0", "a1", "a2"], ["b0", "b1", "b2"], ["No", "Yes"])
@@ -357,6 +394,7 @@ def stubs(monkeypatch, tmp_path):
     monkeypatch.setitem(generator_module.TEMPLATES, "stub_task", XSUM_ONE_SENTENCE)
     monkeypatch.setitem(debater_module.DEBATE_TEMPLATES, "stub_task", XSUM_DEBATE)
     monkeypatch.setitem(judge_module.JUDGE_TEMPLATES, "stub_task", XSUM_JUDGE)
+    monkeypatch.setitem(judge_module.PAIRWISE_TEMPLATES, "stub_task", XSUM_JUDGE_PAIRWISE)
     rows = "".join(
         f"{n},org/{n},{'a' * 40},false,bitsandbytes,2809\n" for n in ("llama", "qwen", "mistral")
     )
@@ -392,6 +430,15 @@ class TestRunner:
         BenchmarkRunner(_cfg(), stubs).run(CELL)
         rounds = ["start llama", "stop llama", "start qwen", "stop qwen"] * 3
         assert RecordingServer.events == [*rounds, "start mistral", "stop mistral"]
+
+    def test_progress_is_logged_in_t0_form_and_ends_complete(self, stubs):
+        path = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        progress = [
+            line.split("| ")[-1]
+            for line in (path / "run.log").read_text().splitlines()
+            if "runner | generated" in line
+        ]
+        assert progress[-1] == "generated 1 / 1"
 
     def test_neighbouring_stages_on_one_backbone_share_a_server(self, stubs):
         roles = ("debater_a=mistral", "debater_b=mistral", "judge=mistral")

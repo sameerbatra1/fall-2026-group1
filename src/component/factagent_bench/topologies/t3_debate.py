@@ -26,6 +26,8 @@ __all__ = ["DECISION_ROLE", "Debate"]
 #: Role of the zero-cost trace entry that records which summary was chosen, and why.
 DECISION_ROLE = "judge_decision"
 _DEBATERS = ("debater_a", "debater_b")
+#: How a judged output can be chosen (D-178), as recorded in the decision message.
+_DECIDED_BY = ("verdict", "comparison", "coin_flip")
 
 
 @runtime_checkable
@@ -36,7 +38,17 @@ class _SupportsVerdict(SupportsAct, Protocol):
         """Faithful (True), unfaithful (False) or unreadable (None)."""
         ...
 
-    def tie_break(self, example: Example, n_options: int) -> int:
+    def compare(
+        self, example: Example, first: Message, second: Message, round_index: int
+    ) -> Message:
+        """Which of two summaries is more faithful, with a reason; ``first`` is shown as A."""
+        ...
+
+    def choice(self, message: Message) -> int | None:
+        """0 for the summary shown first, 1 for second, None if the reply names neither."""
+        ...
+
+    def tie_break(self, example: Example, n_options: int, purpose: str = "") -> int:
         """A seeded choice in ``range(n_options)``."""
         ...
 
@@ -52,13 +64,15 @@ class Debate(StagedTopology):
 
     After the last round, if the two summaries are identical up to whitespace the debate
     ``converged`` and the first is the output, with no judge call. Otherwise the judge rates each
-    summary on its own; the one rated faithful is the output, and when both or neither are (or a
-    reply cannot be read) the judge's seeded coin flip decides. A zero-cost ``judge_decision``
-    message records the choice and the verdicts.
+    summary on its own; the one rated faithful is the output. When both or neither are (or a reply
+    cannot be read), the judge compares the two directly, shown in a seeded order, and says which
+    is more faithful and why (D-178); only if that reply names neither does a seeded coin flip
+    decide. A zero-cost ``judge_decision`` message records the choice, the verdicts and how it
+    was made.
 
     Stages: ``debater_a`` and ``debater_b`` for each round, then ``judge``. ``n_rounds`` is
-    ``max_rounds + 1``. A run makes ``2 * (max_rounds + 1)`` debater calls plus two judge calls
-    unless the debate converged.
+    ``max_rounds + 1``. A run makes ``2 * (max_rounds + 1)`` debater calls plus two judge calls,
+    and a third on a tie, unless the debate converged.
 
     Args:
         cfg: Must set ``max_rounds`` and ``role_backbones``
@@ -115,9 +129,39 @@ class Debate(StagedTopology):
             replies.append(reply)
             verdicts.append(agent.verdict(reply))
         faithful = [i for i, verdict in enumerate(verdicts) if verdict is True]
-        tie = len(faithful) != 1
-        index = agent.tie_break(example, len(finals)) if tie else faithful[0]
-        return [*replies, _decision(finals[index].role, verdicts, tie, stage.round_index)]
+        if len(faithful) == 1:
+            index, how = faithful[0], "verdict"
+        else:
+            # D-178: a tie goes to a direct comparison, in a seeded order against position bias.
+            order = (1, 0) if agent.tie_break(example, 2, "order") else (0, 1)
+            comparison = agent.compare(
+                example, finals[order[0]], finals[order[1]], stage.round_index
+            )
+            replies.append(comparison)
+            picked = agent.choice(comparison)
+            if picked is None:
+                index, how = agent.tie_break(example, 2, "coin_flip"), "coin_flip"
+            else:
+                index, how = order[picked], "comparison"
+        return [*replies, _decision(finals[index].role, verdicts, how, stage.round_index)]
+
+    def summary_fields(self, results: Sequence[TopologyResult]) -> dict[str, int]:
+        """How each output was chosen, counted over the run, for ``summary.json`` (D-178).
+
+        ``decided_by_verdict``: exactly one summary judged faithful. ``decided_by_comparison``:
+        a tie settled by the judge's comparison. ``decided_by_coin_flip``: the comparison reply
+        named neither summary. ``converged``: identical finals, no judge call.
+        """
+        counts = {f"decided_by_{how}": 0 for how in _DECIDED_BY}
+        counts["converged"] = 0
+        for result in results:
+            decisions = [m for m in result.trace if m.role == DECISION_ROLE]
+            if not decisions:
+                counts["converged"] += 1
+                continue
+            how = decisions[-1].content.rsplit("decided_by=", 1)[1]
+            counts[f"decided_by_{how}"] += 1
+        return counts
 
     def finish(self, example: Example, trace: Sequence[Message]) -> TopologyResult:
         """The chosen final summary, with every call's cost and latency summed."""
@@ -152,11 +196,8 @@ def _same(first: str, second: str) -> bool:
     return first.split() == second.split()
 
 
-def _decision(role: str, verdicts: list[bool | None], tie: bool, round_index: int) -> Message:
-    """The trace entry recording the choice; no model call produced it."""
+def _decision(role: str, verdicts: list[bool | None], how: str, round_index: int) -> Message:
+    """The trace entry recording the choice and how it was made; no model call produced it."""
     words = {True: "yes", False: "no", None: "unreadable"}
-    content = (
-        f"chosen={role}; verdicts={','.join(words[v] for v in verdicts)}; "
-        f"coin_flip={str(tie).lower()}"
-    )
+    content = f"chosen={role}; verdicts={','.join(words[v] for v in verdicts)}; decided_by={how}"
     return Message(DECISION_ROLE, content, round_index, TokenCost.zero(), 0.0, None)
