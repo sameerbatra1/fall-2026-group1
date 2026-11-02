@@ -48,8 +48,8 @@ from ..serving import (
     load_model_registry,
     select_backbone,
 )
-from ..topologies import TopologyError
-from ..types import Example, TopologyResult
+from ..topologies import StagedTopology, TopologyError
+from ..types import Example, Message, TopologyResult
 
 __all__ = ["BenchmarkCell", "BenchmarkError", "BenchmarkRunner", "main"]
 
@@ -145,9 +145,20 @@ class BenchmarkRunner:
             topology_cfg = TopologyConfig(name=cell.topology)
         topology = TOPOLOGIES.build(cell.topology, topology_cfg)
         lora_adapter = self._lora_adapter(topology_cfg, backbone.name)
-        client = get_client(cfg.serving, cfg.sampling, backbone)
+        role_backbones = self._role_backbones(topology, topology_cfg, cell, registry)
         agent_cfg = AgentConfig(dataset=cfg.data.name, seed=cfg.run.seed)
-        agents = {role: AGENTS.build(role, agent_cfg, client) for role in topology.ROLES}
+        if role_backbones:
+            clients = {
+                spec.name: get_client(cfg.serving, cfg.sampling, spec)
+                for spec in role_backbones.values()
+            }
+            agents = {
+                role: AGENTS.build(role, agent_cfg, clients[role_backbones[role].name])
+                for role in topology.ROLES
+            }
+        else:
+            client = get_client(cfg.serving, cfg.sampling, backbone)
+            agents = {role: AGENTS.build(role, agent_cfg, client) for role in topology.ROLES}
         adapter = DATASETS.build(cfg.data.name, cfg.data)
         examples = [adapter.as_example(row) for row in adapter.build()]
 
@@ -162,9 +173,18 @@ class BenchmarkRunner:
             "n_examples": len(examples),
             "lora_adapter": lora_adapter,
         }
+        if role_backbones:
+            manifest["role_backbones"] = {
+                role: dataclasses.asdict(spec) for role, spec in role_backbones.items()
+            }
         named = dataclasses.replace(cfg, name=f"{cell.topology}_{cell.task}_{cell.backbone}")
         with RunDirectory(named, self._repo_root, manifest_extra=manifest) as run:
-            results = self._generate(run.run_id, backbone, topology, agents, examples)
+            if role_backbones:
+                results = self._generate_staged(
+                    run.run_id, role_backbones, topology, agents, examples
+                )
+            else:
+                results = self._generate(run.run_id, backbone, topology, agents, examples)
             scores = self._score(results, examples)
             for example, result, row_scores in zip(examples, results, scores, strict=True):
                 run.record_result(
@@ -195,6 +215,88 @@ class BenchmarkRunner:
                 if index % _PROGRESS_EVERY == 0 or index == len(examples):
                     logger.info("generated %d / %d", index, len(examples))
         return results
+
+    def _generate_staged(
+        self,
+        run_id: str,
+        role_backbones: dict[str, BackboneSpec],
+        topology: StagedTopology,
+        agents: dict[str, Any],
+        examples: list[Example],
+    ) -> list[TopologyResult]:
+        """Run a staged topology one backbone at a time (T3, D-174).
+
+        Consecutive stages whose roles share a backbone form one block. For each block the
+        backbone's server starts, every stage in the block runs on every example, and the server
+        stops before the next block's starts, so only one model is ever on the GPU and each is
+        served exactly as in single-backbone runs.
+        """
+        traces: list[list[Message]] = [[] for _ in examples]
+        blocks = [
+            (name, list(group))
+            for name, group in itertools.groupby(
+                topology.stages(), key=lambda stage: role_backbones[stage.role].name
+            )
+        ]
+        log_dir = Path(tempfile.gettempdir())
+        for number, (name, stages) in enumerate(blocks, start=1):
+            spec = next(s for s in role_backbones.values() if s.name == name)
+            log_path = log_dir / f"factagent_vllm_{run_id}_block{number}_{name}.log"
+            logger.info("block %d / %d: %s for %s", number, len(blocks), name, stages)
+            with self.server_class(spec, self._cfg.serving, log_path):
+                for stage in stages:
+                    agent = agents[stage.role]
+                    for index, example in enumerate(examples):
+                        traces[index] += topology.step(stage, example, tuple(traces[index]), agent)
+                    logger.info("stage %s round %d done", stage.role, stage.round_index)
+        return [
+            topology.finish(example, tuple(trace))
+            for example, trace in zip(examples, traces, strict=True)
+        ]
+
+    def _role_backbones(
+        self,
+        topology: Any,
+        topology_cfg: TopologyConfig,
+        cell: BenchmarkCell,
+        registry: Any,
+    ) -> dict[str, BackboneSpec]:
+        """The backbone of every role, for a topology whose roles run on different models.
+
+        Args:
+            topology: The built topology; its ``ROLES`` and ``NAMING_ROLE`` are read.
+            topology_cfg: Holds ``role_backbones``.
+            cell: The cell; its backbone must be the naming role's, so that ``--backbone all``
+                cannot run one configuration three times under three names.
+            registry: The model registry.
+
+        Returns:
+            Role name mapped to its backbone, in ``ROLES`` order; empty when ``role_backbones``
+            is unset and every role runs on the cell's backbone.
+
+        Raises:
+            BenchmarkError: If the roles named differ from the topology's, the cell's backbone
+                is not the naming role's, or the topology cannot run in stages.
+        """
+        names = topology_cfg.backbone_by_role()
+        if not names:
+            return {}
+        if not isinstance(topology, StagedTopology):
+            raise BenchmarkError(
+                f"topology {cell.topology!r} cannot run its roles on different backbones"
+            )
+        if set(names) != set(topology.ROLES):
+            raise BenchmarkError(
+                f"topology.role_backbones must name exactly the roles {list(topology.ROLES)}, "
+                f"got {sorted(names)}"
+            )
+        naming = topology.NAMING_ROLE
+        if naming is None or names[naming] != cell.backbone:
+            raise BenchmarkError(
+                f"topology {cell.topology!r} runs are selected by the {naming} backbone; "
+                f"use --backbone {names.get(naming)}"
+            )
+        return {role: select_backbone(registry, names[role]) for role in topology.ROLES}
 
     def _lora_adapter(self, topology_cfg: TopologyConfig, backbone: str) -> dict[str, str] | None:
         """The adapter served for this cell, with the hash of its weights, for the manifest.

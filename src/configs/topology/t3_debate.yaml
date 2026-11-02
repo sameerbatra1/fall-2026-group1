@@ -1,0 +1,11 @@
+# T3 heterogeneous debate (D-174). Merged by the runner for --topology t3_debate (D-100).
+# Two debaters on two backbones, a judge on the third; a run is selected by the judge's backbone.
+# The runner serves one backbone at a time, stage by stage, with the same serving settings as T0.
+topology:
+  name: t3_debate
+  # Debate rounds after the first summaries: Du et al. 2024, §3.1, "three agents with two rounds
+  # of debates"; ChatEval §4.3 finds more turns do not help. Safe range: >= 1.
+  max_rounds: 2
+  # role=backbone. Left empty until the judge is chosen on AggreFact-XSum (D-174); the topology
+  # refuses to run without it. The judge's backbone is the one not debating.
+  role_backbones: []

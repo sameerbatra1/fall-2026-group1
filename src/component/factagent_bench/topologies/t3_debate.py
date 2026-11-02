@@ -1,0 +1,162 @@
+"""T3: Debate (Du et al. 2024). Two debaters, each on its own backbone, write summaries and update
+them after reading each other's; a judge on a third backbone picks the final summary (D-174).
+
+T3 runs in stages, one role at a time over every example, so the runner can serve one backbone
+at a time exactly as T0-T2 are served (D-174)."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import ClassVar, Protocol, runtime_checkable
+
+from ..config import TopologyConfig
+from ..registry import TOPOLOGIES
+from ..types import (
+    AgentState,
+    Example,
+    Message,
+    SupportsAct,
+    TokenCost,
+    TopologyResult,
+)
+from .base import Stage, StagedTopology, TopologyError
+
+__all__ = ["DECISION_ROLE", "Debate"]
+
+#: Role of the zero-cost trace entry that records which summary was chosen, and why.
+DECISION_ROLE = "judge_decision"
+_DEBATERS = ("debater_a", "debater_b")
+
+
+@runtime_checkable
+class _SupportsVerdict(SupportsAct, Protocol):
+    """A judge whose replies can be read as verdicts and that can break ties."""
+
+    def verdict(self, message: Message) -> bool | None:
+        """Faithful (True), unfaithful (False) or unreadable (None)."""
+        ...
+
+    def tie_break(self, example: Example, n_options: int) -> int:
+        """A seeded choice in ``range(n_options)``."""
+        ...
+
+
+@TOPOLOGIES.register("t3_debate")
+class Debate(StagedTopology):
+    """Simultaneous-talk debate between two agents, then a per-summary judge (D-174).
+
+    Round 0: both debaters write a summary with T0's prompt. Rounds 1 to ``max_rounds``: both
+    update their summary after reading the other's latest one. A debater sees only earlier rounds,
+    never the other's summary from the same round, so speaking order cannot matter (Du et al.
+    2024, §2.1; ChatEval §2). There is no early stop.
+
+    After the last round, if the two summaries are identical up to whitespace the debate
+    ``converged`` and the first is the output, with no judge call. Otherwise the judge rates each
+    summary on its own; the one rated faithful is the output, and when both or neither are (or a
+    reply cannot be read) the judge's seeded coin flip decides. A zero-cost ``judge_decision``
+    message records the choice and the verdicts.
+
+    Stages: ``debater_a`` and ``debater_b`` for each round, then ``judge``. ``n_rounds`` is
+    ``max_rounds + 1``. A run makes ``2 * (max_rounds + 1)`` debater calls plus two judge calls
+    unless the debate converged.
+
+    Args:
+        cfg: Must set ``max_rounds`` and ``role_backbones``
+            (``src/configs/topology/t3_debate.yaml``, D-174).
+
+    Raises:
+        TopologyError: If ``max_rounds`` or ``role_backbones`` is unset.
+    """
+
+    ROLES = (*_DEBATERS, "judge")
+    #: The role whose backbone names the run: a T3 run is selected by its judge's backbone.
+    NAMING_ROLE: ClassVar[str | None] = "judge"
+
+    def __init__(self, cfg: TopologyConfig) -> None:
+        super().__init__(cfg)
+        if cfg.max_rounds is None:
+            raise TopologyError(f"topology {self._name!r} needs topology.max_rounds (D-174)")
+        if not cfg.role_backbones:
+            raise TopologyError(f"topology {self._name!r} needs topology.role_backbones (D-174)")
+        self._max_rounds = cfg.max_rounds
+
+    def stages(self) -> tuple[Stage, ...]:
+        """Both debaters in each round, then the judge."""
+        debate = tuple(
+            Stage(role, round_index)
+            for round_index in range(self._max_rounds + 1)
+            for role in _DEBATERS
+        )
+        return (*debate, Stage("judge", self._max_rounds))
+
+    def step(
+        self, stage: Stage, example: Example, trace: Sequence[Message], agent: SupportsAct
+    ) -> list[Message]:
+        """One debater's summary for this round, or the judge's replies and decision.
+
+        Raises:
+            TopologyError: If the judge cannot give verdicts, or the stage is unknown.
+            ServingError: If a model call fails.
+        """
+        if stage.role in _DEBATERS:
+            # Simultaneous talk: earlier rounds only.
+            earlier = tuple(m for m in trace if m.round_index < stage.round_index)
+            return [agent.act(self._state(example, earlier, stage.round_index))]
+        if stage.role != "judge":
+            raise TopologyError(f"topology {self._name!r} has no stage for role {stage.role!r}")
+        if not isinstance(agent, _SupportsVerdict):
+            raise TopologyError(f"topology {self._name!r} needs a judge with verdict and tie_break")
+        finals = self._finals(trace)
+        if _same(finals[0].content, finals[1].content):
+            return []
+        replies, verdicts = [], []
+        for summary in finals:
+            reply = agent.act(self._state(example, (summary,), stage.round_index))
+            replies.append(reply)
+            verdicts.append(agent.verdict(reply))
+        faithful = [i for i, verdict in enumerate(verdicts) if verdict is True]
+        tie = len(faithful) != 1
+        index = agent.tie_break(example, len(finals)) if tie else faithful[0]
+        return [*replies, _decision(finals[index].role, verdicts, tie, stage.round_index)]
+
+    def finish(self, example: Example, trace: Sequence[Message]) -> TopologyResult:
+        """The chosen final summary, with every call's cost and latency summed."""
+        finals = self._finals(trace)
+        decisions = [m for m in trace if m.role == DECISION_ROLE]
+        if decisions:
+            chosen_role = decisions[-1].content.split(";", 1)[0].removeprefix("chosen=")
+            chosen = next(m for m in finals if m.role == chosen_role)
+            converged = False
+        else:
+            chosen, converged = finals[0], True
+        return self._assemble_from_latencies(chosen, tuple(trace), self._max_rounds + 1, converged)
+
+    def _finals(self, trace: Sequence[Message]) -> tuple[Message, Message]:
+        """Each debater's last-round summary, in role order."""
+        last = {m.role: m for m in trace if m.role in _DEBATERS}
+        if set(last) != set(_DEBATERS) or any(
+            m.round_index != self._max_rounds for m in last.values()
+        ):
+            raise TopologyError(f"topology {self._name!r}: the debate has not finished")
+        return last[_DEBATERS[0]], last[_DEBATERS[1]]
+
+    @staticmethod
+    def _state(example: Example, history: tuple[Message, ...], round_index: int) -> AgentState:
+        return AgentState(
+            example=example, history=history, round_index=round_index, include_role_preface=False
+        )
+
+
+def _same(first: str, second: str) -> bool:
+    """Whether two summaries are identical once runs of whitespace are collapsed."""
+    return first.split() == second.split()
+
+
+def _decision(role: str, verdicts: list[bool | None], tie: bool, round_index: int) -> Message:
+    """The trace entry recording the choice; no model call produced it."""
+    words = {True: "yes", False: "no", None: "unreadable"}
+    content = (
+        f"chosen={role}; verdicts={','.join(words[v] for v in verdicts)}; "
+        f"coin_flip={str(tie).lower()}"
+    )
+    return Message(DECISION_ROLE, content, round_index, TokenCost.zero(), 0.0, None)
