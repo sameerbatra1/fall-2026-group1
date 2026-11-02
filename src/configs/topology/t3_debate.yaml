@@ -6,6 +6,9 @@ topology:
   # Debate rounds after the first summaries: Du et al. 2024, §3.1, "three agents with two rounds
   # of debates"; ChatEval §4.3 finds more turns do not help. Safe range: >= 1.
   max_rounds: 2
-  # role=backbone. Left empty until the judge is chosen on AggreFact-XSum (D-174); the topology
-  # refuses to run without it. The judge's backbone is the one not debating.
-  role_backbones: []
+  # role=backbone. Judge: Llama-3.1-8B, highest balanced accuracy on AggreFact-XSum (D-177);
+  # the other two backbones debate.
+  role_backbones:
+    - debater_a=qwen2.5-7b-instruct
+    - debater_b=mistral-7b-instruct-v0.3
+    - judge=llama-3.1-8b-instruct

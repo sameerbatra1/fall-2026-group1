@@ -287,7 +287,11 @@ class TestConfig:
         )
         assert cfg.topology.name == "t3_debate"
         assert cfg.topology.max_rounds == 2
-        assert cfg.topology.role_backbones == ()
+        assert cfg.topology.backbone_by_role() == {
+            "debater_a": "qwen2.5-7b-instruct",
+            "debater_b": "mistral-7b-instruct-v0.3",
+            "judge": "llama-3.1-8b-instruct",
+        }
         assert cfg.serving.gpu_memory_utilization is None
 
 
