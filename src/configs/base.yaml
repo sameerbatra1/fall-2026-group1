@@ -127,12 +127,13 @@ metrics:
     # Reported citation scores are judged by MiniCheck (D-120); T5's ASQA reward sets alignscore
     # in its own config, so MiniCheck stays held out (D-135).
     judge: minicheck
-  # D-172. Claude on Bedrock labels the ground-truth sample; not in any suite. Model IDs are the
-  # ones the account may call, primary labeler first. Credentials come from the AWS chain.
+  # D-172, D-173. Claude on Bedrock labels the ground-truth sample; not in any suite. Model IDs are
+  # the inference profiles the account may call, primary labeler first; efforts align with them
+  # (none: no effort, no thinking). Credentials come from the AWS chain.
   claude_judge:
-    models: [anthropic.claude-opus-5-5, anthropic.claude-sonnet-5-5]
+    models: [us.anthropic.claude-opus-5, us.anthropic.claude-sonnet-4-5-20250929-v1:0]
     aws_region: us-east-1
-    effort: high
+    efforts: [high, none]
     max_tokens: 16000
     max_concurrent_requests: 8
     sample_size: 100

@@ -8,8 +8,8 @@ from .validation import _SHA40, _SHA256, ConfigError, _check_digest, _check_posi
 
 #: Entailment judges the citation metric can use (D-120, D-135).
 _CITATION_JUDGES = ("minicheck", "alignscore")
-#: Effort levels the Claude API accepts.
-_EFFORTS = ("low", "medium", "high", "xhigh", "max")
+#: Effort levels the Claude API accepts, and ``none`` for a model that takes no effort setting.
+_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
 
 
 @dataclass(frozen=True, slots=True)
@@ -279,10 +279,12 @@ class ClaudeJudgeConfig:
     Credentials come from the standard AWS chain and are never read into this config.
 
     Attributes:
-        models: Bedrock model IDs, primary labeler first; each labels every output. Set to the
-            models the account may call.
+        models: Bedrock model or inference-profile IDs, primary labeler first; each labels every
+            output. Set to the models the account may call (D-173).
         aws_region: Bedrock region.
-        effort: ``output_config.effort`` for every call. One of low, medium, high, xhigh, max.
+        efforts: ``output_config.effort`` per model, aligned with ``models``: one of low, medium,
+            high, xhigh, max, or ``none`` for a model that accepts no effort setting; ``none``
+            sends neither effort nor thinking (D-173).
         max_tokens: Output-token cap per call, thinking included. Safe: >= 1024; a cap reached
             leaves the output unlabelled.
         max_concurrent_requests: Calls in flight at once. Changes speed only. Safe: >= 1.
@@ -291,9 +293,12 @@ class ClaudeJudgeConfig:
         sample_seed: Seed of that draw.
     """
 
-    models: tuple[str, ...] = ("anthropic.claude-opus-5-5", "anthropic.claude-sonnet-5-5")
+    models: tuple[str, ...] = (
+        "us.anthropic.claude-opus-5",
+        "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    )
     aws_region: str = "us-east-1"
-    effort: str = "high"
+    efforts: tuple[str, ...] = ("high", "none")
     max_tokens: int = 16000
     max_concurrent_requests: int = 8
     sample_size: int = 100
@@ -306,8 +311,10 @@ class ClaudeJudgeConfig:
             raise ConfigError(f"{group}.models must be non-empty model IDs")
         if len(set(self.models)) != len(self.models):
             raise ConfigError(f"{group}.models must not repeat a model")
-        if self.effort not in _EFFORTS:
-            raise ConfigError(f"{group}.effort must be one of {', '.join(_EFFORTS)}")
+        if len(self.efforts) != len(self.models) or any(e not in _EFFORTS for e in self.efforts):
+            raise ConfigError(
+                f"{group}.efforts needs one of {', '.join(_EFFORTS)} per entry of models"
+            )
         _check_positive(group, self, ("max_concurrent_requests", "sample_size"))
         if type(self.max_tokens) is not int or self.max_tokens < 1024:
             raise ConfigError(f"{group}.max_tokens must be an integer >= 1024")

@@ -168,8 +168,11 @@ def draw_articles(
 
 
 def label_key(model: str) -> str:
-    """A column-safe name for a model ID, e.g. ``claude_opus_5_5``."""
-    return re.sub(r"[^a-z0-9]+", "_", model.removeprefix("anthropic.").lower()).strip("_")
+    """A column-safe name for a model ID: ``us.anthropic.claude-sonnet-4-5-20250929-v1:0`` gives
+    ``claude_sonnet_4_5``. The inference-profile region, provider and version suffix are dropped."""
+    name = re.sub(r"^(?:[a-z]+\.)?anthropic\.", "", model.lower())
+    name = re.sub(r"-\d{8}-v\d+(?::\d+)?$", "", name)
+    return re.sub(r"[^a-z0-9]+", "_", name).strip("_")
 
 
 def cohen_kappa(a: Sequence[int], b: Sequence[int]) -> float | None:

@@ -146,9 +146,10 @@ def label_from_claims(claims: Sequence[Claim]) -> tuple[float, float]:
 
 
 def _make_client(cfg: ClaudeJudgeConfig) -> Any:
-    from anthropic import AnthropicBedrockMantle
+    # Bedrock's InvokeModel endpoint: the one that serves the account's inference profiles (D-173).
+    from anthropic import AnthropicBedrock
 
-    return AnthropicBedrockMantle(aws_region=cfg.aws_region)
+    return AnthropicBedrock(aws_region=cfg.aws_region)
 
 
 @METRICS.register("claude_judge")
@@ -172,6 +173,7 @@ class ClaudeJudge(Metric):
         self.model = model or self._cfg.models[0]
         if self.model not in self._cfg.models:
             raise MetricError(f"{self.model!r} is not in metrics.claude_judge.models")
+        self._effort = self._cfg.efforts[self._cfg.models.index(self.model)]
         self._client = client if client is not None else _make_client(self._cfg)
 
     def judge(self, article: str, summary: str) -> JudgeResult:
@@ -191,6 +193,9 @@ class ClaudeJudge(Metric):
         """
         import anthropic
 
+        output_config: dict[str, Any] = {"format": {"type": "json_schema", "schema": _SCHEMA}}
+        if self._effort != "none":
+            output_config["effort"] = self._effort
         try:
             response = self._client.messages.create(
                 model=self.model,
@@ -199,10 +204,7 @@ class ClaudeJudge(Metric):
                 messages=[
                     {"role": "user", "content": _USER.format(article=article, summary=summary)}
                 ],
-                output_config={
-                    "effort": self._cfg.effort,
-                    "format": {"type": "json_schema", "schema": _SCHEMA},
-                },
+                output_config=output_config,
             )
         except anthropic.APIError as exc:
             raise MetricError(f"{self.model}: the API call failed: {exc}") from exc

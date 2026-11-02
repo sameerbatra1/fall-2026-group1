@@ -35,7 +35,7 @@ from factagent_bench.metrics.reproduce import PAID, REPRODUCERS
 from factagent_bench.types import Example
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "metrics" / "xsum_ground_truth.yaml"
-MODELS = ("anthropic.claude-opus-5-5", "anthropic.claude-sonnet-5-5")
+MODELS = ("us.anthropic.claude-opus-5", "us.anthropic.claude-sonnet-4-5-20250929-v1:0")
 COLUMNS = ("run_id", "output", "example_id", "blank_output", "minicheck", "alignscore")
 
 
@@ -102,6 +102,11 @@ class TestClaudeJudge:
         request = client.calls[0]
         assert request["model"] == MODELS[0]
         assert request["output_config"]["effort"] == "high"
+        sonnet = FakeClient()
+        ClaudeJudge(_metrics_cfg(), model=MODELS[1], client=sonnet).judge("A.", "B.")
+        assert (
+            "effort" not in sonnet.calls[0]["output_config"] and "thinking" not in sonnet.calls[0]
+        )
         assert request["output_config"]["format"]["type"] == "json_schema"
         assert request["max_tokens"] == 16000
         assert "The article." in request["messages"][0]["content"]
@@ -140,19 +145,34 @@ class TestConfig:
         cfg = load_config(CONFIG, ["run.owner=sameer"]).metrics
         judge = cfg.claude_judge
         assert judge.models == MODELS
-        assert (judge.aws_region, judge.effort, judge.max_tokens) == ("us-east-1", "high", 16000)
+        assert (judge.aws_region, judge.efforts, judge.max_tokens) == (
+            "us-east-1",
+            ("high", "none"),
+            16000,
+        )
         assert (judge.sample_size, judge.sample_seed) == (100, 123)
         assert "claude_judge" not in cfg.suite
 
     def test_the_models_are_overridable(self):
         cfg = load_config(
-            CONFIG, ["run.owner=sameer", "metrics.claude_judge.models=anthropic.claude-opus-5"]
+            CONFIG,
+            [
+                "run.owner=sameer",
+                "metrics.claude_judge.models=us.anthropic.claude-opus-5",
+                "metrics.claude_judge.efforts=high",
+            ],
         )
-        assert cfg.metrics.claude_judge.models == ("anthropic.claude-opus-5",)
+        assert cfg.metrics.claude_judge.models == ("us.anthropic.claude-opus-5",)
 
     @pytest.mark.parametrize(
         "bad",
-        [{"models": ()}, {"models": ("a", "a")}, {"effort": "huge"}, {"max_tokens": 10}],
+        [
+            {"models": ()},
+            {"models": ("a", "a"), "efforts": ("high", "high")},
+            {"efforts": ("huge", "none")},
+            {"efforts": ("high",)},
+            {"max_tokens": 10},
+        ],
     )
     def test_rejects_bad_values(self, bad):
         with pytest.raises(ConfigError):
@@ -188,6 +208,8 @@ def test_cohen_kappa():
 
 
 def test_label_key():
+    assert label_key("us.anthropic.claude-opus-5") == "claude_opus_5"
+    assert label_key("us.anthropic.claude-sonnet-4-5-20250929-v1:0") == "claude_sonnet_4_5"
     assert label_key("anthropic.claude-opus-5-5") == "claude_opus_5_5"
 
 
@@ -281,8 +303,8 @@ class TestJudgeCheck:
         assert summary["agreement"]["n"] == 12
         assert summary["agreement"]["needs_human_review"] == 4  # the 'odd' outputs
         assert summary["by_cell"]["t1_self_refine|qwen"]["agreed"] == 0.0
-        assert summary["t5_minus_t0"]["qwen"]["claude_opus_5_5"]["mean"] == 0.0
-        assert summary["t5_minus_t0"]["qwen"]["claude_sonnet_5_5"]["mean"] == -1.0
+        assert summary["t5_minus_t0"]["qwen"]["claude_opus_5"]["mean"] == 0.0
+        assert summary["t5_minus_t0"]["qwen"]["claude_sonnet_4_5"]["mean"] == -1.0
         manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
         assert manifest["judge_models"] == list(MODELS)
         assert sorted(manifest["sampled_articles"]) == sorted(drawn)

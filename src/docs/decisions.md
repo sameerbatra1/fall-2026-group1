@@ -5011,3 +5011,32 @@ D-170; Maynez et al. 2020
 **Approved:** Sameer, 2026-11-02
 **Config:** `src/configs/base.yaml` (`metrics.claude_judge`); `src/configs/metrics/xsum_ground_truth.yaml`
 **Supersedes:** —
+### D-173 · 2026-11-02 · Ground-truth labelers: Claude Opus 5 and Claude Sonnet 4.5, the two the university account may call; Sonnet runs without effort or thinking
+
+**Decision:** the D-172 labelers are the two Claude models the university's Bedrock role is
+permitted to invoke, called through Bedrock's InvokeModel endpoint by inference profile.
+
+| Item | Value | Reason |
+| --- | --- | --- |
+| Primary labeler | `us.anthropic.claude-opus-5`, effort `high`, adaptive thinking | recommended by the instructor; invocable |
+| Second labeler | `us.anthropic.claude-sonnet-4-5-20250929-v1:0`, no effort setting and no thinking | the only invocable Sonnet; it accepts no `effort` setting, and its thinking needs a token budget, which was not adopted |
+| Client | `anthropic.AnthropicBedrock` (InvokeModel) | the endpoint that serves the account's inference profiles; the Bedrock Messages endpoint returned 403 |
+
+Checked on 2026-11-02 with one short call per ID: these two IDs answered. These returned 403:
+`us.anthropic.claude-opus-5-5`, `us.anthropic.claude-opus-4-8`, `us.anthropic.claude-sonnet-5-5`,
+`us.anthropic.claude-sonnet-5`, `global.anthropic.claude-sonnet-5`, `us.anthropic.claude-sonnet-4-6`,
+`us.anthropic.claude-haiku-4-5-20251001-v1:0` and `global.anthropic.claude-sonnet-4-5-20250929-v1:0`;
+`anthropic.claude-opus-5` and `anthropic.claude-opus-5-5` through the Bedrock Messages endpoint
+also returned 403. Both IDs returned schema-valid JSON under
+`output_config.format`, and Opus 5 accepted `effort`.
+
+**Consequence:** the labelers now differ in model generation and in reasoning setup (Opus thinks,
+Sonnet does not), not in model alone as D-172 intended. Their agreement still measures how
+reliable a single label is; a disagreement goes to human review either way.
+
+**Source:** D-172; the 2026-11-02 access calls; the instructor's recommendation of
+`us.anthropic.claude-opus-5`
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge.models`, `metrics.claude_judge.efforts`);
+`src/component/factagent_bench/metrics/claude_judge.py` (client)
+**Supersedes:** D-172 — only its labeler, effort and client rows
