@@ -10,6 +10,8 @@ from .validation import _SHA40, _SHA256, ConfigError, _check_digest, _check_posi
 _CITATION_JUDGES = ("minicheck", "alignscore")
 #: Effort levels the Claude API accepts, and ``none`` for a model that takes no effort setting.
 _EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
+#: Which AggreFact-XSum items the Claude pilot labels (D-175).
+_PILOT_ITEMS = ("all", "heldout")
 
 
 @dataclass(frozen=True, slots=True)
@@ -290,7 +292,13 @@ class ClaudeJudgeConfig:
         max_concurrent_requests: Calls in flight at once. Changes speed only. Safe: >= 1.
         sample_size: Articles drawn from the evaluation sample for the check. Safe: >= the number
             of strata.
-        sample_seed: Seed of that draw.
+        sample_seed: Seed of that draw, and of the pilot's held-out half.
+        prompt_version: Labelling instruction, a key of ``claude_judge.PROMPTS``: v1 (D-172) or
+            v2 (D-175).
+        pilot_items: AggreFact-XSum items the pilot labels: ``all``, or ``heldout``, the half
+            never read while writing a prompt (D-175).
+        pilot_read_items: Positions of the AggreFact-XSum items read while writing v2; kept out
+            of the held-out half.
     """
 
     models: tuple[str, ...] = (
@@ -303,9 +311,20 @@ class ClaudeJudgeConfig:
     max_concurrent_requests: int = 8
     sample_size: int = 100
     sample_seed: int = 123
+    prompt_version: str = "xsum_claim_check@v1"
+    pilot_items: str = "all"
+    pilot_read_items: tuple[int, ...] = (
+        0, 1, 2, 54, 55, 73, 259, 260, 292, 320, 327, 334, 338, 362, 364, 366, 370, 505, 510, 525,
+        535,
+    )  # fmt: skip
 
     def __post_init__(self) -> None:
         group = "metrics.claude_judge"
+        _check_text(group, self, ("prompt_version",))
+        if self.pilot_items not in _PILOT_ITEMS:
+            raise ConfigError(f"{group}.pilot_items must be one of {', '.join(_PILOT_ITEMS)}")
+        if any(type(i) is not int or i < 0 for i in self.pilot_read_items):
+            raise ConfigError(f"{group}.pilot_read_items must be non-negative integers")
         _check_text(group, self, ("aws_region",))
         if not self.models or any(not isinstance(m, str) or not m.strip() for m in self.models):
             raise ConfigError(f"{group}.models must be non-empty model IDs")

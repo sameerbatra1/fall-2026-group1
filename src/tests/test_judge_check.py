@@ -15,10 +15,12 @@ from types import SimpleNamespace
 import pytest
 from factagent_bench.config import ConfigError, MetricsConfig, load_config
 from factagent_bench.config.metrics import ClaudeJudgeConfig
+from factagent_bench.metrics import claude_judge as claude_judge_module
 from factagent_bench.metrics import judge_check as check_module
+from factagent_bench.metrics import reproduce as reproduce_module
 from factagent_bench.metrics.base import MetricError
 from factagent_bench.metrics.claude_judge import (
-    PROMPT_VERSION,
+    PROMPTS,
     Claim,
     ClaudeJudge,
     label_from_claims,
@@ -139,6 +141,67 @@ class TestClaudeJudge:
     def test_the_pilot_never_runs_by_default(self):
         assert "claude_judge" in REPRODUCERS and "claude_judge" in PAID
 
+    def test_the_prompt_version_selects_the_instruction(self):
+        for version in ("xsum_claim_check@v1", "xsum_claim_check@v2"):
+            client = FakeClient()
+            judge = ClaudeJudge(_metrics_cfg(prompt_version=version), client=client)
+            judge.judge("A.", "B.")
+            assert client.calls[0]["system"] == PROMPTS[version]
+            assert judge.prompt_version == version
+
+    def test_v2_differs_from_v1_only_by_the_well_known_fact_exception(self):
+        v1, v2 = PROMPTS["xsum_claim_check@v1"], PROMPTS["xsum_claim_check@v2"]
+        assert "true in the world but absent from the article is unsupported" in v1
+        assert "One exception: a widely known fact" in v2 and "One exception" not in v1
+        assert v1.split("For each claim")[0] == v2.split("For each claim")[0]
+        assert v1.split("Judge only against")[1] == v2.split("Judge only against")[1]
+
+    def test_refuses_an_unknown_prompt_version(self):
+        with pytest.raises(MetricError, match="prompt_version"):
+            ClaudeJudge(_metrics_cfg(prompt_version="xsum_claim_check@v9"), client=FakeClient())
+
+
+class TestPilotItems:
+    def test_all_is_every_item(self):
+        assert reproduce_module._pilot_indices(7, ClaudeJudgeConfig()) == list(range(7))
+
+    def test_heldout_is_a_fixed_half_that_skips_read_items(self):
+        cfg = ClaudeJudgeConfig(pilot_items="heldout", pilot_read_items=(0, 3, 5))
+        first = reproduce_module._pilot_indices(558, cfg)
+        assert first == reproduce_module._pilot_indices(558, cfg)
+        assert len(first) == 279 and first == sorted(set(first))
+        assert not {0, 3, 5} & set(first)
+
+    def test_a_read_item_past_the_end_is_refused(self):
+        cfg = ClaudeJudgeConfig(pilot_items="heldout", pilot_read_items=(10,))
+        with pytest.raises(MetricError):
+            reproduce_module._pilot_indices(5, cfg)
+
+    def test_the_pilot_labels_only_the_heldout_items_and_records_them(self, monkeypatch):
+        docs = [f"Article {i}." for i in range(10)]
+        claims = [("bad claim" if i % 2 else "fine claim") for i in range(10)]
+        labels = [0 if i % 2 else 1 for i in range(10)]
+        monkeypatch.setattr(reproduce_module, "load_aggrefact", lambda validation: None)
+        monkeypatch.setattr(reproduce_module, "_columns", lambda items, key: (docs, claims, labels))
+        clients = []
+
+        def make_client(cfg):
+            clients.append(FakeClient())
+            return clients[-1]
+
+        monkeypatch.setattr(claude_judge_module, "_make_client", make_client)
+        cfg = _metrics_cfg(
+            pilot_items="heldout", pilot_read_items=(1, 2), prompt_version="xsum_claim_check@v2"
+        )
+        results, details = reproduce_module._reproduce_claude_judge(cfg, {})
+        indices = details["item_indices"]
+        assert len(indices) == 5 and not {1, 2} & set(indices)
+        assert details["labels"] == [labels[i] for i in indices]
+        assert details["prompt_version"] == "xsum_claim_check@v2"
+        assert all(len(c.calls) == 5 for c in clients)
+        assert [r.achieved for r in results] == [100.0, 100.0]
+        assert "heldout items" in results[0].dataset
+
 
 class TestConfig:
     def test_defaults_match_d172(self):
@@ -172,6 +235,9 @@ class TestConfig:
             {"efforts": ("huge", "none")},
             {"efforts": ("high",)},
             {"max_tokens": 10},
+            {"pilot_items": "some"},
+            {"pilot_read_items": (-1,)},
+            {"prompt_version": " "},
         ],
     )
     def test_rejects_bad_values(self, bad):
@@ -299,7 +365,7 @@ class TestJudgeCheck:
             rows = list(csv.DictReader(handle))
         assert len(rows) == 12 and {r["example_id"] for r in rows} == drawn
         summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
-        assert summary["prompt_version"] == PROMPT_VERSION
+        assert summary["prompt_version"] == "xsum_claim_check@v1"
         assert summary["agreement"]["n"] == 12
         assert summary["agreement"]["needs_human_review"] == 4  # the 'odd' outputs
         assert summary["by_cell"]["t1_self_refine|qwen"]["agreed"] == 0.0

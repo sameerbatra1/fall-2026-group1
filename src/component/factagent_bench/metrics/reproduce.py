@@ -19,9 +19,17 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from ..config import ConfigError, LoggingConfig, MetricsConfig, ServingConfig, load_group
+from ..config import (
+    ClaudeJudgeConfig,
+    ConfigError,
+    LoggingConfig,
+    MetricsConfig,
+    ServingConfig,
+    load_group,
+)
 from ..env import EnvFileError, load_env_file
 from ..logging_utils import configure_logging, get_logger
+from ..seeding import make_sampling_rng
 from .base import MetricError
 from .validation import (
     balanced_accuracy,
@@ -173,13 +181,24 @@ def _reproduce_claude_judge(
 
     The target is MiniCheck-FT5's published balanced accuracy on the same split, the judge the
     labels are meant to check. Balanced accuracy is over the labelled items; unlabelled items are
-    counted in the details.
+    counted in the details. With ``pilot_items: heldout`` only the held-out half is labelled
+    (D-175), and the details list which items those were.
     """
-    from .claude_judge import PROMPT_VERSION, ClaudeJudge
+    from .claude_judge import ClaudeJudge
 
+    judge_cfg = cfg.claude_judge
     docs, claims, labels = _columns(load_aggrefact(cfg.validation), "claim")
-    results, details = [], {"prompt_version": PROMPT_VERSION, "labels": labels}
-    for model in cfg.claude_judge.models:
+    indices = _pilot_indices(len(labels), judge_cfg)
+    docs, claims = [docs[i] for i in indices], [claims[i] for i in indices]
+    labels = [labels[i] for i in indices]
+    results: list[Reproduction] = []
+    details: Details = {
+        "prompt_version": judge_cfg.prompt_version,
+        "pilot_items": judge_cfg.pilot_items,
+        "item_indices": indices,
+        "labels": labels,
+    }
+    for model in judge_cfg.models:
         verdicts = ClaudeJudge(cfg, model=model).judge_many(list(zip(docs, claims, strict=True)))
         kept = [(y, v.label) for y, v in zip(labels, verdicts, strict=True) if v.label is not None]
         if not kept:
@@ -187,8 +206,13 @@ def _reproduce_claude_judge(
         results.append(
             Reproduction(
                 score=f"claude_judge {model}",
-                dataset=f"LLM-AggreFact {cfg.validation.aggrefact_dataset}, test split",
-                statistic=f"balanced accuracy, {PROMPT_VERSION}; target is MiniCheck-FT5's",
+                dataset=(
+                    f"LLM-AggreFact {cfg.validation.aggrefact_dataset}, test split, "
+                    f"{judge_cfg.pilot_items} items"
+                ),
+                statistic=(
+                    f"balanced accuracy, {judge_cfg.prompt_version}; target is MiniCheck-FT5's"
+                ),
                 achieved=100.0 * balanced_accuracy([y for y, _ in kept], [int(p) for _, p in kept]),
                 target=cfg.validation.target_minicheck_bacc,
                 n_items=len(kept),
@@ -208,6 +232,25 @@ def _reproduce_claude_judge(
             ],
         }
     return results, details
+
+
+def _pilot_indices(n_items: int, judge_cfg: ClaudeJudgeConfig) -> list[int]:
+    """Positions of the AggreFact-XSum items the pilot labels, in file order (D-175).
+
+    ``all`` is every item. ``heldout`` is half of all items, rounded down, drawn with
+    ``sample_seed`` from those not in ``pilot_read_items``, so no item read while writing a prompt
+    can score it.
+
+    Raises:
+        MetricError: If a read position is out of range.
+    """
+    if judge_cfg.pilot_items == "all":
+        return list(range(n_items))
+    read = set(judge_cfg.pilot_read_items)
+    if read and max(read) >= n_items:
+        raise MetricError(f"pilot_read_items holds positions past the {n_items} items")
+    unread = [i for i in range(n_items) if i not in read]
+    return sorted(make_sampling_rng(judge_cfg.sample_seed).sample(unread, n_items // 2))
 
 
 def _qa_reproducer(key: str) -> Reproducer:

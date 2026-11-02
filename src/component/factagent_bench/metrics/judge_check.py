@@ -38,7 +38,7 @@ from ..logging_utils import configure_logging, get_logger
 from ..registry import DATASETS
 from ..run import RunDirectory
 from ..seeding import make_sampling_rng
-from .claude_judge import PROMPT_VERSION, ClaudeJudge, JudgeResult
+from .claude_judge import ClaudeJudge, JudgeResult
 from .validation import balanced_accuracy, roc_auc
 
 __all__ = [
@@ -245,7 +245,7 @@ class JudgeCheck:
             "source_runs": [
                 {"run_id": s.run_id, "metrics_sha256": s.metrics_sha256} for s in sources
             ],
-            "judge_prompt_version": PROMPT_VERSION,
+            "judge_prompt_version": judge_cfg.prompt_version,
             "judge_models": list(judge_cfg.models),
             "sampled_articles": [example_id for example_id, _ in articles],
         }
@@ -260,7 +260,7 @@ class JudgeCheck:
             for row in rows:
                 run.metrics.write(row)
             _write_review(run.path / "human_review.csv", rows, pairs, judge_cfg.models)
-            run.add_summary(**summarize(rows, judge_cfg.models))
+            run.add_summary(**summarize(rows, judge_cfg.models, judge_cfg.prompt_version))
         return run.path
 
 
@@ -345,12 +345,15 @@ def _judge_stats(group: Sequence[Mapping[str, Any]], label_column: str) -> dict[
     return result
 
 
-def summarize(rows: Sequence[Mapping[str, Any]], models: Sequence[str]) -> dict[str, Any]:
+def summarize(
+    rows: Sequence[Mapping[str, Any]], models: Sequence[str], prompt_version: str
+) -> dict[str, Any]:
     """Labeler agreement, judge statistics, and faithful rates by topology and backbone.
 
     Args:
         rows: The check's per-output rows.
         models: Labeler model IDs, primary first.
+        prompt_version: The labelling instruction the labels came from.
 
     Returns:
         ``labelers`` (per model: labelled, unlabelled, faithful rate), ``agreement`` between the
@@ -366,7 +369,7 @@ def summarize(rows: Sequence[Mapping[str, Any]], models: Sequence[str]) -> dict[
         for r in rows:
             r["label_agreed"] = r[a] if r[a] is not None and r[a] == r[b] else None
         sources["agreed"] = "label_agreed"
-    out: dict[str, Any] = {"prompt_version": PROMPT_VERSION, "n_outputs": len(rows)}
+    out: dict[str, Any] = {"prompt_version": prompt_version, "n_outputs": len(rows)}
     out["labelers"] = {
         m: {
             "labelled": sum(r[f"label_{k}"] is not None for r in rows),

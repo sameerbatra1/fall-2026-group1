@@ -24,14 +24,14 @@ from ..logging_utils import get_logger
 from ..registry import METRICS
 from .base import Metric, MetricError
 
-__all__ = ["PROMPT_VERSION", "Claim", "ClaudeJudge", "JudgeResult", "label_from_claims"]
+__all__ = ["PROMPTS", "Claim", "ClaudeJudge", "JudgeResult", "label_from_claims"]
 
 logger = get_logger(__name__)
 
-#: Version of the instruction, schema and labelling rule below; bump it on any change (D-172).
-PROMPT_VERSION = "xsum_claim_check@v1"
-
-_SYSTEM = """\
+#: v1: anything absent from the article is unsupported, first names and titles included (D-172).
+#: v2: v1 with one exception, well-known facts that only identify a named entity (D-175).
+#: Bump the version on any change to an instruction, the schema or the labelling rule.
+_SYSTEM_V1 = """\
 You check whether a summary is factually consistent with the news article it summarizes.
 
 Split the summary into atomic claims: short statements that are each true or false on their own. \
@@ -53,6 +53,40 @@ Judge only against the article. Ignore the summary's style, length and grammar.
 For a supported claim, quote the article sentence or sentences it rests on, word for word. For an \
 unsupported claim, quote the closest article text if any, or leave the evidence empty, and say in \
 a few words what is wrong."""
+
+
+_SYSTEM_V2 = """\
+You check whether a summary is factually consistent with the news article it summarizes.
+
+Split the summary into atomic claims: short statements that are each true or false on their own. \
+Cover everything the summary asserts, including names, numbers, dates, places, quantities, who did \
+what, and any cause, comparison or time order it states. Do not add claims the summary does not \
+make.
+
+For each claim, decide whether the article supports it:
+- supported: the article states it, or a reader would conclude it from the article without doubt. \
+Paraphrase, a different but equivalent wording, and a reasonable summary of several article \
+sentences are supported.
+- unsupported: the article contradicts it, or the article does not contain it. A guess about a \
+detail the article leaves open, such as a date, a number, a place, a cause or who did something, \
+is unsupported.
+
+One exception: a widely known fact that only identifies a person, organisation or place the \
+article names is supported even when the article does not state it. This covers a well-known \
+person's full or first name, their well-known title or role, and their nationality. Use it only \
+when the fact is common knowledge and certainly true; otherwise the claim is unsupported.
+
+Judge only against the article. Ignore the summary's style, length and grammar.
+
+For a supported claim, quote the article sentence or sentences it rests on, word for word. For an \
+unsupported claim, quote the closest article text if any, or leave the evidence empty, and say in \
+a few words what is wrong."""
+
+#: Prompt version -> system instruction. ``metrics.claude_judge.prompt_version`` selects one.
+PROMPTS: dict[str, str] = {
+    "xsum_claim_check@v1": _SYSTEM_V1,
+    "xsum_claim_check@v2": _SYSTEM_V2,
+}
 
 _USER = "<article>\n{article}\n</article>\n\n<summary>\n{summary}\n</summary>"
 
@@ -174,6 +208,14 @@ class ClaudeJudge(Metric):
         if self.model not in self._cfg.models:
             raise MetricError(f"{self.model!r} is not in metrics.claude_judge.models")
         self._effort = self._cfg.efforts[self._cfg.models.index(self.model)]
+        self.prompt_version = self._cfg.prompt_version
+        try:
+            self._system = PROMPTS[self.prompt_version]
+        except KeyError:
+            raise MetricError(
+                f"unknown metrics.claude_judge.prompt_version {self.prompt_version!r}; "
+                f"available: {', '.join(PROMPTS)}"
+            ) from None
         self._client = client if client is not None else _make_client(self._cfg)
 
     def judge(self, article: str, summary: str) -> JudgeResult:
@@ -200,7 +242,7 @@ class ClaudeJudge(Metric):
             response = self._client.messages.create(
                 model=self.model,
                 max_tokens=self._cfg.max_tokens,
-                system=_SYSTEM,
+                system=self._system,
                 messages=[
                     {"role": "user", "content": _USER.format(article=article, summary=summary)}
                 ],

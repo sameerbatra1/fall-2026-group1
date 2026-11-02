@@ -5040,3 +5040,51 @@ reliable a single label is; a disagreement goes to human review either way.
 **Config:** `src/configs/base.yaml` (`metrics.claude_judge.models`, `metrics.claude_judge.efforts`);
 `src/component/factagent_bench/metrics/claude_judge.py` (client)
 **Supersedes:** D-172 — only its labeler, effort and client rows
+
+### D-175 · 2026-11-02 · Claude pilot (v1): both labelers below MiniCheck and too strict; prompt v2 adds one exception for well-known facts, tested on a held-out half
+
+**Finding:** the D-172 pilot ran on all 558 AggreFact-XSum items with prompt
+`xsum_claim_check@v1` (15 min, no unlabelled item). Record:
+`~/.cache/factagent_bench/metrics/validation/claude_judge-20261102T201815Z.json`.
+
+| Labeler | Balanced accuracy | Recall, unfaithful | Recall, faithful | Rated faithful | Tokens |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck-FT5 (target) | 74.3 | — | — | — | — |
+| Opus 5, effort high | 69.4 | 0.974 | 0.414 | 22.4% | 1.18 M |
+| Sonnet 4.5, no thinking | 72.5 | 0.919 | 0.530 | 31.0% | 0.70 M |
+
+285 of the 558 items are labelled faithful by humans. The two labelers agree on 83.2% of items.
+Both catch nearly every unfaithful summary and reject about half the faithful ones.
+
+**Why, from 18 of the human-faithful items the labelers rejected** (seeded draw, 14 rejected by both
+of 113, 4 rejected by Opus only of 54):
+
+- Rejected by both: 9 of 14 are errors the human label missed, e.g. "Corbyn said he would allow a
+  free vote" where the article says he said "No"; a quote attributed to Blatter that the article
+  gives to Jeffrey Webb. 5 of 14 are borderline strict ("live" for "almost live"; "75 years ago"
+  with no date given).
+- Rejected by Opus only: all 4 are well-known facts absent from the article: a first name ("Paulo"
+  Duarte, "William" Ruto), a nationality (Venus Williams, American), a court's name. v1 asks for
+  exactly this: "A claim that is true in the world but absent from the article is unsupported."
+
+**Decision:** prompt `xsum_claim_check@v2` is v1 with one exception: a widely known fact that only
+identifies a person, organisation or place the article names (a well-known person's full or first
+name, their well-known title or role, their nationality) is supported, if common knowledge and
+certainly true. Every other rule is unchanged; a guess about a date, number, place, cause or who did
+what stays unsupported. This changes D-172's rule on purpose: the human labels the labelers are
+checked against accept such facts, and a summary is not made less faithful by naming who the
+article is about.
+
+**Test:** both labelers run v2 on a held-out half of AggreFact-XSum: 279 items drawn with seed 123
+from the 537 not read while writing v2 (`pilot_read_items`: the 18 above and the 3 printed first).
+v1 is scored on the same 279 items from the record above, with no new calls, so the comparison is
+paired. v2 replaces v1 for the 1,100-output check only if it raises balanced accuracy for the
+labeler(s) used, without lowering unfaithful-recall by more than it gains on faithful items.
+
+**Source:** the v1 record above; D-172, D-173
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge.prompt_version`, `pilot_items`,
+`pilot_read_items`); `src/component/factagent_bench/metrics/claude_judge.py` (`PROMPTS`);
+`src/component/factagent_bench/metrics/reproduce.py` (`_pilot_indices`)
+**Supersedes:** D-172 — only its labelling rule for well-known facts, and only once the held-out
+test supports v2
