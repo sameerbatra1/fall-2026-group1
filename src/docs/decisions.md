@@ -5615,6 +5615,64 @@ ACL), §3.3–3.4; D-155, D-156, D-158, D-163
 `tier3_ragtruth_data2txt_sample.yaml` removed; `tier3_ragtruth.yaml` header
 **Supersedes:** D-155 item 2 and D-156 (task list: Data2txt removed); D-158 (three datasets become
 two; the QA and Summary samples are unchanged)
+
+---
+
+### D-168 · 2026-10-31 · Tier 3 judge check: MiniCheck reproduces the leaderboard on RAGTruth; both judges usable on QA and Summary, at chance on Data2txt
+
+**Decision:** MiniCheck and AlignScore are kept, unchanged, as Tier 3's judges (D-162). The paper
+describes them on Tier 3 as reasonably reliable, not exact, and reports the numbers below.
+
+**Results** (D-163's checks; threshold 0.5 for both judges):
+
+| Check | Measure | MiniCheck | AlignScore | n |
+|---|---|---|---|---|
+| LLM-AggreFact, RAGTruth subset | balanced accuracy | **78.0** (target 78.0, gap 0.0) | 71.6 (no target) | 16,371 |
+| RAGTruth labelled responses, QA | balanced accuracy, every sentence must pass | 67.7 | 69.8 | 900 |
+| RAGTruth labelled responses, Data2txt | same | 50.5 | 51.9 | 900 |
+| RAGTruth labelled responses, Summary | same | 70.9 | 72.2 | 900 |
+| HaluEval QA | accuracy (balanced classes), one claim per output | 73.0 | 68.0 | 20,000 |
+| HaluEval summarization | accuracy (balanced classes), every sentence must pass | 63.4 | 63.3 | 20,000 |
+
+Data2txt was checked before it was dropped (D-167); its result is the reason for the drop.
+
+**Reading:**
+- *Reproduction.* MiniCheck's 78.0 on LLM-AggreFact's RAGTruth subset equals the leaderboard's
+  value, so our loading and scoring of MiniCheck match the published model on this data.
+- *No AlignScore target.* No published AlignScore value exists for this subset: the LLM-AggreFact
+  leaderboard and Tang et al. 2024, Table 2 (arXiv v2) were checked on 2026-10-30. 71.6 is reported
+  as measured, not as a reproduction.
+- *Response level is harder than claim level.* On RAGTruth's own responses, with D-163's rule that a
+  response passes only if every sentence passes, both judges score 68–72 on QA and Summary. Tier 3's
+  headline is the sentence mean (D-024), a gentler aggregate than this pass/fail rule.
+- *HaluEval summarization.* The every-sentence rule accepts only 54.8% (MiniCheck) and 52.0%
+  (AlignScore) of HaluEval's correct summaries, so the low score comes mostly from rejecting correct
+  summaries, not from missing hallucinated ones.
+- *No judge dominates.* AlignScore is slightly higher on RAGTruth's own responses; MiniCheck is
+  higher on LLM-AggreFact and HaluEval QA. Both stay reported, as planned (D-162).
+- *Threshold ties.* No score in any of the six files equals 0.5. At most 34 of 40,000 (AlignScore,
+  HaluEval) lie within 1e-4 of it; even if all were on the wrong side, accuracy would move by under
+  0.1 point.
+
+**Why the judges are not changed:** every Tier 1 and Tier 2 result and T5's reward use these two
+judges (D-024, D-048, D-135). A new judge would make Tier 3 incomparable with Tiers 1–2 or require
+rescoring all of them. Every Tier 3 result is a paired difference against T0 under the same judge,
+so judge error that affects both sides equally widens the intervals rather than favouring a system.
+The one risk that is not symmetric, T5 exploiting its reward judge, is read out by D-165 (AlignScore
+gain against MiniCheck gain).
+
+**Source:** atlas run `20261030-180941-ad2c` (job `tier3-judge-check`, exit 0, 2026-10-30
+18:09–2026-10-31 01:31 UTC), code at commit `05cd567` with
+`src/configs/data/tier3_ragtruth.yaml`; result files in `~/.cache/factagent_bench/metrics/validation/`:
+`minicheck_aggrefact_ragtruth-20261030T184724Z.json`,
+`alignscore_aggrefact_ragtruth-20261030T190224Z.json`, `minicheck_ragtruth-20261030T194301Z.json`,
+`alignscore_ragtruth-20261030T195901Z.json`, `minicheck_halueval-20261030T234035Z.json`,
+`alignscore_halueval-20261031T013135Z.json`; LLM-AggreFact leaderboard (llm-aggrefact.github.io,
+accessed 2026-10-30); Tang et al. 2024 (MiniCheck), Table 2; D-163, D-165, D-167
+**Approved:** Sameer, 2026-10-31
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (`metrics.validation`; `ragtruth_task_types` is
+`[QA, Summary]` since D-167)
+**Supersedes:** —
 ### D-154 · 2026-10-29 · ASQA diagnostics: Mistral's T1 loss comes with its rewrites, whatever the form of the feedback; answer length explains little of the exact-match changes under T1 and T5
 
 **Decision:** the analysis run `20261029_185305_asqa_diagnostics_seed0` (commit `3a90f60`, not

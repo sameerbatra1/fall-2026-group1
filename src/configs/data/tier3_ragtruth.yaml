@@ -6,10 +6,11 @@ defaults: [../base]
 
 data:
   # RAGTruth's two released files at commit c103204 (2024-12-02), fetched from their original
-  # address once and checked against SHA-256 on every load (D-157). MIT licence.
+  # address once and checked against SHA-256 on every load (D-157). MIT licence. The judge check
+  # below reads the same entries (&ragtruth_files).
   hf_path: null
   hf_revision: null
-  source_files:
+  source_files: &ragtruth_files
     - name: ragtruth_source_info.jsonl
       url: https://raw.githubusercontent.com/ParticleMedia/RAGTruth/c103204b9ce28d6bbad859304bf30de72b8ed8fe/dataset/source_info.jsonl
       sha256: 0dffc26ea9f3c1c3d7c7e8336b56ef1646e3cec876edffcca3c9c624d12d578b
@@ -37,3 +38,31 @@ metrics:
   # D-162: MiniCheck headline, AlignScore second. RAGTruth has no reference outputs (D-160), so
   # ROUGE-L and BERTScore are not run.
   suite: [alignscore, minicheck]
+
+  # D-163: the judge checks run before any Tier 3 generation, with this file as the config of
+  # src/validate_metrics.py. Threshold 0.5 for both judges, as in base.yaml.
+  validation:
+    # 1. LLM-AggreFact's RAGTruth rows in the pinned file of base.yaml. MiniCheck's target is the
+    # leaderboard's RAGTruth column (llm-aggrefact.github.io, accessed 2026-10-30); none is set
+    # for AlignScore.
+    aggrefact_ragtruth_subsets: [RAGTruth]
+    target_minicheck_ragtruth_bacc: [78.0]
+    target_alignscore_ragtruth_bacc: [null]
+    # 2. RAGTruth's labelled test responses, six models x 150 sources per task type. Data2txt was
+    # checked before it was dropped (D-167) and has no adapter now.
+    ragtruth_files: *ragtruth_files
+    ragtruth_split: test
+    ragtruth_task_types: [QA, Summary]
+    # 3. HaluEval at commit b7253db (2024-02-12), every row of QA and summarization (D-157).
+    halueval_files:
+      - name: halueval_qa_data.json
+        url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/qa_data.json
+        sha256: 89ed139ec5e3a3169a0b30e45569ac1283846f76f27f7bb5e908ee6deed57e88
+      - name: halueval_summarization_data.json
+        url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/summarization_data.json
+        sha256: 86d2561eeb4271eb50b6bd90c9fd38636d30eaf4e98b648045f221adb1c2c758
+    halueval_subsets: [qa, summarization]
+    # A QA claim is "{question}: {answer}" (D-163's 200-item format diagnostic).
+    halueval_qa_join: ": "
+    # Right answers of three words or fewer are reported apart from longer ones (D-163).
+    halueval_short_answer_words: 3

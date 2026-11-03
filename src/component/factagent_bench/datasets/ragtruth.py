@@ -147,7 +147,8 @@ class RAGTruthAdapter(DatasetAdapter):
     (D-159); ``evidence`` is the context inside that prompt (D-160), which must appear in it
     verbatim; ``reference`` is empty; ``question`` is the question for QA, else None.
 
-    Subclasses set ``TASK``, ``TASK_TYPE`` and how the evidence is taken from ``source_info``.
+    Subclasses set ``TASK``, ``TASK_TYPE`` and how the evidence is taken from ``source_info``. The
+    judge checks (D-163) take the evidence through :meth:`for_task_type` the same way.
 
     Raises:
         DatasetError: On loading, as :class:`RAGTruthFiles`, or if a source's evidence is not in
@@ -168,7 +169,7 @@ class RAGTruthAdapter(DatasetAdapter):
         """One flat raw row; the nested ``source_info`` is reduced to text here."""
         key = str(source["source_id"])
         prompt = source["prompt"]
-        evidence = self._evidence(source["source_info"])
+        evidence = self.evidence(source["source_info"])
         if not evidence.strip() or evidence not in prompt:
             raise DatasetError(f"RAGTruth source {key}: its context is not in its prompt (D-160)")
         return {
@@ -178,9 +179,28 @@ class RAGTruthAdapter(DatasetAdapter):
             "question": self._question(source["source_info"]),
         }
 
+    @classmethod
+    def for_task_type(cls, task_type: str) -> type[RAGTruthAdapter]:
+        """The registered adapter of one RAGTruth task type.
+
+        Args:
+            task_type: One of :attr:`RAGTruthFiles.TASK_TYPES`.
+
+        Returns:
+            The adapter class.
+
+        Raises:
+            DatasetError: If no adapter handles the task type.
+        """
+        for adapter in cls.__subclasses__():
+            if task_type == adapter.TASK_TYPE:
+                return adapter
+        raise DatasetError(f"no RAGTruth adapter handles task type {task_type!r}")
+
+    @classmethod
     @abstractmethod
-    def _evidence(self, source_info: Any) -> str:
-        """The context the response is judged against, as the prompt shows it (D-160)."""
+    def evidence(cls, source_info: Any) -> str:
+        """The context a response is judged against, as the prompt shows it (D-160)."""
 
     def _question(self, source_info: Any) -> str | None:
         """The question, for QA; None for the other task types."""
@@ -203,7 +223,8 @@ class RAGTruthQAAdapter(RAGTruthAdapter):
     TASK = "grounded_qa"
     TASK_TYPE = "QA"
 
-    def _evidence(self, source_info: Any) -> str:
+    @classmethod
+    def evidence(cls, source_info: Any) -> str:
         return source_info["passages"]
 
     def _question(self, source_info: Any) -> str | None:
@@ -217,5 +238,6 @@ class RAGTruthSummaryAdapter(RAGTruthAdapter):
     TASK = "summarization"
     TASK_TYPE = "Summary"
 
-    def _evidence(self, source_info: Any) -> str:
+    @classmethod
+    def evidence(cls, source_info: Any) -> str:
         return source_info

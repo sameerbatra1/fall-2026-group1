@@ -1,5 +1,5 @@
-"""Tier 3 RAGTruth (D-155 to D-162): the shared file reader, the three task adapters, the verbatim
-prompt template and the shipped configs.
+"""Tier 3 RAGTruth (D-155 to D-163): the shared file reader, the three task adapters, the verbatim
+prompt template, the shipped configs, and the judge checks on RAGTruth's and HaluEval's labels.
 
 CPU only, no network. Source files are written into a temporary cache with their real checksums,
 so the adapter reads them exactly as it reads the downloaded originals; any download attempt fails.
@@ -18,15 +18,32 @@ from factagent_bench.agents.generator import (
     TEMPLATES,
     TEMPLATES_BY_NAME,
 )
-from factagent_bench.config import DataConfig, SourceFile, load_config
+from factagent_bench.config import (
+    ConfigError,
+    DataConfig,
+    MetricsConfig,
+    MetricValidationConfig,
+    SourceFile,
+    load_config,
+    load_group,
+)
 from factagent_bench.datasets import (
     DatasetError,
+    RAGTruthAdapter,
     RAGTruthFiles,
     RAGTruthQAAdapter,
     RAGTruthSummaryAdapter,
 )
 from factagent_bench.datasets.freeze import render_sample_yaml
+from factagent_bench.metrics import MetricError
 from factagent_bench.metrics import artifacts as artifacts_module
+from factagent_bench.metrics.minicheck import sentence_min
+from factagent_bench.metrics.validation import (
+    HALUEVAL_SUBSETS,
+    form_statistics,
+    load_halueval,
+    load_ragtruth_responses,
+)
 from factagent_bench.registry import DATASETS
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
@@ -103,19 +120,23 @@ def _jsonl(rows: list[dict]) -> bytes:
     return "".join(json.dumps(row) + "\n" for row in rows).encode("utf-8")
 
 
-def _write(cache: Path, sources: list[dict], responses: list[dict]) -> tuple[SourceFile, ...]:
-    """Write both files into the cache and return their pinned entries."""
+def _write_files(cache: Path, files: dict[str, list[dict]]) -> tuple[SourceFile, ...]:
+    """Write JSON-lines files into the cache and return their pinned entries."""
     cache.mkdir(parents=True, exist_ok=True)
     entries = []
-    for name, rows in (
-        (RAGTruthFiles.SOURCES_FILE, sources),
-        (RAGTruthFiles.RESPONSES_FILE, responses),
-    ):
+    for name, rows in files.items():
         data = _jsonl(rows)
         (cache / name).write_bytes(data)
         digest = hashlib.sha256(data).hexdigest()
         entries.append(SourceFile(name=name, url=f"https://example.invalid/{name}", sha256=digest))
     return tuple(entries)
+
+
+def _write(cache: Path, sources: list[dict], responses: list[dict]) -> tuple[SourceFile, ...]:
+    """Write both RAGTruth files into the cache and return their pinned entries."""
+    return _write_files(
+        cache, {RAGTruthFiles.SOURCES_FILE: sources, RAGTruthFiles.RESPONSES_FILE: responses}
+    )
 
 
 @pytest.fixture(autouse=True)
@@ -322,3 +343,308 @@ class TestShippedConfigs:
             for n in ADAPTERS
         )
         assert not qa & summary
+
+
+# Judge checks (D-163). The fake judge accepts any sentence without "invented" in it.
+
+
+def _fake_support(document: str, claim: str) -> float:
+    return 0.1 if "invented" in claim else 0.9
+
+
+def _labelled_responses() -> tuple[list[dict], list[dict]]:
+    """QA's two test sources: one response with an unsupported sentence the judge catches, and one
+    labelled hallucinated that it misses."""
+    sources = _sources()
+    responses = _responses(sources)
+    by_id = {r["id"]: r for r in responses}
+    by_id["100-model-b"].update(
+        response="FAKE_EXAMPLE fine sentence. An invented detail.", labels=[{"text": "invented"}]
+    )
+    by_id["101-model-a"]["labels"] = [{"text": "a subtle error"}]
+    return sources, responses
+
+
+def _halueval_rows() -> dict[str, list[dict]]:
+    return {
+        "halueval_qa_data.json": [
+            {
+                "knowledge": "FAKE_EXAMPLE knowledge 0.",
+                "question": "Which city?",
+                "right_answer": "Paris",
+                "hallucinated_answer": "It is the invented city of Lyon.",
+            },
+            {
+                "knowledge": "FAKE_EXAMPLE knowledge 1.",
+                "question": "Who wrote it?",
+                "right_answer": "the author of the FAKE_EXAMPLE book",
+                "hallucinated_answer": "Nobody.",
+            },
+        ],
+        "halueval_summarization_data.json": [
+            {
+                "document": "FAKE_EXAMPLE document 0.",
+                "right_summary": "A fine summary.",
+                "hallucinated_summary": "A fine start. Then an invented claim.",
+            },
+            {
+                "document": "FAKE_EXAMPLE document 1.",
+                "right_summary": "Another fine summary with more words in it.",
+                "hallucinated_summary": "A short wrong one.",
+            },
+        ],
+    }
+
+
+def _validation(tmp_path, sources=None, responses=None, **changes) -> MetricValidationConfig:
+    """Tier 3 judge-check settings with every file written into ``tmp_path/validation``."""
+    if sources is None:
+        sources, responses = _labelled_responses()
+    cache = tmp_path / "validation"
+    values = {
+        "aggrefact_ragtruth_subsets": ("RAGTruth",),
+        "target_minicheck_ragtruth_bacc": (78.0,),
+        "target_alignscore_ragtruth_bacc": (None,),
+        "ragtruth_files": _write(cache, sources, responses),
+        "ragtruth_split": "test",
+        "ragtruth_task_types": ("QA",),
+        "halueval_files": _write_files(cache, _halueval_rows()),
+        "halueval_subsets": ("qa", "summarization"),
+        "halueval_qa_join": ": ",
+        "halueval_short_answer_words": 3,
+    }
+    values.update(changes)
+    return MetricValidationConfig(**values)
+
+
+class TestJudgeCheckLoaders:
+    def test_each_adapter_is_found_by_its_task_type(self):
+        for adapter in ADAPTERS.values():
+            assert RAGTruthAdapter.for_task_type(adapter.TASK_TYPE) is adapter
+        with pytest.raises(DatasetError, match="Dialogue"):
+            RAGTruthAdapter.for_task_type("Dialogue")
+
+    def test_ragtruth_responses_are_judged_against_the_adapters_context(self, tmp_path):
+        items = load_ragtruth_responses(_validation(tmp_path), tmp_path, "QA")
+        assert [i["id"] for i in items] == [
+            "100-model-a",
+            "100-model-b",
+            "101-model-a",
+            "101-model-b",
+        ]
+        assert [i["label"] for i in items] == [1, 0, 0, 1]
+        assert items[0]["document"] == _source(100, "QA")["source_info"]["passages"]
+        assert items[1]["claim"] == "FAKE_EXAMPLE fine sentence. An invented detail."
+        summary = load_ragtruth_responses(_validation(tmp_path), tmp_path, "Summary")
+        assert summary[0]["document"] == _source(300, "Summary")["source_info"]
+
+    def test_ragtruth_errors_are_metric_errors(self, tmp_path):
+        sources, responses = _labelled_responses()
+        responses[0]["split"] = "train"
+        cfg = _validation(tmp_path, sources, responses)
+        with pytest.raises(MetricError, match="responses in splits"):
+            load_ragtruth_responses(cfg, tmp_path, "QA")
+        with pytest.raises(MetricError, match="ragtruth_files is not set"):
+            load_ragtruth_responses(MetricValidationConfig(), tmp_path, "QA")
+
+    def test_halueval_qa_claims_join_question_and_answer(self, tmp_path):
+        items = load_halueval(_validation(tmp_path), tmp_path, "qa")
+        assert [(i["id"], i["label"]) for i in items] == [
+            ("0-right", 1),
+            ("0-hallucinated", 0),
+            ("1-right", 1),
+            ("1-hallucinated", 0),
+        ]
+        assert items[0]["claim"] == "Which city?: Paris"
+        assert items[0]["output"] == "Paris"
+        assert items[0]["document"] == "FAKE_EXAMPLE knowledge 0."
+        joined = load_halueval(_validation(tmp_path, halueval_qa_join=" -> "), tmp_path, "qa")
+        assert joined[0]["claim"] == "Which city? -> Paris"
+
+    def test_halueval_summaries_are_judged_alone(self, tmp_path):
+        items = load_halueval(_validation(tmp_path), tmp_path, "summarization")
+        assert items[1]["claim"] == items[1]["output"] == "A fine start. Then an invented claim."
+        assert items[1]["document"] == "FAKE_EXAMPLE document 0."
+        assert HALUEVAL_SUBSETS["summarization"].by_sentence
+        assert not HALUEVAL_SUBSETS["qa"].by_sentence
+
+    def test_halueval_refuses_an_unknown_subset_or_a_changed_file(self, tmp_path):
+        cfg = _validation(tmp_path)
+        with pytest.raises(MetricError, match="no subset 'dialogue'"):
+            load_halueval(cfg, tmp_path, "dialogue")
+        (tmp_path / "validation" / "halueval_qa_data.json").write_bytes(b"{}\n")
+        with pytest.raises(MetricError, match="no network"):
+            load_halueval(cfg, tmp_path, "qa")
+
+    def test_sentence_min_takes_the_weakest_sentence(self):
+        assert sentence_min("A fine one. An invented one.", lambda c: _fake_support("", c)) == 0.1
+        assert sentence_min("A fine one. Another.", lambda c: _fake_support("", c)) == 0.9
+        with pytest.raises(MetricError, match="at least one sentence"):
+            sentence_min("  ", lambda c: 1.0)
+
+    def test_form_statistics(self, tmp_path):
+        items = load_halueval(_validation(tmp_path), tmp_path, "qa")
+        form = form_statistics(items, [1, 0, 0, 1], short_words=3)
+        assert (form["right_accepted_short"], form["n_right_short"]) == (1.0, 1)
+        assert (form["right_accepted_longer"], form["n_right_longer"]) == (0.0, 1)
+        assert (form["rows_hallucinated_longer"], form["n_rows"]) == (1, 2)
+        assert form["median_words_right"] == 3.5
+
+
+class TestJudgeCheckReproducers:
+    @pytest.fixture
+    def reproduce(self, monkeypatch):
+        from factagent_bench.metrics import alignscore, minicheck, reproduce
+
+        class FakeJudge:
+            def __init__(self, cfg):
+                pass
+
+            def claim_support(self, document, claim):
+                return _fake_support(document, claim)
+
+        monkeypatch.setattr(minicheck, "MiniCheck", FakeJudge)
+        monkeypatch.setattr(alignscore, "AlignScore", FakeJudge)
+        return reproduce
+
+    def _cfg(self, tmp_path, **changes):
+        return MetricsConfig(
+            device="cpu", cache_dir=str(tmp_path), validation=_validation(tmp_path, **changes)
+        )
+
+    @pytest.mark.parametrize("judge", ["minicheck", "alignscore"])
+    def test_ragtruth_any_sentence_rule(self, reproduce, tmp_path, judge):
+        results, details = reproduce.REPRODUCERS[f"{judge}_ragtruth"](self._cfg(tmp_path), {})
+        (result,) = results
+        # Supported: 2 of 2 accepted. Hallucinated: the invented sentence caught, the other missed.
+        assert result.achieved == pytest.approx(75.0)
+        assert (result.target, result.gap, result.n_items) == (None, None, 4)
+        assert result.dataset == "RAGTruth QA, test split responses"
+        assert "every sentence" in result.statistic
+        assert details["QA"]["scores"] == [0.9, 0.1, 0.9, 0.9]
+
+    @pytest.mark.parametrize("judge", ["minicheck", "alignscore"])
+    def test_halueval_qa_whole_claim_and_summaries_by_sentence(self, reproduce, tmp_path, judge):
+        results, details = reproduce.REPRODUCERS[f"{judge}_halueval"](self._cfg(tmp_path), {})
+        qa, summarization = results
+        # QA: row 1's hallucinated "Nobody." is accepted. Summaries: row 1's wrong one is accepted.
+        assert qa.achieved == pytest.approx(75.0)
+        assert summarization.achieved == pytest.approx(75.0)
+        assert "one claim per output" in qa.statistic
+        assert "every sentence" in summarization.statistic
+        assert details["summarization"]["scores"] == [0.9, 0.1, 0.9, 0.9]
+        assert details["qa"]["form"]["n_rows"] == 2
+
+    def test_aggrefact_ragtruth_subset_with_and_without_a_target(self, reproduce, monkeypatch):
+        loaded = []
+
+        def fake_load(cfg, subset=None):
+            loaded.append(subset)
+            return [{"document": "doc", "claim": c, "label": y} for c, y in (("ok", 1), ("x", 1))]
+
+        class FakeAligner:
+            def __init__(self, cfg):
+                pass
+
+            def pair_scores(self, documents, summaries):
+                return [0.9 for _ in summaries]
+
+        from factagent_bench.metrics import alignscore
+
+        monkeypatch.setattr(reproduce, "load_aggrefact", fake_load)
+        monkeypatch.setattr(alignscore, "AlignScore", FakeAligner)
+        cfg = MetricsConfig(device="cpu", validation=_validation_settings_only())
+        (mini,), _ = reproduce.REPRODUCERS["minicheck_aggrefact_ragtruth"](cfg, {})
+        (align,), _ = reproduce.REPRODUCERS["alignscore_aggrefact_ragtruth"](cfg, {})
+        assert loaded == ["RAGTruth", "RAGTruth"]
+        assert (mini.target, mini.dataset) == (78.0, "LLM-AggreFact RAGTruth, test split")
+        assert (align.target, align.gap) == (None, None)
+
+    def test_unset_settings_are_refused_before_any_judge_loads(self, reproduce, tmp_path):
+        cfg = MetricsConfig(device="cpu")
+        assert reproduce.unset_settings(cfg, "minicheck") == []
+        assert reproduce.unset_settings(cfg, "minicheck_halueval") == [
+            "halueval_files",
+            "halueval_subsets",
+            "halueval_qa_join",
+            "halueval_short_answer_words",
+        ]
+        with pytest.raises(MetricError, match="minicheck_ragtruth: ragtruth_files"):
+            reproduce.reproduce(cfg, ["minicheck_ragtruth"], tmp_path / "out")
+        assert not (tmp_path / "out").exists()
+
+
+def _validation_settings_only() -> MetricValidationConfig:
+    return MetricValidationConfig(
+        aggrefact_ragtruth_subsets=("RAGTruth",),
+        target_minicheck_ragtruth_bacc=(78.0,),
+        target_alignscore_ragtruth_bacc=(None,),
+    )
+
+
+class TestJudgeCheckConfig:
+    def test_shipped_tier3_config_sets_every_check(self):
+        cfg = load_config(CONFIGS / "data" / "tier3_ragtruth_qa.yaml", ["run.owner=sameer"])
+        validation = cfg.metrics.validation
+        assert validation.ragtruth_files == cfg.data.source_files
+        assert validation.aggrefact_ragtruth_subsets == ("RAGTruth",)
+        assert validation.target_minicheck_ragtruth_bacc == (78.0,)
+        assert validation.target_alignscore_ragtruth_bacc == (None,)
+        assert (validation.ragtruth_split, validation.ragtruth_task_types) == (
+            "test",
+            ("QA", "Summary"),
+        )
+        assert {(f.name, f.sha256) for f in validation.halueval_files} == {
+            (
+                "halueval_qa_data.json",
+                "89ed139ec5e3a3169a0b30e45569ac1283846f76f27f7bb5e908ee6deed57e88",
+            ),
+            (
+                "halueval_summarization_data.json",
+                "86d2561eeb4271eb50b6bd90c9fd38636d30eaf4e98b648045f221adb1c2c758",
+            ),
+        }
+        assert all(
+            "/b7253db3cdaa0ab2c382f92b26b390109174f77e/" in f.url for f in validation.halueval_files
+        )
+        assert {f.name for f in validation.halueval_files} == {
+            spec.file for spec in HALUEVAL_SUBSETS.values()
+        }
+        assert validation.halueval_subsets == ("qa", "summarization")
+        assert (validation.halueval_qa_join, validation.halueval_short_answer_words) == (": ", 3)
+
+    def test_base_config_leaves_the_tier3_checks_unset(self):
+        from factagent_bench.metrics.reproduce import REPRODUCERS, unset_settings
+
+        cfg = load_group(CONFIGS / "base.yaml", "metrics", MetricsConfig)
+        runnable = [name for name in REPRODUCERS if not unset_settings(cfg, name)]
+        assert runnable == [
+            "summac",
+            "alignscore",
+            "factcc",
+            "minicheck",
+            "minicheck_qa",
+            "alignscore_qa",
+        ]
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"aggrefact_ragtruth_subsets": ("RAGTruth",)},
+            {"target_minicheck_ragtruth_bacc": (78.0,)},
+            {"ragtruth_task_types": ("QA", "")},
+            {"halueval_subsets": ("",)},
+            {"halueval_qa_join": ""},
+            {"ragtruth_split": ""},
+            {"halueval_short_answer_words": 0},
+            {"halueval_files": ()},
+        ],
+    )
+    def test_invalid_tier3_settings_raise(self, values):
+        with pytest.raises(ConfigError):
+            MetricValidationConfig(**values)
+
+    def test_duplicate_file_names_raise(self, tmp_path):
+        entries = _write(tmp_path, _sources(), _responses(_sources()))
+        with pytest.raises(ConfigError, match="unique names"):
+            MetricValidationConfig(ragtruth_files=(entries[0], entries[0]))
