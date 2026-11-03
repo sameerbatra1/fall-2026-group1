@@ -1,0 +1,8 @@
+# T4 Planner-Executor-Verifier (proposal §5, Week 9). Merged by the runner for --topology t4_pev
+# (D-100). Homogeneous: every role runs on the cell's backbone, served as for T0.
+topology:
+  name: t4_pev
+  # Maximum verify -> revise iterations. The loop stops earlier when every fact of a draft is
+  # entailed by the article; the last revision is not verified again. Same budget as T1 and T2
+  # (D-102), approved by Kartik 2026-11-03. Safe range: >= 1.
+  max_rounds: 4

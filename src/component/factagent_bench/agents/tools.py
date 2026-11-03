@@ -130,15 +130,32 @@ class NLIFactCheckTool:
             sentence is entailed by some article sentence, or if either text has no sentences.
         """
         import nltk
+
+        return self.check_claims(article, nltk.tokenize.sent_tokenize(draft))
+
+    def check_claims(self, article: str, claims: list[str]) -> list[WeakClaim]:
+        """Flag every claim not clearly entailed by some article sentence.
+
+        The same check as :meth:`find_weak_claims`, on claims given directly: T4's Verifier
+        passes the atomic facts of a draft rather than its sentences.
+
+        Args:
+            article: The source article.
+            claims: The claims to check, each against every article sentence.
+
+        Returns:
+            One ``WeakClaim`` per weak claim, in the given order. Empty if every claim is
+            entailed by some article sentence, or if there are no claims or no article sentences.
+        """
+        import nltk
         import torch
 
         article_sentences = nltk.tokenize.sent_tokenize(article)
-        draft_sentences = nltk.tokenize.sent_tokenize(draft)
-        if not article_sentences or not draft_sentences:
+        if not article_sentences or not claims:
             return []
 
         weak: list[WeakClaim] = []
-        for sentence in draft_sentences:
+        for sentence in claims:
             tokens = self._tokenizer(
                 article_sentences,
                 [sentence] * len(article_sentences),

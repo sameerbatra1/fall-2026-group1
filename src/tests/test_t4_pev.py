@@ -1,0 +1,469 @@
+"""T4 Planner-Executor-Verifier: the staged loop, its early stop inside a fixed stage list, the
+result contract, the three roles and their prompts, and the NLI tool's claim check. Scripted
+clients and a fake NLI tool; CPU, offline."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+import torch
+from factagent_bench.agents import AgentError, Executor, Planner, Verifier
+from factagent_bench.agents import verifier as verifier_module
+from factagent_bench.agents.planner import XSUM_SUMCOT_PLAN
+from factagent_bench.agents.tools import NLIFactCheckTool, WeakClaim
+from factagent_bench.agents.verifier import FACTSCORE_ATOMIC_FACTS, FAILED_HEADER, PASSED_HEADER
+from factagent_bench.config import (
+    AgentConfig,
+    SamplingConfig,
+    ServingConfig,
+    TopologyConfig,
+    load_config,
+)
+from factagent_bench.registry import AGENTS, TOPOLOGIES
+from factagent_bench.serving import BackboneSpec, ChatClient, Completion
+from factagent_bench.topologies import PlannerExecutorVerifier, TopologyError
+from factagent_bench.topologies.t4_pev import PASS_ROLE
+from factagent_bench.types import AgentState, Example, Message, TokenCost
+
+CONFIGS = Path(__file__).resolve().parents[1] / "configs"
+T4 = TopologyConfig(name="t4_pev", max_rounds=2)
+#: The scripted Verifier's reply that passes a draft.
+PASS = "PASS"
+
+
+class ScriptedAgent:
+    """Replies with the scripted texts in order and records every state it was given."""
+
+    def __init__(self, role, replies, latency_s=0.1):
+        self.role = role
+        self.replies = list(replies)
+        self.latency_s = latency_s
+        self.states: list[AgentState] = []
+
+    def act(self, state):
+        self.states.append(state)
+        text = self.replies[len(self.states) - 1]
+        return Message(self.role, text, state.round_index, TokenCost(10, 1), self.latency_s, "stop")
+
+
+class ScriptedVerifier(ScriptedAgent):
+    def is_stop(self, message):
+        return message.content == PASS
+
+
+def _example(example_id="x1"):
+    return Example(
+        id=example_id,
+        tier=1,
+        task="summarization",
+        source="article",
+        evidence="article",
+        reference="r",
+    )
+
+
+def _agents(drafts, reports, plan="plan"):
+    return {
+        "planner": ScriptedAgent("planner", [plan]),
+        "executor": ScriptedAgent("executor", drafts),
+        "verifier": ScriptedVerifier("verifier", reports),
+    }
+
+
+def _staged(topology, examples, agents_by_example):
+    """Run every stage over every example in turn, as the runner's staged mode does."""
+    traces = {example.id: [] for example in examples}
+    for stage in topology.stages():
+        for example in examples:
+            agent = agents_by_example[example.id][stage.role]
+            traces[example.id] += topology.step(stage, example, tuple(traces[example.id]), agent)
+    return [topology.finish(example, tuple(traces[example.id])) for example in examples]
+
+
+class TestPlannerExecutorVerifier:
+    def test_stages_are_plan_and_draft_then_a_check_and_a_revision_per_round(self):
+        stages = [(s.role, s.round_index) for s in PlannerExecutorVerifier(T4).stages()]
+        assert stages == [
+            ("planner", 0),
+            ("executor", 0),
+            ("verifier", 0),
+            ("executor", 1),
+            ("verifier", 1),
+            ("executor", 2),
+        ]
+
+    def test_a_first_draft_that_passes_is_the_output_and_later_stages_are_skipped(self):
+        agents = _agents(["d0"], [PASS])
+        result = PlannerExecutorVerifier(T4).run(_example(), agents)
+        assert result.output == "d0"
+        assert result.converged is True
+        assert result.n_rounds == 1
+        assert [m.role for m in result.trace] == ["planner", "executor", "verifier", PASS_ROLE]
+        assert len(agents["executor"].states) == 1
+        assert len(agents["verifier"].states) == 1
+
+    def test_a_revision_that_passes_ends_the_loop_in_its_round(self):
+        agents = _agents(["d0", "d1"], ["unsupported: x", PASS])
+        result = PlannerExecutorVerifier(T4).run(_example(), agents)
+        assert result.output == "d1"
+        assert result.converged is True
+        assert result.n_rounds == 2
+        assert [(m.role, m.round_index) for m in result.trace] == [
+            ("planner", 0),
+            ("executor", 0),
+            ("verifier", 0),
+            ("executor", 1),
+            ("verifier", 1),
+            (PASS_ROLE, 1),
+        ]
+
+    def test_the_last_revision_is_the_output_unchecked_when_the_budget_ends(self):
+        agents = _agents(["d0", "d1", "d2"], ["bad 0", "bad 1"])
+        result = PlannerExecutorVerifier(T4).run(_example(), agents)
+        assert result.output == "d2"
+        assert result.converged is False
+        assert result.n_rounds == 3
+        assert len(agents["verifier"].states) == 2
+        assert all(m.role != PASS_ROLE for m in result.trace)
+
+    def test_each_role_sees_the_whole_trace_so_far(self):
+        agents = _agents(["d0", "d1"], ["bad 0", PASS])
+        PlannerExecutorVerifier(T4).run(_example(), agents)
+        assert agents["planner"].states[0].history == ()
+        assert [m.content for m in agents["executor"].states[0].history] == ["plan"]
+        assert [m.content for m in agents["executor"].states[1].history] == ["plan", "d0", "bad 0"]
+        assert [m.content for m in agents["verifier"].states[1].history] == [
+            "plan",
+            "d0",
+            "bad 0",
+            "d1",
+        ]
+        assert [s.round_index for s in agents["executor"].states] == [0, 1]
+
+    def test_running_stage_by_stage_gives_the_same_results_as_run(self):
+        scripts = {
+            "early": (["d0"], [PASS]),
+            "late": (["d0", "d1"], ["bad", PASS]),
+            "never": (["d0", "d1", "d2"], ["bad", "bad"]),
+        }
+        examples = [_example(name) for name in scripts]
+        topology = PlannerExecutorVerifier(T4)
+        whole = [topology.run(e, _agents(*scripts[e.id])) for e in examples]
+        staged = _staged(topology, examples, {e.id: _agents(*scripts[e.id]) for e in examples})
+        for one, other in zip(whole, staged, strict=True):
+            assert one.output == other.output
+            assert one.converged == other.converged
+            assert one.n_rounds == other.n_rounds
+            assert one.trace == other.trace
+
+    def test_cost_and_wall_clock_sum_every_call_and_the_pass_record_costs_nothing(self):
+        agents = _agents(["d0", "d1"], ["bad", PASS])
+        result = PlannerExecutorVerifier(T4).run(_example(), agents)
+        assert result.token_cost == TokenCost(50, 5)
+        assert result.wall_clock_s == pytest.approx(0.1 * 5)
+        record = result.trace[-1]
+        assert (record.token_cost, record.latency_s) == (TokenCost.zero(), 0.0)
+        assert result.finish_reason == "stop"
+
+    def test_summary_counts_verified_outputs_by_round(self):
+        topology = PlannerExecutorVerifier(T4)
+        results = [
+            topology.run(_example(), _agents(["d0"], [PASS])),
+            topology.run(_example(), _agents(["d0", "d1"], ["bad", PASS])),
+            topology.run(_example(), _agents(["d0", "d1"], ["bad", PASS])),
+            topology.run(_example(), _agents(["d0", "d1", "d2"], ["bad", "bad"])),
+        ]
+        assert topology.summary_fields(results) == {"verified": 3, "verified_by_round": [1, 2]}
+
+    def test_an_unfinished_trace_is_refused(self):
+        agents = _agents(["d0", "d1"], ["bad"])
+        topology, trace = PlannerExecutorVerifier(T4), []
+        for stage in topology.stages()[:4]:
+            trace += topology.step(stage, _example(), tuple(trace), agents[stage.role])
+        with pytest.raises(TopologyError, match="not finished"):
+            topology.finish(_example(), tuple(trace))
+        with pytest.raises(TopologyError, match="no plan"):
+            topology.finish(_example(), ())
+
+    def test_a_verifier_that_cannot_signal_a_pass_is_refused(self):
+        agents = _agents(["d0"], [])
+        agents["verifier"] = ScriptedAgent("verifier", ["ok"])
+        with pytest.raises(TopologyError, match="is_stop"):
+            PlannerExecutorVerifier(T4).run(_example(), agents)
+
+    def test_max_rounds_is_required(self):
+        with pytest.raises(TopologyError, match="max_rounds"):
+            PlannerExecutorVerifier(TopologyConfig(name="t4_pev"))
+
+    def test_is_registered_with_three_roles_named_by_the_executor(self):
+        assert TOPOLOGIES.get("t4_pev") is PlannerExecutorVerifier
+        assert PlannerExecutorVerifier.ROLES == ("planner", "executor", "verifier")
+        assert PlannerExecutorVerifier.NAMING_ROLE == "executor"
+
+
+# --- roles --------------------------------------------------------------------------------------
+
+ARTICLE = "The council voted to close the library in March. Repairs were costed at two million."
+AGENT_CFG = AgentConfig(dataset="tier1_xsum", seed=0)
+BACKBONE = BackboneSpec(
+    name="fake-backbone",
+    hf_path="org/fake",
+    hf_revision="a" * 40,
+    gated=False,
+    quantization="bitsandbytes",
+    max_model_len=2809,
+)
+
+
+class ScriptedClient(ChatClient):
+    """Returns the scripted replies in order and records every prompt and set of turns."""
+
+    def __init__(self, replies, finish_reason="stop"):
+        super().__init__(ServingConfig(), SamplingConfig(), BACKBONE)
+        self.replies = list(replies)
+        self.finish_reason = finish_reason
+        self.calls: list[str] = []
+        self.turns: list[tuple[tuple[str, str], ...]] = []
+
+    def complete(self, prompt, seed=None, system=None, turns=()):
+        self.calls.append(prompt)
+        self.turns.append(tuple(turns))
+        text = self.replies[len(self.calls) - 1]
+        return Completion(text, TokenCost(10, 1), 0.1, self.finish_reason)
+
+
+class FakeTool:
+    """Flags the claims named in ``weak`` as neutral and records every check."""
+
+    def __init__(self, weak=()):
+        self.weak = set(weak)
+        self.calls: list[tuple[str, list[str]]] = []
+
+    def check_claims(self, article, claims):
+        self.calls.append((article, list(claims)))
+        return [WeakClaim(claim, "NEUTRAL", 0.1) for claim in claims if claim in self.weak]
+
+
+def _article_example():
+    return Example(
+        id="a1", tier=1, task="summarization", source=ARTICLE, evidence=ARTICLE, reference="r"
+    )
+
+
+def _role_state(history=(), round_index=0):
+    return AgentState(_article_example(), tuple(history), round_index, include_role_preface=False)
+
+
+def _msg(role, text, round_index=0):
+    return Message(role, text, round_index, TokenCost(1, 1), 0.0, "stop")
+
+
+class TestPlanner:
+    def test_sends_the_article_then_sumcots_questions_and_answer_cue(self):
+        client = ScriptedClient(["1. The council."])
+        message = Planner(AGENT_CFG, client).act(_role_state())
+        assert client.calls == [
+            f"{ARTICLE}\n\nWhat are the important entities in this document? What are the "
+            "important dates in this document? What events are happening in this document? "
+            "What is the result of these events?\nPlease answer the above questions:"
+        ]
+        assert client.turns == [()]
+        assert (message.role, message.content) == ("planner", "1. The council.")
+
+    def test_a_dataset_without_a_plan_template_is_refused(self):
+        with pytest.raises(AgentError, match="Planner"):
+            Planner(AgentConfig(dataset="tier2_asqa", seed=0), ScriptedClient([]))
+
+
+class TestExecutor:
+    def test_first_draft_is_sumcots_stage_two_input(self):
+        client = ScriptedClient(["d0"])
+        Executor(AGENT_CFG, client).act(_role_state([_msg("planner", "the plan")]))
+        assert client.calls == [
+            f"{ARTICLE}\n\n{XSUM_SUMCOT_PLAN.questions}\nthe plan\n\n"
+            "Let's integrate the above information and summarize the article in one sentence:"
+        ]
+
+    def test_revision_gives_the_latest_draft_and_its_report_in_coves_layout(self):
+        client = ScriptedClient(["d2"])
+        history = [
+            _msg("planner", "the plan"),
+            _msg("executor", "d0"),
+            _msg("verifier", "report 0"),
+            _msg("executor", "d1", 1),
+            _msg("verifier", "report 1", 1),
+        ]
+        Executor(AGENT_CFG, client).act(_role_state(history, 2))
+        assert client.calls == [
+            f"{ARTICLE}\n\n{XSUM_SUMCOT_PLAN.questions}\nthe plan\n\n"
+            "Context: d1\nreport 1\n\n"
+            "Correct the summary so that every fact in it is supported by the article. "
+            "Let's integrate the above information and summarize the article in one sentence:"
+        ]
+
+    def test_a_history_without_a_plan_is_refused(self):
+        with pytest.raises(AgentError, match="plan"):
+            Executor(AGENT_CFG, ScriptedClient(["d0"])).act(_role_state())
+
+    def test_a_revision_without_a_report_last_is_refused(self):
+        history = [_msg("planner", "the plan"), _msg("executor", "d0")]
+        with pytest.raises(AgentError, match="report"):
+            Executor(AGENT_CFG, ScriptedClient(["d1"])).act(_role_state(history, 1))
+
+    def test_names_the_plan_and_execute_templates_for_the_manifest(self):
+        assert Executor(AGENT_CFG, ScriptedClient([])).prompt_templates == {
+            "xsum_sumcot_plan": "xsum_sumcot_plan@v1",
+            "xsum_sumcot_execute": "xsum_sumcot_execute@v1",
+        }
+
+
+def _verifier(replies, weak=(), finish_reason="stop"):
+    client, tool = ScriptedClient(replies, finish_reason), FakeTool(weak)
+    return Verifier(AGENT_CFG, client, tool=tool), client, tool
+
+
+def _draft_history(draft):
+    return [_msg("planner", "the plan"), _msg("executor", draft)]
+
+
+class TestVerifier:
+    def test_each_draft_sentence_is_split_with_factscores_prompt_and_demonstrations(self):
+        verifier, client, _ = _verifier(["- A.", "- B."])
+        verifier.act(_role_state(_draft_history("The council voted. Repairs were costed.")))
+        assert client.calls == [
+            "Please breakdown the following sentence into independent facts: The council voted.",
+            "Please breakdown the following sentence into independent facts: Repairs were costed.",
+        ]
+        turns = client.turns[0]
+        assert len(turns) == 8
+        assert turns[5] == (
+            "Please breakdown the following sentence into independent facts: He was an "
+            "American composer, conductor, and musical director.",
+            "- He was an American.\n- He was a composer.\n- He was a conductor.\n"
+            "- He was a musical director.",
+        )
+        assert all(t == turns for t in client.turns)
+
+    def test_every_fact_entailed_passes_with_the_facts_listed(self):
+        verifier, _, tool = _verifier(["- The council voted.\n- It voted in March."])
+        report = verifier.act(_role_state(_draft_history("The council voted in March.")))
+        assert tool.calls == [(ARTICLE, ["The council voted.", "It voted in March."])]
+        assert report.content == f"{PASSED_HEADER}\n- The council voted.\n- It voted in March."
+        assert verifier.is_stop(report) is True
+
+    def test_a_weak_fact_fails_with_only_the_weak_facts_and_their_labels(self):
+        verifier, _, _ = _verifier(
+            ["- The council voted.\n- It voted in May."], {"It voted in May."}
+        )
+        report = verifier.act(_role_state(_draft_history("The council voted in May.")))
+        assert report.content == f"{FAILED_HEADER}\n- It voted in May. (neutral)"
+        assert verifier.is_stop(report) is False
+
+    def test_a_reply_with_no_fact_lines_checks_the_sentence_itself(self):
+        verifier, _, tool = _verifier(["The council voted."])
+        verifier.act(_role_state(_draft_history("The council voted.")))
+        assert tool.calls == [(ARTICLE, ["The council voted."])]
+
+    def test_an_empty_draft_fails_rather_than_passing_with_no_facts(self):
+        verifier, client, _ = _verifier([])
+        report = verifier.act(_role_state(_draft_history("   ")))
+        assert client.calls == []
+        assert report.content == FAILED_HEADER
+        assert verifier.is_stop(report) is False
+
+    def test_cost_sums_the_splits_and_latency_adds_the_nli_check(self, monkeypatch):
+        clock = iter([10.0, 12.5])
+        monkeypatch.setattr(verifier_module.time, "perf_counter", lambda: next(clock))
+        verifier, _, _ = _verifier(["- A.", "- B."], finish_reason="length")
+        report = verifier.act(_role_state(_draft_history("One. Two.")))
+        assert report.token_cost == TokenCost(20, 2)
+        assert report.latency_s == pytest.approx(0.2 + 2.5)
+        assert report.finish_reason == "length"
+
+    def test_the_draft_must_be_the_last_message(self):
+        verifier, _, _ = _verifier([])
+        with pytest.raises(AgentError, match="draft"):
+            verifier.act(_role_state([_msg("planner", "the plan")]))
+
+    def test_names_factscores_template_for_the_manifest(self):
+        verifier, _, _ = _verifier([])
+        assert verifier.prompt_templates == {"factscore_atomic_facts": FACTSCORE_ATOMIC_FACTS.label}
+
+
+class _FakeEncoding(dict):
+    """Tokenizer output: one flag per (article sentence, claim) pair, 1 if the claim is in it."""
+
+
+class _FakeNLI:
+    """Entailment for a claim found verbatim in an article sentence, neutral otherwise."""
+
+    def __call__(self, input_ids):
+        entail = input_ids.float()
+        logits = torch.stack([torch.zeros_like(entail), 1 - entail, 2 * entail], dim=-1)
+        return type("Out", (), {"logits": logits})()
+
+
+def _fake_tool():
+    tool = NLIFactCheckTool.__new__(NLIFactCheckTool)
+    tool._device = "cpu"
+    tool._tokenizer = lambda premises, hypotheses, **kw: _FakeEncoding(
+        input_ids=torch.tensor(
+            [int(h.rstrip(".") in p) for p, h in zip(premises, hypotheses, strict=True)]
+        )
+    )
+    tool._model = _FakeNLI()
+    tool._entailment, tool._contradiction = 2, 0
+    return tool
+
+
+class TestNLIToolClaimCheck:
+    def test_flags_only_claims_no_article_sentence_entails(self):
+        weak = _fake_tool().check_claims(ARTICLE, ["The council voted", "The mayor resigned"])
+        assert [(c.sentence, c.label) for c in weak] == [("The mayor resigned", "NEUTRAL")]
+
+    def test_draft_check_is_the_claim_check_on_the_drafts_sentences(self):
+        tool = _fake_tool()
+        draft = "The council voted. The mayor resigned."
+        assert tool.find_weak_claims(ARTICLE, draft) == tool.check_claims(
+            ARTICLE, ["The council voted.", "The mayor resigned."]
+        )
+
+    def test_no_claims_or_no_article_flags_nothing(self):
+        assert _fake_tool().check_claims(ARTICLE, []) == []
+        assert _fake_tool().check_claims("", ["The council voted"]) == []
+
+
+class TestEndToEnd:
+    def test_real_roles_revise_until_every_fact_is_entailed(self):
+        planner_client = ScriptedClient(["1. The council."])
+        executor_client = ScriptedClient(["It closed in May.", "It closed in March."])
+        verifier_client = ScriptedClient(["- It closed in May.", "- It closed in March."])
+        agents = {
+            "planner": Planner(AGENT_CFG, planner_client),
+            "executor": Executor(AGENT_CFG, executor_client),
+            "verifier": Verifier(AGENT_CFG, verifier_client, tool=FakeTool({"It closed in May."})),
+        }
+        result = PlannerExecutorVerifier(T4).run(_article_example(), agents)
+        assert result.output == "It closed in March."
+        assert result.converged is True
+        assert result.n_rounds == 2
+        assert "Context: It closed in May.\n" + FAILED_HEADER in executor_client.calls[1]
+        assert result.token_cost == TokenCost(50, 5)
+
+    def test_roles_are_registered_under_the_topologys_names(self):
+        assert [AGENTS.get(role) for role in PlannerExecutorVerifier.ROLES] == [
+            Planner,
+            Executor,
+            Verifier,
+        ]
+
+    def test_shipped_yaml_sets_four_rounds_and_no_role_backbones(self):
+        cfg = load_config(
+            CONFIGS / "data" / "tier1_xsum.yaml",
+            ["run.owner=kartik"],
+            extra_paths=[CONFIGS / "topology" / "t4_pev.yaml"],
+        )
+        assert cfg.topology.name == "t4_pev"
+        assert cfg.topology.max_rounds == 4
+        assert cfg.topology.backbone_by_role() == {}
