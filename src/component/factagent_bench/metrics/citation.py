@@ -23,20 +23,15 @@ of range; ALCE's code would read it as the last passage.
 
 from __future__ import annotations
 
-import re
-
 from ..config import MetricsConfig
 from ..datasets.asqa import parse_passages
 from ..registry import METRICS
 from .alignscore import AlignScore
 from .base import Metric, MetricError
-from .citation_markers import remove_citations
+from .citation_markers import CITATION, remove_citations
 from .minicheck import MiniCheck
 
 __all__ = ["CitationQuality"]
-
-#: ALCE's citation pattern (``eval.py``): ``[`` and the passage number, counted from 1.
-_CITATION = re.compile(r"\[(\d+)")
 
 
 @METRICS.register("citation")
@@ -91,7 +86,7 @@ class CitationQuality(Metric):
             supported = precise = counted = 0
             for sentence in sentences:
                 claim = remove_citations(sentence).strip()
-                cited = [int(number) - 1 for number in _CITATION.findall(sentence)]
+                cited = [int(number) - 1 for number in CITATION.findall(sentence)]
                 if not cited or any(not 0 <= i < len(passages) for i in cited):
                     continue
                 cited = cited[: self._max_citations]
