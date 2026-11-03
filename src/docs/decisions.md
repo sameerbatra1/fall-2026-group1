@@ -5615,3 +5615,102 @@ ACL), §3.3–3.4; D-155, D-156, D-158, D-163
 `tier3_ragtruth_data2txt_sample.yaml` removed; `tier3_ragtruth.yaml` header
 **Supersedes:** D-155 item 2 and D-156 (task list: Data2txt removed); D-158 (three datasets become
 two; the QA and Summary samples are unchanged)
+### D-154 · 2026-10-29 · ASQA diagnostics: Mistral's T1 loss comes with its rewrites, whatever the form of the feedback; answer length explains little of the exact-match changes under T1 and T5
+
+**Decision:** the analysis run `20261029_185305_asqa_diagnostics_seed0` (commit `3a90f60`, not
+dirty, 4.6 s on CPU) is the record for two points left open by D-153 and D-142. It reads the 27
+ASQA runs of D-130 (T0), D-153 (T1), D-141 and D-142 (T5), generates nothing, and compares each
+topology with T0 on the same backbone by D-115's paired method. Its paired gains reproduce the means
+of D-153 and D-142. Interval ends match D-142 and differ from D-153 by at most 0.0009, because each
+interval now restarts the resampling generator at seed 123.
+
+**Analysis settings** (`src/configs/analysis/asqa_diagnostics.yaml`; config group
+`config/analysis.py`):
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| `analysis.bootstrap.n_resamples`, `.seed`, `.ci_level` | 10,000, 123, 0.95 | values already fixed for every interval | D-115 |
+| `analysis.baseline` | `t0_single_agent` | every topology is compared with T0 | D-115 |
+| `analysis.metrics` | MiniCheck, AlignScore, citation recall, citation precision, `str_em` | the headline, second primary and ASQA metrics | D-115, D-120 |
+| `analysis.length_metrics` | `str_em` | exact-match recall rises with answer length | D-119 |
+| `analysis.runs` | the 27 run IDs above | T0, T1, T5 × 3 backbones × seeds 0–2 | D-130, D-153, D-141, D-142 |
+
+**Definitions:**
+- **Feedback reply kind:** *stop* by D-101's rule; *bullets* when every non-blank line starts with
+  `- ` (D-150's format); *stop word then text* when the reply opens with `NONE` and goes on;
+  otherwise *prose*. A reply cut at the 300-token cap is counted separately.
+- **Uncited sentence:** an NLTK sentence with no `[n]` marker, the citation metric's own rule
+  (D-128); such a sentence scores 0 in citation recall.
+- **Answer length:** completion tokens of the final answer, from `trace.jsonl` (D-119's unit).
+- **Length-adjusted change** (a new method choice): for each question, the topology's score minus
+  T0's, seeds averaged, is regressed on the same question's change in answer length by ordinary
+  least squares. The intercept, the change expected with no change in length, is bootstrapped over
+  questions as in D-115. This assumes the effect of length is linear; no resample was left out.
+
+**1. Mistral under T1.** Answers grouped by the kind of their first feedback reply; each change is
+the answer's score minus T0's score on that question, averaged over T0's seeds:
+
+| First feedback | Answers (question × seed) | Answers written, mean | MiniCheck vs T0 | Citation recall vs T0 |
+| --- | --- | --- | --- | --- |
+| Stop (no rewrite) | 420 | 1.00 | +0.013 | −0.007 |
+| Bullets | 448 | 4.29 | −0.049 | −0.085 |
+| Prose | 481 | 4.06 | −0.045 | −0.093 |
+| Stop word then text | 151 | 3.68 | −0.055 | −0.129 |
+
+Questions rewritten at least once, first draft against final answer:
+
+| | Qwen (337) | Mistral (1,080) | Llama (1,496) |
+| --- | --- | --- | --- |
+| Answer length, tokens | 66.6 → 55.2 | 107.3 → 124.8 | 67.6 → 65.1 |
+| Share of sentences with no citation | 0.181 → 0.175 | 0.166 → 0.223 | 0.093 → 0.066 |
+| Answers at the 300-token cap | 0.0% → 0.0% | 0.5% → 8.0% | 0.0% → 0.2% |
+
+All feedback replies (stop / bullets / stop word then text / prose; at the cap): Qwen 1,269 / 1,203 /
+0 / 92 of 2,564, 22 at the cap; Mistral 931 / 1,846 / 383 / 1,689 of 4,849, 595 at the cap; Llama
+11 / 7,451 / 0 / 10 of 7,472, 67 at the cap.
+
+Examples of Mistral's final answers (question ID, run):
+- `-8730155953034932662` (`20261027_000618`, seed 2): the answer reports a debate between sources,
+  "according to one search result"; citation recall 0.00, against 0.61 for T0 on that question.
+- `-3298679965487154416` (`20261026_201800`, seed 0): the final answer contains a line "Answer 2:",
+  the loop's turn format; citation recall 0.42, against 0.11 for T0.
+- `-2934971361413993618` (same run): the final answer repeats the feedback and a line "Answer 3:"
+  (also D-153's flagged answer).
+
+**2. Exact-match recall with answer length held fixed:**
+
+| | Observed change | Length change, tokens | Slope per 10 tokens | Change at fixed length [95% CI] |
+| --- | --- | --- | --- | --- |
+| T1 Qwen | −0.0054 | −2.6 | +0.0076 | −0.0034 [−0.0070, +0.0001] |
+| T1 Mistral | −0.0160 | +12.2 | +0.0043 | −0.0212 [−0.0306, −0.0120] |
+| T1 Llama | −0.0124 | −2.5 | +0.0078 | −0.0105 [−0.0193, −0.0015] |
+| T5 Qwen | +0.0004 | −3.4 | +0.0142 | +0.0052 [−0.0046, +0.0149] |
+| T5 Mistral | +0.0181 | +5.5 | +0.0083 | +0.0135 [+0.0003, +0.0267] |
+| T5 Llama | −0.0183 | −9.7 | +0.0046 | −0.0138 [−0.0269, −0.0011] |
+
+**Reading:**
+- **Mistral's T1 loss comes with rewriting, not with the form of the feedback.** Answers rewritten
+  after well-formed bullets score as low as those rewritten after prose (MiniCheck −0.049 and
+  −0.045); answers the checker stopped at once are at T0's level. The grouping is observational:
+  questions the checker stops at once are not a random subset, so this does not show that a
+  different feedback format or stop rule would remove the loss; that was not tested.
+- **Mistral's rewrites grow and lose citations.** They get 17 tokens longer, the share of sentences
+  with no citation rises from 0.166 to 0.223, and 8% end at the cap. Qwen's rewrites get shorter
+  with no change in that share; Llama's get slightly shorter and cite more (0.093 → 0.066).
+- **Length explains little of the exact-match changes.** Holding length fixed moves each change by
+  at most 0.0052. With length fixed, T1 still lowers exact-match recall on Mistral and Llama, and T5
+  still lowers it on Llama and raises it on Mistral, whose interval now only just excludes 0. D-142's
+  line that these changes "may be partly length effects" is tested here: length accounts for about a
+  quarter of the T5 changes on Mistral and Llama, not most of them.
+- **Still open:** why Mistral's replies deviate more on ASQA than on XSum (D-153). This entry
+  compares ASQA runs only.
+
+**Source:** run `20261029_185305_asqa_diagnostics_seed0` (`summary.json`, `metrics.csv`, and the
+SHA-256 of every source file in `manifest.json`); the 27 runs listed in its config; D-101, D-115,
+D-119, D-120, D-128, D-130, D-141, D-142, D-150, D-153
+**Approved:** Sameer, 2026-10-29
+**Config:** `src/configs/analysis/asqa_diagnostics.yaml`; `src/component/factagent_bench/config/analysis.py`
+(D-115's `analysis.bootstrap` values, in code for the first time); `src/run_matrix.csv` (row
+`asqa_diagnostics`)
+**Supersedes:** D-142, the Reading line on length effects ("this was not tested"); D-153's open point
+on Mistral's replies stays open
