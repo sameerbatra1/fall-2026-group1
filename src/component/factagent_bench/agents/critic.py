@@ -27,6 +27,10 @@ __all__ = [
 #: (``Critic.is_stop``), so the prompt and the stop check read this one constant.
 NO_PROBLEMS_PHRASE = "No factual problems found"
 
+#: Characters ``Critic.is_stop`` skips before looking for the phrase: whitespace and the markdown
+#: marks a model may open a reply with ("- ", "* ", "**", "# ", "> ", backticks).
+_STOP_LEADING_MARKS = " \t\r\n-*+#>_`"
+
 
 @dataclass(frozen=True, slots=True)
 class CritiquePromptTemplate:
@@ -159,10 +163,12 @@ class Critic(Agent):
     def is_stop(self, message: Message) -> bool:
         """Whether a critique says the draft has no factual problems, ending T2's loop.
 
-        The same rule as ``SelfFeedback.is_stop``: True only when the text, stripped, with one
-        trailing full stop removed and stripped again, equals ``NO_PROBLEMS_PHRASE`` in any letter
-        case. The phrase followed by anything else, a blank reply, and any listed problem are a
-        critique to revise from, not a stop. No model output is post-processed beyond this.
+        True when the text, after leading whitespace and markdown list or emphasis marks, starts
+        with ``NO_PROBLEMS_PHRASE`` in any letter case; whatever follows the phrase is ignored.
+        Mistral-7B-Instruct-v0.3 often opens with the phrase and then explains why, which an
+        exact-match check counted as a critique. Any other opening -- a blank reply, a listed
+        problem, or the phrase inside a sentence ("There are no factual problems found") -- is
+        a critique to revise from, not a stop. No model output is post-processed beyond this.
 
         Args:
             message: A message this role produced.
@@ -170,10 +176,8 @@ class Critic(Agent):
         Returns:
             True if the critiqued draft is final.
         """
-        text = message.content.strip()
-        if text.endswith("."):
-            text = text[:-1].strip()
-        return text.casefold() == NO_PROBLEMS_PHRASE.casefold()
+        text = message.content.lstrip(_STOP_LEADING_MARKS)
+        return text.casefold().startswith(NO_PROBLEMS_PHRASE.casefold())
 
     def act(self, state: AgentState) -> Message:
         """Critique the most recent Generator draft in ``state.history``.

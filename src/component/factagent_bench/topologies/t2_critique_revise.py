@@ -28,8 +28,9 @@ class _SupportsStop(SupportsAct, Protocol):
 class CritiqueRevise(Topology):
     """Generator drafts, then Critic and Generator alternate critique and revision.
 
-    The Critic checks the latest summary against the article. If its reply is the no-problems
-    phrase (``Critic.is_stop``), that summary is the output and the run has converged. Otherwise
+    The Critic checks the latest summary against the article. If its reply opens with the
+    no-problems phrase (``Critic.is_stop``), that summary is the output and the run has converged.
+    Otherwise
     the Generator rewrites the summary from the article, that summary and the critique. After
     ``max_rounds`` revisions the last one is the output without a further critique, and the run
     has not converged. A run makes at most ``2 * max_rounds + 1`` model calls.
