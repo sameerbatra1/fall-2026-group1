@@ -158,14 +158,17 @@ def load_xsumfaith(
     return build_xsumfaith(rows, documents)
 
 
-def load_aggrefact(cfg: MetricValidationConfig) -> list[dict[str, object]]:
-    """Read the pinned LLM-AggreFact test file and keep the configured subset.
+def load_aggrefact(
+    cfg: MetricValidationConfig, subset: str | None = None
+) -> list[dict[str, object]]:
+    """Read the pinned LLM-AggreFact test file and keep one subset.
 
     The dataset is gated: the account behind the environment's HuggingFace token must have accepted
     its terms.
 
     Args:
         cfg: Validation configuration.
+        subset: Subset to keep, as the file names it; defaults to ``cfg.aggrefact_dataset``.
 
     Returns:
         Items holding ``document``, ``claim`` and ``label``.
@@ -187,11 +190,10 @@ def load_aggrefact(cfg: MetricValidationConfig) -> list[dict[str, object]]:
     actual = sha256_file(path)
     if actual != cfg.aggrefact_sha256:
         raise MetricError(f"{path} has sha256 {actual}, expected {cfg.aggrefact_sha256}")
-    table = Dataset.from_parquet(str(path)).filter(
-        lambda row: row["dataset"] == cfg.aggrefact_dataset
-    )
+    wanted = cfg.aggrefact_dataset if subset is None else subset
+    table = Dataset.from_parquet(str(path)).filter(lambda row: row["dataset"] == wanted)
     if len(table) == 0:
-        raise MetricError(f"LLM-AggreFact has no rows for {cfg.aggrefact_dataset}")
+        raise MetricError(f"LLM-AggreFact has no rows for {wanted}")
     return [
         {"document": str(doc), "claim": str(claim), "label": int(label)}
         for doc, claim, label in zip(table["doc"], table["claim"], table["label"], strict=True)

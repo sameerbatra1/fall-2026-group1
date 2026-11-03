@@ -6,6 +6,9 @@ from dataclasses import dataclass, field
 
 from .validation import _SHA40, _SHA256, ConfigError, _check_digest, _check_positive, _check_text
 
+#: Entailment judges the citation metric can use (D-120, D-135).
+_CITATION_JUDGES = ("minicheck", "alignscore")
+
 
 @dataclass(frozen=True, slots=True)
 class SummaCConfig:
@@ -115,6 +118,9 @@ class AlignScoreConfig:
         backbone_revision: Pinned commit of ``backbone``.
         chunk_words: Target article-chunk size in whitespace words.
         batch_size: (chunk, sentence) pairs per forward pass.
+        threshold: Score above which a claim counts as supported, where AlignScore judges
+            entailment (the citation reward, D-135): the midpoint of its [0, 1] range, the
+            setting it was validated at on long-form QA (D-129). Safe: (0, 1).
     """
 
     checkpoint_repo: str = "yzha/AlignScore"
@@ -125,6 +131,7 @@ class AlignScoreConfig:
     backbone_revision: str = "722cf37b1afa9454edce342e7895e588b6ff1d59"
     chunk_words: int = 350
     batch_size: int = 32
+    threshold: float = 0.5
 
     def __post_init__(self) -> None:
         _check_text("metrics.alignscore", self, ("checkpoint_repo", "checkpoint_file", "backbone"))
@@ -133,6 +140,10 @@ class AlignScoreConfig:
         )
         _check_digest("metrics.alignscore", self, ("checkpoint_sha256",), _SHA256)
         _check_positive("metrics.alignscore", self, ("chunk_words", "batch_size"))
+        if not isinstance(self.threshold, (int, float)) or not 0.0 < self.threshold < 1.0:
+            raise ConfigError(
+                f"metrics.alignscore.threshold must lie in (0, 1), got {self.threshold!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True)
@@ -200,6 +211,29 @@ class RougeLConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class CitationConfig:
+    """Citation recall and precision as ALCE defines them (D-120).
+
+    Attributes:
+        max_citations_per_sentence: Citations read per sentence; later ones are ignored, as in
+            ALCE's evaluation (``--at_most_citations``, default 3; Gao et al. 2023, §2). >= 1.
+        judge: The entailment judge. ``minicheck`` for every reported citation score (D-120);
+            ``alignscore`` for T5's ASQA reward, which keeps MiniCheck held out (D-135).
+    """
+
+    max_citations_per_sentence: int = 3
+    judge: str = "minicheck"
+
+    def __post_init__(self) -> None:
+        _check_positive("metrics.citation", self, ("max_citations_per_sentence",))
+        if self.judge not in _CITATION_JUDGES:
+            raise ConfigError(
+                f"metrics.citation.judge must be one of {', '.join(_CITATION_JUDGES)}, "
+                f"got {self.judge!r}"
+            )
+
+
+@dataclass(frozen=True, slots=True)
 class WorkedExampleOverlapConfig:
     """Flags an output that copies T1's worked examples (D-110).
 
@@ -255,6 +289,13 @@ class MetricValidationConfig:
         target_alignscore_auc: Zha et al. 2023, Table 2, XSumFaith, AlignScore-large.
         target_factcc_auc: Zha et al. 2023, Table 2, XSumFaith, FactCC.
         target_minicheck_bacc: Tang et al. 2024, Table 2, AggreFact-XSum, MiniCheck-FT5.
+        aggrefact_qa_subsets: LLM-AggreFact subsets of answers checked against retrieved
+            documents, as the pinned file names them, on which the ASQA judges are validated
+            (D-124).
+        target_minicheck_qa_bacc: Tang et al. 2024, Table 2, MiniCheck-FT5, one per subset.
+        target_alignscore_qa_bacc: Tang et al. 2024, Table 2, AlignScore, one per subset.
+        alignscore_threshold: AlignScore's fixed threshold for those subsets: the midpoint of
+            its score range, as Tang et al. set every checker's (§4.1). Safe: (0, 1).
     """
 
     xsumfaith_url: str = (
@@ -275,6 +316,10 @@ class MetricValidationConfig:
     target_alignscore_auc: float = 75.8
     target_factcc_auc: float = 55.1
     target_minicheck_bacc: float = 74.3
+    aggrefact_qa_subsets: tuple[str, ...] = ("Lfqa", "ClaimVerify")
+    target_minicheck_qa_bacc: tuple[float, ...] = (85.2, 74.6)
+    target_alignscore_qa_bacc: tuple[float, ...] = (84.5, 69.6)
+    alignscore_threshold: float = 0.5
 
     def __post_init__(self) -> None:
         group = "metrics.validation"
@@ -288,6 +333,15 @@ class MetricValidationConfig:
         step = self.threshold_percentile_step
         if not isinstance(step, (int, float)) or not 0.0 < step < 100.0:
             raise ConfigError(f"{group}.threshold_percentile_step must lie in (0, 100)")
+        subsets = self.aggrefact_qa_subsets
+        if not subsets or any(not isinstance(s, str) or not s.strip() for s in subsets):
+            raise ConfigError(f"{group}.aggrefact_qa_subsets must be non-empty strings")
+        for name in ("target_minicheck_qa_bacc", "target_alignscore_qa_bacc"):
+            if len(getattr(self, name)) != len(subsets):
+                raise ConfigError(f"{group}.{name} needs one target per aggrefact_qa_subsets entry")
+        threshold = self.alignscore_threshold
+        if not isinstance(threshold, (int, float)) or not 0.0 < threshold < 1.0:
+            raise ConfigError(f"{group}.alignscore_threshold must lie strictly between 0 and 1")
 
 
 @dataclass(frozen=True, slots=True)
@@ -305,7 +359,8 @@ class MetricsConfig:
         factcc: FactCC.
         rouge_l: ROUGE-L.
         bertscore: BERTScore.
-        worked_example_overlap: Whether an output copies T1's worked examples (D-110).
+        worked_example_overlap: Whether an output copies a prompt's worked examples (D-110).
+        citation: ALCE citation recall and precision (D-120).
         validation: Published data and targets for validating the ports.
     """
 
@@ -329,6 +384,7 @@ class MetricsConfig:
     worked_example_overlap: WorkedExampleOverlapConfig = field(
         default_factory=WorkedExampleOverlapConfig
     )
+    citation: CitationConfig = field(default_factory=CitationConfig)
     validation: MetricValidationConfig = field(default_factory=MetricValidationConfig)
 
     def __post_init__(self) -> None:

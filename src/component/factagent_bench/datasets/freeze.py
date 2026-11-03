@@ -47,6 +47,14 @@ def render_sample_yaml(cfg: DataConfig, sample_ids: tuple[str, ...], drawn_on: s
     Returns:
         YAML text defining ``data.sample_ids``, safe to compose via a ``defaults:`` entry.
     """
+    pinned_file = (
+        f"# hf_filename:      {cfg.hf_filename}\n"
+        f"# hf_file_sha256:   {cfg.hf_file_sha256}\n"
+        f"# archive_member:   {cfg.archive_member}\n"
+        if cfg.hf_filename is not None
+        else ""
+    )
+    strata = f"# strata:           {cfg.strata}\n" if cfg.strata is not None else ""
     header = (
         "# Frozen evaluation sample -- evidence, not a parameter (D-002, D-006).\n"
         "#\n"
@@ -59,10 +67,12 @@ def render_sample_yaml(cfg: DataConfig, sample_ids: tuple[str, ...], drawn_on: s
         f"# hf_path:          {cfg.hf_path}\n"
         f"# hf_revision:      {cfg.hf_revision}\n"
         f"# hf_config:        {cfg.hf_config}\n"
+        f"{pinned_file}"
         f"# split:            {cfg.split}\n"
         f"# dedupe_sources:   {cfg.dedupe_sources}\n"
         f"# exclude sources:  {cfg.exclude_sources_from_split}\n"
         f"# n_samples:        {cfg.n_samples} in {cfg.n_strata} strata by {cfg.stratify_by}\n"
+        f"{strata}"
         f"# sample_seed:      {cfg.sample_seed}\n"
         f"# min_source_words: {cfg.min_source_words}\n"
         f"# max_source_words: {cfg.max_source_words}\n"

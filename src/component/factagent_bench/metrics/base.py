@@ -15,6 +15,7 @@ optional: a metric that does not read it ignores it, and a metric that needs it 
 
 from __future__ import annotations
 
+import json
 import math
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
@@ -22,7 +23,7 @@ from typing import ClassVar
 
 from ..config import MetricsConfig
 
-__all__ = ["Metric", "MetricError"]
+__all__ = ["Metric", "MetricError", "reference_texts"]
 
 
 class MetricError(RuntimeError):
@@ -160,3 +161,27 @@ class Metric(ABC):
             for key, value in row.items():
                 if not isinstance(value, float) or not math.isfinite(value):
                     raise MetricError(f"{type(self).__name__} row {index} {key} is {value!r}")
+
+
+def reference_texts(reference: str, gold: str | None) -> list[str]:
+    """The texts a reference-based metric scores against (D-123).
+
+    Args:
+        reference: The example's single reference.
+        gold: The example's ``Example.gold``, or None.
+
+    Returns:
+        Every human answer in ``gold``'s ``long_answers`` when it lists any (ASQA has two);
+        otherwise the single reference.
+
+    Raises:
+        MetricError: If ``long_answers`` is present but not a list of non-empty strings.
+    """
+    if gold is None:
+        return [reference]
+    answers = json.loads(gold).get("long_answers")
+    if answers is None:
+        return [reference]
+    if not answers or any(not isinstance(a, str) or not a.strip() for a in answers):
+        raise MetricError("gold long_answers must be a non-empty list of non-empty strings")
+    return list(answers)

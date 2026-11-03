@@ -5,13 +5,29 @@ built, so importing loads no models and downloads nothing.
 """
 
 from .alignscore import AlignScoreReward
-from .base import MetricReward, Reward, RewardError, as_trl_reward, completion_text
+from .asqa import CitationPrecisionReward, CitationRecallReward, ExactMatchRecallReward
+from .base import (
+    MetricReward,
+    Reward,
+    RewardError,
+    SharedMetric,
+    as_trl_reward,
+    completion_text,
+    training_template,
+    worked_examples_seed,
+)
 
 __all__ = [
     "AlignScoreReward",
+    "CitationPrecisionReward",
+    "CitationRecallReward",
+    "ExactMatchRecallReward",
     "MetricReward",
     "Reward",
     "RewardError",
+    "SharedMetric",
     "as_trl_reward",
     "completion_text",
+    "training_template",
+    "worked_examples_seed",
 ]

@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
+from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -34,16 +36,25 @@ from peft import LoraConfig
 from transformers import TrainerCallback
 from trl import GRPOConfig, GRPOTrainer
 
-from ..agents.generator import TEMPLATES, PromptTemplate
+from ..agents.base import AgentError
+from ..agents.generator import InitialPromptMixin
 from ..config import ExperimentConfig, LoggingConfig, TrainingConfig, load_config
 from ..datasets import DatasetAdapter
 from ..env import load_env_file
 from ..logging_utils import configure_logging, get_logger
 from ..registry import DATASETS, METRICS, REWARDS
 from ..run import MetricsWriter, RunDirectory, make_run_id
+from ..seeding import MAX_SEED
 from ..serving import BackboneSpec, load_model_registry, load_training_model, select_backbone
 from ..types import Example
-from .base import MetricReward, Reward, as_trl_reward
+from .base import (
+    MetricReward,
+    Reward,
+    SharedMetric,
+    as_trl_reward,
+    training_template,
+    worked_examples_seed,
+)
 
 __all__ = [
     "GRPOTrainingRun",
@@ -55,6 +66,8 @@ __all__ = [
     "latest_checkpoint",
     "lora_config",
     "main",
+    "question_seed",
+    "step_columns",
     "training_dataset",
 ]
 
@@ -80,6 +93,10 @@ STEP_COLUMNS = (
     "num_tokens",
     "step_time",
 )
+
+#: TRL's per-term step log, added after ``STEP_COLUMNS`` for a reward of several terms, so each
+#: term is watched every step (D-134, D-135).
+_TERM_COLUMNS = ("rewards/{name}/mean", "rewards/{name}/std")
 
 #: Every step must report these: rising reward with diverging KL is the reward-exploitation
 #: signature (AGENTS.md §4.6).
@@ -136,25 +153,71 @@ def latest_checkpoint(adapter_dir: Path) -> Path:
     return steps[max(steps)]
 
 
-def training_dataset(examples: Sequence[Example], template: PromptTemplate) -> Dataset:
+def question_seed(seed: int, example_id: str) -> int:
+    """The seed one question's worked examples are drawn from under ``per_question`` (D-139).
+
+    Derived from the run's seed and the question's ID alone, so a question gets the same draw
+    whatever the order of the pool, and a resumed run rebuilds the same prompts.
+
+    Args:
+        seed: The run's worked-example seed.
+        example_id: The question's ID.
+
+    Returns:
+        A seed in [0, MAX_SEED].
+    """
+    digest = hashlib.sha256(f"{seed}:{example_id}".encode()).digest()
+    return int.from_bytes(digest[:8], "big") % (MAX_SEED + 1)
+
+
+def training_dataset(
+    examples: Sequence[Example],
+    template: InitialPromptMixin,
+    seed: int = 0,
+    per_question: bool = False,
+) -> Dataset:
     """Turn examples into TRL's conversational prompt dataset, with the columns the reward reads.
 
     Args:
         examples: Training examples in the evidence-paired schema.
-        template: The T0 Generator template for the dataset, so T5 trains on T0's exact prompt.
+        template: The Generator template training renders: the dataset's T0 template unless
+            ``training.prompt_template`` names another (D-053, D-136).
+        seed: Seed a few-shot template draws its worked examples from, once for every example,
+            as evaluation draws them per run (D-118). A zero-shot template ignores it.
+        per_question: Draw each example's worked examples afresh, from
+            :func:`question_seed` (D-139), instead of once for every example.
 
     Returns:
-        A dataset with ``prompt`` (one user message, as T0 sends it), ``evidence``,
-        ``reference`` and ``id``, aligned row by row.
+        A dataset with ``prompt`` (the messages T0 sends: any worked examples as earlier turns,
+        then one user message), ``evidence``, ``reference``, ``gold`` and ``id``, aligned row by
+        row.
     """
+    seeds = [question_seed(seed, e.id) if per_question else seed for e in examples]
     return Dataset.from_dict(
         {
-            "prompt": [[{"role": "user", "content": template.render(e)}] for e in examples],
+            "prompt": [template.messages(e, s) for e, s in zip(examples, seeds, strict=True)],
             "evidence": [e.evidence for e in examples],
             "reference": [e.reference for e in examples],
+            "gold": [e.gold for e in examples],
             "id": [e.id for e in examples],
         }
     )
+
+
+def step_columns(reward_names: Sequence[str]) -> tuple[str, ...]:
+    """``metrics.csv`` columns for a run: ``STEP_COLUMNS``, plus each term's mean and spread when
+    the reward has several terms.
+
+    Args:
+        reward_names: The reward functions' names, in the order TRL receives them.
+
+    Returns:
+        The columns, in order. A single reward keeps exactly ``STEP_COLUMNS``.
+    """
+    if len(reward_names) < 2:
+        return STEP_COLUMNS
+    terms = tuple(column.format(name=n) for n in reward_names for column in _TERM_COLUMNS)
+    return STEP_COLUMNS + terms
 
 
 def grpo_args(cfg: ExperimentConfig, output_dir: Path) -> GRPOConfig:
@@ -197,6 +260,8 @@ def grpo_args(cfg: ExperimentConfig, output_dir: Path) -> GRPOConfig:
         max_grad_norm=t.max_grad_norm,
         gradient_checkpointing=t.gradient_checkpointing,
         mask_truncated_completions=t.mask_truncated_completions,
+        multi_objective_aggregation=t.multi_objective_aggregation,
+        reward_weights=_weights(cfg),
         temperature=t.temperature,
         top_p=t.top_p,
         top_k=t.top_k,
@@ -236,13 +301,15 @@ class StepMetricsCallback(TrainerCallback):
 
     Args:
         writer: The run's metrics writer.
+        columns: The row's columns, ``step`` first; :func:`step_columns`.
 
     Attributes:
         last_row: The most recent row written, or None before the first step.
     """
 
-    def __init__(self, writer: MetricsWriter) -> None:
+    def __init__(self, writer: MetricsWriter, columns: Sequence[str] = STEP_COLUMNS) -> None:
         self._writer = writer
+        self._columns = tuple(columns)
         self.last_row: dict[str, Any] | None = None
 
     def on_log(
@@ -262,7 +329,7 @@ class StepMetricsCallback(TrainerCallback):
                 "step (AGENTS.md §4.6), and TRL logs KL only when training.beta > 0"
             )
         row: dict[str, Any] = {"step": state.global_step}
-        row.update({key: logs.get(key) for key in STEP_COLUMNS[1:]})
+        row.update({key: logs.get(key) for key in self._columns[1:]})
         self._writer.write(row)
         self.last_row = row
 
@@ -345,8 +412,10 @@ class GRPOTrainingRun:
         adapter = self._build_adapter()
         adapter.assert_trainable(cfg.data.split)
         template = self._template()
+        seed = worked_examples_seed(cfg)
+        per_question = cfg.training.worked_examples_draw == "per_question"
         examples = [adapter.as_example(row) for row in adapter.build()]
-        dataset = training_dataset(examples, template)
+        dataset = training_dataset(examples, template, seed, per_question)
 
         load_env_file(self._repo_root / cfg.serving.env_file)
         registry = load_model_registry(self._repo_root / cfg.serving.model_registry)
@@ -361,14 +430,27 @@ class GRPOTrainingRun:
             output_dir = self._resume.adapter_dir
         args = grpo_args(cfg, output_dir)
         peft_config = lora_config(cfg.training)
-        reward_class = REWARDS.get(cfg.reward.name)
+        prompt = {template.name: template.label}
+        if per_question:
+            # How many questions drew each ordered pair, by the examples' source IDs (D-139).
+            draws = Counter(
+                ",".join(d.source_id for d in template.drawn_examples(question_seed(seed, e.id)))
+                for e in examples
+            )
+            if any(draws):
+                prompt[f"{template.name}_examples"] = "per_question"
+                prompt[f"{template.name}_example_draws"] = dict(sorted(draws.items()))
+        else:
+            drawn = template.drawn_examples(seed)
+            if drawn:
+                prompt[f"{template.name}_examples"] = ",".join(e.source_id for e in drawn)
         manifest = {
             "backbone": dataclasses.asdict(backbone),
             "task": cfg.data.name,
             "split": cfg.data.split,
             "n_examples": len(examples),
-            "prompt_templates": {"generator": {template.name: template.label}},
-            "reward": {"name": cfg.reward.name, "metric": getattr(reward_class, "METRIC", None)},
+            "prompt_templates": {"generator": prompt},
+            "reward": self._reward_manifest(),
             "grpo_args": args.to_dict(),
             "lora": peft_config.to_dict(),
             "adapter_dir": str(output_dir),
@@ -390,12 +472,12 @@ class GRPOTrainingRun:
         peft_config: LoraConfig,
         output_dir: Path,
     ) -> None:
-        reward = self._build_reward()
+        rewards = self._build_rewards()
         model, tokenizer = self._load_model(backbone)
-        callback = StepMetricsCallback(run.metrics)
+        callback = StepMetricsCallback(run.metrics, step_columns([r.name for r in rewards]))
         trainer = GRPOTrainer(
             model=model,
-            reward_funcs=[as_trl_reward(reward)],
+            reward_funcs=[as_trl_reward(reward) for reward in rewards],
             args=args,
             train_dataset=dataset,
             processing_class=tokenizer,
@@ -422,26 +504,69 @@ class GRPOTrainingRun:
         """The dataset adapter for ``cfg.data``. Tests substitute an offline one."""
         return DATASETS.build(self._cfg.data.name, self._cfg.data)
 
-    def _template(self) -> PromptTemplate:
+    def _template(self) -> InitialPromptMixin:
         try:
-            return TEMPLATES[self._cfg.data.name]
-        except KeyError:
-            raise TrainingError(
-                f"no Generator prompt template for {self._cfg.data.name!r}; "
-                "T5 trains on T0's prompt"
-            ) from None
+            return training_template(self._cfg)
+        except AgentError as exc:
+            raise TrainingError(str(exc)) from None
 
-    def _build_reward(self) -> Reward:
-        """The configured reward, holding its metric built once. Tests substitute a stub metric."""
-        reward_class = REWARDS.get(self._cfg.reward.name)
-        if not issubclass(reward_class, MetricReward):
-            raise TrainingError(f"reward {self._cfg.reward.name!r} does not wrap a metric")
-        metric = METRICS.build(reward_class.METRIC, self._cfg.metrics)
-        return reward_class(self._cfg.reward, metric)
+    def _reward_classes(self) -> list[type[MetricReward]]:
+        classes = []
+        for name in self._cfg.reward.names:
+            reward_class = REWARDS.get(name)
+            if not issubclass(reward_class, MetricReward):
+                raise TrainingError(f"reward {name!r} does not wrap a metric")
+            classes.append(reward_class)
+        return classes
+
+    def _reward_manifest(self) -> dict[str, Any]:
+        """The reward as the manifest records it: one name, or every term and how they combine."""
+        reward = self._cfg.reward
+        classes = self._reward_classes()
+        if reward.terms is None:
+            return {"name": reward.name, "metric": classes[0].METRIC}
+        return {
+            "terms": [
+                {"name": name, "metric": reward_class.METRIC}
+                for name, reward_class in zip(reward.terms, classes, strict=True)
+            ],
+            "weights": list(reward.weights),
+            "aggregation": self._cfg.training.multi_objective_aggregation,
+            "citation_judge": self._cfg.metrics.citation.judge,
+        }
+
+    def _build_rewards(self) -> list[Reward]:
+        """Every configured reward term, in order. Each metric is built once and shared by the
+        terms that read it, so its model loads once and scores each batch once. Tests substitute
+        stub metrics through :meth:`_build_metric`."""
+        shared: dict[str, SharedMetric] = {}
+        rewards: list[Reward] = []
+        for name, reward_class in zip(self._cfg.reward.names, self._reward_classes(), strict=True):
+            if reward_class.METRIC not in shared:
+                shared[reward_class.METRIC] = SharedMetric(self._build_metric(reward_class.METRIC))
+            rewards.append(
+                reward_class(
+                    self._cfg.reward.single(name),
+                    shared[reward_class.METRIC],
+                    strip_citations=self._cfg.data.strip_citations,
+                )
+            )
+        return rewards
+
+    def _build_metric(self, name: str) -> Any:
+        """One registered metric, built once. Tests substitute a stub."""
+        return METRICS.build(name, self._cfg.metrics)
 
     def _load_model(self, backbone: BackboneSpec) -> tuple[Any, Any]:
         """The 4-bit backbone and its tokenizer. Tests substitute a tiny model built in memory."""
         return load_training_model(backbone, self._cfg.training)
+
+
+def _weights(cfg: ExperimentConfig) -> list[float] | None:
+    """TRL's ``reward_weights``: the terms' weights, or None (weight 1) for a single reward."""
+    if cfg.reward is None or cfg.reward.weights is None:
+        return None
+    return list(cfg.reward.weights)
 
 
 def _require(value: Any, group: str) -> Any:

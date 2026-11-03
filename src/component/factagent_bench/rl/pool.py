@@ -20,12 +20,12 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
-from ..agents.generator import TEMPLATES
 from ..config import DataConfig, ExperimentConfig, LoggingConfig, PoolConfig, load_config
 from ..datasets import DatasetAdapter
 from ..logging_utils import configure_logging, get_logger
 from ..registry import DATASETS
 from ..seeding import make_sampling_rng
+from .base import training_template, worked_examples_seed
 from .memory import PromptLengths, load_tokenizers
 
 __all__ = ["PoolError", "TrainingPool", "draw_pool", "main", "pool_path", "render_pool_yaml"]
@@ -164,7 +164,9 @@ class TrainingPool:
         adapter = self._build_adapter(data)
         adapter.assert_trainable(data.split)
         examples = [adapter.as_example(row) for row in adapter.eligible_pool()]
-        meter = PromptLengths(self._load_tokenizers(cfg), TEMPLATES[data.name])
+        meter = PromptLengths(
+            self._load_tokenizers(cfg), training_template(cfg), worked_examples_seed(cfg)
+        )
         lengths = meter.longest(examples)
         ids = [e.id for e in examples]
         drawn = draw_pool(ids, lengths, cfg.pool.prompt_cap, data.n_samples, data.sample_seed)

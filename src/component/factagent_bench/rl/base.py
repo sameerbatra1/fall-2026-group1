@@ -18,11 +18,23 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, ClassVar
 
-from ..config import RewardConfig
+from ..agents.base import AgentError
+from ..agents.generator import TEMPLATES, TEMPLATES_BY_NAME, InitialPromptMixin
+from ..config import ExperimentConfig, RewardConfig
 from ..metrics import Metric, MetricError
+from ..metrics.citation_markers import remove_citations
 from ..registry import REWARDS, RegistryError
 
-__all__ = ["MetricReward", "Reward", "RewardError", "as_trl_reward", "completion_text"]
+__all__ = [
+    "MetricReward",
+    "Reward",
+    "RewardError",
+    "SharedMetric",
+    "as_trl_reward",
+    "completion_text",
+    "training_template",
+    "worked_examples_seed",
+]
 
 
 class RewardError(RuntimeError):
@@ -78,6 +90,8 @@ class Reward(ABC):
     COLUMNS: ClassVar[tuple[str, ...]] = ()
 
     def __init__(self, cfg: RewardConfig) -> None:
+        if cfg.name is None:
+            raise RewardError("construct each term of a several-term reward with cfg.single(name)")
         try:
             registered = REWARDS.get(cfg.name)
         except RegistryError as exc:
@@ -118,7 +132,7 @@ class Reward(ABC):
         """
         if len(completions) == 0:
             raise RewardError("no completions to score")
-        texts = [completion_text(completion) for completion in completions]
+        texts = [self._prepare_text(completion_text(completion)) for completion in completions]
         columns = {name: self._column(kwargs, name, len(texts)) for name in self.COLUMNS}
         rewards = [self._blank_reward] * len(texts)
         indices = [i for i, text in enumerate(texts) if text.strip()]
@@ -131,6 +145,10 @@ class Reward(ABC):
             for i, value in zip(indices, values, strict=True):
                 rewards[i] = value
         return rewards
+
+    def _prepare_text(self, text: str) -> str:
+        """The text the reward scores; a text blank after this gets ``blank_reward``."""
+        return text
 
     @abstractmethod
     def _score_texts(self, texts: list[str], columns: dict[str, list[Any]]) -> list[float]:
@@ -159,17 +177,67 @@ class Reward(ABC):
                 )
 
 
+class SharedMetric:
+    """A metric shared by several rewards, scoring each batch once.
+
+    TRL calls every reward function on the same completions one after another. Two rewards that
+    read different keys of one metric, such as citation recall and precision, would otherwise
+    run its model twice. This holds the last batch's rows and returns them when the next call
+    has identical inputs; any other call is scored afresh. Nothing else is cached.
+
+    Args:
+        metric: The metric, constructed once for the run.
+    """
+
+    def __init__(self, metric: Metric) -> None:
+        self._metric = metric
+        self._last: tuple[tuple[Any, ...], list[dict[str, float]]] | None = None
+
+    @property
+    def KEYS(self) -> tuple[str, ...]:  # noqa: N802 - mirrors Metric.KEYS
+        """The wrapped metric's keys."""
+        return self._metric.KEYS
+
+    @property
+    def READS_CITATIONS(self) -> bool:  # noqa: N802 - mirrors Metric.READS_CITATIONS
+        """Whether the wrapped metric reads citation markers."""
+        return self._metric.READS_CITATIONS
+
+    def score(
+        self,
+        predictions: Sequence[str],
+        references: Sequence[str],
+        evidence: Sequence[str],
+        gold: Sequence[str | None] | None = None,
+    ) -> list[dict[str, float]]:
+        """:meth:`Metric.score`, reusing the previous result for identical inputs."""
+        key = (
+            tuple(predictions),
+            tuple(references),
+            tuple(evidence),
+            None if gold is None else tuple(gold),
+        )
+        if self._last is None or self._last[0] != key:
+            self._last = (key, self._metric.score(predictions, references, evidence, gold))
+        return self._last[1]
+
+
 class MetricReward(Reward):
     """A reward that is one key of a metric, scored against each example's evidence.
 
     Subclasses declare ``METRIC``, the registered metric they wrap, and ``KEY``, the one key of
     it they return. Reads the ``evidence`` and ``reference`` columns of the evidence-paired schema
-    (AGENTS.md §4.2), which TRL passes as keyword arguments aligned with the completions.
+    (AGENTS.md §4.2), which TRL passes as keyword arguments aligned with the completions, and
+    ``gold`` when a subclass lists it in ``COLUMNS`` (D-126).
 
     Args:
         cfg: Reward configuration.
         metric: The metric this reward wraps, constructed once by the caller and held for the
-            whole run (AGENTS.md §7.1). Its resident model is never reloaded here.
+            whole run (AGENTS.md §7.1), or a :class:`SharedMetric` over it. Its resident model is
+            never reloaded here.
+        strip_citations: Remove citation markers before scoring, unless the metric reads them,
+            as evaluation does on a dataset whose outputs cite (``data.strip_citations``, D-126).
+            A completion with no text left is blank.
 
     Raises:
         RewardError: If ``metric`` does not emit ``KEY``, or as for :class:`Reward`.
@@ -179,7 +247,9 @@ class MetricReward(Reward):
     KEY: ClassVar[str]
     COLUMNS = ("evidence", "reference")
 
-    def __init__(self, cfg: RewardConfig, metric: Metric) -> None:
+    def __init__(
+        self, cfg: RewardConfig, metric: Metric | SharedMetric, strip_citations: bool = False
+    ) -> None:
         super().__init__(cfg)
         if self.KEY not in metric.KEYS:
             raise RewardError(
@@ -187,13 +257,52 @@ class MetricReward(Reward):
                 f"{type(metric).__name__} emits {metric.KEYS}"
             )
         self._metric = metric
+        self._strip = strip_citations and not metric.READS_CITATIONS
+
+    def _prepare_text(self, text: str) -> str:
+        return remove_citations(text) if self._strip else text
 
     def _score_texts(self, texts: list[str], columns: dict[str, list[Any]]) -> list[float]:
         try:
-            rows = self._metric.score(texts, columns["reference"], columns["evidence"])
+            rows = self._metric.score(
+                texts, columns["reference"], columns["evidence"], columns.get("gold")
+            )
         except MetricError as exc:
             raise RewardError(f"{type(self._metric).__name__} could not score: {exc}") from exc
         return [row[self.KEY] for row in rows]
+
+
+def training_template(cfg: ExperimentConfig) -> InitialPromptMixin:
+    """The Generator template T5 trains on: ``training.prompt_template``, else the dataset's.
+
+    Args:
+        cfg: Resolved config with ``data`` and ``training`` groups.
+
+    Returns:
+        The template; its ``messages`` give the whole first-generation conversation.
+
+    Raises:
+        AgentError: If the named template, or the dataset's, does not exist.
+    """
+    name = None if cfg.training is None else cfg.training.prompt_template
+    try:
+        return TEMPLATES[cfg.data.name] if name is None else TEMPLATES_BY_NAME[name]
+    except KeyError:
+        wanted = f"template {name!r}" if name else f"a template for dataset {cfg.data.name!r}"
+        raise AgentError(f"no Generator prompt: {wanted}; T5 trains on T0's prompt") from None
+
+
+def worked_examples_seed(cfg: ExperimentConfig) -> int:
+    """The seed a few-shot training prompt draws its worked examples from (D-118, D-136).
+
+    Args:
+        cfg: Resolved config.
+
+    Returns:
+        ``training.worked_examples_seed`` when set, else ``run.seed``.
+    """
+    seed = None if cfg.training is None else cfg.training.worked_examples_seed
+    return cfg.run.seed if seed is None else seed
 
 
 def as_trl_reward(reward: Reward) -> Callable[..., list[float]]:

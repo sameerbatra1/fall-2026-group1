@@ -93,6 +93,9 @@ metrics:
     backbone_revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
     chunk_words: 350
     batch_size: 32
+    # Support threshold where AlignScore judges citations (T5's ASQA reward, D-135): the
+    # midpoint of its range, the setting validated on long-form QA (D-129).
+    threshold: 0.5
   # D-024, D-028. MiniCheck-Flan-T5-Large with the package's defaults for that model.
   minicheck:
     model: lytang/MiniCheck-Flan-T5-Large
@@ -118,6 +121,12 @@ metrics:
   # D-110. Flags an output sharing an 8-word sequence with a T1 worked example (Review #5).
   worked_example_overlap:
     ngram: 8
+  # D-120. ALCE reads at most 3 citations per sentence (eval.py, --at_most_citations).
+  citation:
+    max_citations_per_sentence: 3
+    # Reported citation scores are judged by MiniCheck (D-120); T5's ASQA reward sets alignscore
+    # in its own config, so MiniCheck stays held out (D-135).
+    judge: minicheck
   # Published data and numbers the ports are validated against (D-018, D-023 to D-025).
   validation:
     xsumfaith_url: https://raw.githubusercontent.com/google-research-datasets/xsum_hallucination_annotations/4abdbb2c807cb93c1df1188a1992d20a55cdcc34/hallucination_annotations_xsum_summaries.csv
@@ -135,3 +144,9 @@ metrics:
     target_alignscore_auc: 75.8
     target_factcc_auc: 55.1
     target_minicheck_bacc: 74.3
+    # D-124. Long-form QA subsets (named as in the pinned file) and Tang et al. 2024 Table 2.
+    aggrefact_qa_subsets: [Lfqa, ClaimVerify]
+    target_minicheck_qa_bacc: [85.2, 74.6]
+    target_alignscore_qa_bacc: [84.5, 69.6]
+    # Midpoint of AlignScore's [0, 1] range, as Tang et al. set every checker's threshold (4.1).
+    alignscore_threshold: 0.5
