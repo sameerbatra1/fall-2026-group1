@@ -236,20 +236,29 @@ class TestCriticIsStop:
             "No factual problems found.",
             "  no factual problems found.\n",
             "NO FACTUAL PROBLEMS FOUND .",
+            "No factual problems found..",
+            "No factual problems found. The summary is accurate and supported by the article.",
+            "No factual problems found.\n\n1. The article states the date.",
+            "No factual problems found. However, the article does not state the year.",
+            "**No factual problems found**",
+            "- No factual problems found.",
+            "> `No factual problems found`",
         ],
     )
-    def test_the_no_problems_phrase_is_a_stop(self, text):
+    def test_a_reply_opening_with_the_no_problems_phrase_is_a_stop(self, text):
         assert _critic(CannedClient()).is_stop(_message("critic", text))
 
     @pytest.mark.parametrize(
         "text",
         [
             "",
-            "No factual problems found. The tone could be better.",
-            "**No factual problems found**",
-            "No factual problems found..",
             "- The article says Bern, not Zürich.",
             "There are no factual problems found",
+            "There is no factual problem found in the summary.",
+            "The summary is accurate; no factual problems found.",
+            "Factual problems found: the date is wrong.",
+            "1. No factual problems found.",
+            "No factual problem found.",
         ],
     )
     def test_anything_else_is_a_critique(self, text):
@@ -308,8 +317,15 @@ class TestCritiqueRevise:
         assert result.output == f"d{max_rounds}"
         assert result.n_rounds == max_rounds + 1 and result.converged is False
 
-    def test_a_near_miss_stop_phrase_is_revised_from(self):
-        near_miss = "No factual problems found. But the name is wrong."
+    def test_the_phrase_followed_by_an_explanation_stops_the_loop(self):
+        explained = "No factual problems found. The summary is supported by the article."
+        client = ScriptedClient(["d0", explained])
+        result = _t2().run(_example(), {"generator": _generator(client), "critic": _critic(client)})
+        assert len(client.calls) == 2
+        assert result.output == "d0" and result.n_rounds == 1 and result.converged is True
+
+    def test_the_phrase_inside_a_sentence_is_revised_from(self):
+        near_miss = "There are no factual problems found in the summary."
         client = ScriptedClient(["d0", near_miss, "d1", STOP])
         result = _t2().run(_example(), {"generator": _generator(client), "critic": _critic(client)})
         assert result.output == "d1" and result.n_rounds == 2
