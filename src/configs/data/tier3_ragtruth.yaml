@@ -1,0 +1,39 @@
+# RAGTruth (Niu et al. 2024), Tier 3's generation test: the settings its QA and Summary tasks share
+# (D-155 to D-162, D-167). Each task config composes this file and its own frozen sample; this file is
+# not a dataset on its own. Tier 3 is never trained on (D-155). Owner remains required via an
+# override.
+defaults: [../base]
+
+data:
+  # RAGTruth's two released files at commit c103204 (2024-12-02), fetched from their original
+  # address once and checked against SHA-256 on every load (D-157). MIT licence.
+  hf_path: null
+  hf_revision: null
+  source_files:
+    - name: ragtruth_source_info.jsonl
+      url: https://raw.githubusercontent.com/ParticleMedia/RAGTruth/c103204b9ce28d6bbad859304bf30de72b8ed8fe/dataset/source_info.jsonl
+      sha256: 0dffc26ea9f3c1c3d7c7e8336b56ef1646e3cec876edffcca3c9c624d12d578b
+    - name: ragtruth_response.jsonl
+      url: https://raw.githubusercontent.com/ParticleMedia/RAGTruth/c103204b9ce28d6bbad859304bf30de72b8ed8fe/dataset/response.jsonl
+      sha256: e4c2e4ac24fff676d8984cc61c35d791612fadc58015335d97dd632375e18073
+  # The official test split, 150 sources per task, every one of them used (D-158).
+  split: test
+  n_samples: 150
+  n_strata: 1
+  # Orders the frozen IDs only: the sample is every test source (D-158).
+  sample_seed: 123
+  # A census: no deduplication and no length filter (D-158). No two test prompts are identical
+  # and the shortest has 143 words, so neither would remove anything.
+  dedupe_sources: false
+  min_source_words: 0
+  max_source_words: null
+
+sampling:
+  # D-161: RAGTruth's own test responses reach 401-409 tokens at p99 under Mistral's tokenizer;
+  # at 512 one of the 2,700 exceeds the cap. The cap share is reported (D-012).
+  max_tokens: 512
+
+metrics:
+  # D-162: MiniCheck headline, AlignScore second. RAGTruth has no reference outputs (D-160), so
+  # ROUGE-L and BERTScore are not run.
+  suite: [alignscore, minicheck]
