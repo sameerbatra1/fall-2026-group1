@@ -10,6 +10,7 @@ import pytest
 import torch
 from factagent_bench.agents import AgentError, Executor, Planner, Verifier
 from factagent_bench.agents import verifier as verifier_module
+from factagent_bench.agents.executor import CNNDM_SUMCOT_EXECUTE
 from factagent_bench.agents.planner import XSUM_SUMCOT_PLAN
 from factagent_bench.agents.tools import NLIFactCheckTool, WeakClaim
 from factagent_bench.agents.verifier import FACTSCORE_ATOMIC_FACTS, FAILED_HEADER, PASSED_HEADER
@@ -206,6 +207,7 @@ class TestPlannerExecutorVerifier:
 
 ARTICLE = "The council voted to close the library in March. Repairs were costed at two million."
 AGENT_CFG = AgentConfig(dataset="tier1_xsum", seed=0)
+CNNDM_CFG = AgentConfig(dataset="tier1_cnndm", seed=0)
 BACKBONE = BackboneSpec(
     name="fake-backbone",
     hf_path="org/fake",
@@ -271,6 +273,13 @@ class TestPlanner:
         assert client.turns == [()]
         assert (message.role, message.content) == ("planner", "1. The council.")
 
+    def test_cnndm_asks_the_same_questions_under_its_own_template(self):
+        client = ScriptedClient(["1. The council."])
+        planner = Planner(CNNDM_CFG, client)
+        planner.act(_role_state())
+        assert client.calls == [XSUM_SUMCOT_PLAN.render(_article_example())]
+        assert planner.prompt_templates == {"cnndm_sumcot_plan": "cnndm_sumcot_plan@v1"}
+
     def test_a_dataset_without_a_plan_template_is_refused(self):
         with pytest.raises(AgentError, match="Planner"):
             Planner(AgentConfig(dataset="tier2_asqa", seed=0), ScriptedClient([]))
@@ -301,6 +310,26 @@ class TestExecutor:
             "Correct the summary so that every fact in it is supported by the article. "
             "Let's integrate the above information and summarize the article in one sentence:"
         ]
+
+    def test_cnndm_drafts_and_revises_in_three_sentences(self):
+        client = ScriptedClient(["d0", "d1"])
+        executor = Executor(CNNDM_CFG, client)
+        history = [_msg("planner", "the plan")]
+        executor.act(_role_state(history))
+        history += [_msg("executor", "d0"), _msg("verifier", "report 0")]
+        executor.act(_role_state(history, 1))
+        planned = f"{ARTICLE}\n\n{XSUM_SUMCOT_PLAN.questions}\nthe plan\n\n"
+        three = CNNDM_SUMCOT_EXECUTE.integrate
+        assert three.endswith("summarize the article in three sentences:")
+        assert client.calls == [
+            f"{planned}{three}",
+            f"{planned}Context: d0\nreport 0\n\n"
+            f"Correct the summary so that every fact in it is supported by the article. {three}",
+        ]
+        assert executor.prompt_templates == {
+            "cnndm_sumcot_plan": "cnndm_sumcot_plan@v1",
+            "cnndm_sumcot_execute": "cnndm_sumcot_execute@v1",
+        }
 
     def test_a_history_without_a_plan_is_refused(self):
         with pytest.raises(AgentError, match="plan"):
@@ -388,6 +417,10 @@ class TestVerifier:
 
     def test_names_factscores_template_for_the_manifest(self):
         verifier, _, _ = _verifier([])
+        assert verifier.prompt_templates == {"factscore_atomic_facts": FACTSCORE_ATOMIC_FACTS.label}
+
+    def test_cnndm_splits_with_the_same_factscore_prompt(self):
+        verifier = Verifier(CNNDM_CFG, ScriptedClient([]), tool=FakeTool())
         assert verifier.prompt_templates == {"factscore_atomic_facts": FACTSCORE_ATOMIC_FACTS.label}
 
 

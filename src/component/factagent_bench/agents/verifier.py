@@ -173,6 +173,7 @@ FACTSCORE_ATOMIC_FACTS = AtomicFactsPromptTemplate(
 #: the task; a dataset without an entry cannot be verified for.
 ATOMIC_FACTS_TEMPLATES: dict[str, AtomicFactsPromptTemplate] = {
     "tier1_xsum": FACTSCORE_ATOMIC_FACTS,
+    "tier1_cnndm": FACTSCORE_ATOMIC_FACTS,
 }
 
 

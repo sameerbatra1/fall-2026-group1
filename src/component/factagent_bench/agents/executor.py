@@ -13,9 +13,15 @@ from ..registry import AGENTS
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
-from .planner import XSUM_SUMCOT_PLAN, PlanPromptTemplate
+from .planner import CNNDM_SUMCOT_PLAN, XSUM_SUMCOT_PLAN, PlanPromptTemplate
 
-__all__ = ["EXECUTE_TEMPLATES", "XSUM_SUMCOT_EXECUTE", "ExecutePromptTemplate", "Executor"]
+__all__ = [
+    "CNNDM_SUMCOT_EXECUTE",
+    "EXECUTE_TEMPLATES",
+    "XSUM_SUMCOT_EXECUTE",
+    "ExecutePromptTemplate",
+    "Executor",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,9 +86,20 @@ XSUM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     revise="Correct the summary so that every fact in it is supported by the article.",
 )
 
+#: SumCoT's Stage 2 request with D-037's three-sentence count in place of XSum's "one sentence",
+#: so T4's CNN/DM outputs match the length every other topology asks for. ``revise`` as for XSum.
+CNNDM_SUMCOT_EXECUTE = ExecutePromptTemplate(
+    name="cnndm_sumcot_execute",
+    version="v1",
+    plan=CNNDM_SUMCOT_PLAN,
+    integrate="Let's integrate the above information and summarize the article in three sentences:",
+    revise=XSUM_SUMCOT_EXECUTE.revise,
+)
+
 #: Dataset name -> the Executor's template. A dataset without an entry cannot be executed for.
 EXECUTE_TEMPLATES: dict[str, ExecutePromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_EXECUTE,
+    "tier1_cnndm": CNNDM_SUMCOT_EXECUTE,
 }
 
 

@@ -12,7 +12,13 @@ from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
 
-__all__ = ["PLAN_TEMPLATES", "XSUM_SUMCOT_PLAN", "PlanPromptTemplate", "Planner"]
+__all__ = [
+    "CNNDM_SUMCOT_PLAN",
+    "PLAN_TEMPLATES",
+    "XSUM_SUMCOT_PLAN",
+    "PlanPromptTemplate",
+    "Planner",
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,9 +59,19 @@ XSUM_SUMCOT_PLAN = PlanPromptTemplate(
     answer_cue="Please answer the above questions:",
 )
 
+#: The same questions and cue: SumCoT asks them of CNN/DM and XSum articles alike (§4.1); only
+#: Stage 2's request differs by dataset. A separate name keeps each manifest's label honest.
+CNNDM_SUMCOT_PLAN = PlanPromptTemplate(
+    name="cnndm_sumcot_plan",
+    version="v1",
+    questions=XSUM_SUMCOT_PLAN.questions,
+    answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
+)
+
 #: Dataset name -> the Planner's template. A dataset without an entry cannot be planned for.
 PLAN_TEMPLATES: dict[str, PlanPromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_PLAN,
+    "tier1_cnndm": CNNDM_SUMCOT_PLAN,
 }
 
 
