@@ -17,6 +17,8 @@ from factagent_bench.agents.verifier import (
     FACTSCORE_ATOMIC_FACTS,
     FAILED_HEADER,
     PASSED_HEADER,
+    WINDOW_MIN_ENTAILMENT,
+    WINDOW_SIZES,
     BatchedNLIFactCheckTool,
 )
 from factagent_bench.config import (
@@ -488,11 +490,20 @@ class _FakeEncoding(dict):
 
 
 class _FakeNLI:
-    """Entailment for a claim found verbatim in an article sentence, neutral otherwise."""
+    """Entailment for a claim found verbatim in an article sentence, neutral otherwise.
+
+    A match's entailment probability is 0.79 at ``scale`` 1, below ``WINDOW_MIN_ENTAILMENT``,
+    and 0.995 at ``scale`` 3.
+    """
+
+    def __init__(self, scale=1):
+        self.scale = scale
 
     def __call__(self, input_ids):
         entail = input_ids.float()
-        logits = torch.stack([torch.zeros_like(entail), 1 - entail, 2 * entail], dim=-1)
+        logits = torch.stack(
+            [torch.zeros_like(entail), 1 - entail, 2 * self.scale * entail], dim=-1
+        )
         return type("Out", (), {"logits": logits})()
 
 
@@ -526,12 +537,15 @@ class TestNLIToolClaimCheck:
         assert _fake_tool().check_claims("", ["The council voted"]) == []
 
 
-def _fake_batched_tool(batch_size):
+def _fake_batched_tool(batch_size, window_sizes=WINDOW_SIZES, scale=1):
     tool = BatchedNLIFactCheckTool.__new__(BatchedNLIFactCheckTool)
     base = _fake_tool()
-    for name in ("_device", "_model", "_entailment", "_contradiction"):
+    for name in ("_device", "_entailment", "_contradiction"):
         setattr(tool, name, getattr(base, name))
+    tool._model = _FakeNLI(scale)
     tool._batch_size = batch_size
+    tool._window_sizes = window_sizes
+    tool._window_min_entailment = WINDOW_MIN_ENTAILMENT
     tool.batches = []
 
     def tokenizer(premises, hypotheses, **kw):
@@ -565,6 +579,55 @@ class TestBatchedNLITool:
     def test_a_batch_size_below_one_is_refused(self):
         with pytest.raises(ValueError, match="batch size"):
             BatchedNLIFactCheckTool(batch_size=0)
+
+    @pytest.mark.parametrize("sizes", [(1,), (2, 0)])
+    def test_a_window_size_below_two_is_refused(self, sizes):
+        with pytest.raises(ValueError, match="window sizes"):
+            BatchedNLIFactCheckTool(window_sizes=sizes)
+
+    @pytest.mark.parametrize("cutoff", [0.0, 1.5])
+    def test_a_window_cutoff_outside_zero_to_one_is_refused(self, cutoff):
+        with pytest.raises(ValueError, match="cutoff"):
+            BatchedNLIFactCheckTool(window_min_entailment=cutoff)
+
+
+class TestWindowCheck:
+    def test_a_fact_joining_two_adjacent_sentences_is_cleared(self):
+        claim = "Item 2 was sold. Item 3 was sold"
+        assert _fake_batched_tool(3, scale=3).check_claims(LONG_ARTICLE, [claim]) == []
+        weak = _fake_batched_tool(3, window_sizes=(), scale=3).check_claims(LONG_ARTICLE, [claim])
+        assert [(c.sentence, c.label) for c in weak] == [(claim, "NEUTRAL")]
+
+    def test_a_fact_joining_three_sentences_needs_the_three_sentence_window(self):
+        claim = "Item 4 was sold. Item 5 was sold. Item 6 was sold"
+        assert _fake_batched_tool(3, (2,), scale=3).check_claims(LONG_ARTICLE, [claim]) != []
+        assert _fake_batched_tool(3, (2, 3), scale=3).check_claims(LONG_ARTICLE, [claim]) == []
+
+    def test_sentences_that_are_not_adjacent_do_not_clear_a_fact(self):
+        claim = "Item 1 was sold. Item 3 was sold"
+        weak = _fake_batched_tool(3, scale=3).check_claims(LONG_ARTICLE, [claim])
+        assert [c.sentence for c in weak] == [claim]
+
+    def test_a_window_below_the_cutoff_leaves_the_single_sentence_flag(self):
+        claim = "Item 2 was sold. Item 3 was sold"
+        weak = _fake_batched_tool(3).check_claims(LONG_ARTICLE, [claim])
+        assert weak == _fake_batched_tool(3, window_sizes=()).check_claims(LONG_ARTICLE, [claim])
+        assert [(c.sentence, c.label) for c in weak] == [(claim, "NEUTRAL")]
+
+    def test_only_facts_no_single_sentence_entails_are_scored_on_windows(self):
+        tool = _fake_batched_tool(3, scale=3)
+        tool.check_claims(LONG_ARTICLE, ["The council voted"])
+        assert tool.batches == [3, 3, 2]
+        tool.batches.clear()
+        tool.check_claims(LONG_ARTICLE, ["The mayor resigned"])
+        # 8 sentences, then 7 two-sentence and 6 three-sentence windows, 3 at a time
+        assert tool.batches == [3, 3, 2, 3, 3, 3, 3, 1]
+
+    def test_an_article_shorter_than_every_window_keeps_the_single_sentence_rule(self):
+        tool = _fake_batched_tool(3, scale=3)
+        weak = tool.check_claims("The council voted.", ["The council voted", "The mayor resigned"])
+        assert [c.sentence for c in weak] == ["The mayor resigned"]
+        assert tool.batches == [1, 1]
 
     def test_the_verifier_builds_it_when_no_tool_is_given(self, monkeypatch):
         built = []

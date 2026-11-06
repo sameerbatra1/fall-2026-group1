@@ -1,6 +1,7 @@
 """The Verifier role of T4: breaks the latest draft into atomic facts with FActScore's prompt (Min
 et al. 2023) and checks every fact against the article with the shared NLI tool (D-043), run on
-the GPU in batches of article sentences (D-181)."""
+the GPU in batches of article sentences (D-181), and against runs of consecutive sentences for a
+fact no single sentence entails (D-183)."""
 
 from __future__ import annotations
 
@@ -29,6 +30,8 @@ __all__ = [
     "FAILED_HEADER",
     "NLI_BATCH_SIZE",
     "PASSED_HEADER",
+    "WINDOW_MIN_ENTAILMENT",
+    "WINDOW_SIZES",
     "AtomicFactsPromptTemplate",
     "BatchedNLIFactCheckTool",
     "Verifier",
@@ -39,6 +42,15 @@ __all__ = [
 #: 2.84 GiB, model weights included. A whole CNN/DM article (up to 88 sentences) in one pass
 #: would not fit.
 NLI_BATCH_SIZE = 8
+
+#: D-183: runs of consecutive article sentences a fact is also checked against when no single
+#: sentence entails it, so a fact that joins a name in one sentence to what is said of it in the
+#: next ("Manchester City" ... "The Premier League champions were fined £50million") can pass.
+WINDOW_SIZES = (2, 3)
+#: D-183: the entailment probability a window needs to clear a fact. Stricter than the
+#: single-sentence rule (top label entailment): in the smoke-run rescore, every window match that
+#: was questionable or wrong scored 0.50-0.65, and every one above 0.80 was supported.
+WINDOW_MIN_ENTAILMENT = 0.8
 
 #: First line of a report whose every fact the NLI tool found entailed; ``Verifier.is_stop``
 #: reads it. The Verifier writes the report itself, so no model output is parsed for the stop.
@@ -195,63 +207,98 @@ ATOMIC_FACTS_TEMPLATES: dict[str, AtomicFactsPromptTemplate] = {
 
 
 class BatchedNLIFactCheckTool(NLIFactCheckTool):
-    """The shared NLI tool, scoring each claim's article sentences a batch at a time (D-181).
+    """The shared NLI tool, batched on the GPU (D-181), with a window check for T4 (D-183).
 
-    The same model, rule and truncation as ``NLIFactCheckTool.check_claims``; only the forward
-    pass is split, so a long article fits in the GPU memory vLLM leaves free. Padding is per
-    batch and masked, so the probabilities match one whole-article pass up to float rounding.
+    A claim is first checked as ``NLIFactCheckTool.check_claims`` does: the same model, rule and
+    truncation, against every article sentence. Only the forward pass is split, so a long article
+    fits in the GPU memory vLLM leaves free; padding is per batch and masked, so the
+    probabilities match one whole-article pass up to float rounding.
+
+    A claim no single sentence entails is then checked against every run of ``window_sizes``
+    consecutive article sentences, joined by a space, and cleared if one reaches
+    ``window_min_entailment``. A claim that stays weak is reported with its single-sentence
+    label and probability, as before. Claims a single sentence entails cost no window pass.
+
     The device is auto-detected (``NLIFactCheckTool``): the GPU when there is one. T2's Critic
-    keeps building the unbatched tool on CPU.
+    keeps building the unbatched, single-sentence tool on CPU.
 
     Args:
         device: Torch device, or None to use CUDA when available.
-        batch_size: Article sentences per forward pass. Safe range: >= 1.
+        batch_size: Premises per forward pass. Safe range: >= 1.
+        window_sizes: Consecutive-sentence run lengths to try; empty turns the window check off.
+            Safe range: each >= 2.
+        window_min_entailment: Entailment probability a window needs. Safe range: (0, 1].
 
     Raises:
-        ValueError: If ``batch_size`` is below 1.
+        ValueError: If ``batch_size`` is below 1, a window size is below 2, or
+            ``window_min_entailment`` is outside (0, 1].
     """
 
-    def __init__(self, device: str | None = None, batch_size: int = NLI_BATCH_SIZE) -> None:
+    def __init__(
+        self,
+        device: str | None = None,
+        batch_size: int = NLI_BATCH_SIZE,
+        window_sizes: tuple[int, ...] = WINDOW_SIZES,
+        window_min_entailment: float = WINDOW_MIN_ENTAILMENT,
+    ) -> None:
         if batch_size < 1:
             raise ValueError(f"NLI batch size must be >= 1, got {batch_size!r}")
+        if any(size < 2 for size in window_sizes):
+            raise ValueError(f"window sizes must each be >= 2, got {window_sizes!r}")
+        if not 0 < window_min_entailment <= 1:
+            raise ValueError(
+                f"window entailment cutoff must be in (0, 1], got {window_min_entailment!r}"
+            )
         super().__init__(device)
         self._batch_size = batch_size
+        self._window_sizes = window_sizes
+        self._window_min_entailment = window_min_entailment
 
     def check_claims(self, article: str, claims: list[str]) -> list[WeakClaim]:
-        """Flag every claim not clearly entailed by some article sentence, as the base tool does.
+        """Flag every claim no article sentence entails and no window clears.
 
         Args:
             article: The source article.
-            claims: The claims to check, each against every article sentence.
+            claims: The claims to check, each against every article sentence, then, if weak,
+                against every window.
 
         Returns:
-            One ``WeakClaim`` per weak claim, in the given order. Empty if every claim is
-            entailed by some article sentence, or if there are no claims or no article sentences.
+            One ``WeakClaim`` per weak claim, in the given order, with its best single
+            sentence's label. Empty if every claim is entailed or cleared, or if there are no
+            claims or no article sentences.
         """
         import nltk
 
         article_sentences = nltk.tokenize.sent_tokenize(article)
         if not article_sentences or not claims:
             return []
+        windows = _windows(article_sentences, self._window_sizes)
         weak: list[WeakClaim] = []
         for claim in claims:
             probs = self._claim_probs(article_sentences, claim)
             best_row = rank_entailment(probs, self._entailment)
             flagged = classify_claim(claim, probs[best_row], self._entailment, self._contradiction)
-            if flagged is not None:
+            if flagged is not None and not self._window_entails(windows, claim):
                 weak.append(flagged)
         return weak
 
-    def _claim_probs(self, article_sentences: list[str], claim: str) -> np.ndarray:
-        """NLI probabilities of ``claim`` against every article sentence, shape (sentences, 3)."""
+    def _window_entails(self, windows: list[str], claim: str) -> bool:
+        """Whether some window's entailment probability reaches the cutoff."""
+        if not windows:
+            return False
+        probs = self._claim_probs(windows, claim)
+        return bool(probs[:, self._entailment].max() >= self._window_min_entailment)
+
+    def _claim_probs(self, premises: list[str], claim: str) -> np.ndarray:
+        """NLI probabilities of ``claim`` against every premise, shape (premises, 3)."""
         import torch
 
         chunks = []
-        for start in range(0, len(article_sentences), self._batch_size):
-            premises = article_sentences[start : start + self._batch_size]
+        for start in range(0, len(premises), self._batch_size):
+            batch = premises[start : start + self._batch_size]
             tokens = self._tokenizer(
-                premises,
-                [claim] * len(premises),
+                batch,
+                [claim] * len(batch),
                 padding=True,
                 truncation="only_first",
                 max_length=MAX_INPUT_TOKENS,
@@ -263,6 +310,19 @@ class BatchedNLIFactCheckTool(NLIFactCheckTool):
         return np.concatenate(chunks)
 
 
+def _windows(sentences: list[str], sizes: tuple[int, ...]) -> list[str]:
+    """Every run of ``size`` consecutive sentences, joined by a space, for each size in turn.
+
+    A size longer than the article gives no window; the whole article is then already covered
+    by a shorter size or by a single sentence.
+    """
+    return [
+        " ".join(sentences[start : start + size])
+        for size in sizes
+        for start in range(len(sentences) - size + 1)
+    ]
+
+
 @AGENTS.register("verifier")
 class Verifier(Agent):
     """Checks the latest draft fact by fact against the article.
@@ -271,8 +331,9 @@ class Verifier(Agent):
     generation sentence by sentence; the reply's ``- `` lines are the sentence's facts. A reply
     with no such line leaves the sentence itself as its one fact; a draft with no sentences
     fails. A fact repeated in the draft is kept once, in first-seen order. The NLI tool then
-    checks every fact against every article sentence (D-043's rule), and the Verifier writes the
-    report: under ``PASSED_HEADER`` when every fact is entailed, otherwise under
+    checks every fact against every article sentence (D-043's rule), and a fact none entails
+    against runs of 2 and 3 consecutive sentences (D-183), and the Verifier writes the report:
+    under ``PASSED_HEADER`` when every fact is entailed or cleared, otherwise under
     ``FAILED_HEADER`` with the facts that are not and their NLI labels. No prompt carries a
     persona line; ``state.include_role_preface`` is not read.
 

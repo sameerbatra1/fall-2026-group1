@@ -5285,3 +5285,72 @@ the replay script and its output (scratchpad, not kept); D-102, D-174, D-179
 `src/component/factagent_bench/agents/executor.py`
 **Supersedes:** D-179's "Executor, first draft" and "Executor, revision" rows, for the last line
 of the prompt only
+
+### D-183 · 2026-11-06 · T4's Verifier also checks a fact against runs of 2 and 3 consecutive article sentences, at a 0.8 entailment cutoff
+
+**Decision:** a fact that no single article sentence entails, under D-179's rule, is checked again
+against every run of 2 and every run of 3 consecutive article sentences, each run joined by a
+space (`WINDOW_SIZES = (2, 3)`). It is cleared if one run's entailment probability is at least
+0.8 (`WINDOW_MIN_ENTAILMENT`). A fact that stays weak is reported with its single-sentence label,
+as before. Same model, truncation and batching as D-181. Only `BatchedNLIFactCheckTool` changes,
+and only T4 uses it; T2's Critic builds `NLIFactCheckTool`, which keeps the single-sentence rule.
+
+**Why:** news articles name someone once and then refer back ("The Premier League champions…",
+"he", "the club"). A fact that joins the two can't be entailed by either sentence alone. In the
+four smoke runs (Mistral-7B and Llama-3.1-8B, 20 XSum and 20 CNN/DM articles, seed 0), only 9 of
+80 articles ever passed; 80% of flagged facts were neutral, not contradicted. The Executor spent
+its rounds rewriting supported facts. Example: "Manchester City was fined £50 million" scored 0.03
+against single sentences and 1.00 against the 2-sentence run that names the club and the fine.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Run lengths | 2 and 3 sentences | in a rescore of the 1,402 flagged facts with no cutoff (top label entailment), 2-sentence runs cleared 43% and 2 + 3 cleared 56% |
+| Cutoff | P(entailment) ≥ 0.8 for a run, stricter than the single-sentence rule | of 24 randomly drawn facts cleared by 2-sentence runs with no cutoff, 16 were clear false alarms, 5 correct but loose, 2 questionable and 1 a real error ("rescheduled" for "cancelled"). The 3 doubtful ones scored 0.50–0.65; every one above 0.80 was supported |
+| Order | runs are scored only for facts no single sentence entails | facts that pass today cost no extra time and keep the same result |
+| Report label | the best single sentence's label and probability | the Executor's feedback for a fact that stays weak is unchanged |
+
+**Check of the implementation on the smoke traces** (the repo's `BatchedNLIFactCheckTool` on
+every flagged fact, on the A10G with no vLLM running, 2026-11-06):
+
+| Run | Flagged facts | Cleared at 0.8 | First drafts passing, before → after | Extra NLI time per 20-article run |
+| --- | --- | --- | --- | --- |
+| XSum Mistral | 330 | 191 | 0 → 7 | 27 s |
+| CNN/DM Mistral | 421 | 179 | 1 → 2 | 98 s |
+| XSum Llama | 334 | 108 | 0 → 5 | 27 s |
+| CNN/DM Llama | 317 | 130 | 1 → 3 | 74 s |
+| **Total** | **1,402** | **608 (43%)** | **2 → 17 of 80** | |
+
+- With the runs switched off (`window_sizes=()`), the tool re-flags all 1,402 facts: the
+  single-sentence rule is unchanged.
+- Articles that would pass in some round go from 9 to about 35 of 80. Only the first-draft count
+  is exact: later drafts would differ, since the Executor would get different reports.
+- A read of 32 randomly drawn facts cleared at 0.8 found 28 supported and 4 loose (for example
+  "The upcoming fixtures include Hull (away) on May 24, 2015", where the article gives no year);
+  none contradicted the article.
+- The extra time is the worst case, with every round still run. Fewer rounds should save more
+  than the runs cost.
+
+**Effect on results:** T4 runs before and after this change are not comparable; the four smoke
+runs are not cited. T4's check is now looser than T2's for the same fact, so a T4–T2 difference
+in pass rate is partly the rule. T4 is read on AlignScore and MiniCheck (D-045), not on its own
+pass rate.
+
+**Known limitations:**
+- A run can support a fact that the summary got by mixing up two nearby sentences. The cutoff
+  limits this; it does not remove it.
+- The cutoff rests on 24 + 32 read samples from one seed.
+- A 3-sentence run is more often cut at the 512-token cap on long CNN/DM sentences; the cut is on
+  the article side, as for single sentences.
+
+**Not yet verified:**
+- Pass rate, round count, run time and metrics with D-182 and D-183 together: needs a 20-article
+  smoke rerun.
+- Qwen2.5-7B: no T4 smoke run yet.
+
+**Source:** the smoke runs `20261106_031348`, `20261106_032451` (Mistral), `20261106_041420`,
+`20261106_042701` (Llama); the rescore and validation scripts and their output (scratchpad, not
+kept); D-045, D-179, D-181, D-182
+**Approved:** — (pending team review)
+**Config:** `WINDOW_SIZES`, `WINDOW_MIN_ENTAILMENT` in
+`src/component/factagent_bench/agents/verifier.py`
+**Supersedes:** D-179's "Verifier, fact check" row for T4, for facts no single sentence entails
