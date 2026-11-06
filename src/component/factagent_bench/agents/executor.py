@@ -30,14 +30,17 @@ class ExecutePromptTemplate(VersionedTemplate):
 
     Attributes:
         plan: The Planner's template, whose questions the plan answers.
-        integrate: SumCoT's Stage 2 request, the last line of every Executor call.
+        integrate: SumCoT's Stage 2 request, on the last line of every Executor call.
         revise: The line before ``integrate`` in a revision, asking for the report's facts to
             be fixed.
+        reply: Appended after ``integrate`` on the same line, asking for the summary alone,
+            since the reply is checked and scored as it stands (D-182).
     """
 
     plan: PlanPromptTemplate
     integrate: str
     revise: str
+    reply: str
 
     def render_draft(self, example: Example, plan_text: str) -> str:
         """SumCoT's Stage 2 input ``[S; Q; A; p']``: article, questions, plan, request.
@@ -49,7 +52,7 @@ class ExecutePromptTemplate(VersionedTemplate):
         Returns:
             The full user message for the first draft.
         """
-        return f"{self._planned(example, plan_text)}\n\n{self.integrate}"
+        return f"{self._planned(example, plan_text)}\n\n{self._request}"
 
     def render_revision(self, example: Example, plan_text: str, draft: str, report: str) -> str:
         """Stage 2's input with the latest draft and its report, in CoVe's final-step layout.
@@ -68,8 +71,12 @@ class ExecutePromptTemplate(VersionedTemplate):
         """
         return (
             f"{self._planned(example, plan_text)}\n\n"
-            f"Context: {draft}\n{report}\n\n{self.revise} {self.integrate}"
+            f"Context: {draft}\n{report}\n\n{self.revise} {self._request}"
         )
+
+    @property
+    def _request(self) -> str:
+        return f"{self.integrate} {self.reply}"
 
     def _planned(self, example: Example, plan_text: str) -> str:
         return f"{example.source}\n\n{self.plan.questions}\n{plan_text}"
@@ -78,22 +85,27 @@ class ExecutePromptTemplate(VersionedTemplate):
 #: Wang et al. 2023 (arXiv 2305.13412), §4.1 Stage 2, footnote 5: the XSum request, verbatim,
 #: after the article, the questions and their answers. ``revise`` is ours: CoVe's final step is
 #: few-shot and its demonstrations are not published, so a zero-shot revision needs the request.
+#: ``reply`` is ours too (D-182, v2): without it Llama-3.1-8B sent back the plan's lists or a note
+#: on its edits in 53 of 98 smoke-run calls; T1 and T3 end their requests the same way.
 XSUM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     name="xsum_sumcot_execute",
-    version="v1",
+    version="v2",
     plan=XSUM_SUMCOT_PLAN,
     integrate="Let's integrate the above information and summarize the article in one sentence:",
     revise="Correct the summary so that every fact in it is supported by the article.",
+    reply="Reply with only the summary.",
 )
 
 #: SumCoT's Stage 2 request with D-037's three-sentence count in place of XSum's "one sentence",
-#: so T4's CNN/DM outputs match the length every other topology asks for. ``revise`` as for XSum.
+#: so T4's CNN/DM outputs match the length every other topology asks for. ``revise`` and
+#: ``reply`` as for XSum.
 CNNDM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     name="cnndm_sumcot_execute",
-    version="v1",
+    version="v2",
     plan=CNNDM_SUMCOT_PLAN,
     integrate="Let's integrate the above information and summarize the article in three sentences:",
     revise=XSUM_SUMCOT_EXECUTE.revise,
+    reply=XSUM_SUMCOT_EXECUTE.reply,
 )
 
 #: Dataset name -> the Executor's template. A dataset without an entry cannot be executed for.

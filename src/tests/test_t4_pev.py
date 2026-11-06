@@ -296,7 +296,8 @@ class TestExecutor:
         Executor(AGENT_CFG, client).act(_role_state([_msg("planner", "the plan")]))
         assert client.calls == [
             f"{ARTICLE}\n\n{XSUM_SUMCOT_PLAN.questions}\nthe plan\n\n"
-            "Let's integrate the above information and summarize the article in one sentence:"
+            "Let's integrate the above information and summarize the article in one sentence: "
+            "Reply with only the summary."
         ]
 
     def test_revision_gives_the_latest_draft_and_its_report_in_coves_layout(self):
@@ -313,7 +314,8 @@ class TestExecutor:
             f"{ARTICLE}\n\n{XSUM_SUMCOT_PLAN.questions}\nthe plan\n\n"
             "Context: d1\nreport 1\n\n"
             "Correct the summary so that every fact in it is supported by the article. "
-            "Let's integrate the above information and summarize the article in one sentence:"
+            "Let's integrate the above information and summarize the article in one sentence: "
+            "Reply with only the summary."
         ]
 
     def test_cnndm_drafts_and_revises_in_three_sentences(self):
@@ -324,8 +326,10 @@ class TestExecutor:
         history += [_msg("executor", "d0"), _msg("verifier", "report 0")]
         executor.act(_role_state(history, 1))
         planned = f"{ARTICLE}\n\n{XSUM_SUMCOT_PLAN.questions}\nthe plan\n\n"
-        three = CNNDM_SUMCOT_EXECUTE.integrate
-        assert three.endswith("summarize the article in three sentences:")
+        three = f"{CNNDM_SUMCOT_EXECUTE.integrate} {CNNDM_SUMCOT_EXECUTE.reply}"
+        assert three.endswith(
+            "summarize the article in three sentences: Reply with only the summary."
+        )
         assert client.calls == [
             f"{planned}{three}",
             f"{planned}Context: d0\nreport 0\n\n"
@@ -333,7 +337,7 @@ class TestExecutor:
         ]
         assert executor.prompt_templates == {
             "cnndm_sumcot_plan": "cnndm_sumcot_plan@v1",
-            "cnndm_sumcot_execute": "cnndm_sumcot_execute@v1",
+            "cnndm_sumcot_execute": "cnndm_sumcot_execute@v2",
         }
 
     def test_a_history_without_a_plan_is_refused(self):
@@ -348,7 +352,7 @@ class TestExecutor:
     def test_names_the_plan_and_execute_templates_for_the_manifest(self):
         assert Executor(AGENT_CFG, ScriptedClient([])).prompt_templates == {
             "xsum_sumcot_plan": "xsum_sumcot_plan@v1",
-            "xsum_sumcot_execute": "xsum_sumcot_execute@v1",
+            "xsum_sumcot_execute": "xsum_sumcot_execute@v2",
         }
 
 

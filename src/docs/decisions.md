@@ -5233,3 +5233,55 @@ are unchanged.
 `NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/verifier.py`
 **Supersedes:** D-179 only for where the NLI check runs (D-179 left it undecided); D-180's reading
 that CNN/DM is impractical, once the smoke run confirms the GPU timing
+
+### D-182 · 2026-11-06 · T4's Executor asks for the summary alone: "Reply with only the summary." after SumCoT's request
+
+**Decision:** both Executor templates end with "Reply with only the summary." after SumCoT's
+Stage 2 request, on the same line, in first drafts and revisions:
+`xsum_sumcot_execute@v2`, `cnndm_sumcot_execute@v2`. Nothing else in either prompt changes.
+T1 (D-102's `xsum_self_check_revise@v2`) and T3 (`xsum_debate@v1`, D-174) end their requests
+the same way, for the same reason: the reply is checked and scored as it stands.
+
+**Finding behind it (v1, the smoke runs at the 0.75 share, seed 0, 20 articles per dataset):**
+Llama-3.1-8B's Executor often sent back something other than a summary: the Planner's numbered
+lists ("**Important entities:** 1. US 2. Russia …"), or the summary followed by a note on its
+edits ("I have corrected the summary to reflect the information in the article …"). It grew with
+the revision rounds, so it reached the scored output: on XSum, plan-like drafts went from 1 of 20
+in the first draft to 6 of 19 in the last revision. The 6 XSum outputs that were plan-like
+scored AlignScore 0.58 and MiniCheck 0.47, against 0.99 and 0.77 for the 6 clean ones, and they
+are the drafts that hit the 256-token cap. T4's Llama XSum AlignScore was 0.80 on the 20 articles,
+against 0.97 for T0 (`20260914_033225`) on the same articles. Mistral-7B's outputs were clean.
+
+**Placement test:** every Executor call of the two Llama smoke runs (98 XSum, 92 CNN/DM) was
+replayed with the same seed, plan, previous draft and Verifier report, under three prompts.
+A failure is a reply with the plan's lists or markdown, a note on its edits, an opening line
+("Here is…"), or a line break.
+
+| Prompt | XSum failures | CNN/DM failures | Hit the 256-token cap | Mean words, XSum / CNN/DM |
+| --- | --- | --- | --- | --- |
+| v1 as run (the trace) | 52 / 98 | 39 / 92 | 20 (smoke trace) | 66 / 106 |
+| v1, replayed | 53 / 98 | 39 / 92 | 18 | 67 / 106 |
+| the line before SumCoT's request | 1 / 98 | 0 / 92 | 1 | 40 / 79 |
+| **the line after it (chosen)** | **0 / 98** | **0 / 92** | **0** | **39 / 81** |
+
+The v1 replay reproduces the trace, so the comparison is fair. With the line after the request,
+all 98 XSum replies are one sentence (T0 Llama XSum averages 38.9 words), and 77 of 92 CNN/DM
+replies are three sentences (13 are two; T0 Llama CNN/DM averages 99.6 words). A read of four
+replies against their v1 versions found the same content without the lists and notes.
+
+**Effect on results:** T4 runs with v1 templates are not comparable with v2 runs; the four smoke
+runs (all v1, scratchpad only) are not cited. Only Llama-3.1-8B was replayed; Mistral-7B was
+already clean under v1, and Qwen2.5-7B has had no T4 smoke run.
+
+**Not yet verified:**
+- The metrics and the Verifier's pass rate under v2: needs a 20-article smoke rerun.
+- Whether replies are shorter than T0's on CNN/DM (81 vs 99.6 words) for a reason that matters
+  to the metrics.
+
+**Source:** the smoke runs `20261106_041420` (Llama XSum) and `20261106_042701` (Llama CNN/DM);
+the replay script and its output (scratchpad, not kept); D-102, D-174, D-179
+**Approved:** — (pending team review)
+**Config:** `XSUM_SUMCOT_EXECUTE`, `CNNDM_SUMCOT_EXECUTE` in
+`src/component/factagent_bench/agents/executor.py`
+**Supersedes:** D-179's "Executor, first draft" and "Executor, revision" rows, for the last line
+of the prompt only
