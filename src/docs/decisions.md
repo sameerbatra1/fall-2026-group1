@@ -5094,3 +5094,109 @@ human-labelled check of its own; a sample of its reasons is read after the first
 **Approved:** Sameer, 2026-11-02
 **Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
 **Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
+
+### D-179 · 2026-11-06 · T4 design: homogeneous Planner-Executor-Verifier, with a SumCoT plan and a FActScore fact check by NLI
+
+**Decision:** T4 runs three roles on the cell's backbone, homogeneous, on XSum and CNN/DM. The
+Planner writes a plan once; the Executor drafts from it; the Verifier checks the draft fact by
+fact against the article, and the Executor revises from the Verifier's report until a draft
+passes or the round budget ends. This is the proposal's T4 (Week 9): the Planner outlines the
+source, the Executor drafts per the plan, the Verifier checks each claim with the NLI tool and
+triggers a bounded revision loop.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Planner prompt | `xsum_sumcot_plan@v1`, `cnndm_sumcot_plan@v1`: the article, a blank line, SumCoT's four guiding questions (entities, dates, events, result) on one line, then "Please answer the above questions:" | Wang et al. 2023, §4.1 Stage 1 and App. D, verbatim. SumCoT asks the same questions of CNN/DM and XSum; the two names keep each manifest's label per dataset. The blank line after the article is ours; the paper does not state its separators |
+| Executor, first draft | `xsum_sumcot_execute@v1`: article, questions, the plan, then "Let's integrate the above information and summarize the article in one sentence:". `cnndm_sumcot_execute@v1` asks for "three sentences" | SumCoT Stage 2 (§4.1, footnote 5), verbatim for XSum. CNN/DM takes D-037's sentence count, so T4's CNN/DM outputs are asked for the same length as every other topology's |
+| Executor, revision | the first-draft prompt with `Context: <latest draft>` and the Verifier's report inserted before the request, and "Correct the summary so that every fact in it is supported by the article." before SumCoT's request | the layout is CoVe's final verified-response step (Dhuliawala et al. 2023, App. A): the draft as `Context:`, the verification results as coming "From another source". The correction line is ours: CoVe's final step is few-shot and its demonstrations are not published, so a zero-shot revision needs the request stated |
+| Verifier, fact split | each draft sentence (NLTK `sent_tokenize`) sent with `factscore_atomic_facts@v1`: "Please breakdown the following sentence into independent facts:" and FActScore's eight demonstrations, verbatim (including "a engineer"), sent as earlier chat turns. The reply's `- ` lines are the facts; a reply with none leaves the sentence itself as its one fact | Min et al. 2023, App. Table 13. FActScore splits a generation sentence by sentence. FActScore sent the demonstrations as one completion prompt; chat turns are this project's layout for worked examples (D-110, D-118) |
+| Verifier, fact check | each fact against every article sentence with `microsoft/deberta-large-mnli` (revision `7296194b9009373def4f7c5dad292651e4b5cf4e`, fp32, pairs truncated to 512 tokens on the article side). A fact is supported when its best-entailing article sentence's top label is entailment; otherwise it is reported with that label (contradiction or neutral) | the proposal's "reusing the Phase 3 NLI tool": the same tool and rule as T2's Critic, applied to facts instead of sentences. T2's tool has no entry of its own; this entry records it for T4 |
+| Report and stop | the Verifier writes the report itself: "Every fact in the summary is supported by the article:" and the facts when all pass; otherwise "From another source, these facts in the summary are not supported by the article:" and the failing facts with their labels. The loop stops on the first line of a passing report. A draft with no sentences fails | no model output is parsed to decide the stop, so the stop cannot be misread. An empty draft has nothing supported, so it does not pass vacuously |
+| Round budget | `max_rounds: 4`: at most 4 revisions, so at most 5 drafts and 4 checks; the last revision is not checked | the same budget as T1 and T2 (D-102) |
+| Personas | none; every role sends its paper's prompt as given | as T3 (D-174), so T4 measures the pipeline, not role-play |
+| Running order | staged, one role over every article at a time (`StagedTopology`, D-174); after a pass every later stage skips that article. With one backbone, the runner runs it article by article; the output is the same either way | lets a later heterogeneous T4 serve roles on different backbones one at a time, with no change to the topology |
+| Decoding and seeds | D-007, unchanged; every call uses the run seed; `sampling.max_tokens` 256 for every call (D-012) | as every topology |
+
+**Recorded per run:**
+- `n_rounds`: drafts written, 1 to 5. `converged`: the Verifier passed a draft.
+- `summary.json` adds `verified` (outputs whose draft passed) and `verified_by_round` (passes in
+  checks 0–3).
+- Token cost sums every call: the plan, every draft, and every fact-split call.
+- An example's wall-clock time is the sum of its call latencies, including the NLI check's time;
+  loading the NLI model is not counted.
+- A passing check adds a zero-cost `verifier_pass` message to `trace.jsonl`.
+
+**Known limitations:**
+- `n_messages` in `metrics.csv` is not a count of model calls: one Verifier message covers one
+  fact-split call per draft sentence, and a pass adds the `verifier_pass` message.
+- T4 revises against a sentence-level NLI check, the kind of check SummaC makes when scoring
+  (`tals/albert-xlarge-vitaminc-mnli`). A SummaC gain may partly be T4 fitting a similar signal,
+  so T4 is read on the primary metrics, AlignScore and MiniCheck (D-045). T3 kept NLI out of its
+  method for this reason (D-174).
+
+**Not yet verified:**
+- How often an opening line ("Here is a summary of the article in three sentences:", "The article
+  discusses…") becomes a fact that fails the check. 304 of 500 seed-0 Llama T0 CNN/DM outputs
+  (`20260930_223824`) open with such a line; whether the SumCoT prompt draws as many is unknown.
+- Whether 256 tokens cuts off Planner answers on long CNN/DM articles.
+- Whether every backbone marks its facts with `- `. Any other marking leaves the whole sentence as
+  one fact, a coarser check with no error.
+- To be checked by a smoke run of about 20 articles per dataset before the full runs.
+
+**Not decided here:**
+- Where the NLI check runs: on CPU it is too slow for CNN/DM (D-180); a GPU setting gets its own
+  entry.
+- Heterogeneous T4 (proposal Week 10: Executor/Verifier contrast with the Planner held fixed).
+- T4 on ASQA: the roles have prompts for XSum and CNN/DM only.
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1, footnote 5, App. D); Min et al. 2023 (arXiv
+2305.14251: App. Table 13); Dhuliawala et al. 2023 (CoVe, App. A); `docs/proposal.md` (T4, Weeks
+9–10); D-007, D-012, D-037, D-045, D-102, D-110, D-118, D-174; commits `eee324c`, `c5fee88`
+**Approved:** — (pending team review)
+**Config:** `src/configs/topology/t4_pev.yaml` (`topology.max_rounds`); prompts in
+`src/component/factagent_bench/agents/planner.py`, `executor.py`, `verifier.py`; NLI model in
+`src/component/factagent_bench/agents/tools.py`
+**Supersedes:** —
+
+### D-180 · 2026-11-06 · T4's NLI check on CPU: about 10 s per fact on XSum and 29 s on CNN/DM, too slow for CNN/DM
+
+**Finding:** T4's NLI check (`NLIFactCheckTool.check_claims`, on CPU as the Verifier builds it,
+commit `c5fee88`) was timed on 8 XSum and 8 CNN/DM articles, drawn with `random.seed(0)` from the
+frozen evaluation samples. The claims were the sentences of seed-0 Mistral-7B T0 summaries (runs
+`20260914_012709` for XSum, `20260930_171441` for CNN/DM). Machine: the project instance (AMD EPYC
+7R32, 4 vCPUs, 2 cores), PyTorch on 2 threads, 2026-11-05.
+
+| | XSum | CNN/DM |
+| --- | --- | --- |
+| Article length, mean sentences (range) | 20 (4–35) | 48 (17–88) |
+| Time per claim, mean (range) | **10.5 s** (1.6–24.4 s) | **28.7 s** (6.3–49.6 s) |
+| One summary checked sentence by sentence, mean (longest) | 25.3 s (48.7 s) | 135.7 s (346.9 s) |
+
+Time grows with article length: each claim is scored against every article sentence.
+
+**Projected cost per run** (500 articles, one backbone, one seed; the NLI check only, model calls
+not included). T4 checks facts, not sentences. FActScore's eight demonstrations average 6.5 facts
+per sentence (52 facts over 8 sentences, D-179), assumed here until a T4 run measures it:
+
+| | Facts per check | Time per check | Every draft passes at the first check | Every article uses all 4 checks |
+| --- | --- | --- | --- | --- |
+| XSum (1 sentence) | ~6.5 | ~1.1 min | ~9.5 h | ~38 h |
+| CNN/DM (3 sentences) | ~20 | ~9.3 min | ~3.2 days | ~13 days |
+
+Each dataset needs 9 runs (3 backbones × 3 seeds).
+
+**Reading:** on CPU, T4 on CNN/DM is not practical; XSum is slow but possible. The check has to
+run faster before the full T4 runs, for example on the GPU beside vLLM; that change gets its own
+entry once measured.
+
+**Caveats:**
+- 8 articles per dataset; the figures are rough.
+- Atomic facts are shorter than the sentences timed; the time per claim is set mostly by the
+  number of article sentences, so it is expected to change little.
+- More CPU threads would help somewhat, not by the factor needed for CNN/DM.
+
+**Source:** the timing script and its output, 2026-11-05 (scratchpad, not kept); the two T0 runs
+above; D-179
+**Approved:** — (pending team review)
+**Config:** none
+**Supersedes:** —
