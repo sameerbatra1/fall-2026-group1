@@ -87,6 +87,35 @@ class TestCritic:
             "A flawed one-sentence summary."
         )
 
+    def test_samsum_prompt_names_the_dialogue_snippet_everywhere_the_article_is_named(self):
+        client = CannedClient()
+        tool = FakeTool(
+            weak_claims=[
+                WeakClaim(
+                    sentence="Amanda baked a cake.", label="NEUTRAL", best_entailment_prob=0.2
+                )
+            ]
+        )
+        dialogue = "Amanda: I baked cookies. Do you want some?\nJerry: Sure!"
+        _critic(client, tool=tool, dataset="tier1_samsum").act(
+            AgentState(
+                example=_example(source=dialogue), history=(_draft_message(),), round_index=1
+            )
+        )
+        prompt, _, _ = client.calls[0]
+        assert prompt == (
+            f"{Critic.SYSTEM_PROMPT}\n\n"
+            "List the factual problems in the summary below, using only the dialogue snippet as "
+            "evidence. Be brief and specific. If there are none, reply with exactly: No "
+            "factual problems found.\n\n"
+            f"Dialogue snippet:\n{dialogue}\n\n"
+            "Summary:\n"
+            "A flawed one-sentence summary.\n\n"
+            "An automatic fact-checker flagged these summary sentences as not clearly supported "
+            'by the dialogue snippet:\n- "Amanda baked a cake." (neutral)'
+        )
+        assert "article" not in prompt.casefold()
+
     def test_tool_findings_are_spliced_into_the_prompt_when_present(self):
         client = CannedClient()
         tool = FakeTool(
@@ -420,11 +449,45 @@ def test_critic_and_t2_are_registered():
     assert TOPOLOGIES.get("t2_critique_revise_no_nli") is CritiqueReviseNoNLI
 
 
-def test_critique_revise_templates_cover_xsum_and_cnndm():
-    assert set(CRITIQUE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm"}
-    assert set(CRITIQUE_REVISE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm"}
+def test_critique_revise_templates_cover_xsum_cnndm_and_samsum():
+    assert set(CRITIQUE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm", "tier1_samsum"}
+    assert set(CRITIQUE_REVISE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm", "tier1_samsum"}
     assert "three-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_cnndm"].instruction
     assert "one-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_xsum"].instruction
+    # D-179: SAMSum's T0 prompt (D-043) sets no length, so its revision sets none either.
+    assert "sentence" not in CRITIQUE_REVISE_TEMPLATES["tier1_samsum"].instruction
+
+
+def test_news_templates_still_name_the_article():
+    """D-179's source noun defaults to the article, so the XSum and CNN/DM prompts are unchanged."""
+    for dataset in ("tier1_xsum", "tier1_cnndm"):
+        assert CRITIQUE_TEMPLATES[dataset].source_noun == "article"
+        assert CRITIQUE_REVISE_TEMPLATES[dataset].source_noun == "article"
+
+
+def test_samsum_revision_prompt_is_the_d179_wording_with_the_dialogue_snippet():
+    client = CannedClient()
+    dialogue = "Amanda: I baked cookies. Do you want some?\nJerry: Sure!"
+    generator = Generator(AgentConfig(dataset="tier1_samsum", seed=0), client)
+    generator.act(
+        AgentState(
+            example=_example(source=dialogue),
+            history=(
+                _message("generator", "Amanda baked a cake."),
+                _message("critic", "- Amanda baked cookies, not a cake."),
+            ),
+            round_index=1,
+        )
+    )
+    prompt, _, _ = client.calls[0]
+    assert prompt.endswith(
+        "Rewrite the summary below to fix the problems raised in the critique, using only the "
+        "dialogue snippet as evidence. If the critique found no problems, repeat the summary "
+        "unchanged. Reply with only the corrected summary.\n\n"
+        f"Dialogue snippet:\n{dialogue}\n\n"
+        "Summary:\nAmanda baked a cake.\n\n"
+        "Critique:\n- Amanda baked cookies, not a cake."
+    )
 
 
 class TestNLIToolLogic:
