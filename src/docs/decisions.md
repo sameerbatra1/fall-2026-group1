@@ -5200,3 +5200,36 @@ above; D-179
 **Approved:** — (pending team review)
 **Config:** none
 **Supersedes:** —
+
+### D-181 · 2026-11-06 · T4's NLI check on the GPU in batches, with each fact's result kept per example
+
+**Decision:** three changes to T4's Verifier only, to make the full T4 runs practical (D-180).
+T2's Critic and the shared tool in `tools.py` are unchanged.
+
+| Change | Value | Reason |
+| --- | --- | --- |
+| Device | the Verifier builds `BatchedNLIFactCheckTool` with the device auto-detected: CUDA when there is one, beside vLLM | on CPU a CNN/DM run needs about 3 to 13 days of NLI time (D-180) |
+| vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t4_pev.yaml` (16.55 of 22.06 GiB) | with the NLI model on the GPU first, 20.03 GiB is left free (the Critic's measurement on the A10G, 2026-10-05, in `critic.py`), less than vLLM's default asks for. 0.85 (18.75 GiB) ran out of memory in the smoke run: vLLM held 20.05 GiB, above its share, leaving 16 MiB, and the NLI pass failed on the first XSum article. 0.75 ran both smoke datasets with no memory error. A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112), so T4 stays comparable with T0–T3. T5 keeps its own 0.85 (D-112) |
+| Batching | each fact is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`), and the probabilities are joined before the best sentence is picked | at a 0.75 memory share the smoke runs (Mistral-7B and Llama-3.1-8B, 20 XSum and 20 CNN/DM articles) left at least 2.4 GiB of the GPU free, NLI model included. 8 pairs at the 512-token cap peak at 2.84 GiB, weights included (measured on the A10G, 2026-11-06). A whole CNN/DM article (up to 88 sentences at up to 512 tokens) in one pass would exceed the room left; 8 does not. Padding is per batch and masked, so the result matches one pass up to float rounding |
+| Precision | fp32, unchanged | fp16 would be faster but can flip borderline labels; not needed unless fp32 is still too slow |
+| Fact cache | the Verifier keeps each (example, fact) result and sends only facts not yet checked for that example to the NLI model | a fact's result depends only on the fact and the article, so a fact a revision keeps word for word gets the result a recheck would give |
+| Repeated facts | a fact repeated within one draft is checked and listed once, first-seen order | FActScore's split can give the same fact for two sentences; the report lists it once |
+
+**Effect on results:** none intended. Every pass or fail should match the CPU check, apart from
+float rounding on borderline facts. A cached fact adds no NLI time to the report's latency, so
+`wall_clock_s` counts only the checks actually run. The model calls (plan, drafts, fact splits)
+are unchanged.
+
+**Not yet verified (smoke run, ~20 articles per dataset, before the full runs):**
+- vLLM starts at 0.75 with the NLI model loaded, and the batched pass does not run out of memory
+  on the longest CNN/DM article.
+- The time per fact on the A10G, to replace D-180's CPU figures.
+- How many facts the cache saves per revision.
+
+**Source:** D-043, D-112, D-179, D-180; the Critic's device comment in
+`src/component/factagent_bench/agents/critic.py`
+**Approved:** — (pending team review)
+**Config:** `src/configs/topology/t4_pev.yaml` (`serving.gpu_memory_utilization`);
+`NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/verifier.py`
+**Supersedes:** D-179 only for where the NLI check runs (D-179 left it undecided); D-180's reading
+that CNN/DM is impractical, once the smoke run confirms the GPU timing

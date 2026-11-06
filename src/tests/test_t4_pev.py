@@ -13,7 +13,12 @@ from factagent_bench.agents import verifier as verifier_module
 from factagent_bench.agents.executor import CNNDM_SUMCOT_EXECUTE
 from factagent_bench.agents.planner import XSUM_SUMCOT_PLAN
 from factagent_bench.agents.tools import NLIFactCheckTool, WeakClaim
-from factagent_bench.agents.verifier import FACTSCORE_ATOMIC_FACTS, FAILED_HEADER, PASSED_HEADER
+from factagent_bench.agents.verifier import (
+    FACTSCORE_ATOMIC_FACTS,
+    FAILED_HEADER,
+    PASSED_HEADER,
+    BatchedNLIFactCheckTool,
+)
 from factagent_bench.config import (
     AgentConfig,
     SamplingConfig,
@@ -410,6 +415,56 @@ class TestVerifier:
         assert report.latency_s == pytest.approx(0.2 + 2.5)
         assert report.finish_reason == "length"
 
+    def test_a_fact_repeated_in_the_draft_is_checked_and_listed_once(self):
+        verifier, _, tool = _verifier(["- The council voted.\n- It voted.", "- The council voted."])
+        report = verifier.act(_role_state(_draft_history("The council voted. It did vote.")))
+        assert tool.calls == [(ARTICLE, ["The council voted.", "It voted."])]
+        assert report.content == f"{PASSED_HEADER}\n- The council voted.\n- It voted."
+
+    def test_a_revision_checks_only_facts_not_seen_for_the_example(self):
+        verifier, _, tool = _verifier(
+            [
+                "- The council voted.\n- It voted in May.",
+                "- The council voted.\n- It voted in March.",
+            ],
+            {"It voted in May."},
+        )
+        first = verifier.act(_role_state(_draft_history("The council voted in May.")))
+        history = [*_draft_history("v1"), first, _msg("executor", "The council voted in March.")]
+        second = verifier.act(_role_state(history, round_index=1))
+        assert tool.calls == [
+            (ARTICLE, ["The council voted.", "It voted in May."]),
+            (ARTICLE, ["It voted in March."]),
+        ]
+        assert second.content == f"{PASSED_HEADER}\n- The council voted.\n- It voted in March."
+
+    def test_a_cached_weak_fact_still_fails_the_draft(self):
+        verifier, _, tool = _verifier(
+            ["- It voted in May.", "- It voted in May."], {"It voted in May."}
+        )
+        verifier.act(_role_state(_draft_history("It voted in May.")))
+        report = verifier.act(_role_state(_draft_history("It voted in May, again.")))
+        assert len(tool.calls) == 1
+        assert report.content == f"{FAILED_HEADER}\n- It voted in May. (neutral)"
+
+    def test_a_check_answered_from_the_cache_adds_no_time(self, monkeypatch):
+        clock = iter([10.0, 12.5])
+        monkeypatch.setattr(verifier_module.time, "perf_counter", lambda: next(clock))
+        verifier, _, _ = _verifier(["- A.", "- A."])
+        verifier.act(_role_state(_draft_history("One.")))
+        report = verifier.act(_role_state(_draft_history("One again.")))
+        assert report.latency_s == pytest.approx(0.1)
+
+    def test_the_cache_is_kept_per_example(self):
+        verifier, _, tool = _verifier(["- The council voted.", "- The council voted."])
+        verifier.act(_role_state(_draft_history("The council voted.")))
+        other = Example(
+            id="a2", tier=1, task="summarization", source=ARTICLE, evidence=ARTICLE, reference="r"
+        )
+        history = (_msg("planner", "p"), _msg("executor", "The council voted."))
+        verifier.act(AgentState(other, history, 0, include_role_preface=False))
+        assert len(tool.calls) == 2
+
     def test_the_draft_must_be_the_last_message(self):
         verifier, _, _ = _verifier([])
         with pytest.raises(AgentError, match="draft"):
@@ -467,6 +522,58 @@ class TestNLIToolClaimCheck:
         assert _fake_tool().check_claims("", ["The council voted"]) == []
 
 
+def _fake_batched_tool(batch_size):
+    tool = BatchedNLIFactCheckTool.__new__(BatchedNLIFactCheckTool)
+    base = _fake_tool()
+    for name in ("_device", "_model", "_entailment", "_contradiction"):
+        setattr(tool, name, getattr(base, name))
+    tool._batch_size = batch_size
+    tool.batches = []
+
+    def tokenizer(premises, hypotheses, **kw):
+        tool.batches.append(len(premises))
+        return base._tokenizer(premises, hypotheses, **kw)
+
+    tool._tokenizer = tokenizer
+    return tool
+
+
+LONG_ARTICLE = " ".join(f"Item {i} was sold." for i in range(7)) + " The council voted."
+
+
+class TestBatchedNLITool:
+    @pytest.mark.parametrize("batch_size", [1, 3, 8, 100])
+    def test_gives_the_same_flags_as_the_whole_article_pass(self, batch_size):
+        claims = ["The council voted", "Item 6 was sold", "The mayor resigned", "Item 9 was sold"]
+        batched = _fake_batched_tool(batch_size).check_claims(LONG_ARTICLE, claims)
+        assert batched == _fake_tool().check_claims(LONG_ARTICLE, claims)
+        assert [c.sentence for c in batched] == ["The mayor resigned", "Item 9 was sold"]
+
+    def test_scores_each_claim_a_batch_of_article_sentences_at_a_time(self):
+        tool = _fake_batched_tool(3)
+        tool.check_claims(LONG_ARTICLE, ["The council voted", "Item 1 was sold"])
+        assert tool.batches == [3, 3, 2, 3, 3, 2]
+
+    def test_no_claims_or_no_article_flags_nothing(self):
+        assert _fake_batched_tool(3).check_claims(LONG_ARTICLE, []) == []
+        assert _fake_batched_tool(3).check_claims("", ["The council voted"]) == []
+
+    def test_a_batch_size_below_one_is_refused(self):
+        with pytest.raises(ValueError, match="batch size"):
+            BatchedNLIFactCheckTool(batch_size=0)
+
+    def test_the_verifier_builds_it_when_no_tool_is_given(self, monkeypatch):
+        built = []
+        monkeypatch.setattr(
+            verifier_module.BatchedNLIFactCheckTool,
+            "__init__",
+            lambda self, device=None, batch_size=8: built.append((device, batch_size)),
+        )
+        verifier = Verifier(AGENT_CFG, ScriptedClient([]))
+        assert isinstance(verifier._tool, BatchedNLIFactCheckTool)
+        assert built == [(None, verifier_module.NLI_BATCH_SIZE)]
+
+
 class TestEndToEnd:
     def test_real_roles_revise_until_every_fact_is_entailed(self):
         planner_client = ScriptedClient(["1. The council."])
@@ -491,7 +598,7 @@ class TestEndToEnd:
             Verifier,
         ]
 
-    def test_shipped_yaml_sets_four_rounds_and_no_role_backbones(self):
+    def test_shipped_yaml_sets_four_rounds_no_role_backbones_and_vllms_share(self):
         cfg = load_config(
             CONFIGS / "data" / "tier1_xsum.yaml",
             ["run.owner=kartik"],
@@ -500,3 +607,4 @@ class TestEndToEnd:
         assert cfg.topology.name == "t4_pev"
         assert cfg.topology.max_rounds == 4
         assert cfg.topology.backbone_by_role() == {}
+        assert cfg.serving.gpu_memory_utilization == 0.75

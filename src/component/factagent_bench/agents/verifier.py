@@ -1,5 +1,6 @@
 """The Verifier role of T4: breaks the latest draft into atomic facts with FActScore's prompt (Min
-et al. 2023) and checks every fact against the article with the shared NLI tool (D-043)."""
+et al. 2023) and checks every fact against the article with the shared NLI tool (D-043), run on
+the GPU in batches of article sentences (D-181)."""
 
 from __future__ import annotations
 
@@ -7,21 +8,37 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+import numpy as np
+
 from ..config import AgentConfig
 from ..registry import AGENTS
 from ..serving.base import ChatClient, Completion
 from ..types import AgentState, Message, TokenCost
 from .base import Agent, AgentError, VersionedTemplate
-from .tools import NLIFactCheckTool, WeakClaim
+from .tools import (
+    MAX_INPUT_TOKENS,
+    NLIFactCheckTool,
+    WeakClaim,
+    classify_claim,
+    rank_entailment,
+)
 
 __all__ = [
     "ATOMIC_FACTS_TEMPLATES",
     "FACTSCORE_ATOMIC_FACTS",
     "FAILED_HEADER",
+    "NLI_BATCH_SIZE",
     "PASSED_HEADER",
     "AtomicFactsPromptTemplate",
+    "BatchedNLIFactCheckTool",
     "Verifier",
 ]
+
+#: D-181: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
+#: the smoke runs left at least 2.4 GiB of the GPU free; 8 pairs at the 512-token cap peak at
+#: 2.84 GiB, model weights included. A whole CNN/DM article (up to 88 sentences) in one pass
+#: would not fit.
+NLI_BATCH_SIZE = 8
 
 #: First line of a report whose every fact the NLI tool found entailed; ``Verifier.is_stop``
 #: reads it. The Verifier writes the report itself, so no model output is parsed for the stop.
@@ -177,6 +194,75 @@ ATOMIC_FACTS_TEMPLATES: dict[str, AtomicFactsPromptTemplate] = {
 }
 
 
+class BatchedNLIFactCheckTool(NLIFactCheckTool):
+    """The shared NLI tool, scoring each claim's article sentences a batch at a time (D-181).
+
+    The same model, rule and truncation as ``NLIFactCheckTool.check_claims``; only the forward
+    pass is split, so a long article fits in the GPU memory vLLM leaves free. Padding is per
+    batch and masked, so the probabilities match one whole-article pass up to float rounding.
+    The device is auto-detected (``NLIFactCheckTool``): the GPU when there is one. T2's Critic
+    keeps building the unbatched tool on CPU.
+
+    Args:
+        device: Torch device, or None to use CUDA when available.
+        batch_size: Article sentences per forward pass. Safe range: >= 1.
+
+    Raises:
+        ValueError: If ``batch_size`` is below 1.
+    """
+
+    def __init__(self, device: str | None = None, batch_size: int = NLI_BATCH_SIZE) -> None:
+        if batch_size < 1:
+            raise ValueError(f"NLI batch size must be >= 1, got {batch_size!r}")
+        super().__init__(device)
+        self._batch_size = batch_size
+
+    def check_claims(self, article: str, claims: list[str]) -> list[WeakClaim]:
+        """Flag every claim not clearly entailed by some article sentence, as the base tool does.
+
+        Args:
+            article: The source article.
+            claims: The claims to check, each against every article sentence.
+
+        Returns:
+            One ``WeakClaim`` per weak claim, in the given order. Empty if every claim is
+            entailed by some article sentence, or if there are no claims or no article sentences.
+        """
+        import nltk
+
+        article_sentences = nltk.tokenize.sent_tokenize(article)
+        if not article_sentences or not claims:
+            return []
+        weak: list[WeakClaim] = []
+        for claim in claims:
+            probs = self._claim_probs(article_sentences, claim)
+            best_row = rank_entailment(probs, self._entailment)
+            flagged = classify_claim(claim, probs[best_row], self._entailment, self._contradiction)
+            if flagged is not None:
+                weak.append(flagged)
+        return weak
+
+    def _claim_probs(self, article_sentences: list[str], claim: str) -> np.ndarray:
+        """NLI probabilities of ``claim`` against every article sentence, shape (sentences, 3)."""
+        import torch
+
+        chunks = []
+        for start in range(0, len(article_sentences), self._batch_size):
+            premises = article_sentences[start : start + self._batch_size]
+            tokens = self._tokenizer(
+                premises,
+                [claim] * len(premises),
+                padding=True,
+                truncation="only_first",
+                max_length=MAX_INPUT_TOKENS,
+                return_tensors="pt",
+            )
+            with torch.inference_mode():
+                logits = self._model(**{k: v.to(self._device) for k, v in tokens.items()}).logits
+            chunks.append(torch.softmax(logits, dim=-1).float().cpu().numpy())
+        return np.concatenate(chunks)
+
+
 @AGENTS.register("verifier")
 class Verifier(Agent):
     """Checks the latest draft fact by fact against the article.
@@ -184,20 +270,26 @@ class Verifier(Agent):
     Each draft sentence is sent to the model with FActScore's prompt, as FActScore splits a
     generation sentence by sentence; the reply's ``- `` lines are the sentence's facts. A reply
     with no such line leaves the sentence itself as its one fact; a draft with no sentences
-    fails. The NLI tool then checks every
-    fact against every article sentence (D-043's rule), and the Verifier writes the report: under
-    ``PASSED_HEADER`` when every fact is entailed, otherwise under ``FAILED_HEADER`` with the
-    facts that are not and their NLI labels. No prompt carries a persona line;
-    ``state.include_role_preface`` is not read.
+    fails. A fact repeated in the draft is kept once, in first-seen order. The NLI tool then
+    checks every fact against every article sentence (D-043's rule), and the Verifier writes the
+    report: under ``PASSED_HEADER`` when every fact is entailed, otherwise under
+    ``FAILED_HEADER`` with the facts that are not and their NLI labels. No prompt carries a
+    persona line; ``state.include_role_preface`` is not read.
+
+    A fact's NLI result depends only on the fact and the article, so the Verifier keeps each
+    result per example and checks only facts it has not seen for that example: a revision that
+    keeps a fact word for word does not pay for it again (D-181). The cache lives as long as the
+    Verifier, so it serves a staged run, where every example's check runs before any revision.
 
     The message's cost is the sum over the sentence calls, and its latency adds the NLI check's
     time to theirs, so a staged run's wall-clock time counts the check (``StagedTopology``).
+    Facts answered from the cache add no check time.
 
     Args:
         cfg: Selects the template by dataset and supplies the request seed.
         client: The serving client.
-        tool: The NLI fact-check tool. Built on CPU when not given, as for the Critic (D-047);
-            tests inject a fake.
+        tool: The NLI fact-check tool. When not given, a ``BatchedNLIFactCheckTool`` on the GPU
+            when there is one (D-181); tests inject a fake.
 
     Raises:
         AgentError: If the dataset has no fact-splitting template.
@@ -217,7 +309,9 @@ class Verifier(Agent):
                 f"{', '.join(sorted(ATOMIC_FACTS_TEMPLATES))}"
             ) from None
         self._turns = self._template.turns()
-        self._tool = tool if tool is not None else NLIFactCheckTool(device="cpu")
+        self._tool = tool if tool is not None else BatchedNLIFactCheckTool()
+        #: (example id, fact) -> its weak-claim record, or None if the article entails it.
+        self._checked: dict[tuple[str, str], WeakClaim | None] = {}
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:
@@ -258,14 +352,14 @@ class Verifier(Agent):
             self._client.complete(self._template.render(s), seed=self._seed, turns=self._turns)
             for s in sentences
         ]
-        facts = [
-            fact
-            for sentence, completion in zip(sentences, completions, strict=True)
-            for fact in _facts(completion.text, sentence)
-        ]
-        started = time.perf_counter()
-        weak = self._tool.check_claims(state.example.source, facts)
-        check_s = time.perf_counter() - started
+        facts = list(
+            dict.fromkeys(
+                fact
+                for sentence, completion in zip(sentences, completions, strict=True)
+                for fact in _facts(completion.text, sentence)
+            )
+        )
+        weak, check_s = self._check(state.example.id, state.example.source, facts)
         return Message(
             role=self.ROLE,
             content=_report(facts, weak),
@@ -274,6 +368,25 @@ class Verifier(Agent):
             latency_s=sum(c.latency_s for c in completions) + check_s,
             finish_reason=_finish_reason(completions),
         )
+
+    def _check(
+        self, example_id: str, article: str, facts: list[str]
+    ) -> tuple[list[WeakClaim], float]:
+        """The weak facts, in ``facts`` order, and the seconds spent on the NLI check.
+
+        Only facts not yet checked for this example go to the tool; the rest come from the cache.
+        With none new, the tool is not called and the check takes no time.
+        """
+        new = [fact for fact in facts if (example_id, fact) not in self._checked]
+        check_s = 0.0
+        if new:
+            started = time.perf_counter()
+            flagged = {claim.sentence: claim for claim in self._tool.check_claims(article, new)}
+            check_s = time.perf_counter() - started
+            for fact in new:
+                self._checked[(example_id, fact)] = flagged.get(fact)
+        weak = [self._checked[(example_id, fact)] for fact in facts]
+        return [claim for claim in weak if claim is not None], check_s
 
 
 def _facts(reply: str, sentence: str) -> list[str]:
