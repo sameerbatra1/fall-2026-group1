@@ -6389,4 +6389,54 @@ before the commit (dirty tree) and stopped at once.
 **Source:** the eight runs in `src/run_matrix.csv` (rows `t5c_*`); D-115, D-130, D-142, D-154, D-179
 **Approved:** Sameer, 2026-11-08
 **Config:** none
+### D-179 · 2026-11-06 · T2 on SAMSum: the XSum Critic and revision wording with T0's source noun, "dialogue snippet", and no sentence count
+
+**Decision:** T2 runs on Tier 1 SAMSum with two new templates, built from the XSum ones by the
+rule the existing per-dataset prompts already follow. T2's own sentences stay word for word; the
+source noun and the task format are taken from the dataset's T0 prompt (D-043, "Generate a summary
+of the following dialogue snippet:").
+
+| Template | Instruction |
+| --- | --- |
+| `samsum_critique@v1` (`CRITIQUE_TEMPLATES["tier1_samsum"]`) | List the factual problems in the summary below, using only the dialogue snippet as evidence. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `samsum_critique_revise@v1` (`CRITIQUE_REVISE_TEMPLATES["tier1_samsum"]`) | Rewrite the summary below to fix the problems raised in the critique, using only the dialogue snippet as evidence. If the critique found no problems, repeat the summary unchanged. Reply with only the corrected summary. |
+
+The source block is labelled `Dialogue snippet:` instead of `Article:`, and the Critic's line
+about the fact-checker's findings says "not clearly supported by the dialogue snippet". Both
+template classes gain a `source_noun` field for this, defaulting to `"article"`, so every XSum and
+CNN/DM prompt is byte-identical to before. The stop phrase and the prefix stop rule are unchanged.
+The persona lines, the NLI tool and its CPU placement, and `max_rounds: 4` are T2's as on XSum.
+
+**Reason:**
+- *The pattern in the existing prompts.* CNN/DM's Critic is XSum's word for word, and its revision
+  differs only in restating T0's sentence count ("three-sentence" for D-037's "three sentences").
+  ASQA's T1 templates (D-150) keep T1's sentences and take "search results" from T0's ALCE
+  instruction. SAMSum follows the same rule: T0 names the source "dialogue snippet" and sets no
+  length, so the revision restates no sentence count. Adding one would change SAMSum's task
+  between T0 and T2, and a T2 gain would no longer be attributable to the loop.
+- *"Dialogue snippet", not "dialogue".* Word for word from D-043, as D-150 kept ALCE's "search
+  results".
+- *The label and the fact-checker's line change too.* A prompt that calls the dialogue an article
+  in two of three places contradicts its own instruction.
+
+**Expected cost:** larger per critique than on XSum. On the frozen samples, SAMSum dialogues split
+into 9.4 sentences on average against XSum's 19.6, but T0's SAMSum summaries have 3.5 to 4.5
+sentences against XSum's 1.0 (Qwen, Llama) and 2.25 (Mistral). The NLI tool scores every summary
+sentence against every source sentence, so a critique scores about 2.2× (Qwen), 2.0× (Llama) and
+1.0× (Mistral) as many pairs as on XSum. Counted with NLTK's `sent_tokenize`, as the tool
+splits text, on the seed-0 T0 runs:
+
+| Dataset | Qwen2.5-7B | Llama-3.1-8B | Mistral-7B |
+| --- | --- | --- | --- |
+| XSum | `20260913_180527_t0_single_agent_tier1_xsum_qwen2.5-7b-instruct_seed0` | `20260914_033225_t0_single_agent_tier1_xsum_llama-3.1-8b-instruct_seed0` | `20260914_012709_t0_single_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed0` |
+| SAMSum | `20260930_201627_t0_single_agent_tier1_samsum_qwen2.5-7b-instruct_seed0` | `20260930_161914_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed0` | `20260930_203516_t0_single_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed0` |
+
+**Known limit:** on SAMSum the NLI tool's premises are chat
+turns, such as "Amanda: I baked cookies.", and summaries are in the third person, so its flags are
+a weaker signal than on XSum. The paper reports this with the SAMSum results.
+
+**Source:** D-037; D-043; D-105; D-150; `agents/critic.py`, `agents/generator.py`
+**Approved:** Kartik, 2026-11-06
+**Config:** `CRITIQUE_TEMPLATES` (`agents/critic.py`) and `CRITIQUE_REVISE_TEMPLATES`
+(`agents/generator.py`); `data/tier1_samsum.yaml`, `topology/t2_critique_revise.yaml`
 **Supersedes:** —

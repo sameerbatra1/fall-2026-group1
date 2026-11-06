@@ -33,6 +33,7 @@ __all__ = [
     "CNNDM_THREE_SENTENCES",
     "CRITIQUE_REVISE_TEMPLATES",
     "REFINE_TEMPLATES",
+    "SAMSUM_CRITIQUE_REVISE",
     "SAMSUM_DIALOGUE_SNIPPET",
     "TEMPLATES",
     "TEMPLATES_BY_NAME",
@@ -290,11 +291,14 @@ class CritiqueRevisePromptTemplate:
         name: Stable template name.
         version: Version string recorded in the run manifest.
         instruction: The line sent before the article, the prior summary, and the critique.
+        source_noun: What the source text is called in the prompt, as its block label. Taken
+            word for word from the dataset's T0 prompt (D-179).
     """
 
     name: str
     version: str
     instruction: str
+    source_noun: str = "article"
 
     def render(self, example: Example, previous_output: str, critique: str) -> str:
         """The full user message for one critique-revise call.
@@ -309,7 +313,7 @@ class CritiqueRevisePromptTemplate:
         """
         return (
             f"{self.instruction}\n\n"
-            f"Article:\n{example.source}\n\n"
+            f"{self.source_noun.capitalize()}:\n{example.source}\n\n"
             f"Summary:\n{previous_output}\n\n"
             f"Critique:\n{critique}"
         )
@@ -342,11 +346,25 @@ CNNDM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     ),
 )
 
+#: D-179: same layout as XSUM_CRITIQUE_REVISE, with D-043's source noun and, as D-043 sets no
+#: length, no sentence count.
+SAMSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
+    name="samsum_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the summary below to fix the problems raised in the critique, using only the "
+        "dialogue snippet as evidence. If the critique found no problems, repeat the summary "
+        "unchanged. Reply with only the corrected summary."
+    ),
+    source_noun="dialogue snippet",
+)
+
 #: Dataset name -> the Generator's T2 critique-revise template. Mirrors TEMPLATES' per-dataset
 #: sentence counts; a dataset without an entry cannot be critique-revised for.
 CRITIQUE_REVISE_TEMPLATES: dict[str, CritiqueRevisePromptTemplate] = {
     "tier1_xsum": XSUM_CRITIQUE_REVISE,
     "tier1_cnndm": CNNDM_CRITIQUE_REVISE,
+    "tier1_samsum": SAMSUM_CRITIQUE_REVISE,
 }
 
 

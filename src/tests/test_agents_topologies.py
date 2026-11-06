@@ -106,6 +106,7 @@ class TestGenerator:
         assert dict(generator.prompt_templates) == {
             "samsum_dialogue_snippet": "samsum_dialogue_snippet@v1",
             "samsum_self_refine": "samsum_self_refine@v1",  # D-191
+            "samsum_critique_revise": "samsum_critique_revise@v1",
         }
 
     def test_every_call_carries_the_run_seed(self):

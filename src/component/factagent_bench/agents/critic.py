@@ -18,6 +18,7 @@ __all__ = [
     "NO_PROBLEMS_PHRASE",
     "XSUM_CRITIQUE",
     "CNNDM_CRITIQUE",
+    "SAMSUM_CRITIQUE",
     "Critic",
     "CriticNoNLI",
     "CritiquePromptTemplate",
@@ -40,11 +41,14 @@ class CritiquePromptTemplate:
         name: Stable template name.
         version: Version string recorded in the run manifest.
         instruction: The line sent before the article, the draft, and any flagged sentences.
+        source_noun: What the source text is called in the prompt: its block label and the
+            fact-checker's line. Taken word for word from the dataset's T0 prompt (D-179).
     """
 
     name: str
     version: str
     instruction: str
+    source_noun: str = "article"
 
     def render(self, example: Example, draft: str, flagged: str) -> str:
         """The full user message for one critique call.
@@ -57,11 +61,14 @@ class CritiquePromptTemplate:
         Returns:
             The instruction, the article, the draft, and the tool's findings if any.
         """
-        body = f"{self.instruction}\n\nArticle:\n{example.source}\n\nSummary:\n{draft}"
+        body = (
+            f"{self.instruction}\n\n{self.source_noun.capitalize()}:\n{example.source}\n\n"
+            f"Summary:\n{draft}"
+        )
         if flagged:
             body += (
                 "\n\nAn automatic fact-checker flagged these summary sentences as not clearly "
-                f"supported by the article:\n{flagged}"
+                f"supported by the {self.source_noun}:\n{flagged}"
             )
         return body
 
@@ -91,10 +98,24 @@ CNNDM_CRITIQUE = CritiquePromptTemplate(
     ),
 )
 
+#: D-179: XSUM_CRITIQUE's wording with D-043's source noun, "dialogue snippet", in every place
+#: the article is named.
+SAMSUM_CRITIQUE = CritiquePromptTemplate(
+    name="samsum_critique",
+    version="v1",
+    instruction=(
+        "List the factual problems in the summary below, using only the dialogue snippet as "
+        "evidence. Be brief and specific. If there are none, reply with exactly: "
+        f"{NO_PROBLEMS_PHRASE}."
+    ),
+    source_noun="dialogue snippet",
+)
+
 #: Dataset name -> the Critic's template. A dataset without an entry cannot be critiqued for.
 CRITIQUE_TEMPLATES: dict[str, CritiquePromptTemplate] = {
     "tier1_xsum": XSUM_CRITIQUE,
     "tier1_cnndm": CNNDM_CRITIQUE,
+    "tier1_samsum": SAMSUM_CRITIQUE,
 }
 
 
