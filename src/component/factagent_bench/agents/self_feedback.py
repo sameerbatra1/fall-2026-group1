@@ -45,10 +45,11 @@ __all__ = [
     "ReleasedPromptSelfFeedbackPromptTemplate",
     "SelfFeedback",
     "SelfFeedbackPromptTemplate",
+    "is_stop_reply",
 ]
 
 #: The whole feedback reply that means the summary needs no change (D-101). Interpreted only by
-#: :meth:`SelfFeedback.is_stop`.
+#: :func:`is_stop_reply`.
 STOP_WORD = "NONE"
 
 #: The feedback prompt's worked examples come in exactly this many (D-103).
@@ -317,7 +318,23 @@ class SelfFeedback(Agent):
         Returns:
             True if the loop should stop.
         """
-        text = message.content.strip()
-        if text.endswith("."):
-            text = text[:-1].strip()
-        return text.casefold() == STOP_WORD.casefold()
+        return is_stop_reply(message.content)
+
+
+def is_stop_reply(text: str) -> bool:
+    """Whether a feedback reply's text is the stop signal, by D-101's rule.
+
+    The rule of :meth:`SelfFeedback.is_stop`, on the text alone, so a finished run's replies can be
+    read without the role (``analysis/``).
+
+    Args:
+        text: A feedback reply.
+
+    Returns:
+        True only when the text, stripped, with one trailing full stop removed and stripped again,
+        equals the stop word in any letter case.
+    """
+    text = text.strip()
+    if text.endswith("."):
+        text = text[:-1].strip()
+    return text.casefold() == STOP_WORD.casefold()
