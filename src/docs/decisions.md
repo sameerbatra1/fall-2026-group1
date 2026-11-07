@@ -5094,3 +5094,40 @@ human-labelled check of its own; a sample of its reasons is read after the first
 **Approved:** Sameer, 2026-11-02
 **Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
 **Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
+
+---
+
+### D-T3a · 2026-11-07 · T3 on CNN/DM, SAMSum and ASQA: XSum's debate and judge prompts fitted to each task; the same debaters, judge and rounds
+
+*Number pending: Sameer assigns T3's D-numbers later; `D-T3a` marks this entry in code comments.*
+
+**Decision:** T3 (D-174, D-177, D-178) runs on CNN/DM, SAMSum and ASQA with the design unchanged:
+Qwen2.5-7B and Mistral-7B debate, Llama-3.1-8B judges, round 0 plus 2 debate rounds, ties go to the
+comparison. Each dataset gets three prompts, written as XSum's with only the task words changed:
+
+| Dataset | Debate round | Yes/No question | Tie-break |
+| --- | --- | --- | --- |
+| CNN/DM | `cnndm_debate@v1`: "three-sentence summary of the article" (D-037) | `cnndm_judge@v1`: XSum's question | `cnndm_judge_pairwise@v1`: XSum's question |
+| SAMSum | `samsum_debate@v1`: "summary of the dialogue snippet" (D-043) | `samsum_judge@v1`: "…supported by the dialogue?", source shown as `Dialogue:` | `samsum_judge_pairwise@v1`: "…faithful to the dialogue…" |
+| ASQA | `asqa_debate@v1`: "an answer to the question … citing the search results as before" | `asqa_judge@v1`: "Is every fact in the answer below supported by the search results?" | `asqa_judge_pairwise@v1`: "Which answer below is more faithful to the search results…" |
+
+Round 0 is each dataset's T0 prompt unchanged (D-037, D-043, D-118), as on XSum. ASQA's judge sees
+the question and its passages in T0's layout (`Question:`, then the documents) and calls each
+output `Answer`; its answers keep their citation markers.
+
+**Why:** the same design on every dataset is what lets H3 compare T3 across tasks; only the words
+that name the task change. The judge is not re-selected per dataset: changing roles would make the
+datasets incomparable, LLM-AggreFact has no SAMSum or ASQA subset, and its RAGTruth subset is our
+own evaluation split.
+
+**Checked:** all three prompts render on every item of the three frozen 500-item samples. The
+judge prompt is at most 1,751 words on CNN/DM, 538 on SAMSum and 604 on ASQA, well inside the
+32,768-token context (D-040). XSum's messages are unchanged (pinned by test).
+
+**Not yet run:** a 20-item smoke test per dataset comes first, as for XSum (D-178), then 3 seeds
+each. RAGTruth waits until the Tier 3 and T3 branches are both in `main`.
+
+**Source:** D-174, D-177, D-178, D-037, D-043, D-118; Du et al. 2024, Table 15
+**Approved:** Sameer, 2026-11-07 (scope, fixed judge and wording)
+**Config:** none (prompts in `agents/debater.py` and `agents/judge.py`)
+**Supersedes:** —

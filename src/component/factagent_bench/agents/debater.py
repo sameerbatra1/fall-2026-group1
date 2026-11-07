@@ -15,7 +15,10 @@ from .base import Agent, AgentError, VersionedTemplate
 from .generator import TEMPLATES, Generator
 
 __all__ = [
+    "ASQA_DEBATE",
+    "CNNDM_DEBATE",
     "DEBATE_TEMPLATES",
+    "SAMSUM_DEBATE",
     "XSUM_DEBATE",
     "DebatePromptTemplate",
     "Debater",
@@ -59,9 +62,47 @@ XSUM_DEBATE = DebatePromptTemplate(
     ),
 )
 
+#: D-T3a: XSUM_DEBATE with T0's three-sentence task (D-037).
+CNNDM_DEBATE = DebatePromptTemplate(
+    name="cnndm_debate",
+    version="v1",
+    instruction=(
+        "Here is a three-sentence summary of the article given by another agent:\n\n{peer}\n\n"
+        "Closely examine your summary and the summary of the other agent and provide an updated "
+        "three-sentence summary of the article. Reply with only the summary."
+    ),
+)
+
+#: D-T3a: XSUM_DEBATE about T0's dialogue snippet (D-043), which sets no length.
+SAMSUM_DEBATE = DebatePromptTemplate(
+    name="samsum_debate",
+    version="v1",
+    instruction=(
+        "Here is a summary of the dialogue snippet given by another agent:\n\n{peer}\n\n"
+        "Closely examine your summary and the summary of the other agent and provide an updated "
+        "summary of the dialogue snippet. Reply with only the summary."
+    ),
+)
+
+#: D-T3a: XSUM_DEBATE for an answer; "citing the search results as before" keeps T0's citation
+#: rules (D-118), which the debater sees in its first turn.
+ASQA_DEBATE = DebatePromptTemplate(
+    name="asqa_debate",
+    version="v1",
+    instruction=(
+        "Here is an answer to the question given by another agent:\n\n{peer}\n\n"
+        "Closely examine your answer and the answer of the other agent and provide an updated "
+        "answer to the question, citing the search results as before. Reply with only the "
+        "answer."
+    ),
+)
+
 #: Dataset name -> the debate-round template. A dataset without an entry cannot be debated.
 DEBATE_TEMPLATES: dict[str, DebatePromptTemplate] = {
     "tier1_xsum": XSUM_DEBATE,
+    "tier1_cnndm": CNNDM_DEBATE,
+    "tier1_samsum": SAMSUM_DEBATE,
+    "tier2_asqa": ASQA_DEBATE,
 }
 
 
