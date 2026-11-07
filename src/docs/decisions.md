@@ -5354,3 +5354,70 @@ kept); D-045, D-179, D-181, D-182
 **Config:** `WINDOW_SIZES`, `WINDOW_MIN_ENTAILMENT` in
 `src/component/factagent_bench/agents/verifier.py`
 **Supersedes:** D-179's "Verifier, fact check" row for T4, for facts no single sentence entails
+
+### D-184 · 2026-11-07 · T4 on XSum: the Planner's plan is cut at the 256-token cap on 82% of articles; the nine runs stand, with the cut as a known limitation
+
+**Decision:** the nine T4 XSum runs (3 backbones × seeds 0–2) are kept as T4's XSum results with
+D-012's 256-token cap unchanged. In 3,697 of 4,500 articles the Planner's answer to SumCoT's four
+questions stops at the cap (`finish_reason: length`), and the Executor drafts from that cut plan. This is recorded as a known limitation, not fixed by a rerun.
+All nine runs have status `success`, 500 rows, no blank outputs and `git.dirty: false` from commit
+`d2ba6ef` on branch `T4Scripts`.
+
+| Run ID | Backbone | Seed | Plans cut at the cap | Wall-clock |
+| --- | --- | --- | --- | --- |
+| `20261106_154216_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | 434 / 500 | 1.82 h |
+| `20261106_173140_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | 420 / 500 | 1.80 h |
+| `20261106_191953_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | 433 / 500 | 1.82 h |
+| `20261106_210937_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | 402 / 500 | 1.96 h |
+| `20261106_230727_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | 407 / 500 | 1.93 h |
+| `20261107_010405_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | 399 / 500 | 1.96 h |
+| `20261107_030205_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | 408 / 500 | 3.62 h |
+| `20261107_064003_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | 399 / 500 | 3.37 h |
+| `20261107_100243_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | 395 / 500 | 3.57 h |
+
+Total 21.9 h.
+
+**Calls cut at the cap, summed over the three seeds:**
+
+| Backbone | Planner | Verifier (fact split) | Executor | Final outputs cut (`length_cap_rate`) |
+| --- | --- | --- | --- | --- |
+| Qwen | 1,287 / 1,500 (85.8%) | 1 | 0 | 0.0% in every seed |
+| Llama | 1,208 / 1,500 (80.5%) | 13 | 1 | 0.0% in every seed |
+| Mistral | 1,202 / 1,500 (80.1%) | 112 | 6 | 0.2% / 0.0% / 0.0% |
+
+Mean Planner completion is 246–252 tokens on every run: an uncut plan is the exception.
+
+**Reason for keeping the runs:**
+- The cap is D-012's, the same for every call of every topology. Raising it for the Planner alone
+  would make T4 the one topology with a different decoding budget, and T4's token cost (H4) would
+  rise with it.
+- The summary itself is not cut: the Executor and the final outputs almost never reach the cap, so
+  the outputs scored by AlignScore and MiniCheck are complete.
+- A rerun with a larger Planner cap costs about 22 GPU-hours for XSum alone.
+
+**What the cut does and does not show:** articles whose plan is cut pass the Verifier less often
+(pooled over the three seeds: Qwen 55.8% cut vs 63.8% uncut; Llama 69.9% vs 78.4%; Mistral 38.9%
+vs 55.7%), and their AlignScore is lower. The two groups are not comparable: cut plans come from
+longer articles (median 341 source words vs 141). The runs cannot separate the effect of the cut
+from the effect of article length, and this entry claims neither.
+
+**Effect on results:** T4's XSum results measure SumCoT with a plan limited to 256 tokens, not
+SumCoT as published (Wang et al. 2023 state no limit). A T4 result that is worse than T0 or T2 may
+partly reflect cut plans; a T4 result that is better is not explained by them.
+
+**Known limitations:**
+- Most plans end mid-sentence. The Executor's prompt does not say the plan is cut.
+- A cut plan often stops before SumCoT's fourth question (the result), which XSum's one-sentence
+  summary often turns on: in seed 0, only 42% (Qwen), 42% (Llama) and 34% (Mistral) of cut plans
+  contain the word "result" at all. This is a keyword count, not a read of the plans.
+
+**Not yet verified:**
+- How often the cap cuts the Planner on CNN/DM, where articles are longer (D-179's open question
+  is now answered for XSum only). Expected to be higher.
+- Whether a larger Planner cap changes AlignScore or MiniCheck: needs a rerun, not planned.
+
+**Source:** the nine runs above (`trace.jsonl` `finish_reason`, `metrics.csv` `converged` and
+`source_words`); D-012, D-179
+**Approved:** — (pending team review)
+**Config:** `sampling.max_tokens` (D-012), unchanged
+**Supersedes:** — (answers D-179's "Not yet verified" item on the 256-token cap, for XSum)
