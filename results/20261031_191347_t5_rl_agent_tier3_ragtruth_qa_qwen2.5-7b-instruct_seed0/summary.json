@@ -1,0 +1,28 @@
+{
+  "run_id": "20261031_191347_t5_rl_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-10-31T19:13:47.292355+00:00",
+  "ended_at": "2026-10-31T19:20:59.483584+00:00",
+  "wall_clock_s": 432.191,
+  "records_written": 150,
+  "peak_vram_gib": 3.39,
+  "error": null,
+  "n_examples": 150,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.44,
+  "mean_output_tokens": 105.46,
+  "prompt_tokens": 60963,
+  "completion_tokens": 15819,
+  "total_tokens": 76782,
+  "generation_wall_clock_s": 265.4572650339942,
+  "mean_example_wall_clock_s": 1.769715100226628,
+  "metric_means": {
+    "alignscore": 0.651964432496267,
+    "minicheck": 0.6399076216620431,
+    "refusal": 0.14666666666666667,
+    "refusal_mention": 0.14666666666666667
+  }
+}
