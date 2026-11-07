@@ -5750,3 +5750,39 @@ Mistral 8.6, Llama 7.8.
 **Config:** `src/configs/data/tier3_ragtruth_qa.yaml` (`metrics.suite`, `metrics.refusal`);
 `metrics/refusal.py`; `config/metrics.py` (`RefusalConfig`); `src/run_matrix.csv` (54 rows)
 **Supersedes:** —
+
+---
+
+### D-190 · 2026-11-07 · T1's refine prompts move from `agents/generator.py` to `agents/self_refine_prompts.py`, unchanged
+
+*Numbering:* D-190 to D-199 are reserved for T1 on CNN/DM, SAMSum and RAGTruth. D-179 is used on
+three branches (the T5 correctness pilot, T2 on SAMSum and the T4 design) and D-180 to D-183 by
+T4, so this block starts clear of them.
+
+**Decision:** the refine-step template classes (`SelfRefinePromptTemplate`, `QASourceMixin`,
+`QASelfRefinePromptTemplate`), the two refine templates (`xsum_self_refine@v2`,
+`asqa_self_refine@v1`) and the `REFINE_TEMPLATES` registry move, unchanged, into a new module
+`agents/self_refine_prompts.py`. `generator.py` imports them back and keeps them in its `__all__`,
+so every existing import still works, and `generator.REFINE_TEMPLATES` is the same dictionary
+object. The Generator's code is unchanged. T1's prompts for new datasets are added in the new
+module only.
+
+**Reason:** `generator.py` held the Generator's code and every topology's prompts, together with
+the lists that register them, so each new dataset or topology edited the same few places, and
+branches that ran in parallel clashed there. With T1's prompts in T1's own modules (feedback in
+`self_feedback.py`, examples in `self_refine_examples.py`, refine prompts here), adding T1 for a
+dataset no longer edits `generator.py`. The prompts still live with the role that sends them, in a
+module named for it (AGENTS.md §4.3).
+
+**Check:** the label, chat turns and rendered final message of every refine template, the label
+and turns of every feedback template, and the Generator's manifest entry for every dataset were
+written out before and after the move. The two files are byte-identical (sha256 `c624bd1d…`).
+The full test suite passes (880 tests). Prompt text and version labels are unchanged, so no run's
+`manifest.json` changes and no run is re-run.
+
+**Source:** AGENTS.md §4.3; D-101, D-104, D-110, D-150
+**Approved:** Sameer, 2026-11-07
+**Config:** `src/component/factagent_bench/agents/self_refine_prompts.py` (new);
+`agents/generator.py`
+**Supersedes:** — (D-104's and D-150's `Config:` lines name `agents/generator.py` for the refine
+templates; they now live in `agents/self_refine_prompts.py`)
