@@ -5786,3 +5786,109 @@ The full test suite passes (880 tests). Prompt text and version labels are uncha
 `agents/generator.py`
 **Supersedes:** — (D-104's and D-150's `Config:` lines name `agents/generator.py` for the refine
 templates; they now live in `agents/self_refine_prompts.py`)
+
+---
+
+### D-191 · 2026-11-07 · T1 Self-Refine on CNN/DM, SAMSum and RAGTruth QA and Summary: prompts, three worked examples each, chosen by the median-length rule, and a leak check per dataset
+
+**Decision:** T1 runs on four more datasets with D-101's loop, D-102's round budget, D-105's "no
+system prompt" and D-110's layout, all unchanged. Each dataset gets a feedback and a refine
+template and three worked examples from its own train split. The draft is each dataset's T0 prompt,
+unchanged (D-037, D-043, D-159).
+
+**1. Prompts.** D-104's wording, with the source, its name and the task format changed per dataset:
+
+| Dataset | Feedback / refine | Source block | Change from XSum's wording |
+| --- | --- | --- | --- |
+| CNN/DM | `cnndm_self_feedback@v1` / `cnndm_self_refine@v1` | `Article:` | refine keeps it "to three sentences" (D-037) |
+| SAMSum | `samsum_self_feedback@v1` / `samsum_self_refine@v1` | `Dialogue:` | "the dialogue" for "the article"; no length, as D-043 sets none |
+| RAGTruth QA | `ragtruth_qa_self_feedback@v1` / `ragtruth_qa_self_refine@v1` | the item's released request | "the passages", "answer"; refine: "following the request below" |
+| RAGTruth Summary | `ragtruth_summary_self_feedback@v1` / `ragtruth_summary_self_refine@v1` | the item's released request | refine: "following the request below, including its word limit" |
+
+- *RAGTruth.* An item's `source` is its whole released prompt (D-159). T1 shows that request, minus
+  its closing `output:` line, in place of the `Article:` block. The question, passages, word limit
+  and QA fallback sentence therefore reach every feedback and refine call in RAGTruth's own words,
+  as D-150 restates ALCE's instruction. All 1,932 RAGTruth QA and Summary prompts end with that line
+  (test and train); a prompt without it is refused.
+- *SAMSum.* T0 calls the source a "dialogue snippet" (D-043). T1's prompts and examples say "the
+  dialogue", the wording Sameer checked in the examples.
+
+**2. Selection rule.** D-103's rule, generalised:
+- **(A)** Take the train items closest to the median `source_words` of the frozen evaluation sample.
+  Ties are broken as D-103 does: the id-sorted group at each distance is shuffled with
+  `make_sampling_rng(123)`. Where at least three items sit exactly at the median, this is D-103's
+  rule; run on XSum, it returns D-103's three articles (24880761, 34640927, 28486128).
+- Candidates are taken in that order, keeping the first three that are suitable: a single story
+  (D-103); for SAMSum, a single conversation; for RAGTruth QA, passages that answer the question.
+- **(B)** Skip a candidate whose story or subject also appears in an evaluation source.
+- CNN/DM and SAMSum train items whose text equals a test item were already removed by the adapters.
+  Every pick shares no 13-word run with any evaluation source of XSum, CNN/DM, SAMSum or RAGTruth.
+  The one exception, Summary 13580, shares 2.1% of its 13-word runs with one source; its subject,
+  Mary Ann Johnson, appears in no evaluation source.
+
+| Dataset | Eval median (words) | Train pool | Picks (words) | Skipped first |
+| --- | --- | --- | --- | --- |
+| CNN/DM | 604 | 353 at 604 | `1a46c51…` Ipswich win (604), `632060a…` Shakil Afridi charge (604), `255eb1c…` Yangtze tugboat (604) | — |
+| SAMSum | 78.5 | 162 at 78–79 | 13680929 (79), 13729643 (79), 13682500 (78) | — |
+| RAGTruth QA | 272 | 839; none at 272 | 15102 rack of lamb (271), 12457 autism and ALS (271), 14333 foods for eye health (273) | 12310: passages do not answer the question and share 11.5% with a test item; 14309: (B), test 15112 also asks how to cook a prime rib roast in the oven |
+| RAGTruth Summary | 431.5 | 793; 3 at 431–432 | 13580 Mary Ann Johnson (432), 11774 buffalo shot in New York (430), 13598 base renamed for Eisenhower (433) | 13542, 13871: (B), *Big Brother 25* (7 test articles on Big Brother, 5 on BB25); 13563: (B), *General Hospital* (2 test articles) |
+
+**3. Examples.** Same form and order as D-103:
+- Each draft, in its dataset's task format, has two errors, each one of these: a wrong number, a
+  wrong name or place, or a detail the source does not give.
+- The feedback has one line per error, starting `- `, quoting the draft and saying what the source
+  states instead, or that it does not say it.
+- The revision is fully supported by the source.
+- The feedback prompt shows the second example as its revision with `NONE`.
+- A fact the source itself contradicts gets no error: the Afridi article gives the patient's death as
+  2006 and as 2005.
+
+The drafts, feedback and revisions were written for this project.
+
+**4. Checks.**
+- *Script:*
+  - every quoted source sentence occurs word for word in its source;
+  - every feedback quote occurs in the draft and not in the revision;
+  - every RAGTruth Summary revision keeps to its item's word limit (103–105 words);
+  - every `article` equals the adapter's train-split `source`, byte for byte.
+- *MiniCheck (D-024), on CPU, per sentence against the full source, threshold 0.5:*
+  - every draft sentence that carries an injected error scores 0.449 or less;
+  - every revision sentence scores 0.643 or more.
+  - In a first version, MiniCheck missed two injected errors ("Hubei province"; "a nearly five-year
+    process") and rejected four correct sentences that needed an inference (a date difference, a
+    "because"). Those were reworded so that each error is one the judge detects and each revision
+    states the source directly.
+- *Sameer:*
+  - approved the twelve picks on Claude's screening against the rule; Claude read every source in
+    full;
+  - checked all 24 errors, each draft phrase and its fix against the quoted source sentence.
+  - He did not read the full sources. Consistency with the rest of each source rests on MiniCheck
+    and Claude's reading.
+
+**5. Leak check.** `cnndm_`, `samsum_`, `ragtruth_qa_` and `ragtruth_summary_self_refine_example_overlap`
+score D-151's key, `self_refine_example_overlap`, which no earlier run of these datasets records.
+- *What is checked:* each example's source, draft, feedback and revision, 8-word runs as in D-110.
+- *What is not:* runs in the output's own evidence, and runs that every example source of the
+  dataset shares, which is RAGTruth's repeated instruction wording, not example content.
+- *Where:* each metric joins its dataset's suite. CNN/DM and SAMSum keep base.yaml's suite, including
+  `worked_example_overlap`, and add theirs.
+
+**Side effects:**
+- Because these datasets now have a refine template, any run's Generator manifest entry lists it,
+  as on XSum. Old runs and the prompts T0, T2 and T5 send are unchanged.
+- The leak metric adds one key to future T0 runs of these datasets.
+
+**Limitations:** the examples were selected and written to pass MiniCheck, the headline judge. That
+avoids examples whose "errors" the judge cannot see. It also means their errors are of the kind
+MiniCheck detects, which the paper states.
+
+**Source:** Madaan et al. (2023), §2, §3.1, App. S; D-024, D-037, D-043, D-101 to D-105, D-110,
+D-150, D-151, D-158, D-159, D-190; the candidate listings and MiniCheck scores in
+`instance/handoff/t1_examples/` (git-ignored)
+**Approved:** Sameer, 2026-11-07 (selection rules A and B, picks, the 24 errors)
+**Config:** `agents/self_refine_examples.py`, `agents/self_refine_prompts.py`,
+`agents/self_feedback.py`, `metrics/worked_example_overlap.py`; `metrics.suite` in
+`src/configs/data/tier1_cnndm.yaml`, `tier1_samsum.yaml`, `tier3_ragtruth_qa.yaml` and
+`tier3_ragtruth_summary.yaml`
+**Supersedes:** D-105's "T1 covers XSum only for now" (extended by D-150 to ASQA), for these four
+datasets
