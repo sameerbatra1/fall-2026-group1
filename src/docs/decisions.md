@@ -5674,3 +5674,66 @@ D-119, D-120, D-128, D-130, D-141, D-142, D-150, D-153
 `asqa_diagnostics`)
 **Supersedes:** D-142, the Reading line on length effects ("this was not tested"); D-153's open point
 on Mistral's replies stays open
+
+---
+
+### D-179 · 2026-11-07 · T5 on ASQA, correctness pilot: exact-match recall weighted 2:1:1 against the citation terms, 100 steps on Llama, compared step for step with the 1:1:1 run
+
+**Decision:** Instructor Review #7 asks that T5 target correctness (`str_em`), not only citations.
+A pilot fine-tune tests one change to D-135's reward: the weights of exact-match recall, citation
+recall and citation precision go from 1:1:1 to **2:1:1**. Everything else is D-133 to D-139's,
+in `src/configs/rl/grpo_asqa_correctness.yaml`, which composes `grpo_asqa.yaml` and changes only
+`reward.weights` and `training.max_steps` (100). The pilot runs on Llama-3.1-8B.
+
+**Why** (D-141, D-142, D-154):
+
+| Backbone | `str_em` in training, steps 1–20 → 252–271 | `str_em` vs T0 [95% CI] | At fixed answer length (D-154) | MiniCheck vs T0 |
+| --- | --- | --- | --- | --- |
+| Qwen2.5-7B | 0.39 → 0.32 | +0.0004 [−0.0090, +0.0098] | +0.0052 [−0.0046, +0.0149] | +0.043 |
+| Mistral-7B | 0.43 → 0.39 | +0.0181 [+0.0050, +0.0313] | +0.0135 [+0.0003, +0.0267] | +0.155 |
+| Llama-3.1-8B | 0.42 → 0.36 | −0.0183 [−0.0299, −0.0069] | −0.0138 [−0.0269, −0.0011] | +0.141 |
+
+- Citation recall and precision rose by 0.11–0.30 on every backbone; exact-match recall fell in
+  training on all three and, on held-out questions, did not rise on Qwen and fell on Llama.
+- GDPO normalizes each term within the group before summing (D-134), so under 1:1:1 the two
+  citation terms carry two thirds of the advantage. 2:1:1 gives exact-match recall half, as much
+  as both citation terms together.
+- Length explains about a quarter of the T5 changes (D-154), so the pilot targets the reward
+  balance, not answer length.
+- No paper precedent was found for 2:1:1; it follows from the weighting argument above. Huang et
+  al. 2024, whose terms D-133 follows, is not the source of these weights.
+
+**Pilot design:**
+- **Why Llama:** the strongest T5 backbone (ASQA MiniCheck 0.908; XSum 0.733) and the only one
+  whose exact-match recall fell with an interval excluding 0, so a fix is easiest to see.
+- **Why 100 steps:** the learning rate is constant with no warmup (D-054) and the question order
+  is fixed (D-139), so step 100 here sees the same 1,600 questions in the same order as
+  `checkpoint-100` of the 1:1:1 run `20261025_190010_grpo_asqa_llama-3.1-8b-instruct_seed0`. The
+  two adapters then differ only in the weights. About 15 GPU-hours (that run: 39.6 h for 271 steps).
+- **Evaluation:** both step-100 adapters as `t5_rl_agent` (D-111) on the 500 frozen dev questions
+  (D-122), seeds 0, 1 and 2, T0's prompt, sampling and metrics (D-118 to D-120), the adapter named
+  with `--set serving.lora_adapters`. Six runs, about 25 min each.
+- **Read-out:** D-115's paired per-question gain with 95% bootstrap interval, against T0 (D-130's
+  Llama runs) and between the two adapters; `str_em` also at fixed answer length (D-154's method).
+  Mean answer length is reported next to `str_em`.
+
+**Success:** at step 100, the 2:1:1 adapter's `str_em` gain over T0 is above 0 with an interval
+excluding 0, at observed and at fixed length, and its MiniCheck gain over T0 stays above 0 with an
+interval excluding 0. The 1:1:1 `checkpoint-100` comparison shows how much of any change the
+weights explain.
+
+**Then:**
+- **If it succeeds:** full 271-step 2:1:1 fine-tunes on all three backbones (about 125 GPU-hours),
+  in a separate entry. The paper then reports T5 on ASQA as 2:1:1 and states in Methods that
+  1:1:1 was run first (D-141, D-142) and why it was changed.
+- **If it fails:** a correctness gate (citation terms count only for an answer holding at least
+  one gold short answer), a code change behind the rewards interface, in a separate entry.
+
+**Limitation:** the choice between 1:1:1 and 2:1:1 is made on the same 500 dev questions the paper
+reports (D-122); no separate set was frozen for choosing the reward. The paper states this.
+
+**Source:** D-054, D-111, D-115, D-118 to D-120, D-122, D-130, D-133 to D-135, D-139, D-141, D-142,
+D-154; Instructor Review #7 (2026-11-01), item 4
+**Approved:** Sameer, 2026-11-07
+**Config:** `src/configs/rl/grpo_asqa_correctness.yaml` (new)
+**Supersedes:** —
