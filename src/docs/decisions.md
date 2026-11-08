@@ -6292,3 +6292,101 @@ sampling, not training. The larger KL makes these outputs a priority for the hum
 **Approved:** Sameer, 2026-11-02
 **Config:** `src/configs/topology/t5_rl_agent.yaml` (the 1.5B adapter); `src/run_matrix.csv` (seven rows plus the smoke run)
 **Supersedes:** —
+
+---
+
+### D-179 · 2026-11-07 · T5 on ASQA, correctness pilot: exact-match recall weighted 2:1:1 against the citation terms, 100 steps on Llama, compared step for step with the 1:1:1 run
+
+**Decision:** Instructor Review #7 asks that T5 target correctness (`str_em`), not only citations.
+A pilot fine-tune tests one change to D-135's reward: the weights of exact-match recall, citation
+recall and citation precision go from 1:1:1 to **2:1:1**. Everything else is D-133 to D-139's,
+in `src/configs/rl/grpo_asqa_correctness.yaml`, which composes `grpo_asqa.yaml` and changes only
+`reward.weights` and `training.max_steps` (100). The pilot runs on Llama-3.1-8B.
+
+**Why** (D-141, D-142, D-154):
+
+| Backbone | `str_em` in training, steps 1–20 → 252–271 | `str_em` vs T0 [95% CI] | At fixed answer length (D-154) | MiniCheck vs T0 |
+| --- | --- | --- | --- | --- |
+| Qwen2.5-7B | 0.39 → 0.32 | +0.0004 [−0.0090, +0.0098] | +0.0052 [−0.0046, +0.0149] | +0.043 |
+| Mistral-7B | 0.43 → 0.39 | +0.0181 [+0.0050, +0.0313] | +0.0135 [+0.0003, +0.0267] | +0.155 |
+| Llama-3.1-8B | 0.42 → 0.36 | −0.0183 [−0.0299, −0.0069] | −0.0138 [−0.0269, −0.0011] | +0.141 |
+
+- Citation recall and precision rose by 0.11–0.30 on every backbone; exact-match recall fell in
+  training on all three and, on held-out questions, did not rise on Qwen and fell on Llama.
+- GDPO normalizes each term within the group before summing (D-134), so under 1:1:1 the two
+  citation terms carry two thirds of the advantage. 2:1:1 gives exact-match recall half, as much
+  as both citation terms together.
+- Length explains about a quarter of the T5 changes (D-154), so the pilot targets the reward
+  balance, not answer length.
+- No paper precedent was found for 2:1:1; it follows from the weighting argument above. Huang et
+  al. 2024, whose terms D-133 follows, is not the source of these weights.
+
+**Pilot design:**
+- **Why Llama:** the strongest T5 backbone (ASQA MiniCheck 0.908; XSum 0.733) and the only one
+  whose exact-match recall fell with an interval excluding 0, so a fix is easiest to see.
+- **Why 100 steps:** the learning rate is constant with no warmup (D-054) and the question order
+  is fixed (D-139), so step 100 here sees the same 1,600 questions in the same order as
+  `checkpoint-100` of the 1:1:1 run `20261025_190010_grpo_asqa_llama-3.1-8b-instruct_seed0`. The
+  two adapters then differ only in the weights. About 15 GPU-hours (that run: 39.6 h for 271 steps).
+- **Evaluation:** both step-100 adapters as `t5_rl_agent` (D-111) on the 500 frozen dev questions
+  (D-122), seeds 0, 1 and 2, T0's prompt, sampling and metrics (D-118 to D-120), the adapter named
+  with `--set serving.lora_adapters`. Six runs, about 25 min each.
+- **Read-out:** D-115's paired per-question gain with 95% bootstrap interval, against T0 (D-130's
+  Llama runs) and between the two adapters; `str_em` also at fixed answer length (D-154's method).
+  Mean answer length is reported next to `str_em`.
+
+**Success:** at step 100, the 2:1:1 adapter's `str_em` gain over T0 is above 0 with an interval
+excluding 0, at observed and at fixed length, and its MiniCheck gain over T0 stays above 0 with an
+interval excluding 0. The 1:1:1 `checkpoint-100` comparison shows how much of any change the
+weights explain.
+
+**Then:**
+- **If it succeeds:** full 271-step 2:1:1 fine-tunes on all three backbones (about 125 GPU-hours),
+  in a separate entry. The paper then reports T5 on ASQA as 2:1:1 and states in Methods that
+  1:1:1 was run first (D-141, D-142) and why it was changed.
+- **If it fails:** T5 on ASQA stays 1:1:1 (D-141, D-142), and the paper reports this pilot.
+
+**Limitation:** the choice between 1:1:1 and 2:1:1 is made on the same 500 dev questions the paper
+reports (D-122); no separate set was frozen for choosing the reward. The paper states this.
+
+**Source:** D-054, D-111, D-115, D-118 to D-120, D-122, D-130, D-133 to D-135, D-139, D-141, D-142,
+D-154; Instructor Review #7 (2026-11-01), item 4
+**Approved:** Sameer, 2026-11-07
+**Config:** `src/configs/rl/grpo_asqa_correctness.yaml` (new)
+**Supersedes:** —
+
+---
+
+### D-T5a · 2026-11-08 · T5 correctness pilot result: 2:1:1 does not meet D-179's rule; no full 2:1:1 fine-tunes
+
+*Number pending: Sameer assigns it when the D-179 collision is fixed.*
+
+**Finding:** all seven runs succeeded from a clean tree at commit `d55b276` (D-179). The 2:1:1
+fine-tune ran 100 of 100 steps in 15.1 GPU-hours (`20261107_144601_grpo_asqa_correctness_llama-3.1-8b-instruct_seed0`).
+Paired per-question gains on the 500 dev questions, seeds 0–2 averaged, 95% bootstrap interval
+(D-115):
+
+| Gain of 2:1:1 over | `str_em` | `str_em`, fixed length | MiniCheck | AlignScore | Citation recall | Citation precision |
+| --- | --- | --- | --- | --- | --- | --- |
+| T0 (D-130) | −0.010 [−0.019, −0.001] | −0.007 [−0.017, +0.003] | +0.069 [+0.056, +0.083] | +0.060 [+0.048, +0.073] | +0.115 [+0.094, +0.136] | +0.101 [+0.080, +0.122] |
+| 1:1:1 `checkpoint-100` | +0.022 [+0.013, +0.030] | +0.007 [−0.002, +0.017] | −0.035 [−0.044, −0.025] | −0.030 [−0.038, −0.021] | −0.058 [−0.075, −0.041] | −0.048 [−0.066, −0.029] |
+
+Means: T0 `str_em` 0.388, 1:1:1 `checkpoint-100` 0.357, 2:1:1 0.379, 1:1:1 full (D-142) 0.370.
+Mean answer length: T0 68 tokens, `checkpoint-100` 53, 2:1:1 62.
+
+**Reading:** D-179's rule needed a `str_em` gain over T0 with an interval above 0; the gain is
+below 0, so the rule is not met. Doubling the correctness weight raises `str_em` over the
+step-matched 1:1:1 adapter by 2.2 points, about two thirds of it explained by longer answers (fixed-
+length gain +0.007, interval including 0), and gives up part of 1:1:1's faithfulness and citation
+gains. It stays well above T0 on both.
+
+**Decision:** the full 2:1:1 fine-tunes are not run. T5 on ASQA stays the 1:1:1 adapters of
+D-141 and D-142; the paper reports this 2:1:1 pilot and its results alongside them.
+
+**Not used:** `20261107_133610_t5_rl_agent_tier2_asqa_llama-3.1-8b-instruct_seed0`, launched
+before the commit (dirty tree) and stopped at once.
+
+**Source:** the eight runs in `src/run_matrix.csv` (rows `t5c_*`); D-115, D-130, D-142, D-154, D-179
+**Approved:** Sameer, 2026-11-08
+**Config:** none
+**Supersedes:** —
