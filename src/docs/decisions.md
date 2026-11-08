@@ -6390,3 +6390,68 @@ before the commit (dirty tree) and stopped at once.
 **Approved:** Sameer, 2026-11-08
 **Config:** none
 **Supersedes:** —
+
+---
+
+### D-194 · 2026-11-08 · Small-model T5 on XSum: two more Qwen2.5-1.5B fine-tunes (training seeds 1 and 2), each evaluated on seeds 0–2
+
+**Decision:** Qwen2.5-1.5B-Instruct (D-170) gets two more GRPO fine-tunes on XSum, with
+`run.seed=1` and `run.seed=2`. Everything else is D-171's fine-tune: `grpo_xsum.yaml`, the frozen
+10,000-article pool (its draw seed, 123, is separate and unchanged), 625 steps, the final
+checkpoint. Each new adapter is evaluated with `t5_rl_agent` on seeds 0, 1, 2, against the
+1.5B's existing T0 runs (D-171).
+
+| Run | Count | GPU-h (D-171's actuals) |
+| --- | --- | --- |
+| Fine-tune, training seeds 1 and 2 | 2 | ~16.3 each |
+| T5 evaluation, 3 seeds per adapter | 6 | ~0.1 each |
+
+**Why:** D-171's +0.162 MiniCheck comes from one fine-tune, so its interval measures sampling,
+not training (instructor Review #8, 2026-11-08). Three fine-tunes show whether the gain holds
+across training runs. The paper reports each fine-tune's paired gain over T0 (D-115) and their
+spread; the headline becomes the three fine-tunes, not seed 0 alone.
+
+**How:** `run.seed` is passed to the trainer's own seed (`rl/trainer.py`), which sets LoRA
+initialization, sampling and data order. The evaluation serves each adapter with
+`--set serving.lora_adapters=qwen2.5-1.5b-instruct=<adapter>/checkpoint-625`, recorded in each
+run's `config.resolved.yaml`. Both fine-tunes run one after the other on one instance.
+
+**Not chosen:** more seeds for the 7–8B fine-tunes. They are the additional comparison (D-170),
+not the headline, and cost ~33 GPU-h each.
+
+**Source:** instructor Review #8 (2026-11-08); D-057, D-115, D-170, D-171
+**Approved:** Sameer, 2026-11-08
+**Config:** none (`src/configs/rl/grpo_xsum.yaml` with `run.seed`)
+**Supersedes:** —
+
+---
+
+### D-195 · 2026-11-08 · Second small-model family: Llama-3.2-1B-Instruct with its own T0 and one XSum fine-tune
+
+**Decision:** T5's small-model arm adds **Llama-3.2-1B-Instruct**, pinned at revision
+`9213176726f574b556790deb65791e0c5aa438b6`, with its model sampling defaults (temperature 0.6,
+top-p 0.9) as for Llama-3.1-8B. It gets the same steps as Qwen2.5-1.5B did (D-170, D-171):
+
+| Step | Runs |
+| --- | --- |
+| T0 on XSum-500 (D-011), seeds 0, 1, 2 | 3 |
+| GRPO smoke run, 5 steps, to time the fine-tune and check memory | 1 (not a result) |
+| GRPO fine-tune, `grpo_xsum.yaml`, training seed 0 | 1 |
+| T5 evaluation, seeds 0, 1, 2 | 3 |
+
+More training seeds follow (D-194) if the GPU time is there before the technical freeze
+(2026-11-22).
+
+**Why:** with one model family, a reader cannot tell whether "the small model gains more" holds
+beyond Qwen. Llama-3.2-1B is in the ruling's 0.5–1.5B range. D-170 did not choose it as the arm
+because it is a later generation than Llama-3.1-8B; that is why it is a second-family check here,
+and not a size comparison with Llama-3.1-8B.
+
+**Checked:** our Hugging Face token reads the gated repository. The model uses Llama-3.1's
+tokenizer (vocabulary 128,256), so the pool's 1,536-token prompt cap (D-057) should hold; the smoke
+run confirms it. 32,768 tokens (D-040) is within its 131,072-token context.
+
+**Source:** instructor Review #8 (2026-11-08); D-011, D-040, D-057, D-170, D-171
+**Approved:** Sameer, 2026-11-08
+**Config:** `src/model_registry.csv` (`llama-3.2-1b-instruct`)
+**Supersedes:** —
