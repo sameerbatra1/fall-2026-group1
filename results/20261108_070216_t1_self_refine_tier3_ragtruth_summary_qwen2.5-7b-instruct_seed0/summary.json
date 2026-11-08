@@ -1,0 +1,30 @@
+{
+  "run_id": "20261108_070216_t1_self_refine_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-08T07:02:16.200902+00:00",
+  "ended_at": "2026-11-08T07:13:09.605234+00:00",
+  "wall_clock_s": 653.404,
+  "records_written": 150,
+  "peak_vram_gib": 5.23,
+  "error": null,
+  "n_examples": 150,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.02,
+  "mean_output_tokens": 113.83333333333333,
+  "prompt_tokens": 618478,
+  "completion_tokens": 17567,
+  "total_tokens": 636045,
+  "generation_wall_clock_s": 310.98399824503576,
+  "mean_example_wall_clock_s": 2.073226654966905,
+  "metric_means": {
+    "summac_zs": -0.21429218719119117,
+    "summac_conv": 0.3022192354996999,
+    "factcc": 0.1392681595086348,
+    "alignscore": 0.8738572851816813,
+    "minicheck": 0.8207286006990456,
+    "self_refine_example_overlap": 0.0
+  }
+}

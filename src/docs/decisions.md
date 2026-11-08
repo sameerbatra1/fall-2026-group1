@@ -4974,6 +4974,1249 @@ paired T0 runs listed above; D-101, D-110, D-113, D-115, D-128, D-150, D-151, D-
 **Approved:** Sameer, 2026-10-29
 **Config:** none changed; `src/run_matrix.csv` (run IDs and statuses for the nine rows)
 **Supersedes:** —
+
+---
+
+### D-155 · 2026-10-30 · Tier 3 is evaluation only; RAGTruth is the generation test; HaluEval is used only to check the judges
+
+**Decision:**
+1. **No training on Tier 3.** Tier 3 is evaluated, never trained or tuned on, under any condition.
+   The existing T5 adapters (D-114, D-141, D-142) are evaluated on it; no new fine-tune is run.
+2. **RAGTruth is the generation test.** Each topology generates new outputs for RAGTruth's source
+   items (QA, Data2txt and Summary), and the outputs are scored against each item's source (D-158 to
+   D-162).
+3. **HaluEval checks the judges only.** It is used in its own recognition protocol, to measure how
+   well MiniCheck and AlignScore tell its right outputs from its hallucinated ones (D-163). No
+   topology generates on HaluEval.
+
+This departs from the proposal's wording, which lists both datasets as the stress test for generated
+text (proposal §2, Tier 3).
+
+**Reason:**
+- *Evaluation only.* Proposal §2: "Tier 3 — Held-Out Hallucination Stress Test (evaluation only —
+  never tuned or trained on)"; "Tier 3 is never trained on, under any condition — it is the primary
+  instrument for detecting reward overfitting." D-047 restates it. It is enforced in code:
+  `DatasetAdapter.assert_trainable` raises "Tier 3 is never trainable" before any model loads
+  (`datasets/base.py`), tested in `test_datasets.py` and `test_trainer.py`.
+- *HaluEval is a recognition benchmark.* Li et al. 2023 build it to test whether a model can
+  *recognize* hallucinations: "we randomly select the hallucinated or normal output … Table 5
+  presents the accuracy of evaluated LLMs to classify whether the sample output contains hallucinated
+  information" (§3.2.1). The hallucinated outputs were written by ChatGPT from instructions (§2.1).
+  The paper defines no train/test split. Generating new outputs on HaluEval is a protocol we found no
+  established precedent for.
+- *HaluEval's errors are synthetic.* Tang et al. 2024 left HaluEval out of LLM-AggreFact "since they
+  are synthetic, with errors in summaries generated via instruction prompts", errors they call
+  unnatural for detecting real generation errors (App. C.3). As a check of our judges, its recognition
+  protocol is still a published, reproducible test, so it is kept for that role.
+- *RAGTruth fits generation.* It has an official test split, releases the prompt used for every
+  source item, and labels the responses of six models at span level (Niu et al. 2024, §3, §5.2,
+  App. B). RAG-HAT (Song et al. 2024, §5.2, Table 3) regenerates on the RAGTruth test set (450
+  examples) and reports the hallucination rate of the new outputs; FaithJudge (Tamber et al. 2025, §7)
+  scores new models on "up to 150 sources" per RAGTruth task.
+- *HaluEval 2.0 was considered and not used.* Li et al. 2024 judge answers "according to the world
+  knowledge" with no source document (§4.1), so a source-grounded judge such as MiniCheck cannot
+  score them.
+
+**Source:** proposal §2 and Week 11; Li et al. 2023 (EMNLP), §2.1, §3.2.1, Table 5; Tang et al. 2024
+(MiniCheck), App. C.3; Niu et al. 2024 (RAGTruth, arXiv v2), §3.2, §5.2, App. B; Song et al. 2024
+(RAG-HAT, EMNLP Industry), §5.2, Table 3; Tamber et al. 2025 (arXiv 2505.04847v2), §7; Li et al.
+2024 (HaluEval 2.0), §4.1; D-047
+**Approved:** Sameer, 2026-10-30
+**Config:** none yet; Tier 3 data configs are created on the data branch (D-166)
+**Supersedes:** — (narrows proposal §2's use of HaluEval)
+
+Numbering note: D-154 is on branch `asqa-analysis`, not yet merged into `main`; Tier 3 entries start
+at D-155 so the two branches do not collide.
+
+---
+
+### D-156 · 2026-10-30 · Tier 3 conditions: T0 and T5 (both adapters) on all three backbones, seeds 0–2; no "best configuration" selection; T1 and T2 later
+
+**Decision:**
+- **Topologies in this phase:** T0 and T5. T1 and T2 are added later through the same code path,
+  after their RAGTruth prompts are decided.
+- **Backbones:** all three (Qwen2.5-7B-Instruct, Mistral-7B-Instruct-v0.3, Llama-3.1-8B-Instruct).
+  No backbone or configuration is selected per topology.
+- **T5 adapters:** both, on all three RAGTruth tasks. These are the XSum adapters (`checkpoint-625`,
+  D-111, D-114) and the ASQA adapters (`final`, D-141, D-142).
+- **Seeds:** 0, 1, 2 (D-003, D-007).
+- **Run count:** 81 generation runs of 150 items each: T0 3 tasks × 3 backbones × 3 seeds = 27, and
+  T5 2 adapters × 27 = 54. The GPU-hour estimate is made from the pilot, before the `run_matrix.csv`
+  rows are written.
+
+This departs from the proposal's Week 11 wording, "Evaluate the best-performing configuration per
+topology".
+
+**Reason:**
+- *No selection.* Choosing a "best" configuration requires a selection rule, and choosing one after
+  seeing results selects on them. Running every backbone needs no rule. It also keeps the same
+  paired comparison against T0 per backbone as Tier 1 and 2 (D-115).
+- *T0 and T5 first.* The proposal gives Tier 3 "extra weight for T5", which "inherit[s] the risk of
+  overfitting to the reward metric" (Week 11). T0 and T5 need only the generation prompt, which
+  RAGTruth supplies (D-159). T1 and T2 need new feedback and critique prompts for each RAGTruth task,
+  each a separate decision. Train-plus-orchestrate combinations stay future work (D-047).
+- *Both adapters on every task.* This avoids a hand-made matching of adapter to task. Summary is
+  near-domain for the XSum adapter and QA for the ASQA adapter; Data2txt is out-of-domain for both.
+
+**Source:** proposal Week 11; D-003, D-007, D-047, D-111, D-114, D-115, D-141, D-142
+**Approved:** Sameer, 2026-10-30
+**Config:** none yet (`run_matrix.csv` rows after the pilot)
+**Supersedes:** — (departs from proposal Week 11's "best-performing configuration")
+
+---
+
+### D-157 · 2026-10-30 · RAGTruth and HaluEval data: pinned commits and SHA-256 checks; RAGTruth matches its paper's counts
+
+**Decision:** Both datasets are read from their authors' GitHub repositories at fixed commits, as
+`data.source_files` entries checked against SHA-256 on every load (the D-132 method).
+
+| Dataset | Repository @ commit (date) | File | SHA-256 |
+| --- | --- | --- | --- |
+| RAGTruth | `ParticleMedia/RAGTruth` @ `c103204b9ce28d6bbad859304bf30de72b8ed8fe` (2024-12-02) | `dataset/response.jsonl` | `e4c2e4ac24fff676d8984cc61c35d791612fadc58015335d97dd632375e18073` |
+| | | `dataset/source_info.jsonl` | `0dffc26ea9f3c1c3d7c7e8336b56ef1646e3cec876edffcca3c9c624d12d578b` |
+| HaluEval | `RUCAIBox/HaluEval` @ `b7253db3cdaa0ab2c382f92b26b390109174f77e` (2024-02-12) | `data/qa_data.json` | `89ed139ec5e3a3169a0b30e45569ac1283846f76f27f7bb5e908ee6deed57e88` |
+| | | `data/summarization_data.json` | `86d2561eeb4271eb50b6bd90c9fd38636d30eaf4e98b648045f221adb1c2c758` |
+
+Both commits were the head of `main` when downloaded (2026-10-30). Files are fetched from
+`raw.githubusercontent.com/<repository>/<commit>/<file>`. Both repositories are MIT-licensed.
+
+**Checked on the downloaded files (2026-10-30):**
+- **RAGTruth sources:** 2,965 sources, all IDs unique. QA 989 (MS MARCO), Data2txt 1,033 (Yelp),
+  Summary 943 (628 CNN/DM, 315 Recent News), as in Niu et al. 2024, Table 2.
+- **RAGTruth responses:** 17,790, six per source, one from each of `gpt-4-0613`,
+  `gpt-3.5-turbo-0613`, `mistral-7B-instruct`, `llama-2-7b-chat`, `llama-2-13b-chat` and
+  `llama-2-70b-chat`.
+- **RAGTruth splits:** the split is stored per response; no source has responses in two splits.
+- **RAGTruth sampling and quality flags:** temperatures 0.7, 0.775, 0.85, 0.925 and 1.0 (field
+  `temperature`); `incorrect_refusal` on 144 and `truncated` on 29 of the 17,790 responses.
+- **HaluEval:** each file is JSON lines with 10,000 rows. QA rows carry `knowledge`, `question`,
+  `right_answer` and `hallucinated_answer`; summarization rows carry `document`, `right_summary` and
+  `hallucinated_summary`. In no row is the right output identical to the hallucinated one.
+
+**Reason:** a pinned commit and a checksum make the exact data reproducible and refuse a changed
+file, as for ASQA's training data (D-132).
+
+**Source:** the two repositories at the commits above; Niu et al. 2024, Table 2; Li et al. 2023,
+§2.3; checks run 2026-10-30
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (to be created); HaluEval pins in the metric
+validation config (D-163)
+**Supersedes:** —
+
+---
+
+### D-158 · 2026-10-30 · RAGTruth sample: all 150 test sources per task, as three datasets analysed separately
+
+**Decision:**
+- **Datasets:** `tier3_ragtruth_qa`, `tier3_ragtruth_data2txt` and `tier3_ragtruth_summary`, each
+  analysed on its own.
+- **Items:** every source in RAGTruth's test split, 150 per task. The Summary test set is 100 CNN/DM
+  articles and 50 Recent News articles.
+- **No sampling:** this is a census, so no sampling seed or strata apply (`n_strata: 1`). The 150 IDs
+  are still frozen in a sample file, as for every dataset.
+- **Split of a source:** taken from its responses, which must all carry the same split; the loader
+  refuses a source whose responses disagree.
+
+**Reason:**
+- *The official split.* Niu et al. 2024 define it: "450 instances in total, derived by randomly
+  selecting 150 instances from each task type" (§5.2). RAG-HAT evaluates on it (§5.2, Table 3), and
+  FaithJudge takes "up to 150 sources" per task, "primarily from the test set" (§7). Using it whole
+  leaves no sampling choice to defend.
+- *Per task.* RAGTruth reports results per task (Table 3), and the task types differ in kind.
+  Godbole & Jia 2025 split RAGTruth's LLM-AggreFact examples into its four subsets "since they have
+  qualitatively different inputs and task types" (§2.1), and find that "the magnitude of
+  quantification error varies widely across 4 subsets of RAGTruth" (§3.3).
+- *Smaller than 500.* D-002's 500 items are not available in the test split. Topping up from the
+  train split would depart from the precedent above. The cost is wider confidence intervals, which
+  are reported as they are.
+
+**Source:** Niu et al. 2024, §5.2, Table 3; Song et al. 2024, §5.2; Tamber et al. 2025, §7; Godbole
+& Jia 2025 (Findings of ACL), §2.1, §3.3; counts checked 2026-10-30 (D-157)
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth_{qa,data2txt,summary}.yaml` and their `_sample.yaml`
+files (to be created)
+**Supersedes:** — (D-002's 500 does not apply to Tier 3)
+
+---
+
+### D-159 · 2026-10-30 · RAGTruth prompt: the released prompt, verbatim, as one user turn; the project's decoding
+
+**Decision:**
+- **Prompt:** the generator sends each source's RAGTruth `prompt` field unchanged, as one user turn
+  through the backbone's chat template. There is no system message and there are no worked examples.
+- **Template:** one template serves all three tasks, label `ragtruth_released_prompt@v1`.
+- **Decoding:** D-011 (each backbone's shipped defaults; only the seed and `max_tokens` are sent),
+  not RAGTruth's sampling temperatures.
+
+**Reason:**
+- *Released wording.* RAGTruth gives the prompt used for each source ("The prompt we used to generate
+  responses", repository README; Niu et al. 2024, App. B, Table 9). Using it verbatim leaves no
+  wording of our own to defend, and it is the prompt RAGTruth's annotated responses answered.
+- *No wrapper to remove.* The README says Llama and Mistral prompts were wrapped in
+  `<s>[INST] … [/INST]`. None of the 2,965 released `prompt` fields contains `[INST]` (checked
+  2026-10-30), so nothing is stripped. The prompts end with "output:" (QA, Summary) or "Overview:"
+  (Data2txt), and are kept so.
+- *Decoding.* RAGTruth's responses were sampled at 0.7 to 1.0 (D-157). Our comparisons are within
+  our own runs (each topology against T0 on the same backbone), so the project's setting applies, as
+  for ASQA (D-121).
+
+**Source:** RAGTruth repository README at `c103204`; Niu et al. 2024, App. B, Table 9; check of the
+`prompt` field, 2026-10-30; D-011, D-121
+**Approved:** Sameer, 2026-10-30
+**Config:** template in `agents/generator.py` (to be added); `src/configs/data/tier3_ragtruth.yaml`
+**Supersedes:** —
+
+---
+
+### D-160 · 2026-10-30 · RAGTruth evidence and reference: the source context each annotator judged against; no reference text
+
+**Decision:**
+- **Evidence** (what the judges score outputs against):
+  - QA: the three passages (`source_info.passages`);
+  - Data2txt: the structured business record exactly as it appears in the prompt;
+  - Summary: the article (`source_info`).
+- **Reference:** the empty string. RAGTruth has no reference outputs, so ROUGE-L and BERTScore are
+  not run on Tier 3.
+- **Question:** the QA question (`source_info.question`) fills `Example.question`; it is empty for
+  the other two tasks.
+
+**Reason:** RAGTruth's annotators marked the spans of each response that contain hallucinated
+information, given the context the response was generated from; information not in that context is
+labelled a hallucination even if it may be true (Niu et al. 2024, §3.3–3.4). The same text is the
+evidence here (AGENTS §4.2:
+"Every factuality metric … checks against `evidence`"). Writing the Data2txt record as the prompt
+shows it means the model and the judges see the same text.
+
+**Source:** Niu et al. 2024, §3.2–3.4; AGENTS §4.2; RAGTruth `source_info` fields checked 2026-10-30
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (to be created)
+**Supersedes:** —
+
+---
+
+### D-161 · 2026-10-30 · RAGTruth completion cap: 512 tokens for all three tasks
+
+**Decision:** RAGTruth generation requests set `max_tokens` to **512** on all three tasks. As D-012
+requires, each run reports the share of outputs stopped by the cap.
+
+**Reason:** measured on RAGTruth's own responses to the test sources (900 per task, six models),
+counted in each backbone's tokenizer (local copies at the `model_registry.csv` revisions):
+
+| Task | p50 / p99 tokens (Qwen · Mistral · Llama) | Over 256 | Over 300 | Over 400 | Over 512 |
+| --- | --- | --- | --- | --- | --- |
+| QA | 128 / 356 · 142 / 409 · 126 / 350 | 65 · 106 · 62 | 30 · 56 · 28 | 3 · 13 · 3 | 0 · 1 · 0 |
+| Data2txt | 182 / 352 · 202 / 401 · 180 / 349 | 190 · 260 · 176 | 66 · 151 · 56 | 1 · 11 · 1 | 0 · 0 · 0 |
+| Summary | 126 / 318 · 139 / 355 · 124 / 318 | 38 · 66 · 36 | 18 · 32 · 16 | 1 · 4 · 1 | 0 · 0 · 0 |
+
+- *Why not 256 or 300* (D-012, D-119): up to 260 of 900 Data2txt responses (29%) would exceed 256,
+  and up to 151 (17%) would exceed 300. The Data2txt prompt itself asks for "100 - 200 words", and
+  the Summary prompts ask for up to 200 words (word limits on the test sources: 33 to 200, median
+  102).
+- *Why 512:* across all splits (17,790 responses) at most one response per task and tokenizer
+  exceeds 512 (QA: 1 under Mistral; Summary: 1 under each tokenizer).
+- *Trade-off:* a higher cap gives verbose outputs more room. The cap share and the mean output length
+  are reported (D-012, D-126), so any length effect is visible.
+- *Fit:* the longest test prompt is 2,320 tokens (Summary, Mistral tokenizer), well within the
+  32,768-token serving context (D-039).
+
+**Source:** lengths measured 2026-10-30 on the D-157 files; RAGTruth prompts (App. B, Table 9);
+D-012, D-039, D-119, D-126
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (to be created; overrides `sampling.max_tokens`)
+**Supersedes:** — (D-012 and D-119 stand for Tier 1 and ASQA)
+
+---
+
+### D-162 · 2026-10-30 · RAGTruth metrics: MiniCheck headline, AlignScore second; SummaC and FactCC on Summary only; outputs scored in full; QA refusals counted, and the QA headline paired on items both outputs answer
+
+**Decision:**
+- **All three tasks:**
+  - MiniCheck-FT5 (D-024) is the headline metric (D-115);
+  - AlignScore-large (D-023) is the second primary metric, labelled as the T5 reward judge (D-048,
+    D-135).
+- **Summary only:** SummaC-ZS and SummaC-Conv (D-018) and FactCC (D-025) as secondary metrics.
+- **Not run:** ROUGE-L and BERTScore (no reference, D-160).
+- **Outputs are scored in full**, all lines included, and each run reports the share of outputs that
+  contain a line break, as for ASQA (D-125).
+- **QA refusals.** RAGTruth's QA prompt asks the model to reply "Unable to answer based on given
+  passages." when the passages lack the answer. Data2txt and Summary prompts have no such reply.
+  - **Two counts are reported beside MiniCheck:**
+    - `refusal`: the share of outputs that are, as a whole, a refusal;
+    - `refusal_mention`: the share of outputs that contain the fallback sentence anywhere.
+  - **The rule for `refusal` is fixed after the pilot**, before the 81 runs. Every refusal-like
+    output of the three backbones in the pilot is read, and the rule and the counts are recorded in
+    the pilot's entry.
+  - **QA headline:** MiniCheck's paired gain over T0 (D-115) is computed on the items where
+    **neither** output is a refusal under `refusal`, and that number of items is reported with it.
+    The paired gain over all 150 items is reported as a secondary figure. AlignScore is reported the
+    same way, so that the two judges are compared on the same items (D-165).
+
+**Reason:**
+- *Headline unchanged.* One headline metric across tiers is D-115's rule. MiniCheck was not used in
+  training, so it is the held-out judge for T5 (D-048).
+- *Summarization metrics on Summary only.* SummaC and FactCC were built and validated for
+  summarization (D-018, D-022, D-025). They have no validation on QA or data-to-text.
+- *Scored in full.* RAGTruth answers are often lists over several lines, and the annotators labelled
+  the whole response (Niu et al. 2024, §3.3). Keeping only the first line could leave a heading such
+  as "Here are some tips … based on the provided passages:" as the whole output.
+- *MiniCheck scores a correct refusal as unsupported.* MiniCheck-FT5 scored the fallback sentence
+  against RAGTruth QA passages (12 sources per group, drawn with seed 0; CPU; 2026-10-30):
+  - where RAGTruth marks the refusal as warranted (`good`): 0.05–0.19, median 0.10;
+  - where it marks it unwarranted (`incorrect_refusal`): 0.07–0.13, median 0.09;
+  - a paraphrase, "I am unable to answer the question based on the given passages.", 0.08–0.47.
+
+  All scores are below the 0.5 threshold. Left in the headline, a warranted refusal would count as a
+  hallucination, and a model that never refuses would gain. RAGTruth itself treats an unwarranted
+  refusal as a quality flag, not a hallucination (`incorrect_refusal`: 128 of the 235 responses that
+  are exactly the fallback).
+- *Paired on answered items.* Restricting both outputs to the same items keeps the item-by-item
+  pairing with T0 (D-115). Refusals do not vanish from the record: `refusal` reports how often each
+  topology refuses, and the all-items figure shows the effect of including them. A fixed score for a
+  refusal (for example 1.0) was rejected, because a model that always refuses would score perfectly.
+- *Why two counts, and why the rule waits for the pilot.* Exact matching and "contains" both fail
+  on RAGTruth's own QA responses (989 per model):
+
+  | Model | Exactly the fallback | Fallback, then more text | Fallback inside an answer | Other refusal wording |
+  | --- | --- | --- | --- | --- |
+  | GPT-4 | 60 | 0 | 0 | 9 |
+  | GPT-3.5 | 100 | 0 | 21 | 4 |
+  | Mistral-7B | 75 | 0 | 8 | 2 |
+  | Llama-2-7B | 0 | 0 | 370 | 11 |
+  | Llama-2-13B | 0 | 0 | 29 | 12 |
+  | Llama-2-70B | 0 | 67 | 32 | 6 |
+
+  - Normalized: lower-cased, punctuation removed.
+  - "Other refusal wording" is a keyword search in the first 200 characters. It is a rough count,
+    not a rule.
+  - Exact matching misses refusals written in the model's own words (Mistral: "I am unable to answer
+    the question based on the given passages.").
+  - "Contains" would count Llama-2-7B's 370 answers that carry the fallback sentence inside real
+    content.
+  - Our own Mistral has already failed fixed-string rules. It wrote "no problems" in its own words
+    instead of `NONE` (D-152), and wrote "`NONE` followed by more text" 383 times on ASQA (D-153).
+  - It samples at temperature 1.0 with no top-k (D-011).
+  - RAGTruth's Mistral is an older version run with other sampling, so the rule is set on our
+    backbones' pilot outputs.
+- *Mistral's other past errors do not apply here.* Copying worked examples (D-109, D-153) and
+  reproducing the loop's turn format (D-153) need worked examples or a T1 loop. Tier 3 T0 and T5 make
+  one call with neither (D-159).
+
+**Source:** D-011, D-018, D-022, D-023, D-024, D-025, D-048, D-109, D-115, D-125, D-135, D-152, D-153;
+Niu et al. 2024, §3.3, App. B, Table 9; refusal counts and MiniCheck scores measured 2026-10-30 on the
+D-157 files (scratchpad scripts, not a results run)
+**Approved:** Sameer, 2026-10-30
+**Config:** `metrics.suite` in `src/configs/data/tier3_ragtruth*.yaml`; the `refusal` and
+`refusal_mention` metrics in `metrics/` (to be created); the answered-items pairing in the Tier 3
+analysis (D-166)
+**Supersedes:** —
+
+---
+
+### D-163 · 2026-10-30 · Before the first Tier 3 run, MiniCheck and AlignScore are checked on RAGTruth's and HaluEval's human or constructed labels
+
+**Decision:** three checks, run before any Tier 3 generation, with results in their own entry (as
+D-124 led to D-129).
+
+1. **LLM-AggreFact, RAGTruth subset.** MiniCheck-FT5 and AlignScore-large are scored on the
+   `RAGTruth` rows of the pinned `lytang/LLM-AggreFact` test file (D-129's pin; 16,371 rows, counted
+   2026-10-30). Balanced accuracy at threshold 0.5. The LLM-AggreFact leaderboard lists 78.0 for
+   MiniCheck-Flan-T5-L in its RAGTruth column (accessed 2026-10-30; the page does not name the
+   metric). It is the comparison point, and any gap is reported, as in D-129.
+2. **RAGTruth's own labelled test responses, per task.** The 2,700 responses to the 450 test sources
+   (six models × 450), scored against their sources:
+   - A response counts as hallucinated if **any of its sentences scores below 0.5**. Sentences are
+     split as the metric splits them (D-024).
+   - The human label is "hallucinated" if the response has at least one annotated span.
+   - Balanced accuracy is reported per task: hallucinated responses are 160 of 900 (QA), 579 of 900
+     (Data2txt) and 204 of 900 (Summary), counted 2026-10-30.
+3. **HaluEval, QA and summarization.** Every item is used, both outputs, giving 20,000 pairs per
+   subset.
+   - **Summarization:** `document` is paired with `right_summary` (label: supported) and with
+     `hallucinated_summary` (label: not supported). A summary counts as unsupported under the same
+     any-sentence rule as check 2.
+   - **QA:** the claim is **`{question}: {answer}`**, the question and the answer joined by a colon
+     and a space. It is checked against `knowledge`, for `right_answer` (supported) and
+     `hallucinated_answer` (not supported), as one claim.
+   - Accuracy follows Li et al. 2023 (§3.2.1). The classes are exactly balanced, so accuracy equals
+     balanced accuracy.
+   - **Reported beside the accuracy:**
+     - QA: the share of right answers accepted, separately for answers of three words or fewer and
+       for longer answers;
+     - summarization: the length difference between right and hallucinated summaries.
+   - HaluEval dialogue and general are not used. General has no grounding document. Dialogue's
+     knowledge is a knowledge-graph string with no counterpart in Tier 1 or 2.
+
+**Reason:**
+- *Threshold 0.5.* It is the project's MiniCheck threshold (D-024), taken from Tang et al. 2024:
+  "Unless otherwise specified, we set t = 0.5" (§3.3). The package also uses `prob > 0.5`. Their
+  LLM-AggreFact results are reported "without per-dataset threshold tuning" (Table 2 caption). At 0.5
+  our ports reproduce the published LFQA and ClaimVerify values (D-129). Tuning a threshold on
+  RAGTruth's labels and then reporting accuracy on the same labels would overstate the judge.
+- *Any sentence.* RAGTruth annotates hallucinations as spans (§3.3) and describes response-level
+  detection as "assessing whether a given reference-response pair contains hallucinated content"
+  (§5.1). It does not state the rule in so many words; we count a response with at least one
+  annotated span as hallucinated, which matches that description. One unsupported part makes the
+  response hallucinated, so the matching judge rule is any sentence below the threshold, not the
+  average.
+- *Balanced accuracy.* The share of hallucinated responses differs widely by task (above). Tang et
+  al. 2024 also "evaluate the performance of fact-checkers using balanced accuracy (BAcc)" (§4.1).
+- *Per task.* Godbole & Jia 2025 find that factuality metrics "consistently overestimate the system
+  error rates on the RAGTruth dataset" and that "the magnitude of quantification error varies widely
+  across 4 subsets of RAGTruth" (§3.3), and that the misestimate is larger on small (7B) systems
+  (§3.4). A per-task check tells us how far each Tier 3 MiniCheck score can be trusted.
+- *HaluEval.* Its recognition protocol is published and reproducible (Li et al. 2023, §3.2.1, Table
+  5). It is a check of the judges, not a generation test (D-155). Its synthetic errors (Tang et al.
+  2024, App. C.3) mean results there are read as a secondary check.
+- *HaluEval QA differs in form between its two answers.* Over all 10,000 rows:
+  - right answers have a median of 2 words; 88.6% have three words or fewer, and 124 end with a full
+    stop;
+  - hallucinated answers have a median of 9 words, and 9,513 end with a full stop;
+  - the hallucinated answer is the longer one in 9,579 rows.
+
+  A judge given the answer alone can separate the two partly by form (a bare name against a full
+  sentence) rather than by content.
+- *Why `{question}: {answer}`.* A diagnostic run of MiniCheck-FT5 on 200 HaluEval QA items (drawn
+  with seed 0; both answers; threshold 0.5; GPU; 2026-10-30; not a results run) compared four claim
+  formats:
+
+  | Claim | Accuracy | Right accepted | Hallucinated rejected | Right accepted, ≤ 3 words (n = 174) vs longer (n = 26) |
+  | --- | --- | --- | --- | --- |
+  | answer alone | 0.738 | 0.735 | 0.740 | 0.707 vs 0.923 |
+  | `{question}: {answer}` | 0.730 | 0.760 | 0.700 | 0.764 vs 0.731 |
+  | `{question}, {answer}` | 0.695 | 0.685 | 0.705 | 0.678 vs 0.731 |
+  | `Question: {question} Answer: {answer}` | 0.733 | 0.770 | 0.695 | 0.770 vs 0.769 |
+
+  - With the answer alone, short right answers are accepted less often than longer ones. With the
+    colon format the gap disappears, at the same overall accuracy.
+  - The comma format is lower on every column.
+  - The labelled format performs like the colon format; the difference is within what 200 items can
+    resolve. The colon format is the simpler of the two.
+  - Only 26 sampled items have longer right answers, so the full run reports the split again (above).
+  - Other approaches were considered and not used. Rewriting each question-answer pair as a
+    declarative sentence (QA2D; Demszky et al. 2018) is how Chen, Choi & Durrett 2021 check QA
+    answers with NLI models. It would add a converter model, with its own errors, to a secondary
+    check. Dropping HaluEval QA was also considered; with the colon format it is no longer needed.
+- *Summary length.* Hallucinated summaries are longer than right ones in 7,754 of the 10,000 rows
+  (median 71 against 47 words). Under the any-sentence rule a longer summary has more chances to
+  fail, so the difference is reported with the result.
+
+**Source:** Tang et al. 2024, §3.3, §4.1, Table 2, App. C.3; LLM-AggreFact leaderboard (llm-aggrefact.github.io,
+accessed 2026-10-30); Niu et al. 2024, §3.3, §5.1; Godbole & Jia 2025, §3.3–3.4; Li et al. 2023, §3.2.1,
+Table 5; Demszky, Guu & Liang 2018 (arXiv 1809.02922); Chen, Choi & Durrett 2021 (Findings of EMNLP);
+D-024, D-124, D-129; label counts, HaluEval form statistics and the format diagnostic measured
+2026-10-30 on the D-157 files (scratchpad scripts)
+**Approved:** Sameer, 2026-10-30
+**Config:** `metrics.validation` fields for the RAGTruth and HaluEval checks (to be added)
+**Supersedes:** —
+
+---
+
+### D-164 · 2026-10-30 · Overlap checks: no Tier 3 text in either T5 training set; RAGTruth's CNN/DM articles come from the CNN/DM test split; three are shared with our CNN/DM sample and kept
+
+**Decision:**
+- **"Never trained on" holds for both T5 adapters:** no RAGTruth test text appears in either T5
+  training set.
+- **Three shared articles are kept.** They are RAGTruth sources `11991`, `15613` and `15739`, and
+  each is also in our CNN/DM evaluation sample (D-035). They stay in Tier 3 and are listed here.
+
+**Method** (D-068): identical text after lower-casing and collapsing whitespace; and the share of a
+text's 13-word sequences found in the other set, in both directions.
+
+| Check | Tier 3 texts | Compared with | Identical | ≥ 50% shared 13-grams | Highest share |
+| --- | --- | --- | --- | --- | --- |
+| RAGTruth Summary test vs the XSum training pool | 150 | 10,000 (`grpo_xsum_pool.yaml`) | 0 | 0 | 0.014 |
+| RAGTruth QA test passages vs the ASQA training passages | 450 (3 × 150) | 21,745 (5 × 4,349, `grpo_asqa_pool.yaml`) | 0 | 0 | 0.000 |
+| RAGTruth Summary test vs our CNN/DM evaluation sample | 150 | 500 (`tier1_cnndm_sample.yaml`) | 1 | 3 | 1.000 |
+
+**Finding: RAGTruth's CNN/DM articles come from the CNN/DM test split.** Niu et al. 2024 write that
+they "randomly selected documents from the training set of the well-known CNN/Daily Mail dataset"
+(§3.2, arXiv v2). Our check of `abisee/cnn_dailymail` 3.0.0 at `96df5e6` finds the following.
+
+- **Scope.** Each RAGTruth CNN/DM article was compared with its best match in each CNN/DM split
+  (train 287,113, validation 13,368, test 11,490).
+
+| | 100 RAGTruth test articles | 528 RAGTruth train articles |
+| --- | --- | --- |
+| Best 13-gram share in CNN/DM train | median 0.000, highest 0.193 | median 0.000, highest 0.757 |
+| Best 13-gram share in CNN/DM validation | median 0.000, highest 0.524 | median 0.000, highest 0.160 |
+| Best 13-gram share in CNN/DM test | median 0.996; ≥ 0.9 for 98 | median 0.996; ≥ 0.9 for 504 |
+| Character similarity to the best test match (difflib ratio, leading "(CNN)" removed) | ≥ 0.998 for all 100 | ≥ 0.98 for all 528 |
+
+- **Lower shares.** The two test articles below 0.9 share (0.758, 0.836) differ in spacing and
+  punctuation only. Their character similarity is above 0.998.
+- **Not a coincidence of wording.** No article has a near-copy in CNN/DM train, and the test split
+  is 4% of CNN/DM.
+- **Prior reports.** We found no published report of this in a web search on 2026-10-30.
+- **How to word it.** In the paper this is reported as what our check finds, with the method.
+
+**Also checked: RAGTruth's own train and test splits.**
+- No test source is identical to a train source in any task.
+- No QA question and no Data2txt business (name and address) recurs.
+- Two Summary test articles share at least 50% of their 13-word sequences with a train article
+  (highest 0.649).
+- This matters only to systems trained on RAGTruth's train split; none of ours is.
+
+**Reason:**
+- *Training sets.* "Never trained on" (D-155) has to hold for both T5 adapters, so both training sets
+  were checked.
+- *Keeping the three shared articles.* The overlap is between two evaluation sets. No model was
+  trained on either, so there is no training exposure. Keeping them keeps Tier 3 as the whole
+  official test split (D-158). Removing them would leave Summary with 147 items and depart from the
+  precedent in D-158. They mean the CNN/DM transfer results (D-131) and Tier 3 Summary are not fully
+  independent; that is stated wherever both are reported.
+
+**Source:** checks run 2026-10-30 on the D-157 files and the pinned XSum (`7d4d486`), CNN/DM
+(`96df5e6`) and ASQA training data (D-132); Niu et al. 2024, §3.2; D-035, D-068, D-131
+**Approved:** Sameer, 2026-10-30
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-165 · 2026-10-30 · Tier 3 read-out for reward exploitation: training-task gain against Tier 3 gain, and the reward judge against the held-out judge; exploratory
+
+**Decision:** for each T5 adapter and backbone, two comparisons are reported. Both are
+**exploratory**: no new significance test and no threshold for "exploitation".
+
+1. **Training task against Tier 3.** T5's paired gain over T0 on its training task (XSum, D-114;
+   ASQA, D-141, D-142) is set beside its paired gain on each RAGTruth task. Each gain is the D-115
+   paired gain with its 95% bootstrap interval.
+2. **Reward judge against held-out judge.** On each RAGTruth task, T5's paired AlignScore gain is set
+   beside its paired MiniCheck gain.
+
+How the second comparison is read:
+
+| On RAGTruth | Reading |
+| --- | --- |
+| AlignScore and MiniCheck both rise | consistent with a real gain: the held-out judge agrees |
+| AlignScore rises, MiniCheck is flat or falls | consistent with reward exploitation: the model learned the reward judge, not faithfulness |
+| Neither rises | the training gain does not carry over to new data |
+
+**Limit for the ASQA adapters.** The second comparison is direct for the XSum adapters, whose
+reward was AlignScore on the whole summary (D-048). The ASQA adapters' reward used AlignScore only to
+judge citations, alongside exact-match recall (D-133, D-135). RAGTruth outputs carry no citations,
+so for the ASQA adapters the second comparison is weaker evidence and is labelled so.
+
+**Reason:**
+- *Why compare the two judges.* Optimizing a learned scorer can raise that scorer without raising
+  what it stands for. Gao et al. 2023: "Because the reward model is an imperfect proxy, optimizing its
+  value too much can hinder ground truth performance" (abstract). AlignScore was T5's reward judge;
+  MiniCheck is a separately trained model never used in training (D-048). A gain on AlignScore that
+  MiniCheck does not show is the signature named in Q-009.
+- *Why Tier 3.* The proposal calls Tier 3 "the primary instrument for detecting reward overfitting"
+  (§2). A gain that holds on the training task but not on unseen data is that overfitting.
+- *Why exploratory.* The multiple-comparisons correction for the confirmatory set is not yet decided
+  (D-115). The two judges also agree at r ≈ 0.7 on ASQA training answers (D-140), so they are not
+  independent; a divergence is a signal to examine, not a test result.
+
+**Source:** proposal §2 and Week 11; Gao, Schulman & Hilton 2023 (ICML), abstract; D-048, D-114,
+D-115, D-133, D-135, D-140, D-141, D-142; `questions_to_ask.md` Q-009
+**Approved:** Sameer, 2026-10-30
+**Config:** Tier 3 analysis configs (to be created, D-166)
+**Supersedes:** —
+
+---
+
+### D-166 · 2026-10-30 · Tier 3 code structure: one RAGTruth reader shared by the adapters and the judge checks, one verbatim template, config composition; four stacked branches
+
+**Decision (design, no code written yet):**
+1. **One reader.** `datasets/ragtruth.py` holds a small `RAGTruthFiles` class that reads and joins
+   the two pinned files (D-157) and derives each source's split (D-158). It has two users:
+   - `RAGTruthAdapter(DatasetAdapter)`, with `TIER = 3`, overrides only `_load_split` and
+     `_map_row`. The training gate, freezing, logging and schema checks of the base class are used
+     unchanged.
+   - Three registered subclasses each set only their task: `tier3_ragtruth_qa`,
+     `tier3_ragtruth_data2txt` and `tier3_ragtruth_summary`.
+2. **One template.** `VerbatimPromptTemplate` in `agents/generator.py` sends `example.source`
+   unchanged. One instance, `ragtruth_released_prompt@v1`, serves all three tasks (D-159), and T1 and
+   T2 reuse it later as their first prompt.
+3. **Judge checks through the existing reproducer.** `metrics/validation.py` gains loaders for
+   RAGTruth's labelled responses (built on `RAGTruthFiles`) and for HaluEval. They return the same
+   `{document, claim, label}` records as `load_aggrefact`, so `metrics/reproduce.py` scores them with
+   its existing code. The any-sentence rule (D-163) is added once. HaluEval QA claims are built as
+   `{question}: {answer}` in the loader (D-163), with the joining text taken from config.
+4. **Refusal metrics.** `refusal` and `refusal_mention` (D-162) are registered `Metric` subclasses in
+   one module. The fallback sentence and the `refusal` rule come from config, not literals.
+5. **Config composition.** One shared `src/configs/data/tier3_ragtruth.yaml` holds the pins, split,
+   cap and validation settings. The three task configs list it under `defaults:` and add only their
+   name and metric suite. Analysis configs are split by T5 adapter, because the analysis groups runs
+   by (topology, backbone) and would refuse two T5 variants in one config.
+6. **One analysis extension.** The QA headline is paired on items where neither output is a refusal
+   (D-162). The analysis pairs over all items today, so it gains one optional config setting: a
+   per-item metric that excludes an item from the pairing when either run marks it. Everything else
+   in the analysis code is unchanged. It lands on the runs branch, after `asqa-analysis` is merged.
+7. **Small shared-core changes** (review required, AGENTS §10):
+   - the sample-file header written by `datasets/freeze.py` also records `source_files`;
+   - the dataset list in `test_registry.py` is updated.
+8. **Not changed:** the near-identical Tier 1 adapters and the five dataset-keyed template tables.
+   They are listed as follow-ups, not refactored here (AGENTS §10).
+
+**Branches** (created by Sameer, AGENTS §12.3). Four stacked branches, one PR each; the first,
+`tier3-ragtruth`, starts from `main` at `e851141`, without `asqa-analysis`:
+
+| Branch | Contents | Starts from |
+| --- | --- | --- |
+| `tier3-ragtruth` | decisions D-155 to D-166 | `main` |
+| `tier3-ragtruth-data` | adapter, template, data configs, frozen IDs | `tier3-ragtruth` |
+| `tier3-judge-validation` | validation loaders, configs, results entry | `tier3-ragtruth-data` |
+| `tier3-ragtruth-runs` | `run_matrix.csv` rows, `results/`, analysis configs, results entry | `tier3-judge-validation` |
+
+- The analysis package exists so far only on `asqa-analysis`. The Tier 3 analysis therefore waits
+  until that branch is merged into `main` and `main` is merged into the runs branch.
+- Both branches append to `decisions.md` and `run_matrix.csv`. The merge keeps both blocks in number
+  order.
+
+**Reason:** AGENTS §0.4 and §7.1 (no forked files; shared logic in one place); §4 (new behaviour as
+registered subclasses); §10 (one PR per extension point; no drive-by refactoring). Reading the
+RAGTruth files in one class means the generation data and the judge check cannot diverge.
+
+**Source:** AGENTS §0, §4, §7.1, §10, §12.3; code read 2026-10-30 (`datasets/base.py`,
+`agents/generator.py`, `metrics/validation.py`, `metrics/reproduce.py`, `analysis/diagnostics.py` on
+`asqa-analysis`)
+**Approved:** Sameer, 2026-10-30
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-154 · 2026-10-29 · ASQA diagnostics: Mistral's T1 loss comes with its rewrites, whatever the form of the feedback; answer length explains little of the exact-match changes under T1 and T5
+
+**Decision:** the analysis run `20261029_185305_asqa_diagnostics_seed0` (commit `3a90f60`, not
+dirty, 4.6 s on CPU) is the record for two points left open by D-153 and D-142. It reads the 27
+ASQA runs of D-130 (T0), D-153 (T1), D-141 and D-142 (T5), generates nothing, and compares each
+topology with T0 on the same backbone by D-115's paired method. Its paired gains reproduce the means
+of D-153 and D-142. Interval ends match D-142 and differ from D-153 by at most 0.0009, because each
+interval now restarts the resampling generator at seed 123.
+
+**Analysis settings** (`src/configs/analysis/asqa_diagnostics.yaml`; config group
+`config/analysis.py`):
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| `analysis.bootstrap.n_resamples`, `.seed`, `.ci_level` | 10,000, 123, 0.95 | values already fixed for every interval | D-115 |
+| `analysis.baseline` | `t0_single_agent` | every topology is compared with T0 | D-115 |
+| `analysis.metrics` | MiniCheck, AlignScore, citation recall, citation precision, `str_em` | the headline, second primary and ASQA metrics | D-115, D-120 |
+| `analysis.length_metrics` | `str_em` | exact-match recall rises with answer length | D-119 |
+| `analysis.runs` | the 27 run IDs above | T0, T1, T5 × 3 backbones × seeds 0–2 | D-130, D-153, D-141, D-142 |
+
+**Definitions:**
+- **Feedback reply kind:** *stop* by D-101's rule; *bullets* when every non-blank line starts with
+  `- ` (D-150's format); *stop word then text* when the reply opens with `NONE` and goes on;
+  otherwise *prose*. A reply cut at the 300-token cap is counted separately.
+- **Uncited sentence:** an NLTK sentence with no `[n]` marker, the citation metric's own rule
+  (D-128); such a sentence scores 0 in citation recall.
+- **Answer length:** completion tokens of the final answer, from `trace.jsonl` (D-119's unit).
+- **Length-adjusted change** (a new method choice): for each question, the topology's score minus
+  T0's, seeds averaged, is regressed on the same question's change in answer length by ordinary
+  least squares. The intercept, the change expected with no change in length, is bootstrapped over
+  questions as in D-115. This assumes the effect of length is linear; no resample was left out.
+
+**1. Mistral under T1.** Answers grouped by the kind of their first feedback reply; each change is
+the answer's score minus T0's score on that question, averaged over T0's seeds:
+
+| First feedback | Answers (question × seed) | Answers written, mean | MiniCheck vs T0 | Citation recall vs T0 |
+| --- | --- | --- | --- | --- |
+| Stop (no rewrite) | 420 | 1.00 | +0.013 | −0.007 |
+| Bullets | 448 | 4.29 | −0.049 | −0.085 |
+| Prose | 481 | 4.06 | −0.045 | −0.093 |
+| Stop word then text | 151 | 3.68 | −0.055 | −0.129 |
+
+Questions rewritten at least once, first draft against final answer:
+
+| | Qwen (337) | Mistral (1,080) | Llama (1,496) |
+| --- | --- | --- | --- |
+| Answer length, tokens | 66.6 → 55.2 | 107.3 → 124.8 | 67.6 → 65.1 |
+| Share of sentences with no citation | 0.181 → 0.175 | 0.166 → 0.223 | 0.093 → 0.066 |
+| Answers at the 300-token cap | 0.0% → 0.0% | 0.5% → 8.0% | 0.0% → 0.2% |
+
+All feedback replies (stop / bullets / stop word then text / prose; at the cap): Qwen 1,269 / 1,203 /
+0 / 92 of 2,564, 22 at the cap; Mistral 931 / 1,846 / 383 / 1,689 of 4,849, 595 at the cap; Llama
+11 / 7,451 / 0 / 10 of 7,472, 67 at the cap.
+
+Examples of Mistral's final answers (question ID, run):
+- `-8730155953034932662` (`20261027_000618`, seed 2): the answer reports a debate between sources,
+  "according to one search result"; citation recall 0.00, against 0.61 for T0 on that question.
+- `-3298679965487154416` (`20261026_201800`, seed 0): the final answer contains a line "Answer 2:",
+  the loop's turn format; citation recall 0.42, against 0.11 for T0.
+- `-2934971361413993618` (same run): the final answer repeats the feedback and a line "Answer 3:"
+  (also D-153's flagged answer).
+
+**2. Exact-match recall with answer length held fixed:**
+
+| | Observed change | Length change, tokens | Slope per 10 tokens | Change at fixed length [95% CI] |
+| --- | --- | --- | --- | --- |
+| T1 Qwen | −0.0054 | −2.6 | +0.0076 | −0.0034 [−0.0070, +0.0001] |
+| T1 Mistral | −0.0160 | +12.2 | +0.0043 | −0.0212 [−0.0306, −0.0120] |
+| T1 Llama | −0.0124 | −2.5 | +0.0078 | −0.0105 [−0.0193, −0.0015] |
+| T5 Qwen | +0.0004 | −3.4 | +0.0142 | +0.0052 [−0.0046, +0.0149] |
+| T5 Mistral | +0.0181 | +5.5 | +0.0083 | +0.0135 [+0.0003, +0.0267] |
+| T5 Llama | −0.0183 | −9.7 | +0.0046 | −0.0138 [−0.0269, −0.0011] |
+
+**Reading:**
+- **Mistral's T1 loss comes with rewriting, not with the form of the feedback.** Answers rewritten
+  after well-formed bullets score as low as those rewritten after prose (MiniCheck −0.049 and
+  −0.045); answers the checker stopped at once are at T0's level. The grouping is observational:
+  questions the checker stops at once are not a random subset, so this does not show that a
+  different feedback format or stop rule would remove the loss; that was not tested.
+- **Mistral's rewrites grow and lose citations.** They get 17 tokens longer, the share of sentences
+  with no citation rises from 0.166 to 0.223, and 8% end at the cap. Qwen's rewrites get shorter
+  with no change in that share; Llama's get slightly shorter and cite more (0.093 → 0.066).
+- **Length explains little of the exact-match changes.** Holding length fixed moves each change by
+  at most 0.0052. With length fixed, T1 still lowers exact-match recall on Mistral and Llama, and T5
+  still lowers it on Llama and raises it on Mistral, whose interval now only just excludes 0. D-142's
+  line that these changes "may be partly length effects" is tested here: length accounts for about a
+  quarter of the T5 changes on Mistral and Llama, not most of them.
+- **Still open:** why Mistral's replies deviate more on ASQA than on XSum (D-153). This entry
+  compares ASQA runs only.
+
+**Source:** run `20261029_185305_asqa_diagnostics_seed0` (`summary.json`, `metrics.csv`, and the
+SHA-256 of every source file in `manifest.json`); the 27 runs listed in its config; D-101, D-115,
+D-119, D-120, D-128, D-130, D-141, D-142, D-150, D-153
+**Approved:** Sameer, 2026-10-29
+**Config:** `src/configs/analysis/asqa_diagnostics.yaml`; `src/component/factagent_bench/config/analysis.py`
+(D-115's `analysis.bootstrap` values, in code for the first time); `src/run_matrix.csv` (row
+`asqa_diagnostics`)
+**Supersedes:** D-142, the Reading line on length effects ("this was not tested"); D-153's open point
+on Mistral's replies stays open
+
+---
+
+### D-167 · 2026-10-31 · RAGTruth Data2txt dropped: Tier 3 generates on QA and Summary only; 54 runs
+
+**Decision:**
+- **Tasks:** Tier 3 generates on RAGTruth **QA and Summary** only. Data2txt is not run, for any
+  topology, backbone or seed.
+- **Code:** the `tier3_ragtruth_data2txt` adapter, its data config and its frozen 150-ID sample are
+  removed. `RAGTruthFiles` still reads and checks Data2txt rows, since they are part of the pinned
+  files (D-157).
+- **Runs:** this phase is 2 tasks × 3 backbones × 3 seeds × 3 systems (T0, T5-XSum, T5-ASQA) =
+  **54 runs**, down from 81.
+- **Claim:** Tier 3 tests whether results carry over to new data *within the task types the systems
+  were built and trained for* (grounded QA, summarization), not to a new task type. The paper states
+  this scope. Cross-task transfer is still tested in a narrower form: the XSum adapter on RAGTruth QA
+  and the ASQA adapter on RAGTruth Summary.
+- **Backbones:** unchanged for now (D-156); whether to keep all three is decided after the pilot,
+  once its GPU-hour estimate exists.
+
+**Reason:**
+- *Task fit.* Every Tier 1 and Tier 2 dataset and both T5 training sets are summarization or grounded
+  QA. Data2txt asks for prose from a JSON business record (Niu et al. 2024, §3.2), so a Data2txt
+  result would mix "new data" with "new task" and could not be read against Tiers 1–2.
+- *The judges are at chance on it.* In the D-163 judge check (atlas run `20261030-180941-ad2c`,
+  exit 0), balanced accuracy on RAGTruth's 900 labelled Data2txt test responses was **50.5**
+  (MiniCheck) and **51.9** (AlignScore), against 67.7 / 69.8 on QA and 70.9 / 72.2 on Summary
+  (files `minicheck_ragtruth-20261030T194301Z.json`, `alignscore_ragtruth-20261030T195901Z.json`).
+  Neither judge separates faithful from hallucinated Data2txt responses, so a Data2txt gain or loss
+  would not be measurable. Godbole & Jia 2025 (§3.3–3.4) likewise report that metric error on
+  RAGTruth differs by subset.
+- *Cost.* It removes 27 of the 81 runs.
+
+**Source:** judge-check output above; Niu et al. 2024 (RAGTruth), §3.2; Godbole & Jia 2025 (Findings
+ACL), §3.3–3.4; D-155, D-156, D-158, D-163
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth_data2txt.yaml` and
+`tier3_ragtruth_data2txt_sample.yaml` removed; `tier3_ragtruth.yaml` header
+**Supersedes:** D-155 item 2 and D-156 (task list: Data2txt removed); D-158 (three datasets become
+two; the QA and Summary samples are unchanged)
+
+---
+
+### D-168 · 2026-10-31 · Tier 3 judge check: MiniCheck reproduces the leaderboard on RAGTruth; both judges usable on QA and Summary, at chance on Data2txt
+
+**Decision:** MiniCheck and AlignScore are kept, unchanged, as Tier 3's judges (D-162). The paper
+describes them on Tier 3 as reasonably reliable, not exact, and reports the numbers below.
+
+**Results** (D-163's checks; threshold 0.5 for both judges):
+
+| Check | Measure | MiniCheck | AlignScore | n |
+|---|---|---|---|---|
+| LLM-AggreFact, RAGTruth subset | balanced accuracy | **78.0** (target 78.0, gap 0.0) | 71.6 (no target) | 16,371 |
+| RAGTruth labelled responses, QA | balanced accuracy, every sentence must pass | 67.7 | 69.8 | 900 |
+| RAGTruth labelled responses, Data2txt | same | 50.5 | 51.9 | 900 |
+| RAGTruth labelled responses, Summary | same | 70.9 | 72.2 | 900 |
+| HaluEval QA | accuracy (balanced classes), one claim per output | 73.0 | 68.0 | 20,000 |
+| HaluEval summarization | accuracy (balanced classes), every sentence must pass | 63.4 | 63.3 | 20,000 |
+
+Data2txt was checked before it was dropped (D-167); its result is the reason for the drop.
+
+**Reading:**
+- *Reproduction.* MiniCheck's 78.0 on LLM-AggreFact's RAGTruth subset equals the leaderboard's
+  value, so our loading and scoring of MiniCheck match the published model on this data.
+- *No AlignScore target.* No published AlignScore value exists for this subset: the LLM-AggreFact
+  leaderboard and Tang et al. 2024, Table 2 (arXiv v2) were checked on 2026-10-30. 71.6 is reported
+  as measured, not as a reproduction.
+- *Response level is harder than claim level.* On RAGTruth's own responses, with D-163's rule that a
+  response passes only if every sentence passes, both judges score 68–72 on QA and Summary. Tier 3's
+  headline is the sentence mean (D-024), a gentler aggregate than this pass/fail rule.
+- *HaluEval summarization.* The every-sentence rule accepts only 54.8% (MiniCheck) and 52.0%
+  (AlignScore) of HaluEval's correct summaries, so the low score comes mostly from rejecting correct
+  summaries, not from missing hallucinated ones.
+- *No judge dominates.* AlignScore is slightly higher on RAGTruth's own responses; MiniCheck is
+  higher on LLM-AggreFact and HaluEval QA. Both stay reported, as planned (D-162).
+- *Threshold ties.* No score in any of the six files equals 0.5. At most 34 of 40,000 (AlignScore,
+  HaluEval) lie within 1e-4 of it; even if all were on the wrong side, accuracy would move by under
+  0.1 point.
+
+**Why the judges are not changed:** every Tier 1 and Tier 2 result and T5's reward use these two
+judges (D-024, D-048, D-135). A new judge would make Tier 3 incomparable with Tiers 1–2 or require
+rescoring all of them. Every Tier 3 result is a paired difference against T0 under the same judge,
+so judge error that affects both sides equally widens the intervals rather than favouring a system.
+The one risk that is not symmetric, T5 exploiting its reward judge, is read out by D-165 (AlignScore
+gain against MiniCheck gain).
+
+**Source:** atlas run `20261030-180941-ad2c` (job `tier3-judge-check`, exit 0, 2026-10-30
+18:09–2026-10-31 01:31 UTC), code at commit `05cd567` with
+`src/configs/data/tier3_ragtruth.yaml`; result files in `~/.cache/factagent_bench/metrics/validation/`:
+`minicheck_aggrefact_ragtruth-20261030T184724Z.json`,
+`alignscore_aggrefact_ragtruth-20261030T190224Z.json`, `minicheck_ragtruth-20261030T194301Z.json`,
+`alignscore_ragtruth-20261030T195901Z.json`, `minicheck_halueval-20261030T234035Z.json`,
+`alignscore_halueval-20261031T013135Z.json`; LLM-AggreFact leaderboard (llm-aggrefact.github.io,
+accessed 2026-10-30); Tang et al. 2024 (MiniCheck), Table 2; D-163, D-165, D-167
+**Approved:** Sameer, 2026-10-31
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (`metrics.validation`; `ragtruth_task_types` is
+`[QA, Summary]` since D-167)
+**Supersedes:** —
+
+---
+
+### D-169 · 2026-10-31 · Tier 3 pilot: the pipeline works on all three backbones and systems; `refusal` is "starts with the fallback sentence"; all three backbones kept, 54 runs
+
+**Decision:**
+1. **Refusal rule** (fixed after the pilot, as D-162 required). Text is lower-cased, punctuation
+   removed and whitespace collapsed. `refusal` = the output **starts with** RAGTruth's fallback
+   sentence, "Unable to answer based on given passages."; `refusal_mention` = it contains the
+   sentence anywhere. Implemented as the `refusal` metric (`metrics/refusal.py`, keys `refusal` and
+   `refusal_mention`), run on QA only; the sentence is `metrics.refusal.fallback` in
+   `tier3_ragtruth_qa.yaml`.
+2. **Backbones:** all three are kept (D-156 unchanged), so this phase is the **54 runs** of D-167.
+3. **One run per command.** Each of the 54 runs is started by its own `run_benchmark.py` command
+   (its own atlas job), never several cells in one process.
+4. **No other change.** Prompt (D-159), 512-token cap (D-161) and metric suites (D-162) stand.
+
+**Pilot.** Each backbone × {QA, Summary} × {T0, T5-XSum, T5-ASQA} at seed 0, 18 runs, on 30 of the
+150 frozen sources per task spread evenly over the sample, with each task's full metric suite, at
+commit `115748c` through the real `BenchmarkRunner` (`instance/pilot/tier3_pilot.py`, git-ignored).
+The pilot is a check of the pipeline. It writes to `instance/pilot/tier3/` and is not a reported
+result.
+
+| | Qwen2.5-7B | Mistral-7B-v0.3 | Llama-3.1-8B |
+| --- | --- | --- | --- |
+| Runs finished | 6 / 6 | 6 / 6 | 6 / 6 |
+| Blank outputs | 0 | 0 | 0 |
+| Outputs cut at the 512-token cap, QA / Summary (each system) | 0 / 0 | 0 / 1 of 30 | 0 / 0 |
+| Largest prompt, tokens, QA / Summary | 604 / 2,091 | 628 / 2,323 | 593 / 2,071 |
+| QA `refusal`, T0 / T5-XSum / T5-ASQA (of 30) | 4 / 4 / 4 | 1 / 2 / 1 | 10 / 8 / 6 |
+| Generation time per source, QA / Summary, T0 | 1.5 s / 1.8 s | 2.0 s / 3.3 s | 1.1 s / 2.5 s |
+
+Every T5 run recorded its adapter path and the SHA-256 of its weights in `manifest.json`; the ASQA
+adapters' hashes equal those of the D-141/D-142 evaluation runs.
+
+**Findings:**
+- *Pipeline.* No blank output, no prompt near the 32,768-token context, and the cap is reached by
+  one Mistral summary in 30 per system.
+- *Refusals.* All 43 QA outputs matching a broad keyword search were read. 40 are refusals and every
+  one **begins with** the fallback sentence: 33 are exactly the sentence, 7 add an explanation
+  ("The passages do not mention …") or, once, advice to look elsewhere. None refuses in its own
+  words. The other 3 are Mistral answers that only matched the search ("a door that doesn't
+  lock"). One more Mistral (T5-XSum) answer carries the fallback sentence after a numbered answer;
+  it is a `refusal_mention`, not a `refusal`. On the 270 pilot QA outputs the metric gives 40
+  `refusal` and 41 `refusal_mention`, matching this reading.
+- *Refusals move the all-items score.* Llama refuses 10 of 30 at T0 and 6 of 30 with the ASQA
+  adapter. A refusal scores about 0.1 under MiniCheck (D-162), so part of an all-items difference is
+  a difference in refusals; the answered-items headline of D-162 is needed.
+- *Two failed starts, from the pilot script only.* T0 Summary on Qwen and Llama first failed: vLLM
+  ran out of GPU memory in its start-up sampler test. The pilot ran six cells in one Python process;
+  after scoring the earlier runs, that process still held about 316 MiB of GPU memory, and T0 leaves
+  vLLM at its default 0.92 memory share (T5 sets 0.85, D-112). Qwen's and Llama's vocabularies
+  (≈152k and 128k tokens) need more memory for that test than Mistral's (32k). Both runs succeeded
+  when started in their own process (`20261031_153011_…_qwen2.5-7b-instruct_seed0`,
+  `20261031_155245_…_llama-3.1-8b-instruct_seed0`, `…` = `t0_single_agent_tier3_ragtruth_summary`).
+  Every reported run so far started one cell per command; decision 3 keeps it so.
+
+**Reason:**
+- *Refusal rule.* "Starts with" catches every refusal in the pilot and none of the answers, and
+  matches RAGTruth's own responses, where 235 refusals are exactly the sentence and Llama-2-7B's 370
+  answers that carry it inside real content would be wrong under "contains" (D-162). Exact matching
+  would miss the 7 refusals with an explanation.
+- *Three backbones.* The pilot's time gives about 24 GPU-hours for the 54 runs (below), under a day
+  on one instance, so there is no cost reason to narrow the claim to one model (D-156).
+
+**Time estimate** (written to `run_matrix.csv`): per run, 5 × (the pilot's seed-0 T0 run time for
+that backbone and task, with this system's generation time in place of T0's). This is an upper
+bound, because start-up does not grow with the sample. 24.4 GPU-hours for the 54 runs: Qwen 8.0,
+Mistral 8.6, Llama 7.8.
+
+**Source:** the 18 pilot runs' `summary.json`, `manifest.json` and `metrics.csv` under
+`instance/pilot/tier3/`; vLLM logs of the two failed starts
+(`/tmp/factagent_vllm_20261031_142227_…`, `…_151033_…`); D-112, D-156, D-159, D-161, D-162, D-167
+**Approved:** Sameer, 2026-10-31
+**Config:** `src/configs/data/tier3_ragtruth_qa.yaml` (`metrics.suite`, `metrics.refusal`);
+`metrics/refusal.py`; `config/metrics.py` (`RefusalConfig`); `src/run_matrix.csv` (54 rows)
+**Supersedes:** —
+
+---
+
+### D-190 · 2026-11-07 · T1's refine prompts move from `agents/generator.py` to `agents/self_refine_prompts.py`, unchanged
+
+*Numbering:* D-190 to D-199 are reserved for T1 on CNN/DM, SAMSum and RAGTruth. D-179 is used on
+three branches (the T5 correctness pilot, T2 on SAMSum and the T4 design) and D-180 to D-183 by
+T4, so this block starts clear of them.
+
+**Decision:** the refine-step template classes (`SelfRefinePromptTemplate`, `QASourceMixin`,
+`QASelfRefinePromptTemplate`), the two refine templates (`xsum_self_refine@v2`,
+`asqa_self_refine@v1`) and the `REFINE_TEMPLATES` registry move, unchanged, into a new module
+`agents/self_refine_prompts.py`. `generator.py` imports them back and keeps them in its `__all__`,
+so every existing import still works, and `generator.REFINE_TEMPLATES` is the same dictionary
+object. The Generator's code is unchanged. T1's prompts for new datasets are added in the new
+module only.
+
+**Reason:** `generator.py` held the Generator's code and every topology's prompts, together with
+the lists that register them, so each new dataset or topology edited the same few places, and
+branches that ran in parallel clashed there. With T1's prompts in T1's own modules (feedback in
+`self_feedback.py`, examples in `self_refine_examples.py`, refine prompts here), adding T1 for a
+dataset no longer edits `generator.py`. The prompts still live with the role that sends them, in a
+module named for it (AGENTS.md §4.3).
+
+**Check:** the label, chat turns and rendered final message of every refine template, the label
+and turns of every feedback template, and the Generator's manifest entry for every dataset were
+written out before and after the move. The two files are byte-identical (sha256 `c624bd1d…`).
+The full test suite passes (880 tests). Prompt text and version labels are unchanged, so no run's
+`manifest.json` changes and no run is re-run.
+
+**Source:** AGENTS.md §4.3; D-101, D-104, D-110, D-150
+**Approved:** Sameer, 2026-11-07
+**Config:** `src/component/factagent_bench/agents/self_refine_prompts.py` (new);
+`agents/generator.py`
+**Supersedes:** — (D-104's and D-150's `Config:` lines name `agents/generator.py` for the refine
+templates; they now live in `agents/self_refine_prompts.py`)
+
+---
+
+### D-191 · 2026-11-07 · T1 Self-Refine on CNN/DM, SAMSum and RAGTruth QA and Summary: prompts, three worked examples each, chosen by the median-length rule, and a leak check per dataset
+
+**Decision:** T1 runs on four more datasets with D-101's loop, D-102's round budget, D-105's "no
+system prompt" and D-110's layout, all unchanged. Each dataset gets a feedback and a refine
+template and three worked examples from its own train split. The draft is each dataset's T0 prompt,
+unchanged (D-037, D-043, D-159).
+
+**1. Prompts.** D-104's wording, with the source, its name and the task format changed per dataset:
+
+| Dataset | Feedback / refine | Source block | Change from XSum's wording |
+| --- | --- | --- | --- |
+| CNN/DM | `cnndm_self_feedback@v1` / `cnndm_self_refine@v1` | `Article:` | refine keeps it "to three sentences" (D-037) |
+| SAMSum | `samsum_self_feedback@v1` / `samsum_self_refine@v1` | `Dialogue:` | "the dialogue" for "the article"; no length, as D-043 sets none |
+| RAGTruth QA | `ragtruth_qa_self_feedback@v1` / `ragtruth_qa_self_refine@v1` | the item's released request | "the passages", "answer"; refine: "following the request below" |
+| RAGTruth Summary | `ragtruth_summary_self_feedback@v1` / `ragtruth_summary_self_refine@v1` | the item's released request | refine: "following the request below, including its word limit" |
+
+- *RAGTruth.* An item's `source` is its whole released prompt (D-159). T1 shows that request, minus
+  its closing `output:` line, in place of the `Article:` block. The question, passages, word limit
+  and QA fallback sentence therefore reach every feedback and refine call in RAGTruth's own words,
+  as D-150 restates ALCE's instruction. All 1,932 RAGTruth QA and Summary prompts end with that line
+  (test and train); a prompt without it is refused.
+- *SAMSum.* T0 calls the source a "dialogue snippet" (D-043). T1's prompts and examples say "the
+  dialogue", the wording Sameer checked in the examples.
+
+**2. Selection rule.** D-103's rule, generalised:
+- **(A)** Take the train items closest to the median `source_words` of the frozen evaluation sample.
+  Ties are broken as D-103 does: the id-sorted group at each distance is shuffled with
+  `make_sampling_rng(123)`. Where at least three items sit exactly at the median, this is D-103's
+  rule; run on XSum, it returns D-103's three articles (24880761, 34640927, 28486128).
+- Candidates are taken in that order, keeping the first three that are suitable: a single story
+  (D-103); for SAMSum, a single conversation; for RAGTruth QA, passages that answer the question.
+- **(B)** Skip a candidate whose story or subject also appears in an evaluation source.
+- CNN/DM and SAMSum train items whose text equals a test item were already removed by the adapters.
+  Every pick shares no 13-word run with any evaluation source of XSum, CNN/DM, SAMSum or RAGTruth.
+  The one exception, Summary 13580, shares 2.1% of its 13-word runs with one source; its subject,
+  Mary Ann Johnson, appears in no evaluation source.
+
+| Dataset | Eval median (words) | Train pool | Picks (words) | Skipped first |
+| --- | --- | --- | --- | --- |
+| CNN/DM | 604 | 353 at 604 | `1a46c51…` Ipswich win (604), `632060a…` Shakil Afridi charge (604), `255eb1c…` Yangtze tugboat (604) | — |
+| SAMSum | 78.5 | 162 at 78–79 | 13680929 (79), 13729643 (79), 13682500 (78) | — |
+| RAGTruth QA | 272 | 839; none at 272 | 15102 rack of lamb (271), 12457 autism and ALS (271), 14333 foods for eye health (273) | 12310: passages do not answer the question and share 11.5% with a test item; 14309: (B), test 15112 also asks how to cook a prime rib roast in the oven |
+| RAGTruth Summary | 431.5 | 793; 3 at 431–432 | 13580 Mary Ann Johnson (432), 11774 buffalo shot in New York (430), 13598 base renamed for Eisenhower (433) | 13542, 13871: (B), *Big Brother 25* (7 test articles on Big Brother, 5 on BB25); 13563: (B), *General Hospital* (2 test articles) |
+
+**3. Examples.** Same form and order as D-103:
+- Each draft, in its dataset's task format, has two errors, each one of these: a wrong number, a
+  wrong name or place, or a detail the source does not give.
+- The feedback has one line per error, starting `- `, quoting the draft and saying what the source
+  states instead, or that it does not say it.
+- The revision is fully supported by the source.
+- The feedback prompt shows the second example as its revision with `NONE`.
+- A fact the source itself contradicts gets no error: the Afridi article gives the patient's death as
+  2006 and as 2005.
+
+The drafts, feedback and revisions were written for this project.
+
+**4. Checks.**
+- *Script:*
+  - every quoted source sentence occurs word for word in its source;
+  - every feedback quote occurs in the draft and not in the revision;
+  - every RAGTruth Summary revision keeps to its item's word limit (103–105 words);
+  - every `article` equals the adapter's train-split `source`, byte for byte.
+- *MiniCheck (D-024), on CPU, per sentence against the full source, threshold 0.5:*
+  - every draft sentence that carries an injected error scores 0.449 or less;
+  - every revision sentence scores 0.643 or more.
+  - In a first version, MiniCheck missed two injected errors ("Hubei province"; "a nearly five-year
+    process") and rejected four correct sentences that needed an inference (a date difference, a
+    "because"). Those were reworded so that each error is one the judge detects and each revision
+    states the source directly.
+- *Sameer:*
+  - approved the twelve picks on Claude's screening against the rule; Claude read every source in
+    full;
+  - checked all 24 errors, each draft phrase and its fix against the quoted source sentence.
+  - He did not read the full sources. Consistency with the rest of each source rests on MiniCheck
+    and Claude's reading.
+
+**5. Leak check.** `cnndm_`, `samsum_`, `ragtruth_qa_` and `ragtruth_summary_self_refine_example_overlap`
+score D-151's key, `self_refine_example_overlap`, which no earlier run of these datasets records.
+- *What is checked:* each example's source, draft, feedback and revision, 8-word runs as in D-110.
+- *What is not:* runs in the output's own evidence, and runs that every example source of the
+  dataset shares, which is RAGTruth's repeated instruction wording, not example content.
+- *Where:* each metric joins its dataset's suite. CNN/DM and SAMSum keep base.yaml's suite, including
+  `worked_example_overlap`, and add theirs.
+
+**Side effects:**
+- Because these datasets now have a refine template, any run's Generator manifest entry lists it,
+  as on XSum. Old runs and the prompts T0, T2 and T5 send are unchanged.
+- The leak metric adds one key to future T0 runs of these datasets.
+
+**Limitations:** the examples were selected and written to pass MiniCheck, the headline judge. That
+avoids examples whose "errors" the judge cannot see. It also means their errors are of the kind
+MiniCheck detects, which the paper states.
+
+**Source:** Madaan et al. (2023), §2, §3.1, App. S; D-024, D-037, D-043, D-101 to D-105, D-110,
+D-150, D-151, D-158, D-159, D-190; the candidate listings and MiniCheck scores in
+`instance/handoff/t1_examples/` (git-ignored)
+**Approved:** Sameer, 2026-11-07 (selection rules A and B, picks, the 24 errors)
+**Config:** `agents/self_refine_examples.py`, `agents/self_refine_prompts.py`,
+`agents/self_feedback.py`, `metrics/worked_example_overlap.py`; `metrics.suite` in
+`src/configs/data/tier1_cnndm.yaml`, `tier1_samsum.yaml`, `tier3_ragtruth_qa.yaml` and
+`tier3_ragtruth_summary.yaml`
+**Supersedes:** D-105's "T1 covers XSum only for now" (extended by D-150 to ASQA), for these four
+datasets
+
+---
+
+### D-174 · 2026-11-02 · T3 debate design: heterogeneous only, two debaters and one fixed judge chosen on AggreFact-XSum; H3 descoped
+
+**Decision:** T3 is built as heterogeneous debate only. The backbone that judges best on
+AggreFact-XSum is the judge; the other two backbones are the debaters. H3 is descoped from
+"heterogeneous vs homogeneous" to "does mixed debate beat each backbone's T0/T1/T2/T5?".
+A homogeneous control stays an option, run only if the heterogeneous results justify it. T4 is
+decided separately.
+
+**Why heterogeneous first:** it is what's new and what the GPU budget affords. ChatEval (Chan et al.
+2024, §3.1) runs homogeneous groups only and leaves heterogeneous groups as future research; Du et
+al. 2024 mix models only in one illustration (ChatGPT + Bard, Fig. 11). Dropping homogeneous runs
+saves about 18 GPU-h (table below). The cost is that a gain cannot be split into "debate" vs "mixing
+models"; this is stated as a limitation, and the homogeneous control is what would split it.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Debaters | the two backbones that are not the judge | the judge never rates its own model's summary, so there is no self-preference |
+| Judge | one fixed LLM judge, chosen by balanced accuracy on AggreFact-XSum (LLM-AggreFact test split, as pinned in `base.yaml`) | judging is a different skill from generating; seed-0 T0 MiniCheck is a near-tie (Mistral 0.681, Llama 0.676, Qwen 0.655); the data is separate from the 500 evaluation articles |
+| Final summary | the judge answers Yes/No on each final summary in its own call; the one rated faithful is the output; both, neither or an unreadable reply go to a coin flip seeded by run seed and article ID; identical finals skip the judge | majority vote does not apply to free text (Du et al. §3.2); one summary per call gives the judge no position to prefer, and is the same question AggreFact-XSum checks; no NLI inside the method, so the metric does not leak into it |
+| Rounds | round 0 + 2 debate rounds | Du et al. §3.1: three agents and two rounds "due to computational expense"; ChatEval §4.3: more turns do not help |
+| Communication | simultaneous talk | Du et al.'s protocol; removes speaking-order bias (ChatEval §2), which would mix with backbone; one vLLM batch per round |
+| Prompts | identical for both debaters, no personas | Du et al.'s main protocol, so T3 measures debate alone; persona gains (Du §3.3, MMLU 71.1→74.2; ChatEval Table 3) are cited as a limitation |
+| Debate prompt | `xsum_debate@v1`, adapted from Du et al. Table 15 (biographies), with "Reply with only the summary" added; each debater's own rounds are sent as one growing conversation | the closest long-form task in either paper; the reply is scored as it stands |
+| Early stop | none; agreement between debaters is logged | Du et al. §5: debates converge even on wrong answers, so convergence is measured, not acted on |
+| Model loading | one backbone on the GPU at a time: the runner loads a role's backbone, runs that stage (one role, one round) for all 500 articles, and unloads it; 7 loads per seed | each model is served exactly as in T0–T2 (32,768 context, vLLM's default memory share). Serving all three at once does not fit: at a 4,096 context and 0.3 of memory each, Llama-3.1-8B alone loaded 5.66 GiB of weights and was left −1.31 GiB for its KV cache (load test, 2026-11-02) |
+| Runs | XSum, seeds 0–2, one seed per instance; a 20-article smoke test first | AGENTS.md §3 (≥ 3 seeds); the smoke test checks the cost estimate below |
+| Decoding | D-007, unchanged | — |
+
+Trade-off: two debaters instead of Du et al.'s three, so each debater sees one peer. Du et al.
+(Fig. 10a) report gains with more agents; this is stated as a limitation.
+
+**Cost estimate** (T0 generation measured at 400–660 s per 500 articles, seed-0 XSum runs; about
+2 min per model load and 10 min of metrics per run; to be checked by the smoke test). An article's
+wall-clock time is the sum of its call latencies, the same quantity as T0–T2 report; model loading
+is not counted, since the articles share it:
+
+| Design | Calls per article | Per seed | 3 seeds |
+| --- | --- | --- | --- |
+| Proposal: homogeneous (3 backbones) + heterogeneous, judge rotated | 10 per homogeneous run + 12 heterogeneous | ~9 h | ~27 GPU-h |
+| Heterogeneous only, 3 debaters, judge rotated | 9 + 3 judges | ~3 h | ~9 GPU-h |
+| **Chosen: 2 debaters + 1 fixed judge** | 6 + 1 | ~1.6 h | ~5 GPU-h |
+| Judge selection on AggreFact-XSum | — | — | +~0.5 GPU-h |
+
+**Not decided here:** the judge backbone (set by the AggreFact-XSum check, which uses the judge
+prompt `xsum_judge@v1`); it gets its own entry. The completion cap stays `sampling.max_tokens`
+(D-012), as for every topology.
+
+**Source:** Du et al. 2024 (arXiv 2305.14325: §2.1, §3.1–3.3, §5, Table 15, App. A.2); Chan et al.
+2024 (arXiv 2308.07201v1: §2, §3.1, §4.1–4.3, Tables 3–4), both read 2026-11-02; seed-0 T0 runs
+`20260913_180527`, `20260914_012709`, `20260914_033225`; `docs/proposal.md` (T3, Weeks 7–8); D-007
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/topology/t3_debate.yaml` (`max_rounds: 2`, `role_backbones` empty until
+the judge is chosen); serving unchanged from `base.yaml`
+**Supersedes:** — (narrows the proposal's T3 and H3 scope)
+
+### D-177 · 2026-11-02 · T3 judge: Llama-3.1-8B, chosen on AggreFact-XSum; Qwen2.5-7B and Mistral-7B debate
+
+**Finding:** each backbone answered T3's judge question (`xsum_judge@v1`, Yes/No per summary) on
+all 558 AggreFact-XSum items, served alone exactly as in a benchmark run. Run
+`20261102_220305_judge_selection_aggrefact_xsum_seed0`, status success, `dirty: false`, commit
+`9162bf1`. Score: balanced accuracy against the human labels, an unreadable reply counted wrong
+(D-174).
+
+| Backbone | Balanced accuracy | Unreadable | Rated faithful |
+| --- | --- | --- | --- |
+| Llama-3.1-8B | **60.5** | 0.0% | 20.3% |
+| Qwen2.5-7B | 60.1 | 0.0% | 21.7% |
+| Mistral-7B-v0.3 | 55.4 | 0.2% | 89.2% |
+
+Human labels: 285 of 558 faithful. MiniCheck-FT5, the headline metric, scores 74.3 on the same
+items.
+
+**Decision:** Llama-3.1-8B is the judge, by D-174's rule (highest score). Qwen2.5-7B is
+`debater_a`, Mistral-7B-v0.3 is `debater_b`. T3 runs are selected with
+`--backbone llama-3.1-8b-instruct`.
+
+**Caveats, reported with the T3 results:** Llama and Qwen differ by 0.4 points, so the choice
+between them is not meaningful; both are strict, rating about a fifth of summaries faithful against
+51% by humans. Mistral answers Yes to 89%, which would make it a weak filter. All three are well
+below MiniCheck, so the judge picks between two summaries with limited skill; T3's result measures
+the debate and this judge together.
+
+**Source:** the run above; D-174
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/topology/t3_debate.yaml` (`role_backbones`)
+**Supersedes:** —
+
+### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
+
+**Finding:** the 20-article smoke test (run
+`20261102_223909_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0`, success, `dirty: false`,
+commit `ee7866b`) worked end to end: 160 model calls, all `stop`, no blank output, about 2.8 min
+per model load. But the judge's Yes/No answers separated the two final summaries in only 7 of 20
+articles; 11 were No/No and 2 Yes/Yes, so a coin flip chose 13 of 20 (65%) outputs. Llama, the
+judge (D-177), rated 20% of AggreFact-XSum summaries faithful, so ties are expected to dominate
+at full scale too, and T3's output would mostly be a random pick between the debaters.
+
+**Decision:** on a tie (both Yes, both No, or an unreadable Yes/No reply beside a No), the judge
+is asked once more, with both final summaries: `xsum_judge_pairwise@v1`, "Which summary below is
+more faithful to the article, with fewer facts that the article does not support? Reply with A
+or B on the first line, then one sentence saying why." The two are shown in an order drawn from
+the run seed and article ID, against position bias. The reason is kept in the trace. Only if the
+reply names neither summary does the seeded coin flip decide.
+
+The debate itself is unchanged: round 0 + 2 debate rounds, no extra round on a tie. A re-debate
+on No/No would turn the judge into a critic (T2's role), make the cost per article variable, and
+has no precedent in Du et al. 2024 or ChatEval.
+
+**Recorded per run:** `summary.json` counts `decided_by_verdict`, `decided_by_comparison`,
+`decided_by_coin_flip` and `converged`. Each output's `judge_decision` message in `trace.jsonl`
+gives the verdicts and `decided_by`; the comparison reply, with its reason, is the judge message
+just before it.
+
+**Not validated:** AggreFact-XSum labels single summaries, so the comparison prompt has no
+human-labelled check of its own; a sample of its reasons is read after the first full run.
+
+**Source:** the smoke run above; D-174, D-177
+**Approved:** Sameer, 2026-11-02
+**Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
+**Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
+
+---
+
+### D-192 · 2026-11-07 · T1 pilot on CNN/DM, SAMSum and RAGTruth: the pipeline works on all three backbones; the 36 runs go ahead with D-191's prompts, D-101's stop rule and the 256-token cap unchanged
+
+**Finding:** T1 at seed 0 on 30 items spread evenly over each frozen sample, 3 backbones × 4
+datasets = 12 runs, all `success`, `dirty: false`, commit `243160c`. Written to
+`instance/pilot/` (git-ignored; a check, never cited as a result).
+
+| Dataset | Stopped with NONE (Qwen / Mistral / Llama) | MiniCheck T1 vs T0 seed 0 (Qwen / Mistral / Llama) | Leak |
+| --- | --- | --- | --- |
+| CNN/DM | 30 / 26 / 18 of 30 | .750/.762 · .781/.794 · .800/.794 | 0/90 |
+| SAMSum | 30 / 30 / 9 | .674/.633 · .612/.618 · .703/.626 | 0/90 |
+| RAGTruth QA | 29 / 26 / 15 | .665/.675 · .655/.680 · .675/.558 | 0/90 |
+| RAGTruth Summary | 30 / 26 / 4 | .771/.818 · .854/.872 · .923/.890 | 0/90 |
+
+- **Feedback cap:** Mistral's feedback hit the 256-token cap (D-012) on 13 of 56 CNN/DM replies
+  (23%), the same share as its XSum T1 runs (232 of 1,005); the cap is kept, so every T1 dataset
+  runs under one setting.
+- **Word limit (RAGTruth Summary):** final summaries over the request's limit: Mistral 23/30,
+  Llama 11/30. T0 on the same 30 items: 29/30 and 15/30. T1 does not add to it; it is the
+  backbones' own behaviour, reported, not corrected.
+- **Reported, not changed:** Llama often runs all five outputs, sometimes rewriting the same draft
+  (RAGTruth Summary: 26 of 30); a Mistral reply such as "NONE (…)" is not a stop under D-101,
+  as on XSum.
+- **Largest prompt:** 8,529 tokens (RAGTruth Summary refine, Mistral), well inside the 32,768
+  context (D-040).
+
+**Decision:** the 36 runs (4 datasets × 3 backbones × seeds 0–2) go ahead from `243160c`, one
+run per command (D-169), Llama first on each instance.
+
+**Source:** pilot runs `20261107_174311`, `_175604`, `_180427` (CNN/DM), `_174708`, `_175707`,
+`_180539` (SAMSum), `_181600`, `_182047`, `_182752` (RAGTruth QA), `_183510`, `_184105`, `_185153`
+(RAGTruth Summary), all `…_t1_self_refine_<task>_<backbone>_seed0`; T0 seed-0 runs of each task
+(CNN/DM and SAMSum from 2026-09-30, RAGTruth from D-169); D-101, D-191
+**Approved:** Sameer, 2026-11-07
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-193 · 2026-11-08 · T1 results on CNN/DM, SAMSum and RAGTruth: 36 runs; Llama gains on all four, Qwen ties, Mistral ties or loses; four outputs copy worked-example text
+
+**Finding:** all 36 runs `success`, `dirty: false`, commit `243160c`, no blank outputs (rows
+`t1x_*` in `src/run_matrix.csv`). Paired per-item gain over T0 (same backbone, seeds 0–2
+averaged per item, 10,000 resamples, 95% interval; D-115):
+
+| Dataset | Backbone | MiniCheck T0 → T1 | Δ MiniCheck [95% CI] | Δ AlignScore [95% CI] | Outputs per item | Tokens × T0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| CNN/DM | Qwen | .793 → .795 | +.002 [−.004, +.008] | +.005 [−.001, +.011] | 1.03 | 1.1 |
+| | Mistral | .775 → .787 | **+.011** [+.005, +.018] | +.002 [−.005, +.008] | 1.89 | 2.9 |
+| | Llama | .772 → .808 | **+.036** [+.029, +.043] | **+.008** [+.001, +.014] | 3.13 | 5.5 |
+| SAMSum | Qwen | .625 → .630 | +.005 [−.001, +.011] | +.002 [−.002, +.007] | 1.05 | 1.2 |
+| | Mistral | .603 → .607 | +.004 [−.002, +.010] | −.002 [−.006, +.002] | 1.23 | 1.5 |
+| | Llama | .582 → .629 | **+.047** [+.037, +.058] | **+.034** [+.027, +.042] | 3.59 | 7.8 |
+| RAGTruth QA | Qwen | .627 → .624 | −.002 [−.015, +.008] | **−.013** [−.027, −.001] | 1.23 | 1.3 |
+| | Mistral | .652 → .634 | **−.017** [−.030, −.006] | **−.031** [−.044, −.019] | 1.78 | 2.1 |
+| | Llama | .473 → .589 | **+.116** [+.084, +.150] | **+.128** [+.093, +.166] | 3.66 | 7.6 |
+| RAGTruth Summary | Qwen | .833 → .830 | −.003 [−.013, +.007] | +.000 [−.008, +.008] | 1.01 | 1.0 |
+| | Mistral | .850 → .828 | **−.022** [−.033, −.010] | **−.016** [−.026, −.007] | 2.57 | 4.5 |
+| | Llama | .895 → .908 | **+.012** [+.001, +.026] | **+.016** [+.002, +.033] | 4.54 | 8.0 |
+
+Bold: interval excludes 0. "Tokens × T0": completion tokens per item over all T1 calls, against
+T0's single answer.
+
+**RAGTruth QA refusals (D-162):** refusal rate T0 → T1: Qwen .153 → .173, Mistral .049 → .084,
+Llama .429 → .269. Paired only on items both outputs answer (per seed, then averaged), MiniCheck
+gains are Qwen +.007 [−.000, +.014] (n = 129), Mistral −.005 [−.017, +.008] (n = 145), Llama
+**+.028** [+.006, +.051] (n = 96). Most of Llama's QA gain comes from answering questions T0
+refused.
+
+**Worked-example copies:** `self_refine_example_overlap` flags 4 of 11,700 outputs. Each was read;
+all four take text from a worked example:
+- CNN/DM, Mistral, seed 2, item `7fe154b6…`: names the tugboat example's shipbuilder as the cot's
+  maker;
+- RAGTruth QA, Mistral, seed 1, item 12309 ("vinegar uses for dogs"): answers with example 3's
+  eye-health answer, opened by its feedback lines;
+- RAGTruth Summary, Mistral, seed 2, item 11808: ends with a sentence on example 3's article;
+- RAGTruth Summary, Llama, seed 0, item 13881: one phrase ("she is listed as an endangered missing
+  person") from example 1, an article from the same missing-person series.
+They stay in the scores, as in D-153; one output moves a seed-averaged mean by at most
+1/1,500 on CNN/DM and 1/450 on RAGTruth.
+
+**Reading:** T1's effect follows the backbone, as on XSum and ASQA (D-153): Llama, whose feedback
+rarely says NONE, rewrites most items and gains on every dataset; Qwen nearly always stops at its
+draft, so T1 is T0 at about the same cost; Mistral gains a little on CNN/DM and loses on both
+RAGTruth tasks.
+
+**Stopped, not used:** `20261107_211948_t1_self_refine_tier1_samsum_llama-3.1-8b-instruct_seed1`
+(the instance's session ended mid-run; re-run as `20261107_231521`).
+
+**Source:** the 36 runs and T0's runs listed in `src/run_matrix.csv`; D-101, D-115, D-153, D-162,
+D-169, D-191, D-192
+**Approved:** Sameer, 2026-11-08
+**Config:** none
+**Supersedes:** —
+
+---
+
 ### D-170 · 2026-11-01 · T5 small-model arm: Qwen2.5-1.5B-Instruct with its own T0 baseline, per the instructor's ruling; the 7–8B fine-tunes become an additional comparison
 
 **Decision:** following the instructor's ruling (10-06 working session, confirmed 10-11, restated

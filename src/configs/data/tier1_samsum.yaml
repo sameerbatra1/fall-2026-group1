@@ -24,3 +24,9 @@ data:
   # Inclusive bounds, the same as every Tier 1 dataset. This loader never truncates.
   min_source_words: 20
   max_source_words: null
+
+metrics:
+  # base.yaml's suite, plus D-191's leak check against T1's SAMSum worked examples, under D-151's
+  # key. The XSum check (worked_example_overlap) stays, so the suite only grows.
+  suite: [summac, factcc, alignscore, minicheck, rouge_l, bertscore, worked_example_overlap,
+    samsum_self_refine_example_overlap]

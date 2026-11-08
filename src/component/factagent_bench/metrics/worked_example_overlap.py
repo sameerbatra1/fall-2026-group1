@@ -4,22 +4,41 @@ T1's feedback and refine prompts carry worked examples (D-103). D-109 found Llam
 outputs that summarize one of those examples instead of the article under work. This metric flags
 such an output automatically, so the leak rate is part of every run's ``summary.json``. The ASQA
 variant checks ALCE's four worked examples (D-118, D-128). The ASQA Self-Refine variant checks the
-text written for T1's ASQA examples, under its own key (D-150, D-151).
+text written for T1's ASQA examples, under its own key (D-150, D-151). The CNN/DM, SAMSum and
+RAGTruth variants check those datasets' T1 examples under the same key (D-191).
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Iterable
+from typing import ClassVar
 
 from ..agents.asqa_examples import ALCE_ASQA_EXAMPLES
-from ..agents.self_refine_examples import ASQA_SELF_REFINE_EXAMPLES, XSUM_SELF_REFINE_EXAMPLES
+from ..agents.self_refine_examples import (
+    ASQA_SELF_REFINE_EXAMPLES,
+    CNNDM_SELF_REFINE_EXAMPLES,
+    RAGTRUTH_QA_SELF_REFINE_EXAMPLES,
+    RAGTRUTH_SUMMARY_SELF_REFINE_EXAMPLES,
+    SAMSUM_SELF_REFINE_EXAMPLES,
+    XSUM_SELF_REFINE_EXAMPLES,
+    FewShotExample,
+)
 from ..config import MetricsConfig
 from ..registry import METRICS
 from .base import Metric
 from .citation_markers import remove_citations
 
-__all__ = ["ASQASelfRefineExampleOverlap", "ASQAWorkedExampleOverlap", "WorkedExampleOverlap"]
+__all__ = [
+    "ASQASelfRefineExampleOverlap",
+    "ASQAWorkedExampleOverlap",
+    "CnnDmSelfRefineExampleOverlap",
+    "RAGTruthQASelfRefineExampleOverlap",
+    "RAGTruthSummarySelfRefineExampleOverlap",
+    "SAMSumSelfRefineExampleOverlap",
+    "SelfRefineExampleOverlap",
+    "WorkedExampleOverlap",
+]
 
 _WORD = re.compile(r"\w+")
 
@@ -113,3 +132,56 @@ class ASQASelfRefineExampleOverlap(WorkedExampleOverlap):
             yield remove_citations(example.feedback)
             if example.revised != example.qa.answer:
                 yield remove_citations(example.revised)
+
+
+class SelfRefineExampleOverlap(WorkedExampleOverlap):
+    """``self_refine_example_overlap`` against one dataset's T1 worked examples (D-191).
+
+    Checks each example's source, draft, feedback and revision, as ``worked_example_overlap``
+    does for XSum (D-110), under D-151's key, which no earlier run of these datasets records. A
+    sequence that occurs in every example's source is prompt wording the dataset repeats in each
+    item (RAGTruth's released instructions, D-159), not example content, so it is not checked. The
+    evidence is the item's own source text, as for the other variants.
+
+    Output range: ``self_refine_example_overlap`` is 0.0 or 1.0; its run mean is the leak rate.
+    """
+
+    KEYS = ("self_refine_example_overlap",)
+    #: The dataset's T1 worked examples (D-191).
+    EXAMPLES: ClassVar[tuple[FewShotExample, ...]] = ()
+
+    def __init__(self, cfg: MetricsConfig) -> None:
+        super().__init__(cfg)
+        shared = set.intersection(*(_ngrams(e.article, self._n) for e in self.EXAMPLES))
+        self._example_ngrams -= shared
+
+    def _example_texts(self) -> Iterable[str]:
+        return (f"{e.article} {e.draft} {e.feedback} {e.revised}" for e in self.EXAMPLES)
+
+
+@METRICS.register("cnndm_self_refine_example_overlap")
+class CnnDmSelfRefineExampleOverlap(SelfRefineExampleOverlap):
+    """``self_refine_example_overlap`` against T1's CNN/DM worked examples (D-191)."""
+
+    EXAMPLES = CNNDM_SELF_REFINE_EXAMPLES
+
+
+@METRICS.register("samsum_self_refine_example_overlap")
+class SAMSumSelfRefineExampleOverlap(SelfRefineExampleOverlap):
+    """``self_refine_example_overlap`` against T1's SAMSum worked examples (D-191)."""
+
+    EXAMPLES = SAMSUM_SELF_REFINE_EXAMPLES
+
+
+@METRICS.register("ragtruth_qa_self_refine_example_overlap")
+class RAGTruthQASelfRefineExampleOverlap(SelfRefineExampleOverlap):
+    """``self_refine_example_overlap`` against T1's RAGTruth QA worked examples (D-191)."""
+
+    EXAMPLES = RAGTRUTH_QA_SELF_REFINE_EXAMPLES
+
+
+@METRICS.register("ragtruth_summary_self_refine_example_overlap")
+class RAGTruthSummarySelfRefineExampleOverlap(SelfRefineExampleOverlap):
+    """``self_refine_example_overlap`` against T1's RAGTruth Summary worked examples (D-191)."""
+
+    EXAMPLES = RAGTRUTH_SUMMARY_SELF_REFINE_EXAMPLES
