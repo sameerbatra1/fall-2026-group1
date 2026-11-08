@@ -1,0 +1,16 @@
+# RAGTruth QA (D-158): MS MARCO questions, each with three retrieved passages. Shared settings are
+# in tier3_ragtruth.yaml. The frozen 150-ID sample lives in tier3_ragtruth_qa_sample.yaml and
+# composes in below. Never set data.sample_ids in this file -- a file's own keys beat its defaults.
+defaults: [tier3_ragtruth, tier3_ragtruth_qa_sample]
+name: tier3_ragtruth_qa
+
+data:
+  name: tier3_ragtruth_qa
+
+metrics:
+  # D-162, D-169: refusal counts beside the judges. RAGTruth's QA prompt words its fallback reply
+  # exactly so (Niu et al. 2024, App. B, Table 9). D-191: the leak check against T1's RAGTruth QA
+  # worked examples.
+  suite: [alignscore, minicheck, refusal, ragtruth_qa_self_refine_example_overlap]
+  refusal:
+    fallback: Unable to answer based on given passages.

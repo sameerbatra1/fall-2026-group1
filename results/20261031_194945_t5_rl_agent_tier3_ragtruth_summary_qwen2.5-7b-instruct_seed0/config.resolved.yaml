@@ -1,0 +1,355 @@
+run:
+  owner: sameer
+  seed: 0
+  output_root: results
+  known_owners:
+  - sameer
+  - kartik
+  - siddhanth
+name: t5_rl_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct
+logging:
+  console_level: INFO
+  file_level: DEBUG
+  flush_metrics_every: 1
+seeding:
+  deterministic: false
+sampling:
+  max_tokens: 512
+serving:
+  client: vllm_openai
+  model_registry: src/model_registry.csv
+  env_file: .env
+  endpoint_env: FACTAGENT_VLLM_URL
+  token_env: HF_TOKEN
+  request_timeout_s: 120.0
+  startup_timeout_s: 600.0
+  check_prompt: 'Reply with one word: ready.'
+  lora_adapters:
+  - qwen2.5-7b-instruct=~/.cache/factagent_bench/adapters/20261024_213959_grpo_asqa_qwen2.5-7b-instruct_seed0/final
+  max_lora_rank: 16
+  gpu_memory_utilization: 0.85
+metrics:
+  device: cuda
+  cache_dir: ~/.cache/factagent_bench/metrics
+  suite:
+  - summac
+  - factcc
+  - alignscore
+  - minicheck
+  summac:
+    nli_model: tals/albert-xlarge-vitaminc-mnli
+    nli_revision: 3082ba54344bd9ddada2be1c5e9b4131721d2a5d
+    entailment_index: 0
+    contradiction_index: 1
+    min_sentence_chars: 10
+    max_document_sentences: 100
+    max_input_tokens: 500
+    truncation: longest_first
+    half_precision: true
+    batch_size: 128
+    conv_bins:
+    - 0.0
+    - 0.01
+    - 0.02
+    - 0.03
+    - 0.04
+    - 0.07
+    - 0.13
+    - 0.37
+    - 0.9
+    - 0.91
+    - 0.92
+    - 0.93
+    - 0.94
+    - 0.95
+    - 0.955
+    - 0.96
+    - 0.965
+    - 0.97
+    - 0.975
+    - 0.98
+    - 0.985
+    - 0.99
+    - 0.995
+    - 1.0
+    conv_max_summary_sentences: 10
+    conv_checkpoint_url: https://raw.githubusercontent.com/tingofurro/summac/525cb081993ad1c872d73a9d5d46ea3c3f73c24f/summac_conv_vitc_sent_perc_e.bin
+    conv_checkpoint_sha256: cd880581f59bd47b8968c7f48d754cd617dfe9b256d8d76fdcbc0fa4a3b3c6fe
+  alignscore:
+    checkpoint_repo: yzha/AlignScore
+    checkpoint_revision: 8509e78d25bb914939fc585c626500c9b2944249
+    checkpoint_file: AlignScore-large.ckpt
+    checkpoint_sha256: ff4336312b377edcbcdad5694a2d09d73dc4225422c0422d810aa7e78485e32d
+    backbone: FacebookAI/roberta-large
+    backbone_revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
+    chunk_words: 350
+    batch_size: 32
+    threshold: 0.5
+  minicheck:
+    model: lytang/MiniCheck-Flan-T5-Large
+    revision: 96eafd01cee2d16cf81aaa2fb226b14f422a37b3
+    chunk_words: 500
+    max_input_tokens: 2048
+    batch_size: 16
+    threshold: 0.5
+  factcc:
+    model: manueldeprada/FactCC
+    revision: c7b3148015d4ddc263f6e2acb2689e90ac061669
+    max_input_tokens: 512
+    batch_size: 16
+  rouge_l:
+    use_stemmer: false
+  bertscore:
+    model: FacebookAI/roberta-large
+    revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
+    num_layers: 17
+  worked_example_overlap:
+    ngram: 8
+  citation:
+    max_citations_per_sentence: 3
+    judge: minicheck
+  refusal:
+    fallback: ''
+  validation:
+    xsumfaith_url: https://raw.githubusercontent.com/google-research-datasets/xsum_hallucination_annotations/4abdbb2c807cb93c1df1188a1992d20a55cdcc34/hallucination_annotations_xsum_summaries.csv
+    xsumfaith_sha256: fa7fb66a36cc0f32ede4135985d0d65591dc2a8d21103a0bacd0583d77d4c8ea
+    xsum_path: EdinburghNLP/xsum
+    xsum_revision: 7d4d486c2f8ef850b1a11aead99b894ff3dd7da9
+    threshold_percentile_step: 0.2
+    aggrefact_repo: lytang/LLM-AggreFact
+    aggrefact_revision: 981dfd0bd8e58e7238a9ab92b2e6ea44bce918e4
+    aggrefact_file: data/test-00000-of-00001.parquet
+    aggrefact_sha256: ba6976c3da990a9d7b11670efaf4e3c93c1bd0530061ec742afd6b2d5bce698c
+    aggrefact_dataset: AggreFact-XSum
+    target_summac_zs_bacc: 58.4
+    target_summac_conv_bacc: 66.4
+    target_alignscore_auc: 75.8
+    target_factcc_auc: 55.1
+    target_minicheck_bacc: 74.3
+    aggrefact_qa_subsets:
+    - Lfqa
+    - ClaimVerify
+    target_minicheck_qa_bacc:
+    - 85.2
+    - 74.6
+    target_alignscore_qa_bacc:
+    - 84.5
+    - 69.6
+    alignscore_threshold: 0.5
+    aggrefact_ragtruth_subsets:
+    - RAGTruth
+    target_minicheck_ragtruth_bacc:
+    - 78.0
+    target_alignscore_ragtruth_bacc:
+    - null
+    ragtruth_files:
+    - name: ragtruth_source_info.jsonl
+      url: https://raw.githubusercontent.com/ParticleMedia/RAGTruth/c103204b9ce28d6bbad859304bf30de72b8ed8fe/dataset/source_info.jsonl
+      sha256: 0dffc26ea9f3c1c3d7c7e8336b56ef1646e3cec876edffcca3c9c624d12d578b
+    - name: ragtruth_response.jsonl
+      url: https://raw.githubusercontent.com/ParticleMedia/RAGTruth/c103204b9ce28d6bbad859304bf30de72b8ed8fe/dataset/response.jsonl
+      sha256: e4c2e4ac24fff676d8984cc61c35d791612fadc58015335d97dd632375e18073
+    ragtruth_split: test
+    ragtruth_task_types:
+    - QA
+    - Summary
+    halueval_files:
+    - name: halueval_qa_data.json
+      url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/qa_data.json
+      sha256: 89ed139ec5e3a3169a0b30e45569ac1283846f76f27f7bb5e908ee6deed57e88
+    - name: halueval_summarization_data.json
+      url: https://raw.githubusercontent.com/RUCAIBox/HaluEval/b7253db3cdaa0ab2c382f92b26b390109174f77e/data/summarization_data.json
+      sha256: 86d2561eeb4271eb50b6bd90c9fd38636d30eaf4e98b648045f221adb1c2c758
+    halueval_subsets:
+    - qa
+    - summarization
+    halueval_qa_join: ': '
+    halueval_short_answer_words: 3
+topology:
+  name: t5_rl_agent
+  max_rounds: null
+  requires_adapter: true
+data:
+  name: tier3_ragtruth_summary
+  hf_path: null
+  hf_revision: null
+  split: test
+  hf_config: null
+  hf_filename: null
+  hf_file_sha256: null
+  archive_member: null
+  n_passages: null
+  source_files:
+  - name: ragtruth_source_info.jsonl
+    url: https://raw.githubusercontent.com/ParticleMedia/RAGTruth/c103204b9ce28d6bbad859304bf30de72b8ed8fe/dataset/source_info.jsonl
+    sha256: 0dffc26ea9f3c1c3d7c7e8336b56ef1646e3cec876edffcca3c9c624d12d578b
+  - name: ragtruth_response.jsonl
+    url: https://raw.githubusercontent.com/ParticleMedia/RAGTruth/c103204b9ce28d6bbad859304bf30de72b8ed8fe/dataset/response.jsonl
+    sha256: e4c2e4ac24fff676d8984cc61c35d791612fadc58015335d97dd632375e18073
+  cache_dir: ~/.cache/factagent_bench/data
+  exclude_ids: null
+  dedupe_sources: false
+  exclude_sources_from_split: null
+  n_samples: 150
+  n_strata: 1
+  stratify_by: whitespace_words
+  strata: null
+  sample_seed: 123
+  min_source_words: 0
+  max_source_words: null
+  strip_citations: false
+  sample_ids:
+  - '11410'
+  - '13834'
+  - '11838'
+  - '15623'
+  - '15819'
+  - '11870'
+  - '11383'
+  - '15596'
+  - '15747'
+  - '13911'
+  - '13917'
+  - '15836'
+  - '11948'
+  - '11908'
+  - '13916'
+  - '15769'
+  - '13815'
+  - '11979'
+  - '11317'
+  - '15651'
+  - '15817'
+  - '13979'
+  - '11795'
+  - '15732'
+  - '15778'
+  - '13968'
+  - '13577'
+  - '15753'
+  - '15667'
+  - '11355'
+  - '11395'
+  - '15739'
+  - '11808'
+  - '11791'
+  - '15613'
+  - '11332'
+  - '11922'
+  - '13558'
+  - '13846'
+  - '13814'
+  - '11900'
+  - '13806'
+  - '15634'
+  - '11353'
+  - '15599'
+  - '11945'
+  - '12008'
+  - '13827'
+  - '15648'
+  - '11860'
+  - '13870'
+  - '13881'
+  - '13829'
+  - '13843'
+  - '15700'
+  - '11323'
+  - '13499'
+  - '13887'
+  - '13823'
+  - '15652'
+  - '15759'
+  - '15791'
+  - '15627'
+  - '15683'
+  - '13857'
+  - '15735'
+  - '15616'
+  - '13535'
+  - '13481'
+  - '13935'
+  - '15628'
+  - '11839'
+  - '11384'
+  - '13895'
+  - '15645'
+  - '11826'
+  - '11991'
+  - '15617'
+  - '13840'
+  - '15696'
+  - '15786'
+  - '13583'
+  - '13495'
+  - '15713'
+  - '15665'
+  - '11840'
+  - '15690'
+  - '13962'
+  - '13972'
+  - '13872'
+  - '15702'
+  - '15695'
+  - '15714'
+  - '11768'
+  - '11858'
+  - '15744'
+  - '11888'
+  - '12073'
+  - '11349'
+  - '15693'
+  - '15673'
+  - '11880'
+  - '13842'
+  - '13522'
+  - '13569'
+  - '13554'
+  - '11877'
+  - '13816'
+  - '13839'
+  - '12060'
+  - '11873'
+  - '13818'
+  - '11875'
+  - '13875'
+  - '13799'
+  - '11370'
+  - '15661'
+  - '11400'
+  - '13971'
+  - '13926'
+  - '13933'
+  - '15722'
+  - '13848'
+  - '13894'
+  - '15694'
+  - '11821'
+  - '13850'
+  - '11910'
+  - '13503'
+  - '11817'
+  - '11911'
+  - '15670'
+  - '15800'
+  - '11932'
+  - '15779'
+  - '11356'
+  - '13925'
+  - '15740'
+  - '15604'
+  - '12068'
+  - '13492'
+  - '15708'
+  - '15601'
+  - '15638'
+  - '11779'
+  - '15691'
+  - '15789'
+  - '11366'
+  - '15733'
+  - '13874'
+reward: null
+training: null
+measurement: null
+pool: null
