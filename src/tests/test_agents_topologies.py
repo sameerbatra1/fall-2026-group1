@@ -90,6 +90,7 @@ class TestGenerator:
         )
         assert dict(generator.prompt_templates) == {
             "cnndm_three_sentences": "cnndm_three_sentences@v1",
+            "cnndm_self_refine": "cnndm_self_refine@v1",  # D-191
             "cnndm_critique_revise": "cnndm_critique_revise@v1",
         }
 
@@ -103,7 +104,8 @@ class TestGenerator:
             "The council voted to close the {old} library in Zürich."
         )
         assert dict(generator.prompt_templates) == {
-            "samsum_dialogue_snippet": "samsum_dialogue_snippet@v1"
+            "samsum_dialogue_snippet": "samsum_dialogue_snippet@v1",
+            "samsum_self_refine": "samsum_self_refine@v1",  # D-191
         }
 
     def test_every_call_carries_the_run_seed(self):
