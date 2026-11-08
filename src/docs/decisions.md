@@ -5726,8 +5726,7 @@ weights explain.
 - **If it succeeds:** full 271-step 2:1:1 fine-tunes on all three backbones (about 125 GPU-hours),
   in a separate entry. The paper then reports T5 on ASQA as 2:1:1 and states in Methods that
   1:1:1 was run first (D-141, D-142) and why it was changed.
-- **If it fails:** a correctness gate (citation terms count only for an answer holding at least
-  one gold short answer), a code change behind the rewards interface, in a separate entry.
+- **If it fails:** T5 on ASQA stays 1:1:1 (D-141, D-142), and the paper reports this pilot.
 
 **Limitation:** the choice between 1:1:1 and 2:1:1 is made on the same 500 dev questions the paper
 reports (D-122); no separate set was frozen for choosing the reward. The paper states this.
@@ -5736,4 +5735,40 @@ reports (D-122); no separate set was frozen for choosing the reward. The paper s
 D-154; Instructor Review #7 (2026-11-01), item 4
 **Approved:** Sameer, 2026-11-07
 **Config:** `src/configs/rl/grpo_asqa_correctness.yaml` (new)
+**Supersedes:** —
+
+---
+
+### D-T5a · 2026-11-08 · T5 correctness pilot result: 2:1:1 does not meet D-179's rule; no full 2:1:1 fine-tunes
+
+*Number pending: Sameer assigns it when the D-179 collision is fixed.*
+
+**Finding:** all seven runs succeeded from a clean tree at commit `d55b276` (D-179). The 2:1:1
+fine-tune ran 100 of 100 steps in 15.1 GPU-hours (`20261107_144601_grpo_asqa_correctness_llama-3.1-8b-instruct_seed0`).
+Paired per-question gains on the 500 dev questions, seeds 0–2 averaged, 95% bootstrap interval
+(D-115):
+
+| Gain of 2:1:1 over | `str_em` | `str_em`, fixed length | MiniCheck | AlignScore | Citation recall | Citation precision |
+| --- | --- | --- | --- | --- | --- | --- |
+| T0 (D-130) | −0.010 [−0.019, −0.001] | −0.007 [−0.017, +0.003] | +0.069 [+0.056, +0.083] | +0.060 [+0.048, +0.073] | +0.115 [+0.094, +0.136] | +0.101 [+0.080, +0.122] |
+| 1:1:1 `checkpoint-100` | +0.022 [+0.013, +0.030] | +0.007 [−0.002, +0.017] | −0.035 [−0.044, −0.025] | −0.030 [−0.038, −0.021] | −0.058 [−0.075, −0.041] | −0.048 [−0.066, −0.029] |
+
+Means: T0 `str_em` 0.388, 1:1:1 `checkpoint-100` 0.357, 2:1:1 0.379, 1:1:1 full (D-142) 0.370.
+Mean answer length: T0 68 tokens, `checkpoint-100` 53, 2:1:1 62.
+
+**Reading:** D-179's rule needed a `str_em` gain over T0 with an interval above 0; the gain is
+below 0, so the rule is not met. Doubling the correctness weight raises `str_em` over the
+step-matched 1:1:1 adapter by 2.2 points, about two thirds of it explained by longer answers (fixed-
+length gain +0.007, interval including 0), and gives up part of 1:1:1's faithfulness and citation
+gains. It stays well above T0 on both.
+
+**Decision:** the full 2:1:1 fine-tunes are not run. T5 on ASQA stays the 1:1:1 adapters of
+D-141 and D-142; the paper reports this 2:1:1 pilot and its results alongside them.
+
+**Not used:** `20261107_133610_t5_rl_agent_tier2_asqa_llama-3.1-8b-instruct_seed0`, launched
+before the commit (dirty tree) and stopped at once.
+
+**Source:** the eight runs in `src/run_matrix.csv` (rows `t5c_*`); D-115, D-130, D-142, D-154, D-179
+**Approved:** Sameer, 2026-11-08
+**Config:** none
 **Supersedes:** —
