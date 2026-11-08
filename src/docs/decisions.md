@@ -6117,3 +6117,99 @@ human-labelled check of its own; a sample of its reasons is read after the first
 **Approved:** Sameer, 2026-11-02
 **Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
 **Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
+
+---
+
+### D-192 · 2026-11-07 · T1 pilot on CNN/DM, SAMSum and RAGTruth: the pipeline works on all three backbones; the 36 runs go ahead with D-191's prompts, D-101's stop rule and the 256-token cap unchanged
+
+**Finding:** T1 at seed 0 on 30 items spread evenly over each frozen sample, 3 backbones × 4
+datasets = 12 runs, all `success`, `dirty: false`, commit `243160c`. Written to
+`instance/pilot/` (git-ignored; a check, never cited as a result).
+
+| Dataset | Stopped with NONE (Qwen / Mistral / Llama) | MiniCheck T1 vs T0 seed 0 (Qwen / Mistral / Llama) | Leak |
+| --- | --- | --- | --- |
+| CNN/DM | 30 / 26 / 18 of 30 | .750/.762 · .781/.794 · .800/.794 | 0/90 |
+| SAMSum | 30 / 30 / 9 | .674/.633 · .612/.618 · .703/.626 | 0/90 |
+| RAGTruth QA | 29 / 26 / 15 | .665/.675 · .655/.680 · .675/.558 | 0/90 |
+| RAGTruth Summary | 30 / 26 / 4 | .771/.818 · .854/.872 · .923/.890 | 0/90 |
+
+- **Feedback cap:** Mistral's feedback hit the 256-token cap (D-012) on 13 of 56 CNN/DM replies
+  (23%), the same share as its XSum T1 runs (232 of 1,005); the cap is kept, so every T1 dataset
+  runs under one setting.
+- **Word limit (RAGTruth Summary):** final summaries over the request's limit: Mistral 23/30,
+  Llama 11/30. T0 on the same 30 items: 29/30 and 15/30. T1 does not add to it; it is the
+  backbones' own behaviour, reported, not corrected.
+- **Reported, not changed:** Llama often runs all five outputs, sometimes rewriting the same draft
+  (RAGTruth Summary: 26 of 30); a Mistral reply such as "NONE (…)" is not a stop under D-101,
+  as on XSum.
+- **Largest prompt:** 8,529 tokens (RAGTruth Summary refine, Mistral), well inside the 32,768
+  context (D-040).
+
+**Decision:** the 36 runs (4 datasets × 3 backbones × seeds 0–2) go ahead from `243160c`, one
+run per command (D-169), Llama first on each instance.
+
+**Source:** pilot runs `20261107_174311`, `_175604`, `_180427` (CNN/DM), `_174708`, `_175707`,
+`_180539` (SAMSum), `_181600`, `_182047`, `_182752` (RAGTruth QA), `_183510`, `_184105`, `_185153`
+(RAGTruth Summary), all `…_t1_self_refine_<task>_<backbone>_seed0`; T0 seed-0 runs of each task
+(CNN/DM and SAMSum from 2026-09-30, RAGTruth from D-169); D-101, D-191
+**Approved:** Sameer, 2026-11-07
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-193 · 2026-11-08 · T1 results on CNN/DM, SAMSum and RAGTruth: 36 runs; Llama gains on all four, Qwen ties, Mistral ties or loses; four outputs copy worked-example text
+
+**Finding:** all 36 runs `success`, `dirty: false`, commit `243160c`, no blank outputs (rows
+`t1x_*` in `src/run_matrix.csv`). Paired per-item gain over T0 (same backbone, seeds 0–2
+averaged per item, 10,000 resamples, 95% interval; D-115):
+
+| Dataset | Backbone | MiniCheck T0 → T1 | Δ MiniCheck [95% CI] | Δ AlignScore [95% CI] | Outputs per item | Tokens × T0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| CNN/DM | Qwen | .793 → .795 | +.002 [−.004, +.008] | +.005 [−.001, +.011] | 1.03 | 1.1 |
+| | Mistral | .775 → .787 | **+.011** [+.005, +.018] | +.002 [−.005, +.008] | 1.89 | 2.9 |
+| | Llama | .772 → .808 | **+.036** [+.029, +.043] | **+.008** [+.001, +.014] | 3.13 | 5.5 |
+| SAMSum | Qwen | .625 → .630 | +.005 [−.001, +.011] | +.002 [−.002, +.007] | 1.05 | 1.2 |
+| | Mistral | .603 → .607 | +.004 [−.002, +.010] | −.002 [−.006, +.002] | 1.23 | 1.5 |
+| | Llama | .582 → .629 | **+.047** [+.037, +.058] | **+.034** [+.027, +.042] | 3.59 | 7.8 |
+| RAGTruth QA | Qwen | .627 → .624 | −.002 [−.015, +.008] | **−.013** [−.027, −.001] | 1.23 | 1.3 |
+| | Mistral | .652 → .634 | **−.017** [−.030, −.006] | **−.031** [−.044, −.019] | 1.78 | 2.1 |
+| | Llama | .473 → .589 | **+.116** [+.084, +.150] | **+.128** [+.093, +.166] | 3.66 | 7.6 |
+| RAGTruth Summary | Qwen | .833 → .830 | −.003 [−.013, +.007] | +.000 [−.008, +.008] | 1.01 | 1.0 |
+| | Mistral | .850 → .828 | **−.022** [−.033, −.010] | **−.016** [−.026, −.007] | 2.57 | 4.5 |
+| | Llama | .895 → .908 | **+.012** [+.001, +.026] | **+.016** [+.002, +.033] | 4.54 | 8.0 |
+
+Bold: interval excludes 0. "Tokens × T0": completion tokens per item over all T1 calls, against
+T0's single answer.
+
+**RAGTruth QA refusals (D-162):** refusal rate T0 → T1: Qwen .153 → .173, Mistral .049 → .084,
+Llama .429 → .269. Paired only on items both outputs answer (per seed, then averaged), MiniCheck
+gains are Qwen +.007 [−.000, +.014] (n = 129), Mistral −.005 [−.017, +.008] (n = 145), Llama
+**+.028** [+.006, +.051] (n = 96). Most of Llama's QA gain comes from answering questions T0
+refused.
+
+**Worked-example copies:** `self_refine_example_overlap` flags 4 of 11,700 outputs. Each was read;
+all four take text from a worked example:
+- CNN/DM, Mistral, seed 2, item `7fe154b6…`: names the tugboat example's shipbuilder as the cot's
+  maker;
+- RAGTruth QA, Mistral, seed 1, item 12309 ("vinegar uses for dogs"): answers with example 3's
+  eye-health answer, opened by its feedback lines;
+- RAGTruth Summary, Mistral, seed 2, item 11808: ends with a sentence on example 3's article;
+- RAGTruth Summary, Llama, seed 0, item 13881: one phrase ("she is listed as an endangered missing
+  person") from example 1, an article from the same missing-person series.
+They stay in the scores, as in D-153; one output moves a seed-averaged mean by at most
+1/1,500 on CNN/DM and 1/450 on RAGTruth.
+
+**Reading:** T1's effect follows the backbone, as on XSum and ASQA (D-153): Llama, whose feedback
+rarely says NONE, rewrites most items and gains on every dataset; Qwen nearly always stops at its
+draft, so T1 is T0 at about the same cost; Mistral gains a little on CNN/DM and loses on both
+RAGTruth tasks.
+
+**Stopped, not used:** `20261107_211948_t1_self_refine_tier1_samsum_llama-3.1-8b-instruct_seed1`
+(the instance's session ended mid-run; re-run as `20261107_231521`).
+
+**Source:** the 36 runs and T0's runs listed in `src/run_matrix.csv`; D-101, D-115, D-153, D-162,
+D-169, D-191, D-192
+**Approved:** Sameer, 2026-11-08
+**Config:** none
+**Supersedes:** —
