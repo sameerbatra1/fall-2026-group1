@@ -41,11 +41,15 @@ class TopologyConfig:
         requires_adapter: Whether the topology must be served with a LoRA adapter for the
             backbone (``serving.lora_adapters``). True only for T5, so that T5 can never run as
             the base model and be mistaken for T0 (D-111).
+        role_backbones: Which backbone fills each role, as ``role=backbone`` entries, for a
+            topology whose roles run on different models (T3, D-174). Empty for every other
+            topology: all roles then run on the cell's backbone.
     """
 
     name: str
     max_rounds: int | None = None
     requires_adapter: bool = False
+    role_backbones: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -57,3 +61,20 @@ class TopologyConfig:
             )
         if not isinstance(self.requires_adapter, bool):
             raise ConfigError("topology.requires_adapter must be true or false")
+        roles = [_split_role(entry)[0] for entry in self.role_backbones]
+        if len(set(roles)) != len(roles):
+            raise ConfigError(f"topology.role_backbones names a role twice: {roles}")
+
+    def backbone_by_role(self) -> dict[str, str]:
+        """``role_backbones`` as role name mapped to backbone name; empty when unset."""
+        return dict(_split_role(entry) for entry in self.role_backbones)
+
+
+def _split_role(entry: str) -> tuple[str, str]:
+    """``role=backbone`` as its two stripped parts."""
+    role, sep, backbone = entry.partition("=") if isinstance(entry, str) else ("", "", "")
+    if not sep or not role.strip() or not backbone.strip():
+        raise ConfigError(
+            f"topology.role_backbones entries must look like role=backbone, got {entry!r}"
+        )
+    return role.strip(), backbone.strip()
