@@ -6426,7 +6426,7 @@ not the headline, and cost ~33 GPU-h each.
 
 ---
 
-### D-195 · 2026-11-08 · Second small-model family: Llama-3.2-1B-Instruct with its own T0 and one XSum fine-tune
+### D-195 · 2026-11-08 · Second small-model family: Llama-3.2-1B-Instruct with its own T0 and three XSum fine-tunes
 
 **Decision:** T5's small-model arm adds **Llama-3.2-1B-Instruct**, pinned at revision
 `9213176726f574b556790deb65791e0c5aa438b6`, with its model sampling defaults (temperature 0.6,
@@ -6436,11 +6436,12 @@ top-p 0.9) as for Llama-3.1-8B. It gets the same steps as Qwen2.5-1.5B did (D-17
 | --- | --- |
 | T0 on XSum-500 (D-011), seeds 0, 1, 2 | 3 |
 | GRPO smoke run, 5 steps, to time the fine-tune and check memory | 1 (not a result) |
-| GRPO fine-tune, `grpo_xsum.yaml`, training seed 0 | 1 |
-| T5 evaluation, seeds 0, 1, 2 | 3 |
+| GRPO fine-tune, `grpo_xsum.yaml`, training seeds 0, 1, 2 (as D-194 does for Qwen2.5-1.5B) | 3 |
+| T5 evaluation, seeds 0, 1, 2, per fine-tune | 9 |
 
-More training seeds follow (D-194) if the GPU time is there before the technical freeze
-(2026-11-22).
+Training seeds 0 and 2 run on one instance after T0 and the smoke run; training seed 1 runs on a
+second machine at the same time, from the same commit. Each fine-tune is evaluated on the machine
+that trained it, passing its adapter with `--set serving.lora_adapters`, as in D-194.
 
 **Why:** with one model family, a reader cannot tell whether "the small model gains more" holds
 beyond Qwen. Llama-3.2-1B is in the ruling's 0.5–1.5B range. D-170 did not choose it as the arm
