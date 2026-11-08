@@ -1,5 +1,5 @@
-"""T3 Debate on CNN/DM, SAMSum and ASQA (D-T3a): each dataset's debate, Yes/No and tie-break
-prompts, and the debaters and judge built from them. CPU, offline."""
+"""T3 Debate on CNN/DM, SAMSum and ASQA (D-T3a) and RAGTruth (D-T3b): each dataset's debate, Yes/No
+and tie-break prompts, and the debaters and judge built from them. CPU, offline."""
 
 from __future__ import annotations
 
@@ -21,7 +21,19 @@ LABELS = {
     "tier1_cnndm": ("cnndm_debate@v1", "cnndm_judge@v1", "cnndm_judge_pairwise@v1"),
     "tier1_samsum": ("samsum_debate@v1", "samsum_judge@v1", "samsum_judge_pairwise@v1"),
     "tier2_asqa": ("asqa_debate@v1", "asqa_judge@v1", "asqa_judge_pairwise@v1"),
+    "tier3_ragtruth_qa": (
+        "ragtruth_qa_debate@v1",
+        "ragtruth_qa_judge@v1",
+        "ragtruth_qa_judge_pairwise@v1",
+    ),
+    "tier3_ragtruth_summary": (
+        "ragtruth_summary_debate@v1",
+        "ragtruth_summary_judge@v1",
+        "ragtruth_summary_judge_pairwise@v1",
+    ),
 }
+#: A RAGTruth released prompt ends with this cue (D-159); the judge shows the request without it.
+RELEASED = "Briefly answer the following question:\nWho won?\npassage 1: text\noutput:"
 BACKBONE = BackboneSpec(
     name="fake-backbone",
     hf_path="org/fake",
@@ -67,7 +79,7 @@ class TestRegistered:
 
     def test_the_debaters_first_turn_is_t0s_prompt(self, dataset):
         question = "Who won?" if dataset == "tier2_asqa" else None
-        example = _example(question=question)
+        example = _example(RELEASED, question=question)
         client = ScriptedClient(["a0"])
         debater = DebaterA(AgentConfig(dataset=dataset, seed=0), client)
         debater.act(AgentState(example, (), 0, include_role_preface=False))
@@ -103,6 +115,13 @@ class TestWording:
     def test_asqa_debate_asks_for_citations(self):
         assert "citing the search results as before" in DEBATE_TEMPLATES["tier2_asqa"].instruction
 
+    def test_ragtruth_debate_follows_the_request(self):
+        assert (
+            "following the request as before" in DEBATE_TEMPLATES["tier3_ragtruth_qa"].instruction
+        )
+        summary = DEBATE_TEMPLATES["tier3_ragtruth_summary"].instruction
+        assert "following the request as before, including its word limit" in summary
+
 
 class TestSources:
     def test_xsum_messages_are_unchanged(self):
@@ -136,6 +155,23 @@ class TestSources:
             JUDGE_TEMPLATES["tier2_asqa"].render(_example(), "S")
         with pytest.raises(AgentError, match="needs a question"):
             PAIRWISE_TEMPLATES["tier2_asqa"].render(_example(), "S1", "S2")
+
+    @pytest.mark.parametrize(
+        ("dataset", "output"),
+        [("tier3_ragtruth_qa", "Answer"), ("tier3_ragtruth_summary", "Summary")],
+    )
+    def test_ragtruth_shows_the_request_without_its_cue(self, dataset, output):
+        example = _example(RELEASED)
+        yes_no = JUDGE_TEMPLATES[dataset].render(example, "X")
+        pairwise = PAIRWISE_TEMPLATES[dataset].render(example, "S1", "S2")
+        source = "Request:\nBriefly answer the following question:\nWho won?\npassage 1: text"
+        assert yes_no.endswith(f"\n\n{source}\n\n{output}:\nX")
+        assert pairwise.endswith(f"\n\n{source}\n\n{output} A:\nS1\n\n{output} B:\nS2")
+        assert "output:" not in yes_no + pairwise
+
+    def test_ragtruth_without_the_cue_is_refused(self):
+        with pytest.raises(AgentError, match="must end with"):
+            JUDGE_TEMPLATES["tier3_ragtruth_qa"].render(_example("no cue"), "S")
 
     def test_the_judge_agent_sends_its_datasets_template(self):
         client = ScriptedClient(["No"])

@@ -14,6 +14,7 @@ from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
 from .generator import QASourceMixin
+from .self_refine_prompts import released_request
 
 __all__ = [
     "ASQA_JUDGE",
@@ -31,6 +32,12 @@ __all__ = [
     "PairwisePromptTemplate",
     "QAJudgePromptTemplate",
     "QAPairwisePromptTemplate",
+    "RAGTRUTH_QA_JUDGE",
+    "RAGTRUTH_QA_JUDGE_PAIRWISE",
+    "RAGTRUTH_SUMMARY_JUDGE",
+    "RAGTRUTH_SUMMARY_JUDGE_PAIRWISE",
+    "ReleasedRequestJudgePromptTemplate",
+    "ReleasedRequestPairwisePromptTemplate",
 ]
 
 #: Bytes of the SHA-256 digest that seed one example's coin flip: 4 bytes fit any seed range.
@@ -131,12 +138,57 @@ ASQA_JUDGE = QAJudgePromptTemplate(
     output_label="Answer",
 )
 
+
+class ReleasedRequestMixin:
+    """Shows a RAGTruth source as its released request under ``source_label``, without the
+    ``output:`` cue (D-191), so the request reads as material to check, not a task (D-T3b)."""
+
+    __slots__ = ()
+
+    def _item_source(self, example: Example) -> str:
+        return f"{self.source_label}:\n{released_request(example.source)}"
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedRequestJudgePromptTemplate(ReleasedRequestMixin, JudgePromptTemplate):
+    """The Yes/No question for RAGTruth: the released request replaces the article (D-T3b)."""
+
+
+#: D-T3b: ASQA_JUDGE's question about the passages in RAGTruth's released request.
+RAGTRUTH_QA_JUDGE = ReleasedRequestJudgePromptTemplate(
+    name="ragtruth_qa_judge",
+    version="v1",
+    instruction=(
+        "Is every fact in the answer below supported by the passages in the request? "
+        "Reply with exactly one word: Yes or No."
+    ),
+    yes="yes",
+    no="no",
+    source_label="Request",
+    output_label="Answer",
+)
+
+#: D-T3b: XSUM_JUDGE's question about the news in RAGTruth's released request.
+RAGTRUTH_SUMMARY_JUDGE = ReleasedRequestJudgePromptTemplate(
+    name="ragtruth_summary_judge",
+    version="v1",
+    instruction=(
+        "Is every fact in the summary below supported by the news in the request? "
+        "Reply with exactly one word: Yes or No."
+    ),
+    yes="yes",
+    no="no",
+    source_label="Request",
+)
+
 #: Dataset name -> the Judge's template. A dataset without an entry cannot be judged.
 JUDGE_TEMPLATES: dict[str, JudgePromptTemplate] = {
     "tier1_xsum": XSUM_JUDGE,
     "tier1_cnndm": CNNDM_JUDGE,
     "tier1_samsum": SAMSUM_JUDGE,
     "tier2_asqa": ASQA_JUDGE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_JUDGE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_JUDGE,
 }
 
 
@@ -226,12 +278,49 @@ ASQA_JUDGE_PAIRWISE = QAPairwisePromptTemplate(
     output_label="Answer",
 )
 
+
+@dataclass(frozen=True, slots=True)
+class ReleasedRequestPairwisePromptTemplate(ReleasedRequestMixin, PairwisePromptTemplate):
+    """The tie-break question for RAGTruth: the released request replaces the article (D-T3b)."""
+
+
+#: D-T3b: ASQA_JUDGE_PAIRWISE's question about the passages in RAGTruth's released request.
+RAGTRUTH_QA_JUDGE_PAIRWISE = ReleasedRequestPairwisePromptTemplate(
+    name="ragtruth_qa_judge_pairwise",
+    version="v1",
+    instruction=(
+        "Which answer below is more faithful to the passages in the request, with fewer facts "
+        "that the passages do not support? Reply with A or B on the first line, then one "
+        "sentence saying why."
+    ),
+    first="A",
+    second="B",
+    source_label="Request",
+    output_label="Answer",
+)
+
+#: D-T3b: XSUM_JUDGE_PAIRWISE's question about the news in RAGTruth's released request.
+RAGTRUTH_SUMMARY_JUDGE_PAIRWISE = ReleasedRequestPairwisePromptTemplate(
+    name="ragtruth_summary_judge_pairwise",
+    version="v1",
+    instruction=(
+        "Which summary below is more faithful to the news in the request, with fewer facts "
+        "that the news does not support? Reply with A or B on the first line, then one "
+        "sentence saying why."
+    ),
+    first="A",
+    second="B",
+    source_label="Request",
+)
+
 #: Dataset name -> the Judge's tie-break template.
 PAIRWISE_TEMPLATES: dict[str, PairwisePromptTemplate] = {
     "tier1_xsum": XSUM_JUDGE_PAIRWISE,
     "tier1_cnndm": CNNDM_JUDGE_PAIRWISE,
     "tier1_samsum": SAMSUM_JUDGE_PAIRWISE,
     "tier2_asqa": ASQA_JUDGE_PAIRWISE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_JUDGE_PAIRWISE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_JUDGE_PAIRWISE,
 }
 
 

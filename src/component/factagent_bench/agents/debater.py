@@ -18,6 +18,8 @@ __all__ = [
     "ASQA_DEBATE",
     "CNNDM_DEBATE",
     "DEBATE_TEMPLATES",
+    "RAGTRUTH_QA_DEBATE",
+    "RAGTRUTH_SUMMARY_DEBATE",
     "SAMSUM_DEBATE",
     "XSUM_DEBATE",
     "DebatePromptTemplate",
@@ -97,12 +99,40 @@ ASQA_DEBATE = DebatePromptTemplate(
     ),
 )
 
+#: D-T3b: XSUM_DEBATE for an answer to RAGTruth's released request (D-159), which the debater sees
+#: in its first turn; "following the request as before" keeps its passages-only rule and its
+#: fallback reply for unanswerable questions.
+RAGTRUTH_QA_DEBATE = DebatePromptTemplate(
+    name="ragtruth_qa_debate",
+    version="v1",
+    instruction=(
+        "Here is an answer to the request given by another agent:\n\n{peer}\n\n"
+        "Closely examine your answer and the answer of the other agent and provide an updated "
+        "answer, following the request as before. Reply with only the answer."
+    ),
+)
+
+#: D-T3b: XSUM_DEBATE for a summary of the news in RAGTruth's released request (D-159), restating
+#: its word limit as T1's refine step does (D-191).
+RAGTRUTH_SUMMARY_DEBATE = DebatePromptTemplate(
+    name="ragtruth_summary_debate",
+    version="v1",
+    instruction=(
+        "Here is a summary of the news given by another agent:\n\n{peer}\n\n"
+        "Closely examine your summary and the summary of the other agent and provide an updated "
+        "summary of the news, following the request as before, including its word limit. Reply "
+        "with only the summary."
+    ),
+)
+
 #: Dataset name -> the debate-round template. A dataset without an entry cannot be debated.
 DEBATE_TEMPLATES: dict[str, DebatePromptTemplate] = {
     "tier1_xsum": XSUM_DEBATE,
     "tier1_cnndm": CNNDM_DEBATE,
     "tier1_samsum": SAMSUM_DEBATE,
     "tier2_asqa": ASQA_DEBATE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_DEBATE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_DEBATE,
 }
 
 

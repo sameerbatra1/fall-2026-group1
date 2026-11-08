@@ -6427,3 +6427,40 @@ each. RAGTruth waits until the Tier 3 and T3 branches are both in `main`.
 **Approved:** Sameer, 2026-11-07 (scope, fixed judge and wording)
 **Config:** none (prompts in `agents/debater.py` and `agents/judge.py`)
 **Supersedes:** —
+
+---
+
+### D-T3b · 2026-11-08 · T3 on RAGTruth QA and Summary: XSum's prompts fitted to the released request; the same debaters, judge and rounds
+
+*Number pending: Sameer assigns T3's D-numbers later; `D-T3b` marks this entry in code comments.*
+
+**Decision:** T3 (D-174, D-177, D-178) runs on RAGTruth QA and Summary with the design of D-T3a
+unchanged: Qwen2.5-7B and Mistral-7B debate, Llama-3.1-8B judges, round 0 plus 2 debate rounds,
+ties go to the comparison. Round 0 is T0's prompt, the released request unchanged (D-159).
+
+| Dataset | Debate round | Yes/No question | Tie-break |
+| --- | --- | --- | --- |
+| RAGTruth QA | `ragtruth_qa_debate@v1`: "an answer to the request … following the request as before" | `ragtruth_qa_judge@v1`: "Is every fact in the answer below supported by the passages in the request?" | `ragtruth_qa_judge_pairwise@v1`: "Which answer below is more faithful to the passages in the request…" |
+| RAGTruth Summary | `ragtruth_summary_debate@v1`: "a summary of the news … following the request as before, including its word limit" | `ragtruth_summary_judge@v1`: "Is every fact in the summary below supported by the news in the request?" | `ragtruth_summary_judge_pairwise@v1`: "Which summary below is more faithful to the news in the request…" |
+
+The judge sees the released request under `Request:`, without its closing `output:` cue (as T1
+does, D-191), so it reads as material to check and not as a task to answer.
+
+**Why:** the same design on every dataset (D-T3a). "Following the request as before" keeps the
+request's passages-only rule, its fallback reply for unanswerable questions (D-162) and its word
+limit, which the debater sees in its first turn.
+
+**Branch:** D-T3a had RAGTruth wait until the Tier 3 and T3 branches were both in `main`. Instead,
+`t3-ragtruth` is `t3-more-datasets` with `main` merged in locally; nothing is merged on GitHub.
+
+**Checked:** all four prompts render on every item of the two frozen 150-item samples (D-158); the
+largest tie-break prompt, with two 300-word outputs, is 2,273 words, well inside the 32,768-token
+context (D-040). Earlier datasets' messages are unchanged (pinned by test).
+
+**Not yet run:** a 20-item smoke test per task, then 3 seeds each (6 runs), one run per command
+(D-169), on one instance. The comparison is with RAGTruth's T0 runs (D-169).
+
+**Source:** D-T3a, D-158, D-159, D-162, D-169, D-174, D-177, D-178, D-191
+**Approved:** Sameer, 2026-11-08 (scope and wording, 2026-11-07)
+**Config:** none (prompts in `agents/debater.py` and `agents/judge.py`)
+**Supersedes:** D-T3a — only its rule that RAGTruth waits for `main`
