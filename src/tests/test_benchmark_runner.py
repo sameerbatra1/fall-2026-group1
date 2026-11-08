@@ -414,6 +414,7 @@ class TestSelfRefineCell:
             "name": "t1_self_refine",
             "max_rounds": 4,
             "requires_adapter": False,
+            "role_backbones": [],
         }
         manifest = json.loads((path / "manifest.json").read_text())
         assert manifest["prompt_templates"] == {
@@ -545,7 +546,12 @@ def test_main_merges_a_topology_group_file_only_into_its_own_cells(stubs):
             "topology"
         ]
     assert groups == {
-        "t1_self_refine": {"name": "t1_self_refine", "max_rounds": 3, "requires_adapter": False},
+        "t1_self_refine": {
+            "name": "t1_self_refine",
+            "max_rounds": 3,
+            "requires_adapter": False,
+            "role_backbones": [],
+        },
         "t0_single_agent": None,
     }
 
