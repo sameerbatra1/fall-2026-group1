@@ -1,0 +1,19 @@
+# T5 on ASQA, correctness pilot (D-179): grpo_asqa.yaml with exact-match recall weighted 2:1:1
+# against the two citation terms, for the first 100 steps.
+#
+#   python3 src/run_training.py --config src/configs/rl/grpo_asqa_correctness.yaml \
+#       --backbone llama-3.1-8b-instruct --set run.owner=sameer
+#
+# Everything else is grpo_asqa.yaml's, so step 100 here sees the same 1,600 questions in the same
+# order as checkpoint-100 of the 1:1:1 run (constant learning rate, no warmup: D-054, D-139).
+defaults: [grpo_asqa]
+name: grpo_asqa_correctness
+
+# GDPO normalizes each term on its own (D-134), so 1:1:1 gave the two citation terms two thirds of
+# the advantage; 2:1:1 gives exact-match recall half (D-179).
+reward:
+  weights: [2.0, 1.0, 1.0]
+
+training:
+  # A pilot: checkpoints at 50 and 100 (save_steps 50, from grpo_asqa.yaml).
+  max_steps: 100
