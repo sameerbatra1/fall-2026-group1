@@ -339,6 +339,8 @@ class TestShippedConfigs:
             assert cfg.metrics.refusal.fallback == "Unable to answer based on given passages."
         if name == "tier3_ragtruth_summary":
             expected = ("summac", "factcc", *expected)
+        # D-191: T1's leak check, last.
+        expected = (*expected, f"{name.removeprefix('tier3_')}_self_refine_example_overlap")
         assert cfg.metrics.suite == expected
 
     def test_the_samples_do_not_share_a_source(self):

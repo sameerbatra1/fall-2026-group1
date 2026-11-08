@@ -10,4 +10,5 @@ data:
 
 metrics:
   # D-162: SummaC and FactCC, built and validated for summarization, run on Summary only.
-  suite: [summac, factcc, alignscore, minicheck]
+  # D-191: the leak check against T1's RAGTruth Summary worked examples.
+  suite: [summac, factcc, alignscore, minicheck, ragtruth_summary_self_refine_example_overlap]

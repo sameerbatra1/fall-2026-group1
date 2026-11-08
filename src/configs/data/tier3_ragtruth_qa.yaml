@@ -9,7 +9,8 @@ data:
 
 metrics:
   # D-162, D-169: refusal counts beside the judges. RAGTruth's QA prompt words its fallback reply
-  # exactly so (Niu et al. 2024, App. B, Table 9).
-  suite: [alignscore, minicheck, refusal]
+  # exactly so (Niu et al. 2024, App. B, Table 9). D-191: the leak check against T1's RAGTruth QA
+  # worked examples.
+  suite: [alignscore, minicheck, refusal, ragtruth_qa_self_refine_example_overlap]
   refusal:
     fallback: Unable to answer based on given passages.

@@ -21,17 +21,28 @@ from .base import Agent, AgentError, VersionedTemplate
 from .generator import Generator, QASourceMixin
 from .self_refine_examples import (
     ASQA_SELF_REFINE_EXAMPLES,
+    CNNDM_SELF_REFINE_EXAMPLES,
+    RAGTRUTH_QA_SELF_REFINE_EXAMPLES,
+    RAGTRUTH_SUMMARY_SELF_REFINE_EXAMPLES,
+    SAMSUM_SELF_REFINE_EXAMPLES,
     XSUM_SELF_REFINE_EXAMPLES,
     FewShotExample,
     QASelfRefineExample,
 )
+from .self_refine_prompts import ReleasedPromptSourceMixin
 
 __all__ = [
     "ASQA_SELF_FEEDBACK",
+    "CNNDM_SELF_FEEDBACK",
     "FEEDBACK_TEMPLATES",
+    "RAGTRUTH_QA_SELF_FEEDBACK",
+    "RAGTRUTH_SUMMARY_SELF_FEEDBACK",
+    "SAMSUM_SELF_FEEDBACK",
     "STOP_WORD",
     "XSUM_SELF_FEEDBACK",
     "QASelfFeedbackPromptTemplate",
+    "ReleasedPromptQASelfFeedbackPromptTemplate",
+    "ReleasedPromptSelfFeedbackPromptTemplate",
     "SelfFeedback",
     "SelfFeedbackPromptTemplate",
     "is_stop_reply",
@@ -62,6 +73,8 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
         target_label: The line that opens the final user message, naming it as the item to
             check.
         examples: Exactly three worked examples, in the order above.
+        source_label: What the source block is called (D-104: ``Article``; SAMSum's dialogue,
+            D-191).
 
     Raises:
         ValueError: If there are not exactly three examples.
@@ -73,6 +86,7 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
     instruction: str
     target_label: str
     examples: tuple[FewShotExample, ...] | tuple[QASelfRefineExample, ...]
+    source_label: str = "Article"
 
     def __post_init__(self) -> None:
         if len(self.examples) != _N_EXAMPLES:
@@ -112,10 +126,10 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
         return self._body(self._item_source(example), summary, self.target_label)
 
     def _example_source(self, example: FewShotExample) -> str:
-        return f"Article:\n{example.article}"
+        return f"{self.source_label}:\n{example.article}"
 
     def _item_source(self, example: Example) -> str:
-        return f"Article:\n{example.source}"
+        return f"{self.source_label}:\n{example.source}"
 
     def _body(self, source: str, output: str, label: str | None = None) -> str:
         blocks = [self.instruction, *([label] if label else []), source]
@@ -126,6 +140,24 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
 class QASelfFeedbackPromptTemplate(QASourceMixin, SelfFeedbackPromptTemplate):
     """The feedback step for grounded QA: the question and passages replace the article, and the
     output under check is the answer (D-150)."""
+
+    OUTPUT_LABEL: ClassVar[str] = "Answer"
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptSelfFeedbackPromptTemplate(
+    ReleasedPromptSourceMixin, SelfFeedbackPromptTemplate
+):
+    """The feedback step on RAGTruth Summary: the released request replaces the article
+    (D-191)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptQASelfFeedbackPromptTemplate(
+    ReleasedPromptSourceMixin, SelfFeedbackPromptTemplate
+):
+    """The feedback step on RAGTruth QA: the released request replaces the article, and the
+    output under check is the answer (D-191)."""
 
     OUTPUT_LABEL: ClassVar[str] = "Answer"
 
@@ -161,11 +193,65 @@ ASQA_SELF_FEEDBACK = QASelfFeedbackPromptTemplate(
     examples=ASQA_SELF_REFINE_EXAMPLES,
 )
 
-#: Dataset name -> the feedback template. XSum (D-105) and ASQA (D-150): T1 on another dataset
-#: fails at construction until that dataset has worked examples from its own train split.
+#: D-191: XSUM_SELF_FEEDBACK's wording, unchanged; CNN/DM sources are articles too.
+CNNDM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
+    name="cnndm_self_feedback",
+    version="v1",
+    instruction=XSUM_SELF_FEEDBACK.instruction,
+    target_label="Now check the summary of the article below.",
+    examples=CNNDM_SELF_REFINE_EXAMPLES,
+)
+
+#: D-191: D-104's wording with the dialogue in place of the article.
+SAMSUM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
+    name="samsum_self_feedback",
+    version="v1",
+    instruction=(
+        "Check whether every part of the summary is supported by the dialogue. For each part "
+        'that the dialogue does not support, write one line starting with "- " that quotes the '
+        "unsupported words from the summary and says what the dialogue states instead, or that "
+        "the dialogue does not mention it. If every part of the summary is supported by the "
+        f"dialogue, reply with only the word {STOP_WORD}."
+    ),
+    target_label="Now check the summary of the dialogue below.",
+    examples=SAMSUM_SELF_REFINE_EXAMPLES,
+    source_label="Dialogue",
+)
+
+#: D-191: D-104's wording for an answer checked against the passages of its released request.
+RAGTRUTH_QA_SELF_FEEDBACK = ReleasedPromptQASelfFeedbackPromptTemplate(
+    name="ragtruth_qa_self_feedback",
+    version="v1",
+    instruction=(
+        "Check whether every part of the answer is supported by the passages. For each part "
+        'that the passages do not support, write one line starting with "- " that quotes the '
+        "unsupported words from the answer and says what the passages state instead, or that "
+        "the passages do not mention it. If every part of the answer is supported by the "
+        f"passages, reply with only the word {STOP_WORD}."
+    ),
+    target_label="Now check the answer to the request below.",
+    examples=RAGTRUTH_QA_SELF_REFINE_EXAMPLES,
+)
+
+#: D-191: XSUM_SELF_FEEDBACK's wording, for a summary of the news in its released request.
+RAGTRUTH_SUMMARY_SELF_FEEDBACK = ReleasedPromptSelfFeedbackPromptTemplate(
+    name="ragtruth_summary_self_feedback",
+    version="v1",
+    instruction=XSUM_SELF_FEEDBACK.instruction,
+    target_label="Now check the summary for the request below.",
+    examples=RAGTRUTH_SUMMARY_SELF_REFINE_EXAMPLES,
+)
+
+#: Dataset name -> the feedback template: XSum (D-105), ASQA (D-150), CNN/DM, SAMSum and RAGTruth
+#: (D-191). T1 on another dataset fails at construction until that dataset has worked examples
+#: from its own train split.
 FEEDBACK_TEMPLATES: dict[str, SelfFeedbackPromptTemplate] = {
     "tier1_xsum": XSUM_SELF_FEEDBACK,
     "tier2_asqa": ASQA_SELF_FEEDBACK,
+    "tier1_cnndm": CNNDM_SELF_FEEDBACK,
+    "tier1_samsum": SAMSUM_SELF_FEEDBACK,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_SELF_FEEDBACK,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_SELF_FEEDBACK,
 }
 
 
