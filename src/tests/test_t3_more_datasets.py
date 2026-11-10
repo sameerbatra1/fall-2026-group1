@@ -1,4 +1,4 @@
-"""T3 Debate on CNN/DM, SAMSum and ASQA (D-T3a) and RAGTruth (D-T3b): each dataset's debate, Yes/No
+"""T3 Debate on CNN/DM, SAMSum and ASQA (D-196) and RAGTruth (D-197): each dataset's debate, Yes/No
 and tie-break prompts, and the debaters and judge built from them. CPU, offline."""
 
 from __future__ import annotations

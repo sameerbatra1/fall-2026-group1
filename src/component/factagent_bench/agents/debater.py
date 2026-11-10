@@ -64,7 +64,7 @@ XSUM_DEBATE = DebatePromptTemplate(
     ),
 )
 
-#: D-T3a: XSUM_DEBATE with T0's three-sentence task (D-037).
+#: D-196: XSUM_DEBATE with T0's three-sentence task (D-037).
 CNNDM_DEBATE = DebatePromptTemplate(
     name="cnndm_debate",
     version="v1",
@@ -75,7 +75,7 @@ CNNDM_DEBATE = DebatePromptTemplate(
     ),
 )
 
-#: D-T3a: XSUM_DEBATE about T0's dialogue snippet (D-043), which sets no length.
+#: D-196: XSUM_DEBATE about T0's dialogue snippet (D-043), which sets no length.
 SAMSUM_DEBATE = DebatePromptTemplate(
     name="samsum_debate",
     version="v1",
@@ -86,7 +86,7 @@ SAMSUM_DEBATE = DebatePromptTemplate(
     ),
 )
 
-#: D-T3a: XSUM_DEBATE for an answer; "citing the search results as before" keeps T0's citation
+#: D-196: XSUM_DEBATE for an answer; "citing the search results as before" keeps T0's citation
 #: rules (D-118), which the debater sees in its first turn.
 ASQA_DEBATE = DebatePromptTemplate(
     name="asqa_debate",
@@ -99,7 +99,7 @@ ASQA_DEBATE = DebatePromptTemplate(
     ),
 )
 
-#: D-T3b: XSUM_DEBATE for an answer to RAGTruth's released request (D-159), which the debater sees
+#: D-197: XSUM_DEBATE for an answer to RAGTruth's released request (D-159), which the debater sees
 #: in its first turn; "following the request as before" keeps its passages-only rule and its
 #: fallback reply for unanswerable questions.
 RAGTRUTH_QA_DEBATE = DebatePromptTemplate(
@@ -112,7 +112,7 @@ RAGTRUTH_QA_DEBATE = DebatePromptTemplate(
     ),
 )
 
-#: D-T3b: XSUM_DEBATE for a summary of the news in RAGTruth's released request (D-159), restating
+#: D-197: XSUM_DEBATE for a summary of the news in RAGTruth's released request (D-159), restating
 #: its word limit as T1's refine step does (D-191).
 RAGTRUTH_SUMMARY_DEBATE = DebatePromptTemplate(
     name="ragtruth_summary_debate",

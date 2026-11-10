@@ -55,9 +55,9 @@ class JudgePromptTemplate(VersionedTemplate):
         yes: The reply word that means faithful, compared in lower case.
         no: The reply word that means unfaithful, compared in lower case.
         source_label: What the source block is called: ``Article`` (D-174); SAMSum's
-            ``Dialogue`` (D-T3a).
+            ``Dialogue`` (D-196).
         output_label: What the judged output is called: ``Summary`` (D-174); ASQA's ``Answer``
-            (D-T3a).
+            (D-196).
     """
 
     instruction: str
@@ -87,7 +87,7 @@ class JudgePromptTemplate(VersionedTemplate):
 @dataclass(frozen=True, slots=True)
 class QAJudgePromptTemplate(QASourceMixin, JudgePromptTemplate):
     """The Yes/No question for grounded QA: the question and passages replace the article, in
-    T0's layout (D-118), and the judged output is an answer (D-T3a)."""
+    T0's layout (D-118), and the judged output is an answer (D-196)."""
 
 
 #: D-174: one summary per call, so the judge has no position to prefer, and the same question can
@@ -103,7 +103,7 @@ XSUM_JUDGE = JudgePromptTemplate(
     no="no",
 )
 
-#: D-T3a: XSUM_JUDGE's question, under its own name for CNN/DM.
+#: D-196: XSUM_JUDGE's question, under its own name for CNN/DM.
 CNNDM_JUDGE = JudgePromptTemplate(
     name="cnndm_judge",
     version="v1",
@@ -112,7 +112,7 @@ CNNDM_JUDGE = JudgePromptTemplate(
     no="no",
 )
 
-#: D-T3a: XSUM_JUDGE's question about a dialogue.
+#: D-196: XSUM_JUDGE's question about a dialogue.
 SAMSUM_JUDGE = JudgePromptTemplate(
     name="samsum_judge",
     version="v1",
@@ -125,7 +125,7 @@ SAMSUM_JUDGE = JudgePromptTemplate(
     source_label="Dialogue",
 )
 
-#: D-T3a: XSUM_JUDGE's question about an answer and the search results it was written from.
+#: D-196: XSUM_JUDGE's question about an answer and the search results it was written from.
 ASQA_JUDGE = QAJudgePromptTemplate(
     name="asqa_judge",
     version="v1",
@@ -141,7 +141,7 @@ ASQA_JUDGE = QAJudgePromptTemplate(
 
 class ReleasedRequestMixin:
     """Shows a RAGTruth source as its released request under ``source_label``, without the
-    ``output:`` cue (D-191), so the request reads as material to check, not a task (D-T3b)."""
+    ``output:`` cue (D-191), so the request reads as material to check, not a task (D-197)."""
 
     __slots__ = ()
 
@@ -151,10 +151,10 @@ class ReleasedRequestMixin:
 
 @dataclass(frozen=True, slots=True)
 class ReleasedRequestJudgePromptTemplate(ReleasedRequestMixin, JudgePromptTemplate):
-    """The Yes/No question for RAGTruth: the released request replaces the article (D-T3b)."""
+    """The Yes/No question for RAGTruth: the released request replaces the article (D-197)."""
 
 
-#: D-T3b: ASQA_JUDGE's question about the passages in RAGTruth's released request.
+#: D-197: ASQA_JUDGE's question about the passages in RAGTruth's released request.
 RAGTRUTH_QA_JUDGE = ReleasedRequestJudgePromptTemplate(
     name="ragtruth_qa_judge",
     version="v1",
@@ -168,7 +168,7 @@ RAGTRUTH_QA_JUDGE = ReleasedRequestJudgePromptTemplate(
     output_label="Answer",
 )
 
-#: D-T3b: XSUM_JUDGE's question about the news in RAGTruth's released request.
+#: D-197: XSUM_JUDGE's question about the news in RAGTruth's released request.
 RAGTRUTH_SUMMARY_JUDGE = ReleasedRequestJudgePromptTemplate(
     name="ragtruth_summary_judge",
     version="v1",
@@ -225,7 +225,7 @@ class PairwisePromptTemplate(VersionedTemplate):
 @dataclass(frozen=True, slots=True)
 class QAPairwisePromptTemplate(QASourceMixin, PairwisePromptTemplate):
     """The tie-break question for grounded QA: the question and passages replace the article
-    (D-T3a)."""
+    (D-196)."""
 
 
 #: D-178: asked only when the Yes/No question does not separate the two summaries. The reason is
@@ -241,7 +241,7 @@ XSUM_JUDGE_PAIRWISE = PairwisePromptTemplate(
     second="B",
 )
 
-#: D-T3a: XSUM_JUDGE_PAIRWISE's question, under its own name for CNN/DM.
+#: D-196: XSUM_JUDGE_PAIRWISE's question, under its own name for CNN/DM.
 CNNDM_JUDGE_PAIRWISE = PairwisePromptTemplate(
     name="cnndm_judge_pairwise",
     version="v1",
@@ -250,7 +250,7 @@ CNNDM_JUDGE_PAIRWISE = PairwisePromptTemplate(
     second="B",
 )
 
-#: D-T3a: XSUM_JUDGE_PAIRWISE's question about a dialogue.
+#: D-196: XSUM_JUDGE_PAIRWISE's question about a dialogue.
 SAMSUM_JUDGE_PAIRWISE = PairwisePromptTemplate(
     name="samsum_judge_pairwise",
     version="v1",
@@ -264,7 +264,7 @@ SAMSUM_JUDGE_PAIRWISE = PairwisePromptTemplate(
     source_label="Dialogue",
 )
 
-#: D-T3a: XSUM_JUDGE_PAIRWISE's question about two answers and their search results.
+#: D-196: XSUM_JUDGE_PAIRWISE's question about two answers and their search results.
 ASQA_JUDGE_PAIRWISE = QAPairwisePromptTemplate(
     name="asqa_judge_pairwise",
     version="v1",
@@ -281,10 +281,10 @@ ASQA_JUDGE_PAIRWISE = QAPairwisePromptTemplate(
 
 @dataclass(frozen=True, slots=True)
 class ReleasedRequestPairwisePromptTemplate(ReleasedRequestMixin, PairwisePromptTemplate):
-    """The tie-break question for RAGTruth: the released request replaces the article (D-T3b)."""
+    """The tie-break question for RAGTruth: the released request replaces the article (D-197)."""
 
 
-#: D-T3b: ASQA_JUDGE_PAIRWISE's question about the passages in RAGTruth's released request.
+#: D-197: ASQA_JUDGE_PAIRWISE's question about the passages in RAGTruth's released request.
 RAGTRUTH_QA_JUDGE_PAIRWISE = ReleasedRequestPairwisePromptTemplate(
     name="ragtruth_qa_judge_pairwise",
     version="v1",
@@ -299,7 +299,7 @@ RAGTRUTH_QA_JUDGE_PAIRWISE = ReleasedRequestPairwisePromptTemplate(
     output_label="Answer",
 )
 
-#: D-T3b: XSUM_JUDGE_PAIRWISE's question about the news in RAGTruth's released request.
+#: D-197: XSUM_JUDGE_PAIRWISE's question about the news in RAGTruth's released request.
 RAGTRUTH_SUMMARY_JUDGE_PAIRWISE = ReleasedRequestPairwisePromptTemplate(
     name="ragtruth_summary_judge_pairwise",
     version="v1",
