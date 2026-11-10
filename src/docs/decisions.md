@@ -5195,6 +5195,17 @@ entry once measured.
   number of article sentences, so it is expected to change little.
 - More CPU threads would help somewhat, not by the factor needed for CNN/DM.
 
+**Checked 2026-11-10 against the eighteen full T4 runs (D-184), with the check on the GPU (D-181):**
+- Facts per sentence: passing reports list 6.0–7.9 facts per draft sentence on XSum and 4.8–6.6
+  on CNN/DM (by backbone), close to the 6.5 assumed above. Only a passing report lists every fact,
+  so these are for drafts that passed.
+- Time: a first check that passes takes a median 0.29–0.40 s per fact (by dataset and backbone),
+  the fact-split model calls included, against 10.5 s (XSum) and 28.7 s (CNN/DM) per claim on
+  CPU. A failing fact also gets D-183's window check, so a failing check costs more per fact than
+  this. A whole run, model calls and scoring included, takes 1.8–3.6 h on XSum and 3.1–5.1 h on
+  CNN/DM, against the NLI-only CPU projections above of 9.5–38 h and 3.2–13 days.
+- The reading that CNN/DM is impractical holds for the CPU only.
+
 **Source:** the timing script and its output, 2026-11-05 (scratchpad, not kept); the two T0 runs
 above; D-179
 **Approved:** — (pending team review)
@@ -5225,6 +5236,18 @@ are unchanged.
   on the longest CNN/DM article.
 - The time per fact on the A10G, to replace D-180's CPU figures.
 - How many facts the cache saves per revision.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-184), in place of the smoke run:**
+- Memory: answered. All eighteen runs finished with status `success` at the 0.75 share, the NLI
+  model on the GPU and batches of 8. The CNN/DM runs cover all 500 articles of the frozen sample,
+  its longest article included.
+- Time per fact: partly answered. A first check that passes takes a median 0.29–0.40 s per fact,
+  the fact-split calls included (D-180's check). The trace records the split calls and the NLI
+  check as one latency, so the NLI share alone is not known.
+- Cache saving: still open. A failing report lists only the failing facts, so the facts of each
+  draft cannot be rebuilt from the trace; it needs a count logged by the Verifier.
+- The condition in **Supersedes** is met: the GPU timing is confirmed, so D-180's reading that
+  CNN/DM is impractical no longer applies.
 
 **Source:** D-043, D-112, D-179, D-180; the Critic's device comment in
 `src/component/factagent_bench/agents/critic.py`
@@ -5277,6 +5300,20 @@ already clean under v1, and Qwen2.5-7B has had no T4 smoke run.
 - The metrics and the Verifier's pass rate under v2: needs a 20-article smoke rerun.
 - Whether replies are shorter than T0's on CNN/DM (81 vs 99.6 words) for a reason that matters
   to the metrics.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-184), all with v2, in place of the smoke
+rerun:**
+- Metrics and pass rate under v2: answered; the figures are in D-183's answer below. Llama's
+  failure is gone. Under this entry's failure check (lists or markdown, a note on edits, an
+  opening "Here is…", a line break; a pattern match, not a read), 0 of 4,207 XSum and 0 of 4,135
+  CNN/DM Llama Executor replies fail, and no final output does. Llama's XSum AlignScore is 0.898
+  over the 1,500 outputs, against 0.876 for T0 (`20260914_033225` and its two later seeds); the
+  smoke run had 0.80 against 0.97 on 20 articles.
+- Qwen2.5-7B, never replayed: 0 of 4,714 XSum and 0 of 4,527 CNN/DM Executor replies fail.
+  Mistral-7B: 7 of 5,565 XSum and 30 of 5,044 CNN/DM replies fail, with 0 and 5 of 1,500 final
+  outputs.
+- Shorter CNN/DM replies: still open. Full-run means are 67.5 (Qwen), 84.0 (Llama) and 73.5
+  (Mistral) words, against 79.8, 99.5 and 104.6 for T0 (D-184).
 
 **Source:** the smoke runs `20261106_041420` (Llama XSum) and `20261106_042701` (Llama CNN/DM);
 the replay script and its output (scratchpad, not kept); D-102, D-174, D-179
@@ -5347,6 +5384,26 @@ pass rate.
   smoke rerun.
 - Qwen2.5-7B: no T4 smoke run yet.
 
+**Answered 2026-11-10 by the eighteen full T4 runs (D-184), with D-182 and this entry together,
+in place of the smoke rerun.** Pooled over seeds 0–2 (1,500 articles per row); the metrics are
+the mean of the three seeds' means:
+
+| Dataset | Backbone | Passed at some check | Passed at the first check | Mean drafts | Wall-clock per run | AlignScore | MiniCheck |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| XSum | Qwen2.5-7B | 56.9% | 29.9% | 3.14 | 1.80–1.82 h | 0.869 | 0.646 |
+| XSum | Llama-3.1-8B | 71.5% | 28.2% | 2.80 | 1.93–1.96 h | 0.898 | 0.755 |
+| XSum | Mistral-7B-v0.3 | 42.2% | 19.9% | 3.71 | 3.37–3.62 h | 0.857 | 0.632 |
+| CNN/DM | Qwen2.5-7B | 65.9% | 25.5% | 3.02 | 3.08–3.21 h | 0.804 | 0.779 |
+| CNN/DM | Llama-3.1-8B | 77.2% | 23.8% | 2.76 | 3.94–4.04 h | 0.836 | 0.832 |
+| CNN/DM | Mistral-7B-v0.3 | 54.7% | 23.7% | 3.36 | 5.03–5.12 h | 0.841 | 0.809 |
+
+- The smoke-trace rescore above projected 17 of 80 first drafts passing (21%) and about 35 of 80
+  (44%) passing in some round, for Mistral and Llama. The full runs give 20–28% at the first
+  check and 42–77% at some check for those two backbones.
+- Qwen2.5-7B: answered by the six Qwen runs in the table.
+- As stated above, T4 is read on AlignScore and MiniCheck, not on its own pass rate; this table
+  does not compare T4 with other topologies.
+
 **Source:** the smoke runs `20261106_031348`, `20261106_032451` (Mistral), `20261106_041420`,
 `20261106_042701` (Llama); the rescore and validation scripts and their output (scratchpad, not
 kept); D-045, D-179, D-181, D-182
@@ -5355,13 +5412,16 @@ kept); D-045, D-179, D-181, D-182
 `src/component/factagent_bench/agents/verifier.py`
 **Supersedes:** D-179's "Verifier, fact check" row for T4, for facts no single sentence entails
 
-### D-184 · 2026-11-07 · T4 on XSum: the Planner's plan is cut at the 256-token cap on 82% of articles; the nine runs stand, with the cut as a known limitation
+### D-184 · 2026-11-07 (CNN/DM added 2026-11-10) · T4 on XSum and CNN/DM: the Planner's plan is cut at the 256-token cap on 82% of XSum and 91% of CNN/DM articles; the eighteen runs stand, with the cut as a known limitation
 
-**Decision:** the nine T4 XSum runs (3 backbones × seeds 0–2) are kept as T4's XSum results with
-D-012's 256-token cap unchanged. In 3,697 of 4,500 articles the Planner's answer to SumCoT's four
-questions stops at the cap (`finish_reason: length`), and the Executor drafts from that cut plan. This is recorded as a known limitation, not fixed by a rerun.
-All nine runs have status `success`, 500 rows, no blank outputs and `git.dirty: false` from commit
-`d2ba6ef` on branch `T4Scripts`.
+**Decision:** the nine T4 XSum runs and the nine T4 CNN/DM runs (3 backbones × seeds 0–2 each)
+are kept as T4's Tier 1 results with D-012's 256-token cap unchanged. The Planner's answer to
+SumCoT's four questions stops at the cap (`finish_reason: length`) in 3,697 of 4,500 XSum articles
+and 4,075 of 4,500 CNN/DM articles, and the Executor drafts from that cut plan. This is recorded
+as a known limitation, not fixed by a rerun. All eighteen runs have status `success`, 500 rows, no
+blank outputs and `git.dirty: false` on branch `T4Scripts`. The XSum runs are from commit
+`d2ba6ef`; the CNN/DM runs are from `d58a698`, which differs from `d2ba6ef` only by the XSum
+results, this file and `run_t4_xsum.sh`, so both sets ran the same code.
 
 | Run ID | Backbone | Seed | Plans cut at the cap | Wall-clock |
 | --- | --- | --- | --- | --- |
@@ -5374,18 +5434,34 @@ All nine runs have status `success`, 500 rows, no blank outputs and `git.dirty: 
 | `20261107_030205_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | 408 / 500 | 3.62 h |
 | `20261107_064003_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | 399 / 500 | 3.37 h |
 | `20261107_100243_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | 395 / 500 | 3.57 h |
+| `20261107_151145_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | 468 / 500 | 3.21 h |
+| `20261107_182438_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | 471 / 500 | 3.08 h |
+| `20261107_213004_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | 463 / 500 | 3.12 h |
+| `20261108_003735_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | 483 / 500 | 4.02 h |
+| `20261108_043919_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | 479 / 500 | 3.94 h |
+| `20261108_083611_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | 476 / 500 | 4.04 h |
+| `20261108_123914_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | 405 / 500 | 5.12 h |
+| `20261108_174640_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | 414 / 500 | 5.03 h |
+| `20261108_224912_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | 416 / 500 | 5.09 h |
 
-Total 21.9 h.
+Total 21.9 h for XSum, 36.7 h for CNN/DM. `run_t4_cnndm.sh` estimated 65–105 GPU-hours for
+CNN/DM; the sweep took about half of the low end.
 
 **Calls cut at the cap, summed over the three seeds:**
 
-| Backbone | Planner | Verifier (fact split) | Executor | Final outputs cut (`length_cap_rate`) |
-| --- | --- | --- | --- | --- |
-| Qwen | 1,287 / 1,500 (85.8%) | 1 | 0 | 0.0% in every seed |
-| Llama | 1,208 / 1,500 (80.5%) | 13 | 1 | 0.0% in every seed |
-| Mistral | 1,202 / 1,500 (80.1%) | 112 | 6 | 0.2% / 0.0% / 0.0% |
+| Dataset | Backbone | Planner | Verifier (fact split) | Executor | Final outputs cut (`length_cap_rate`) |
+| --- | --- | --- | --- | --- | --- |
+| XSum | Qwen | 1,287 / 1,500 (85.8%) | 1 | 0 | 0.0% in every seed |
+| XSum | Llama | 1,208 / 1,500 (80.5%) | 13 | 1 | 0.0% in every seed |
+| XSum | Mistral | 1,202 / 1,500 (80.1%) | 112 | 6 | 0.2% / 0.0% / 0.0% |
+| CNN/DM | Qwen | 1,402 / 1,500 (93.5%) | 0 | 0 | 0.0% in every seed |
+| CNN/DM | Llama | 1,438 / 1,500 (95.9%) | 2 | 0 | 0.0% in every seed |
+| CNN/DM | Mistral | 1,235 / 1,500 (82.3%) | 40 | 3 | 0.0% in every seed |
 
-Mean Planner completion is 246–252 tokens on every run: an uncut plan is the exception.
+The Verifier column counts Verifier messages with at least one fact-split call cut; one message
+covers one call per draft sentence (D-179). Mean Planner completion is 246–252 tokens on every
+XSum run and 247–255 on every CNN/DM run: an uncut plan is the exception. As expected when only
+the XSum runs were in, the cap cuts more CNN/DM plans than XSum plans, for every backbone.
 
 **Reason for keeping the runs:**
 - The cap is D-012's, the same for every call of every topology. Raising it for the Planner alone
@@ -5393,31 +5469,51 @@ Mean Planner completion is 246–252 tokens on every run: an uncut plan is the e
   rise with it.
 - The summary itself is not cut: the Executor and the final outputs almost never reach the cap, so
   the outputs scored by AlignScore and MiniCheck are complete.
-- A rerun with a larger Planner cap costs about 22 GPU-hours for XSum alone.
+- A rerun with a larger Planner cap costs about 22 GPU-hours for XSum and about 37 for CNN/DM.
 
-**What the cut does and does not show:** articles whose plan is cut pass the Verifier less often
-(pooled over the three seeds: Qwen 55.8% cut vs 63.8% uncut; Llama 69.9% vs 78.4%; Mistral 38.9%
-vs 55.7%), and their AlignScore is lower. The two groups are not comparable: cut plans come from
-longer articles (median 341 source words vs 141). The runs cannot separate the effect of the cut
-from the effect of article length, and this entry claims neither.
+**What the cut does and does not show:**
+- XSum: articles whose plan is cut pass the Verifier less often (pooled over the three seeds: Qwen
+  55.8% cut vs 63.8% uncut; Llama 69.9% vs 78.4%; Mistral 38.9% vs 55.7%), and their AlignScore is
+  lower.
+- CNN/DM: the gap does not appear. Articles whose plan is cut pass slightly more often (Qwen 66.2%
+  cut vs 61.2% uncut; Llama 77.3% vs 74.2%; Mistral 55.5% vs 50.9%), and the direction is not the
+  same in every seed. AlignScore is about the same for Qwen (0.804 vs 0.811) and Mistral (0.840 vs
+  0.845) and lower for Llama (0.832 vs 0.918). The uncut groups are small: 98 (Qwen), 62 (Llama)
+  and 265 (Mistral) articles over three seeds.
+- On both datasets the two groups are not comparable: cut plans come from longer articles (median
+  source words, XSum 341 vs 141; CNN/DM 611–649 vs 286–425 across backbones). The runs cannot
+  separate the effect of the cut from the effect of article length, and this entry claims neither.
 
-**Effect on results:** T4's XSum results measure SumCoT with a plan limited to 256 tokens, not
+**Effect on results:** T4's Tier 1 results measure SumCoT with a plan limited to 256 tokens, not
 SumCoT as published (Wang et al. 2023 state no limit). A T4 result that is worse than T0 or T2 may
 partly reflect cut plans; a T4 result that is better is not explained by them.
 
 **Known limitations:**
 - Most plans end mid-sentence. The Executor's prompt does not say the plan is cut.
 - A cut plan often stops before SumCoT's fourth question (the result), which XSum's one-sentence
-  summary often turns on: in seed 0, only 42% (Qwen), 42% (Llama) and 34% (Mistral) of cut plans
-  contain the word "result" at all. This is a keyword count, not a read of the plans.
+  summary often turns on: in seed 0, only 42% (Qwen), 42% (Llama) and 34% (Mistral) of cut XSum
+  plans contain the word "result" at all; on CNN/DM, 37%, 32% and 37%. This is a keyword count,
+  not a read of the plans.
+
+**Other open items answered by the CNN/DM runs:**
+- D-179, opening lines: few outputs open with a line such as "Here is…" or "The article…" (8 of
+  1,500 for Qwen, 7 for Llama, 33 for Mistral; a prefix match, not a read), against 304 of 500
+  for seed-0 Llama T0 (`20260930_223824`).
+- D-181, memory: every CNN/DM run finished with no out-of-memory error at the 0.75 share and a
+  batch of 8, so the batched check fits the long CNN/DM articles.
+- D-181, time: the full CNN/DM runs take 3.1–5.1 h each on the A10G, against D-180's CPU
+  projection of days. The NLI time per fact was not measured separately.
 
 **Not yet verified:**
-- How often the cap cuts the Planner on CNN/DM, where articles are longer (D-179's open question
-  is now answered for XSum only). Expected to be higher.
 - Whether a larger Planner cap changes AlignScore or MiniCheck: needs a rerun, not planned.
+- D-182's question, whether T4's shorter CNN/DM outputs matter to the metrics: mean output is
+  67.5 words (Qwen), 84.0 (Llama) and 73.5 (Mistral), against 79.8, 99.5 and 104.6 for T0
+  (seeds 0–2, runs `20260930_*`; Llama from `20260930_223824` on).
 
-**Source:** the nine runs above (`trace.jsonl` `finish_reason`, `metrics.csv` `converged` and
-`source_words`); D-012, D-179
+**Source:** the eighteen runs above (`trace.jsonl` `finish_reason`, `metrics.csv` `converged`,
+`source_words` and `output`, `summary.json` `wall_clock_s`); the T0 CNN/DM runs `20260930_*`;
+`src/shellscripts/run_t4_cnndm.sh`; D-012, D-179, D-180, D-181, D-182
 **Approved:** — (pending team review)
 **Config:** `sampling.max_tokens` (D-012), unchanged
-**Supersedes:** — (answers D-179's "Not yet verified" item on the 256-token cap, for XSum)
+**Supersedes:** — (answers D-179's "Not yet verified" item on the 256-token cap, for XSum and
+CNN/DM)
