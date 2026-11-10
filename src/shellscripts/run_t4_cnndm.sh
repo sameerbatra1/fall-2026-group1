@@ -10,11 +10,11 @@
 # inside a tmux session named t4_cnndm, so the sweep survives a dropped ssh connection. Attach
 # with `tmux attach -t t4_cnndm`. Set BACKBONES to a space-separated list to run a subset.
 #
-# Only one invocation at a time: vLLM wants the GPU (T4's NLI model shares it, D-181) and every
+# Only one invocation at a time: vLLM wants the GPU (T4's NLI model shares it, D-202) and every
 # run serves on the same endpoint, so concurrent sweeps fail the health check or OOM.
 #
 # Rough time, scaled from the T4 XSum runs (Qwen 1.8 h, Llama 1.95 h, Mistral 3.4-3.6 h per
-# seed) for 3-sentence drafts and CNN/DM's longer articles (48 vs 20 sentences, D-180): Qwen
+# seed) for 3-sentence drafts and CNN/DM's longer articles (48 vs 20 sentences, D-201): Qwen
 # ~6-9 h, Llama ~7-12 h, Mistral ~8-13 h per seed; about 65-105 GPU-hours for all nine runs.
 # The Verifier's NLI check is about half of it and the least certain part.
 set -euo pipefail

@@ -8,7 +8,7 @@ topology:
   # (D-102), approved by Kartik 2026-11-03. Safe range: >= 1.
   max_rounds: 4
 serving:
-  # D-181: the Verifier's NLI model loads on the GPU before vLLM starts and leaves 20.03 of
+  # D-202: the Verifier's NLI model loads on the GPU before vLLM starts and leaves 20.03 of
   # 22.06 GiB free (Critic measurement, critic.py); vLLM's default target asks for more and
   # refuses to start. 0.75 asks for 16.55 GiB and shrinks only the KV cache; with one request
   # at a time the generated text is unchanged (D-112). 0.85 ran out of memory in the smoke run:

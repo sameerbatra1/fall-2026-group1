@@ -34,7 +34,7 @@ class ExecutePromptTemplate(VersionedTemplate):
         revise: The line before ``integrate`` in a revision, asking for the report's facts to
             be fixed.
         reply: Appended after ``integrate`` on the same line, asking for the summary alone,
-            since the reply is checked and scored as it stands (D-182).
+            since the reply is checked and scored as it stands (D-203).
     """
 
     plan: PlanPromptTemplate
@@ -85,7 +85,7 @@ class ExecutePromptTemplate(VersionedTemplate):
 #: Wang et al. 2023 (arXiv 2305.13412), §4.1 Stage 2, footnote 5: the XSum request, verbatim,
 #: after the article, the questions and their answers. ``revise`` is ours: CoVe's final step is
 #: few-shot and its demonstrations are not published, so a zero-shot revision needs the request.
-#: ``reply`` is ours too (D-182, v2): without it Llama-3.1-8B sent back the plan's lists or a note
+#: ``reply`` is ours too (D-203, v2): without it Llama-3.1-8B sent back the plan's lists or a note
 #: on its edits in 53 of 98 smoke-run calls; T1 and T3 end their requests the same way.
 XSUM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     name="xsum_sumcot_execute",

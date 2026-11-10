@@ -10,10 +10,10 @@
 # inside a tmux session named t4_xsum, so the sweep survives a dropped ssh connection. Attach
 # with `tmux attach -t t4_xsum`. Set BACKBONES to a space-separated list to run a subset.
 #
-# Only one invocation at a time: vLLM wants the GPU (T4's NLI model shares it, D-181) and every
+# Only one invocation at a time: vLLM wants the GPU (T4's NLI model shares it, D-202) and every
 # run serves on the same endpoint, so concurrent sweeps fail the health check or OOM.
 #
-# Rough time, from the T2 XSum runs (D-180 to D-183 have no full T4 run yet): Qwen ~1-1.5 h,
+# Rough time, from the T2 XSum runs (D-201 to D-204 have no full T4 run yet): Qwen ~1-1.5 h,
 # Llama ~4-5 h, Mistral ~8-10 h per seed; about 40-50 GPU-hours for all nine runs.
 set -euo pipefail
 

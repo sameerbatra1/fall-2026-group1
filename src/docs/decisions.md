@@ -5061,41 +5061,7 @@ the debate and this judge together.
 **Config:** `src/configs/topology/t3_debate.yaml` (`role_backbones`)
 **Supersedes:** —
 
-### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
-
-**Finding:** the 20-article smoke test (run
-`20261102_223909_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0`, success, `dirty: false`,
-commit `ee7866b`) worked end to end: 160 model calls, all `stop`, no blank output, about 2.8 min
-per model load. But the judge's Yes/No answers separated the two final summaries in only 7 of 20
-articles; 11 were No/No and 2 Yes/Yes, so a coin flip chose 13 of 20 (65%) outputs. Llama, the
-judge (D-177), rated 20% of AggreFact-XSum summaries faithful, so ties are expected to dominate
-at full scale too, and T3's output would mostly be a random pick between the debaters.
-
-**Decision:** on a tie (both Yes, both No, or an unreadable Yes/No reply beside a No), the judge
-is asked once more, with both final summaries: `xsum_judge_pairwise@v1`, "Which summary below is
-more faithful to the article, with fewer facts that the article does not support? Reply with A
-or B on the first line, then one sentence saying why." The two are shown in an order drawn from
-the run seed and article ID, against position bias. The reason is kept in the trace. Only if the
-reply names neither summary does the seeded coin flip decide.
-
-The debate itself is unchanged: round 0 + 2 debate rounds, no extra round on a tie. A re-debate
-on No/No would turn the judge into a critic (T2's role), make the cost per article variable, and
-has no precedent in Du et al. 2024 or ChatEval.
-
-**Recorded per run:** `summary.json` counts `decided_by_verdict`, `decided_by_comparison`,
-`decided_by_coin_flip` and `converged`. Each output's `judge_decision` message in `trace.jsonl`
-gives the verdicts and `decided_by`; the comparison reply, with its reason, is the judge message
-just before it.
-
-**Not validated:** AggreFact-XSum labels single summaries, so the comparison prompt has no
-human-labelled check of its own; a sample of its reasons is read after the first full run.
-
-**Source:** the smoke run above; D-174, D-177
-**Approved:** Sameer, 2026-11-02
-**Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
-**Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
-
-### D-179 · 2026-11-06 · T4 design: homogeneous Planner-Executor-Verifier, with a SumCoT plan and a FActScore fact check by NLI
+### D-200 · 2026-11-06 · T4 design: homogeneous Planner-Executor-Verifier, with a SumCoT plan and a FActScore fact check by NLI
 
 **Decision:** T4 runs three roles on the cell's backbone, homogeneous, on XSum and CNN/DM. The
 Planner writes a plan once; the Executor drafts from it; the Verifier checks the draft fact by
@@ -5144,7 +5110,7 @@ triggers a bounded revision loop.
 - To be checked by a smoke run of about 20 articles per dataset before the full runs.
 
 **Not decided here:**
-- Where the NLI check runs: on CPU it is too slow for CNN/DM (D-180); a GPU setting gets its own
+- Where the NLI check runs: on CPU it is too slow for CNN/DM (D-201); a GPU setting gets its own
   entry.
 - Heterogeneous T4 (proposal Week 10: Executor/Verifier contrast with the Planner held fixed).
 - T4 on ASQA: the roles have prompts for XSum and CNN/DM only.
@@ -5158,7 +5124,7 @@ triggers a bounded revision loop.
 `src/component/factagent_bench/agents/tools.py`
 **Supersedes:** —
 
-### D-180 · 2026-11-06 · T4's NLI check on CPU: about 10 s per fact on XSum and 29 s on CNN/DM, too slow for CNN/DM
+### D-201 · 2026-11-06 · T4's NLI check on CPU: about 10 s per fact on XSum and 29 s on CNN/DM, too slow for CNN/DM
 
 **Finding:** T4's NLI check (`NLIFactCheckTool.check_claims`, on CPU as the Verifier builds it,
 commit `c5fee88`) was timed on 8 XSum and 8 CNN/DM articles, drawn with `random.seed(0)` from the
@@ -5176,7 +5142,7 @@ Time grows with article length: each claim is scored against every article sente
 
 **Projected cost per run** (500 articles, one backbone, one seed; the NLI check only, model calls
 not included). T4 checks facts, not sentences. FActScore's eight demonstrations average 6.5 facts
-per sentence (52 facts over 8 sentences, D-179), assumed here until a T4 run measures it:
+per sentence (52 facts over 8 sentences, D-200), assumed here until a T4 run measures it:
 
 | | Facts per check | Time per check | Every draft passes at the first check | Every article uses all 4 checks |
 | --- | --- | --- | --- | --- |
@@ -5195,31 +5161,31 @@ entry once measured.
   number of article sentences, so it is expected to change little.
 - More CPU threads would help somewhat, not by the factor needed for CNN/DM.
 
-**Checked 2026-11-10 against the eighteen full T4 runs (D-184), with the check on the GPU (D-181):**
+**Checked 2026-11-10 against the eighteen full T4 runs (D-205), with the check on the GPU (D-202):**
 - Facts per sentence: passing reports list 6.0–7.9 facts per draft sentence on XSum and 4.8–6.6
   on CNN/DM (by backbone), close to the 6.5 assumed above. Only a passing report lists every fact,
   so these are for drafts that passed.
 - Time: a first check that passes takes a median 0.29–0.40 s per fact (by dataset and backbone),
   the fact-split model calls included, against 10.5 s (XSum) and 28.7 s (CNN/DM) per claim on
-  CPU. A failing fact also gets D-183's window check, so a failing check costs more per fact than
+  CPU. A failing fact also gets D-204's window check, so a failing check costs more per fact than
   this. A whole run, model calls and scoring included, takes 1.8–3.6 h on XSum and 3.1–5.1 h on
   CNN/DM, against the NLI-only CPU projections above of 9.5–38 h and 3.2–13 days.
 - The reading that CNN/DM is impractical holds for the CPU only.
 
 **Source:** the timing script and its output, 2026-11-05 (scratchpad, not kept); the two T0 runs
-above; D-179
+above; D-200
 **Approved:** — (pending team review)
 **Config:** none
 **Supersedes:** —
 
-### D-181 · 2026-11-06 · T4's NLI check on the GPU in batches, with each fact's result kept per example
+### D-202 · 2026-11-06 · T4's NLI check on the GPU in batches, with each fact's result kept per example
 
-**Decision:** three changes to T4's Verifier only, to make the full T4 runs practical (D-180).
+**Decision:** three changes to T4's Verifier only, to make the full T4 runs practical (D-201).
 T2's Critic and the shared tool in `tools.py` are unchanged.
 
 | Change | Value | Reason |
 | --- | --- | --- |
-| Device | the Verifier builds `BatchedNLIFactCheckTool` with the device auto-detected: CUDA when there is one, beside vLLM | on CPU a CNN/DM run needs about 3 to 13 days of NLI time (D-180) |
+| Device | the Verifier builds `BatchedNLIFactCheckTool` with the device auto-detected: CUDA when there is one, beside vLLM | on CPU a CNN/DM run needs about 3 to 13 days of NLI time (D-201) |
 | vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t4_pev.yaml` (16.55 of 22.06 GiB) | with the NLI model on the GPU first, 20.03 GiB is left free (the Critic's measurement on the A10G, 2026-10-05, in `critic.py`), less than vLLM's default asks for. 0.85 (18.75 GiB) ran out of memory in the smoke run: vLLM held 20.05 GiB, above its share, leaving 16 MiB, and the NLI pass failed on the first XSum article. 0.75 ran both smoke datasets with no memory error. A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112), so T4 stays comparable with T0–T3. T5 keeps its own 0.85 (D-112) |
 | Batching | each fact is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`), and the probabilities are joined before the best sentence is picked | at a 0.75 memory share the smoke runs (Mistral-7B and Llama-3.1-8B, 20 XSum and 20 CNN/DM articles) left at least 2.4 GiB of the GPU free, NLI model included. 8 pairs at the 512-token cap peak at 2.84 GiB, weights included (measured on the A10G, 2026-11-06). A whole CNN/DM article (up to 88 sentences at up to 512 tokens) in one pass would exceed the room left; 8 does not. Padding is per batch and masked, so the result matches one pass up to float rounding |
 | Precision | fp32, unchanged | fp16 would be faster but can flip borderline labels; not needed unless fp32 is still too slow |
@@ -5234,30 +5200,30 @@ are unchanged.
 **Not yet verified (smoke run, ~20 articles per dataset, before the full runs):**
 - vLLM starts at 0.75 with the NLI model loaded, and the batched pass does not run out of memory
   on the longest CNN/DM article.
-- The time per fact on the A10G, to replace D-180's CPU figures.
+- The time per fact on the A10G, to replace D-201's CPU figures.
 - How many facts the cache saves per revision.
 
-**Answered 2026-11-10 by the eighteen full T4 runs (D-184), in place of the smoke run:**
+**Answered 2026-11-10 by the eighteen full T4 runs (D-205), in place of the smoke run:**
 - Memory: answered. All eighteen runs finished with status `success` at the 0.75 share, the NLI
   model on the GPU and batches of 8. The CNN/DM runs cover all 500 articles of the frozen sample,
   its longest article included.
 - Time per fact: partly answered. A first check that passes takes a median 0.29–0.40 s per fact,
-  the fact-split calls included (D-180's check). The trace records the split calls and the NLI
+  the fact-split calls included (D-201's check). The trace records the split calls and the NLI
   check as one latency, so the NLI share alone is not known.
 - Cache saving: still open. A failing report lists only the failing facts, so the facts of each
   draft cannot be rebuilt from the trace; it needs a count logged by the Verifier.
-- The condition in **Supersedes** is met: the GPU timing is confirmed, so D-180's reading that
+- The condition in **Supersedes** is met: the GPU timing is confirmed, so D-201's reading that
   CNN/DM is impractical no longer applies.
 
-**Source:** D-043, D-112, D-179, D-180; the Critic's device comment in
+**Source:** D-043, D-112, D-200, D-201; the Critic's device comment in
 `src/component/factagent_bench/agents/critic.py`
 **Approved:** — (pending team review)
 **Config:** `src/configs/topology/t4_pev.yaml` (`serving.gpu_memory_utilization`);
 `NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/verifier.py`
-**Supersedes:** D-179 only for where the NLI check runs (D-179 left it undecided); D-180's reading
+**Supersedes:** D-200 only for where the NLI check runs (D-200 left it undecided); D-201's reading
 that CNN/DM is impractical, once the smoke run confirms the GPU timing
 
-### D-182 · 2026-11-06 · T4's Executor asks for the summary alone: "Reply with only the summary." after SumCoT's request
+### D-203 · 2026-11-06 · T4's Executor asks for the summary alone: "Reply with only the summary." after SumCoT's request
 
 **Decision:** both Executor templates end with "Reply with only the summary." after SumCoT's
 Stage 2 request, on the same line, in first drafts and revisions:
@@ -5301,9 +5267,9 @@ already clean under v1, and Qwen2.5-7B has had no T4 smoke run.
 - Whether replies are shorter than T0's on CNN/DM (81 vs 99.6 words) for a reason that matters
   to the metrics.
 
-**Answered 2026-11-10 by the eighteen full T4 runs (D-184), all with v2, in place of the smoke
+**Answered 2026-11-10 by the eighteen full T4 runs (D-205), all with v2, in place of the smoke
 rerun:**
-- Metrics and pass rate under v2: answered; the figures are in D-183's answer below. Llama's
+- Metrics and pass rate under v2: answered; the figures are in D-204's answer below. Llama's
   failure is gone. Under this entry's failure check (lists or markdown, a note on edits, an
   opening "Here is…", a line break; a pattern match, not a read), 0 of 4,207 XSum and 0 of 4,135
   CNN/DM Llama Executor replies fail, and no final output does. Llama's XSum AlignScore is 0.898
@@ -5313,23 +5279,23 @@ rerun:**
   Mistral-7B: 7 of 5,565 XSum and 30 of 5,044 CNN/DM replies fail, with 0 and 5 of 1,500 final
   outputs.
 - Shorter CNN/DM replies: still open. Full-run means are 67.5 (Qwen), 84.0 (Llama) and 73.5
-  (Mistral) words, against 79.8, 99.5 and 104.6 for T0 (D-184).
+  (Mistral) words, against 79.8, 99.5 and 104.6 for T0 (D-205).
 
 **Source:** the smoke runs `20261106_041420` (Llama XSum) and `20261106_042701` (Llama CNN/DM);
-the replay script and its output (scratchpad, not kept); D-102, D-174, D-179
+the replay script and its output (scratchpad, not kept); D-102, D-174, D-200
 **Approved:** — (pending team review)
 **Config:** `XSUM_SUMCOT_EXECUTE`, `CNNDM_SUMCOT_EXECUTE` in
 `src/component/factagent_bench/agents/executor.py`
-**Supersedes:** D-179's "Executor, first draft" and "Executor, revision" rows, for the last line
+**Supersedes:** D-200's "Executor, first draft" and "Executor, revision" rows, for the last line
 of the prompt only
 
-### D-183 · 2026-11-06 · T4's Verifier also checks a fact against runs of 2 and 3 consecutive article sentences, at a 0.8 entailment cutoff
+### D-204 · 2026-11-06 · T4's Verifier also checks a fact against runs of 2 and 3 consecutive article sentences, at a 0.8 entailment cutoff
 
-**Decision:** a fact that no single article sentence entails, under D-179's rule, is checked again
+**Decision:** a fact that no single article sentence entails, under D-200's rule, is checked again
 against every run of 2 and every run of 3 consecutive article sentences, each run joined by a
 space (`WINDOW_SIZES = (2, 3)`). It is cleared if one run's entailment probability is at least
 0.8 (`WINDOW_MIN_ENTAILMENT`). A fact that stays weak is reported with its single-sentence label,
-as before. Same model, truncation and batching as D-181. Only `BatchedNLIFactCheckTool` changes,
+as before. Same model, truncation and batching as D-202. Only `BatchedNLIFactCheckTool` changes,
 and only T4 uses it; T2's Critic builds `NLIFactCheckTool`, which keeps the single-sentence rule.
 
 **Why:** news articles name someone once and then refer back ("The Premier League champions…",
@@ -5380,11 +5346,11 @@ pass rate.
   the article side, as for single sentences.
 
 **Not yet verified:**
-- Pass rate, round count, run time and metrics with D-182 and D-183 together: needs a 20-article
+- Pass rate, round count, run time and metrics with D-203 and D-204 together: needs a 20-article
   smoke rerun.
 - Qwen2.5-7B: no T4 smoke run yet.
 
-**Answered 2026-11-10 by the eighteen full T4 runs (D-184), with D-182 and this entry together,
+**Answered 2026-11-10 by the eighteen full T4 runs (D-205), with D-203 and this entry together,
 in place of the smoke rerun.** Pooled over seeds 0–2 (1,500 articles per row); the metrics are
 the mean of the three seeds' means:
 
@@ -5406,13 +5372,13 @@ the mean of the three seeds' means:
 
 **Source:** the smoke runs `20261106_031348`, `20261106_032451` (Mistral), `20261106_041420`,
 `20261106_042701` (Llama); the rescore and validation scripts and their output (scratchpad, not
-kept); D-045, D-179, D-181, D-182
+kept); D-045, D-200, D-202, D-203
 **Approved:** — (pending team review)
 **Config:** `WINDOW_SIZES`, `WINDOW_MIN_ENTAILMENT` in
 `src/component/factagent_bench/agents/verifier.py`
-**Supersedes:** D-179's "Verifier, fact check" row for T4, for facts no single sentence entails
+**Supersedes:** D-200's "Verifier, fact check" row for T4, for facts no single sentence entails
 
-### D-184 · 2026-11-07 (CNN/DM added 2026-11-10) · T4 on XSum and CNN/DM: the Planner's plan is cut at the 256-token cap on 82% of XSum and 91% of CNN/DM articles; the eighteen runs stand, with the cut as a known limitation
+### D-205 · 2026-11-07 (CNN/DM added 2026-11-10) · T4 on XSum and CNN/DM: the Planner's plan is cut at the 256-token cap on 82% of XSum and 91% of CNN/DM articles; the eighteen runs stand, with the cut as a known limitation
 
 **Decision:** the nine T4 XSum runs and the nine T4 CNN/DM runs (3 backbones × seeds 0–2 each)
 are kept as T4's Tier 1 results with D-012's 256-token cap unchanged. The Planner's answer to
@@ -5459,7 +5425,7 @@ CNN/DM; the sweep took about half of the low end.
 | CNN/DM | Mistral | 1,235 / 1,500 (82.3%) | 40 | 3 | 0.0% in every seed |
 
 The Verifier column counts Verifier messages with at least one fact-split call cut; one message
-covers one call per draft sentence (D-179). Mean Planner completion is 246–252 tokens on every
+covers one call per draft sentence (D-200). Mean Planner completion is 246–252 tokens on every
 XSum run and 247–255 on every CNN/DM run: an uncut plan is the exception. As expected when only
 the XSum runs were in, the cap cuts more CNN/DM plans than XSum plans, for every backbone.
 
@@ -5496,24 +5462,58 @@ partly reflect cut plans; a T4 result that is better is not explained by them.
   not a read of the plans.
 
 **Other open items answered by the CNN/DM runs:**
-- D-179, opening lines: few outputs open with a line such as "Here is…" or "The article…" (8 of
+- D-200, opening lines: few outputs open with a line such as "Here is…" or "The article…" (8 of
   1,500 for Qwen, 7 for Llama, 33 for Mistral; a prefix match, not a read), against 304 of 500
   for seed-0 Llama T0 (`20260930_223824`).
-- D-181, memory: every CNN/DM run finished with no out-of-memory error at the 0.75 share and a
+- D-202, memory: every CNN/DM run finished with no out-of-memory error at the 0.75 share and a
   batch of 8, so the batched check fits the long CNN/DM articles.
-- D-181, time: the full CNN/DM runs take 3.1–5.1 h each on the A10G, against D-180's CPU
+- D-202, time: the full CNN/DM runs take 3.1–5.1 h each on the A10G, against D-201's CPU
   projection of days. The NLI time per fact was not measured separately.
 
 **Not yet verified:**
 - Whether a larger Planner cap changes AlignScore or MiniCheck: needs a rerun, not planned.
-- D-182's question, whether T4's shorter CNN/DM outputs matter to the metrics: mean output is
+- D-203's question, whether T4's shorter CNN/DM outputs matter to the metrics: mean output is
   67.5 words (Qwen), 84.0 (Llama) and 73.5 (Mistral), against 79.8, 99.5 and 104.6 for T0
   (seeds 0–2, runs `20260930_*`; Llama from `20260930_223824` on).
 
 **Source:** the eighteen runs above (`trace.jsonl` `finish_reason`, `metrics.csv` `converged`,
 `source_words` and `output`, `summary.json` `wall_clock_s`); the T0 CNN/DM runs `20260930_*`;
-`src/shellscripts/run_t4_cnndm.sh`; D-012, D-179, D-180, D-181, D-182
+`src/shellscripts/run_t4_cnndm.sh`; D-012, D-200, D-201, D-202, D-203
 **Approved:** — (pending team review)
 **Config:** `sampling.max_tokens` (D-012), unchanged
-**Supersedes:** — (answers D-179's "Not yet verified" item on the 256-token cap, for XSum and
+**Supersedes:** — (answers D-200's "Not yet verified" item on the 256-token cap, for XSum and
 CNN/DM)
+
+### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
+
+**Finding:** the 20-article smoke test (run
+`20261102_223909_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0`, success, `dirty: false`,
+commit `ee7866b`) worked end to end: 160 model calls, all `stop`, no blank output, about 2.8 min
+per model load. But the judge's Yes/No answers separated the two final summaries in only 7 of 20
+articles; 11 were No/No and 2 Yes/Yes, so a coin flip chose 13 of 20 (65%) outputs. Llama, the
+judge (D-177), rated 20% of AggreFact-XSum summaries faithful, so ties are expected to dominate
+at full scale too, and T3's output would mostly be a random pick between the debaters.
+
+**Decision:** on a tie (both Yes, both No, or an unreadable Yes/No reply beside a No), the judge
+is asked once more, with both final summaries: `xsum_judge_pairwise@v1`, "Which summary below is
+more faithful to the article, with fewer facts that the article does not support? Reply with A
+or B on the first line, then one sentence saying why." The two are shown in an order drawn from
+the run seed and article ID, against position bias. The reason is kept in the trace. Only if the
+reply names neither summary does the seeded coin flip decide.
+
+The debate itself is unchanged: round 0 + 2 debate rounds, no extra round on a tie. A re-debate
+on No/No would turn the judge into a critic (T2's role), make the cost per article variable, and
+has no precedent in Du et al. 2024 or ChatEval.
+
+**Recorded per run:** `summary.json` counts `decided_by_verdict`, `decided_by_comparison`,
+`decided_by_coin_flip` and `converged`. Each output's `judge_decision` message in `trace.jsonl`
+gives the verdicts and `decided_by`; the comparison reply, with its reason, is the judge message
+just before it.
+
+**Not validated:** AggreFact-XSum labels single summaries, so the comparison prompt has no
+human-labelled check of its own; a sample of its reasons is read after the first full run.
+
+**Source:** the smoke run above; D-174, D-177
+**Approved:** Sameer, 2026-11-02
+**Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
+**Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)

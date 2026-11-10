@@ -1,7 +1,7 @@
 """The Verifier role of T4: breaks the latest draft into atomic facts with FActScore's prompt (Min
 et al. 2023) and checks every fact against the article with the shared NLI tool (D-043), run on
-the GPU in batches of article sentences (D-181), and against runs of consecutive sentences for a
-fact no single sentence entails (D-183)."""
+the GPU in batches of article sentences (D-202), and against runs of consecutive sentences for a
+fact no single sentence entails (D-204)."""
 
 from __future__ import annotations
 
@@ -37,17 +37,17 @@ __all__ = [
     "Verifier",
 ]
 
-#: D-181: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
+#: D-202: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
 #: the smoke runs left at least 2.4 GiB of the GPU free; 8 pairs at the 512-token cap peak at
 #: 2.84 GiB, model weights included. A whole CNN/DM article (up to 88 sentences) in one pass
 #: would not fit.
 NLI_BATCH_SIZE = 8
 
-#: D-183: runs of consecutive article sentences a fact is also checked against when no single
+#: D-204: runs of consecutive article sentences a fact is also checked against when no single
 #: sentence entails it, so a fact that joins a name in one sentence to what is said of it in the
 #: next ("Manchester City" ... "The Premier League champions were fined £50million") can pass.
 WINDOW_SIZES = (2, 3)
-#: D-183: the entailment probability a window needs to clear a fact. Stricter than the
+#: D-204: the entailment probability a window needs to clear a fact. Stricter than the
 #: single-sentence rule (top label entailment): in the smoke-run rescore, every window match that
 #: was questionable or wrong scored 0.50-0.65, and every one above 0.80 was supported.
 WINDOW_MIN_ENTAILMENT = 0.8
@@ -207,7 +207,7 @@ ATOMIC_FACTS_TEMPLATES: dict[str, AtomicFactsPromptTemplate] = {
 
 
 class BatchedNLIFactCheckTool(NLIFactCheckTool):
-    """The shared NLI tool, batched on the GPU (D-181), with a window check for T4 (D-183).
+    """The shared NLI tool, batched on the GPU (D-202), with a window check for T4 (D-204).
 
     A claim is first checked as ``NLIFactCheckTool.check_claims`` does: the same model, rule and
     truncation, against every article sentence. Only the forward pass is split, so a long article
@@ -332,14 +332,14 @@ class Verifier(Agent):
     with no such line leaves the sentence itself as its one fact; a draft with no sentences
     fails. A fact repeated in the draft is kept once, in first-seen order. The NLI tool then
     checks every fact against every article sentence (D-043's rule), and a fact none entails
-    against runs of 2 and 3 consecutive sentences (D-183), and the Verifier writes the report:
+    against runs of 2 and 3 consecutive sentences (D-204), and the Verifier writes the report:
     under ``PASSED_HEADER`` when every fact is entailed or cleared, otherwise under
     ``FAILED_HEADER`` with the facts that are not and their NLI labels. No prompt carries a
     persona line; ``state.include_role_preface`` is not read.
 
     A fact's NLI result depends only on the fact and the article, so the Verifier keeps each
     result per example and checks only facts it has not seen for that example: a revision that
-    keeps a fact word for word does not pay for it again (D-181). The cache lives as long as the
+    keeps a fact word for word does not pay for it again (D-202). The cache lives as long as the
     Verifier, so it serves a staged run, where every example's check runs before any revision.
 
     The message's cost is the sum over the sentence calls, and its latency adds the NLI check's
@@ -350,7 +350,7 @@ class Verifier(Agent):
         cfg: Selects the template by dataset and supplies the request seed.
         client: The serving client.
         tool: The NLI fact-check tool. When not given, a ``BatchedNLIFactCheckTool`` on the GPU
-            when there is one (D-181); tests inject a fake.
+            when there is one (D-202); tests inject a fake.
 
     Raises:
         AgentError: If the dataset has no fact-splitting template.
