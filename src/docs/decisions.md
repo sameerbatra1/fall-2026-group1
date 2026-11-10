@@ -6456,3 +6456,62 @@ run confirms it. 32,768 tokens (D-040) is within its 131,072-token context.
 **Approved:** Sameer, 2026-11-08
 **Config:** `src/model_registry.csv` (`llama-3.2-1b-instruct`)
 **Supersedes:** —
+
+---
+
+### D-199 · 2026-11-10 · Small-model T5 results with three fine-tunes each: Qwen2.5-1.5B gains +0.145 to +0.162 MiniCheck, Llama-3.2-1B +0.115 to +0.122
+
+**Decision:** the runs below complete D-194 and D-195. Each finished `success`, `git.dirty: false`,
+500 outputs, none blank or at the length cap, worked-example overlap 0.0. Each T5 run's
+`manifest.json` records its adapter's sha256, and each matches the adapter in the cache.
+
+| Model | Training seed | Fine-tune | T5, eval seeds 0–2 | Commit |
+| --- | --- | --- | --- | --- |
+| Qwen2.5-1.5B | 0 | `20261101_203902` (D-171) | `20261102_125516`, `_130127`, `_130703` | `26ee88b` |
+| Qwen2.5-1.5B | 1 | `20261108_212627` | `20261109_134221`, `_134910`, `_135445` | `506bd58` |
+| Qwen2.5-1.5B | 2 | `20261109_140041` | `20261110_062108`, `_062643`, `_063220` | `506bd58` |
+| Llama-3.2-1B | 0 | `20261108_220313` | `20261109_102233`, `_102846`, `_103436` | `506bd58` |
+| Llama-3.2-1B | 1 | `20261109_180816` | `20261110_063646`, `_064316`, `_064859` | `68a3ba5` |
+| Llama-3.2-1B | 2 | `20261109_104043` | `20261109_230503`, `_231039`, `_231615` | `506bd58` |
+
+T0: Qwen2.5-1.5B uses D-171's runs; Llama-3.2-1B's are `20261108_213906`, `20261108_214626`,
+`20261108_215138` (`506bd58`). Not results: the 5-step smoke run `20261108_215712` (clean, in
+`instance/pilot/`) and `20261109_172643`, which stopped after 8 s because the model weights were not
+yet downloaded on that machine; it was rerun as `20261109_180816`.
+
+D-195 says training seed 1 runs "from the same commit". It ran at `68a3ba5`, the others at
+`506bd58`; the two differ only in D-195's wording in this file, so the code is the same.
+
+**Results** (D-115: eval seeds averaged per article, paired T5 − T0, 95% percentile bootstrap over
+the 500 articles, 10,000 resamples, seed 123). The 7–8B rows are one fine-tune each (D-114, D-171).
+
+| Model | Training seed | MiniCheck, T0 → T5 | MiniCheck gain | AlignScore gain | Reward, first → last 20 steps | KL, last 20 steps | GPU-h |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5-1.5B | 0 | 0.575 → 0.738 | +0.162 [+0.141, +0.183] | +0.150 [+0.130, +0.171] | 0.648 → 0.817 | 0.052 | 16.3 |
+| Qwen2.5-1.5B | 1 | 0.575 → 0.734 | +0.158 [+0.137, +0.180] | +0.145 [+0.124, +0.166] | 0.661 → 0.824 | 0.045 | 16.2 |
+| Qwen2.5-1.5B | 2 | 0.575 → 0.720 | +0.145 [+0.125, +0.166] | +0.149 [+0.128, +0.170] | 0.629 → 0.824 | 0.042 | 16.3 |
+| Qwen2.5-7B | 0 | 0.647 → 0.677 | +0.031 [+0.017, +0.044] | +0.038 [+0.025, +0.051] | 0.848 → 0.884 | 0.008 | 33.0 |
+| Llama-3.2-1B | 0 | 0.567 → 0.686 | +0.119 [+0.099, +0.139] | +0.104 [+0.085, +0.122] | 0.590 → 0.759 | 0.035 | 12.3 |
+| Llama-3.2-1B | 1 | 0.567 → 0.689 | +0.122 [+0.102, +0.143] | +0.107 [+0.088, +0.126] | 0.562 → 0.769 | 0.040 | 12.5 |
+| Llama-3.2-1B | 2 | 0.567 → 0.682 | +0.115 [+0.095, +0.135] | +0.110 [+0.090, +0.130] | 0.556 → 0.767 | 0.039 | 12.4 |
+| Llama-3.1-8B | 0 | 0.679 → 0.733 | +0.054 [+0.038, +0.069] | +0.041 [+0.030, +0.053] | — | — | 36.2 |
+
+ROUGE-L F1 and BERTScore F1 move by at most +0.003 in every small-model row; mean output length
+falls by 1–3 tokens (Qwen 31.5 → 28.3–29.8, Llama 48.3 → 46.3–47.0). The recomputed seed-0 Qwen
+interval ends at +0.183; D-171 printed +0.184, a last-digit difference.
+
+**Reading:**
+- The gain holds across fine-tunes: the three training seeds span 0.017 MiniCheck for Qwen2.5-1.5B
+  and 0.007 for Llama-3.2-1B. The paper reports all three per model, not seed 0 alone (D-194).
+- In both families the small model gains more than the large one: about 5× for Qwen, about 2× for
+  Llama. Every small-model interval lies above its large model's.
+- All three trained Qwen2.5-1.5B models (0.720–0.738) score above the trained Qwen2.5-7B (0.677).
+  The trained Llama-3.2-1B models (0.682–0.689) reach the untrained Llama-3.1-8B (0.679), not the
+  trained one (0.733).
+- Llama-3.2-1B is a later generation than Llama-3.1-8B (D-195), so its row is a second-family
+  check, not a clean size comparison.
+
+**Source:** the runs' `summary.json`, `manifest.json` and `metrics.csv`; D-114, D-115, D-171, D-194, D-195
+**Approved:** Sameer, 2026-11-10
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (Llama-3.2-1B, training seed 0); `src/run_matrix.csv` (25 rows)
+**Supersedes:** —
