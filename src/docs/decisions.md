@@ -6629,3 +6629,107 @@ D-200
 **Approved:** Sameer, 2026-11-12
 **Config:** `src/component/factagent_bench/config/weightedit.py` (`credential_check_s`)
 **Supersedes:** —
+
+### D-202 · 2026-11-12 · T6 cost: every run reports what it cost in dollars, editor and instance, and logs one progress line per turn
+
+**Decision:** each T6 run prices its editor tokens and the machine it holds, and writes:
+- per turn (`metrics.csv`): `editor_usd`, the turn's editor cost, and `run_usd`, the run's
+  cost so far (editor so far plus instance time so far);
+- per run (`summary.json` → `cost`): `wall_clock_s`, `editor_usd`, `instance_usd`, `total_usd`,
+  `complete`, and the prices used;
+- per turn on the console and in `run.log`: one line, `turn N step N: <tools>; python runs a/b,
+  forward passes c/d; $x so far`.
+
+The instance is charged for the session's whole wall clock, waiting on the editor and on
+credentials included, since the run holds the GPU machine throughout; the credential wait is
+recorded apart (`credential_wait_s`, D-201) so it can be taken out when comparing. Prices live in
+`src/configs/weightedit/xsum_llama1b.yaml`; with none set, the dollar fields are empty and the run
+is unaffected. Nothing about cost is sent to the editor.
+
+**Prices:** Claude Opus 5, US dollars per million tokens: input $5, output $25 (thinking is billed
+as output), 5-minute cache writes $6.25 (1.25× input), cache reads $0.50 (0.1× input). These are
+Anthropic's list prices: AWS's Bedrock price list does not list Claude (Anthropic models are sold
+through AWS Marketplace), and the Bedrock pricing page shows no Claude table. The `us.` geographic
+profile may carry a premium over these, so the university account's bill is the check. Instance:
+g5.2xlarge on-demand, us-east-1, $1.212/hour (instances.vantage.sh, 2026-11-12; not checked
+against AWS's own page).
+
+**Why:** T5 is the strongest topology and the most expensive to train (D-199: 12.3–12.5 GPU-h per
+Llama-3.2-1B fine-tune, about $15 at this rate). T6 is meant as a cheaper alternative, so the
+comparison needs T6's full cost on the same terms: editor tokens and the machine's hours, not
+GPU-seconds alone, since a T6 run keeps the instance up for hours while the GPU mostly waits on the
+editor. The progress line exists because the smoke run logged 14 lines in 20 minutes: a full run
+would go quiet for over an hour between forward passes, and the job monitor (atlas, `--stale-after`)
+could not tell that from a run stuck waiting for new keys. With a line per turn, the longest normal
+quiet stretch is one turn.
+
+**Smoke run, priced afterwards** (`20261112_181032`, 10 code runs, 2 forward passes, submitted at
+turn 12; not a result): editor $1.92 (output $1.33, cache writes $0.41, cache reads $0.18),
+instance $0.40 (19.6 min), total $2.31.
+
+**Source:** Anthropic model docs (Opus 5 prices, cache multipliers); AWS Bedrock pricing page and
+price list, 2026-11-12; D-199, D-201
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/configs/weightedit/xsum_llama1b.yaml` (`usd_per_mtok`, `instance_usd_per_hour`);
+`src/component/factagent_bench/config/weightedit.py`
+**Supersedes:** —
+
+### D-203 · 2026-11-12 · T6 hypotheses, logged before the runs: what is wrong with T0's summaries, and what we expect the editor to find
+
+**Basis:** T0 Llama-3.2-1B on XSum, 3 seeds × 500 articles (`20261108_213906`, `_214626`,
+`_215138`), MiniCheck 0.567, AlignScore 0.735, read from their `metrics.csv` against the articles.
+None of this was or will be sent to the editor.
+
+**What the T0 summaries show:**
+
+| Feature | Share of summaries | MiniCheck with / without | Rank corr. with MiniCheck |
+| --- | --- | --- | --- |
+| Names, numbers or dates not in the article | 22.5% | 0.356 / 0.628 | −0.27 (numbers), −0.23 (names) |
+| Share of words not in the article | mean 18.6% | ≤10% new: 0.668; 30–50%: 0.439 | −0.24 |
+| Length (mean 48 tokens) | — | 25–45 tok: 0.60; 55+ tok: 0.50 | −0.10 (AlignScore −0.20) |
+| Trailing clause (", while / with / leading to / marking …") | 58% | 0.556 / 0.581 | small |
+| Preamble ("Here is …", "The article …") | 8.9% | — | — |
+| Repeated trigram, length-cap hits, blanks, multi-sentence | 5.6%, 0, 0, 0.9% | — | — |
+
+1. **No mechanical failure** of the kind Takehi et al. fixed in Qwen (looping): no cap hits, no
+   blanks. The failures are invented specifics (a year such as "2023" in a 2010s article, an age,
+   a place, a club), usually in detail added after the main clause.
+2. **Much of the failure is sampling noise.** T0 samples at the model's own settings, temperature
+   0.6 and top-p 0.9. The same article's MiniCheck correlates only 0.375 across seeds; 93 of 500
+   articles fail (MiniCheck < 0.5) in all three seeds.
+
+**What the smoke run's editor found on its own** (practice articles, AlignScore feedback): length
+drives the score, and trailing clauses invent names, ages and dates. Its edit scaled the embedding
+rows of the period (id 13) and `<|eot_id|>` (×1.20, ×1.25; the embeddings are tied to the output
+layer, so those tokens' logits rise and sentences end sooner) and `model.norm.weight` (×2.5,
+measured 2.491–2.509 in bf16). The output layer is linear with no bias and neither the norm nor the
+tied embeddings are quantized in serving, so the last change multiplies every logit by 2.5: the same
+distribution as sampling at temperature 0.6 / 2.5 = 0.24, with top-p acting identically. Practice
+AlignScore went 0.713 → 0.758 and length 48 → 39 tokens. The smoke run is not a result.
+
+**Hypotheses:**
+- **H6a (mechanism):** T6's gains come mostly from decoding-level changes made in the weights
+  (sharper distributions, earlier stopping), not from changing what the model knows. Test: the
+  edits' tensors and explanations, and the control below.
+- **H6b (temperature):** a large part of any T6 gain is matched by T0 sampled at the effective
+  temperature its edit implies. Test: the control below.
+- **H6c (metric gap):** T6's held-out AlignScore gain (its feedback metric) exceeds its MiniCheck
+  gain, because length correlates with AlignScore twice as strongly as with MiniCheck, while
+  invented specifics, which MiniCheck penalises most, are harder to remove by editing weights.
+- **H6d (cost):** per MiniCheck point, T6 at the 10-pass budget costs less than T5, and the
+  50-pass budget adds little gain for its cost (D-202 prices).
+
+**Decided with these:**
+- **The editor's rules stay as they are.** Lowering the effective temperature through the weights
+  is within the task: the editor can change only weights, never the sampling settings. Forbidding
+  it would mean telling the editor what to avoid. It is reported as found.
+- **A temperature-only control runs after the T6 runs:** T0 at temperature 0.24, top-p 0.9 (and
+  possibly greedy or one more temperature), on the same 500 articles × 3 seeds. Every topology
+  stays at the default sampling settings; the control is a diagnostic row. It needs a temperature
+  field in `sampling`, added then. It also bears on T5, since GRPO sharpens the output
+  distribution.
+
+**Source:** T0 run ids above; smoke run `20261112_181032`; Takehi et al. 2026 (D-200); D-199
+**Approved:** Sameer, 2026-11-12
+**Config:** —
+**Supersedes:** —

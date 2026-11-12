@@ -1,0 +1,13 @@
+turn,conversation,stop_reason,tools,python_runs_used,forward_passes_used,input_tokens,cache_creation_input_tokens,cache_read_input_tokens,output_tokens,editor_latency_s,credential_wait_s,tool_s,gpu_s,forward_items,feedback_mean,kernel_restarts
+1,1,tool_use,"python,python",2,0,2,3103,0,234,3.413,0.0,0.001,0.0,0,,0
+2,1,tool_use,forward,2,1,2,748,3103,12325,162.854,0.0,243.059,240.176,512,0.7133514881587075,0
+3,1,tool_use,python,3,1,2,15928,3851,676,11.08,0.0,0.002,0.0,0,,0
+4,1,tool_use,python,4,1,2,716,19779,187,3.847,0.0,0.002,0.0,0,,0
+5,1,tool_use,python,5,1,2,336,20495,1060,12.081,0.0,0.052,0.0,0,,0
+6,1,tool_use,python,6,1,2,1697,20831,15085,210.663,0.0,0.004,0.0,0,,0
+7,1,tool_use,python,7,1,2,16900,22528,10336,141.859,0.0,0.195,0.0,0,,0
+8,1,tool_use,python,8,1,2,10534,39428,4359,58.3,0.0,3.769,0.0,0,,0
+9,1,tool_use,forward,8,2,2,4634,49962,1806,16.035,0.0,179.516,158.747,512,0.7582851334251188,0
+10,1,tool_use,python,9,2,2,4726,54596,2420,30.21,0.0,0.011,0.0,0,,0
+11,1,tool_use,python,10,2,2,3187,59322,3429,48.879,0.0,4.381,0.0,0,,0
+12,1,tool_use,submit,10,2,2,3568,62509,1089,16.109,0.0,0.0,0.0,0,,0
