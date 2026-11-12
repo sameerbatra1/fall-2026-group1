@@ -41,6 +41,9 @@ class TopologyConfig:
         requires_adapter: Whether the topology must be served with a LoRA adapter for the
             backbone (``serving.lora_adapters``). True only for T5, so that T5 can never run as
             the base model and be mistaken for T0 (D-111).
+        requires_weight_edit: Whether the topology must be served from an edited checkpoint for
+            the backbone (``serving.weight_edits``). True only for T6, so that T6 can never run
+            as the base model and be mistaken for T0 (D-200).
         role_backbones: Which backbone fills each role, as ``role=backbone`` entries, for a
             topology whose roles run on different models (T3, D-174). Empty for every other
             topology: all roles then run on the cell's backbone.
@@ -49,6 +52,7 @@ class TopologyConfig:
     name: str
     max_rounds: int | None = None
     requires_adapter: bool = False
+    requires_weight_edit: bool = False
     role_backbones: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
@@ -61,6 +65,8 @@ class TopologyConfig:
             )
         if not isinstance(self.requires_adapter, bool):
             raise ConfigError("topology.requires_adapter must be true or false")
+        if not isinstance(self.requires_weight_edit, bool):
+            raise ConfigError("topology.requires_weight_edit must be true or false")
         roles = [_split_role(entry)[0] for entry in self.role_backbones]
         if len(set(roles)) != len(roles):
             raise ConfigError(f"topology.role_backbones names a role twice: {roles}")

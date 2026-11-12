@@ -37,6 +37,7 @@ from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
 from .training import TrainingConfig
 from .validation import ConfigError
+from .weightedit import WeightEditConfig
 
 __all__ = [
     "AgentConfig",
@@ -70,5 +71,6 @@ __all__ = [
     "load_group",
     "apply_overrides",
     "to_dict",
+    "WeightEditConfig",
     "WorkedExampleOverlapConfig",
 ]

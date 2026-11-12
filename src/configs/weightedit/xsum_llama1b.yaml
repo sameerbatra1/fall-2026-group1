@@ -1,0 +1,47 @@
+# T6 weight editing on XSum (D-200): Claude Opus 5 edits Llama-3.2-1B-Instruct's weights directly.
+#
+#   python3 src/run_weightedit.py --config src/configs/weightedit/xsum_llama1b.yaml \
+#       --backbone llama-3.2-1b-instruct --set run.owner=sameer --set run.seed=0 \
+#       --set weightedit.forward_passes=50
+#
+# The practice articles are the frozen 10,000-article training pool (D-058), composed below, so
+# T6 has the same articles available as the T5 fine-tunes; never a test article (D-055, D-068).
+# Each final edit is evaluated with --topology t6_weight_edit (src/configs/topology/).
+defaults: [../base, ../rl/grpo_xsum_pool, ../topology/t6_weight_edit]
+name: weightedit_xsum
+
+data:
+  name: tier1_xsum
+  hf_path: EdinburghNLP/xsum
+  hf_revision: 7d4d486c2f8ef850b1a11aead99b894ff3dd7da9
+  split: train
+  # The pool's own filter and draw (D-005, D-035, D-055, D-057, D-058); data.sample_ids comes from
+  # the frozen pool file. Never set data.sample_ids here.
+  min_source_words: 20
+  max_source_words: null
+  dedupe_sources: true
+  exclude_sources_from_split: test
+  n_samples: 10000
+  n_strata: 1
+  sample_seed: 123
+
+# Every setting not listed is the approved default in config/weightedit.py (D-200).
+# weightedit.forward_passes has no default: pass 10, 25 or 50 per run (D-200).
+weightedit:
+  # Left out of the kernel's environment, so their names cannot be listed: the project's own
+  # package and the training libraries (D-200).
+  hidden_packages: [factagent_bench, __editable__, trl, peft]
+  # Nothing the harness sends the editor may match these (D-200). Article texts and the model's
+  # summaries are data and are not scanned.
+  leak_patterns:
+    - '(?i)\bGRPO'
+    - '\bT5\b'
+    - '\bRL\b'
+    - '(?i)reinforcement'
+    - '(?i)fine-?tun'
+    - '(?i)\badapter'
+    - '(?i)\bLoRA\b'
+    - '(?i)checkpoint-\d'
+    - '(?i)factagent'
+    - 'results/'
+    - '\d{8}_\d{6}_'

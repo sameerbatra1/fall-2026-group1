@@ -14,6 +14,7 @@ from .serving import SamplingConfig, ServingConfig
 from .topology import TopologyConfig
 from .training import TrainingConfig
 from .validation import ConfigError
+from .weightedit import WeightEditConfig
 
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -114,6 +115,7 @@ class ExperimentConfig:
         measurement: The GRPO memory measurement grid, or None outside that measurement.
         pool: The training pool's prompt-length filter, or None for runs that do not freeze one.
         analysis: The finished runs an analysis reads, or None for runs that are not analyses.
+        weightedit: T6 weight editing (D-200), or None for runs that do not edit weights.
     """
 
     run: RunConfig
@@ -130,3 +132,4 @@ class ExperimentConfig:
     measurement: MeasurementConfig | None = None
     pool: PoolConfig | None = None
     analysis: AnalysisConfig | None = None
+    weightedit: WeightEditConfig | None = None

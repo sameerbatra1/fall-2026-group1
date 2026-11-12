@@ -414,6 +414,7 @@ class TestSelfRefineCell:
             "name": "t1_self_refine",
             "max_rounds": 4,
             "requires_adapter": False,
+            "requires_weight_edit": False,
             "role_backbones": [],
         }
         manifest = json.loads((path / "manifest.json").read_text())
@@ -550,6 +551,7 @@ def test_main_merges_a_topology_group_file_only_into_its_own_cells(stubs):
             "name": "t1_self_refine",
             "max_rounds": 3,
             "requires_adapter": False,
+            "requires_weight_edit": False,
             "role_backbones": [],
         },
         "t0_single_agent": None,
