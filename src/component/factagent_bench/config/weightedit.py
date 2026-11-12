@@ -30,6 +30,8 @@ class WeightEditConfig:
             ``max`` is never cut off (D-200). Safe range: >= 1.
         max_retries: Client retries of a failed editor call, with the SDK's backoff; one of the
             paper's runs lost its model connection for 4.7 hours (D-200). Safe range: >= 0.
+        credential_check_s: Seconds between checks for new AWS credentials while Bedrock rejects
+            the current ones as expired or invalid (D-201). Affects waiting only. Safe: > 0.
         python_runs: Code runs one run may spend in the kernel; the paper's Exp 8. Safe: >= 1.
         python_timeout_s: Seconds one code run may take before it is interrupted (D-200).
             Safe range: > 0.
@@ -68,6 +70,7 @@ class WeightEditConfig:
     effort: str = "max"
     max_tokens: int = 128000
     max_retries: int = 8
+    credential_check_s: float = 60.0
     python_runs: int = 300
     python_timeout_s: float = 600.0
     python_memory_gb: int = 20
@@ -128,9 +131,10 @@ class WeightEditConfig:
                 f"{group}.handoff_turns must be an integer >= 2: one turn writes the notes, "
                 f"got {self.handoff_turns!r}"
             )
-        timeout = self.python_timeout_s
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
-            raise ConfigError(f"{group}.python_timeout_s must be > 0, got {timeout!r}")
+        for name in ("python_timeout_s", "credential_check_s"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+                raise ConfigError(f"{group}.{name} must be > 0, got {value!r}")
         if not isinstance(self.double_quant, bool):
             raise ConfigError(f"{group}.double_quant must be true or false")
         if any(not isinstance(p, str) or not p.strip() for p in self.hidden_packages):

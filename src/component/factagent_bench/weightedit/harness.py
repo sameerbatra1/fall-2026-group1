@@ -60,6 +60,7 @@ TURN_COLUMNS = (
     "forward_passes_used",
     *USAGE_KEYS,
     "editor_latency_s",
+    "credential_wait_s",
     "tool_s",
     "gpu_s",
     "forward_items",
@@ -449,6 +450,7 @@ class _Session:
         for key in USAGE_KEYS:
             self._totals[key] += row.reply.usage[key]
         self._totals["editor_latency_s"] += row.reply.latency_s
+        self._totals["credential_wait_s"] += row.reply.credential_wait_s
         self._run.metrics.write(
             {
                 "turn": row.turn,
@@ -459,6 +461,7 @@ class _Session:
                 "forward_passes_used": self._forward_used,
                 **{key: row.reply.usage[key] for key in USAGE_KEYS},
                 "editor_latency_s": round(row.reply.latency_s, 3),
+                "credential_wait_s": round(row.reply.credential_wait_s, 3),
                 "tool_s": round(row.elapsed(), 3),
                 "gpu_s": round(row.gpu_s, 3),
                 "forward_items": row.forward_items,
@@ -501,6 +504,7 @@ class _Session:
             kernel_restarts=self._kernel.restarts,
             editor_tokens={key: self._totals[key] for key in USAGE_KEYS},
             editor_latency_s=round(self._totals["editor_latency_s"], 3),
+            credential_wait_s=round(self._totals["credential_wait_s"], 3),
             forward_gpu_hours=round(self._gpu_s / 3600, 4),
             feedback_by_pass=self._feedback,
             final_save_error=final_save_error,

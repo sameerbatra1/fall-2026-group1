@@ -843,3 +843,99 @@ class TestForwardPasses:
             attention = np.load(out / "attention.npz")
             assert attention["text_1"].shape == (1, 2, 4)
         assert lines[-1] == f"layers kept: 1; positions: {positions}"
+
+
+# --------------------------------------------------------------------------------------------
+# Rotating university credentials (D-201)
+
+
+def _bedrock_error(status, message, error_type=""):
+    from types import SimpleNamespace
+
+    import anthropic
+
+    response = SimpleNamespace(
+        status_code=status, request=None, headers={"x-amzn-errortype": error_type}
+    )
+    cls = anthropic.PermissionDeniedError if status == 403 else anthropic.APIStatusError
+    return cls(message, response=response, body={"message": message})
+
+
+class _Keys:
+    def __init__(self, name):
+        self.access_key, self.secret_key, self.token = f"{name}-id", f"{name}-secret", name
+
+
+class OfflineEditor:
+    """``EditorClient`` with the AWS chain and Bedrock replaced: keys come from a list, one per
+    check, and a call signed with an expired key raises Bedrock's 403."""
+
+    def __new__(cls, keys, expired, error=None):
+        from factagent_bench.weightedit.editor import EditorClient
+
+        class _Client(EditorClient):
+            def _resolve_credentials(self):
+                return keys.pop(0) if len(keys) > 1 else keys[0]
+
+            def _call(self, credentials, request):
+                self.signed.append(credentials.token)
+                if error is not None:
+                    raise error
+                if credentials.token in expired:
+                    raise _bedrock_error(
+                        403,
+                        "The security token included in the request is expired",
+                        "ExpiredTokenException:http://internal.amazon.com/coral/",
+                    )
+                return _message(), 2.0
+
+        sleeps = []
+        client = _Client(WeightEditConfig(forward_passes=1), sleep=sleeps.append)
+        client.signed, client.sleeps = [], sleeps
+        return client
+
+
+def _message():
+    from types import SimpleNamespace
+
+    block = SimpleNamespace(model_dump=lambda **_: {"type": "text", "text": "hi"})
+    usage = SimpleNamespace(**USAGE)
+    return SimpleNamespace(content=[block], usage=usage, stop_reason="end_turn")
+
+
+class TestCredentials:
+    def test_expired_and_invalid_keys_are_recognized(self):
+        from factagent_bench.weightedit.editor import credentials_rejected
+
+        assert credentials_rejected(
+            _bedrock_error(403, "The security token included in the request is expired")
+        )
+        assert credentials_rejected(_bedrock_error(403, "denied", "UnrecognizedClientException"))
+        assert not credentials_rejected(
+            _bedrock_error(403, "You don't have access to the model", "AccessDeniedException")
+        )
+        assert not credentials_rejected(_bedrock_error(500, "expired security token"))
+
+    def test_the_run_waits_for_new_keys_and_never_resends_rejected_ones(self):
+        editor = OfflineEditor([_Keys("old"), _Keys("old"), _Keys("old"), _Keys("new")], {"old"})
+        reply = editor.respond("s", [{"role": "user", "content": "go"}], TOOLS)
+        assert editor.signed == ["old", "new"]
+        assert editor.sleeps == [60.0, 60.0, 60.0]
+        assert reply.stop_reason == "end_turn" and reply.latency_s == 2.0
+        assert reply.credential_wait_s >= 0 and reply.usage == USAGE
+
+    def test_missing_keys_wait_too(self):
+        editor = OfflineEditor([None, _Keys("a")], set())
+        assert editor.respond("s", [{"role": "user", "content": "go"}], TOOLS).usage == USAGE
+        assert editor.signed == ["a"] and editor.sleeps == [60.0]
+
+    def test_other_errors_still_fail(self):
+        error = _bedrock_error(403, "You don't have access to the model", "AccessDeniedException")
+        editor = OfflineEditor([_Keys("a")], set(), error)
+        with pytest.raises(type(error)):
+            editor.respond("s", [{"role": "user", "content": "go"}], TOOLS)
+        assert editor.sleeps == []
+
+    def test_the_check_interval_is_validated(self):
+        with pytest.raises(ConfigError, match="credential_check_s"):
+            WeightEditConfig(forward_passes=1, credential_check_s=0)

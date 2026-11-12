@@ -6596,3 +6596,36 @@ D-053, D-055, D-058, D-068, D-115, D-173, D-195, D-199
 **Config:** `src/configs/weightedit/xsum_llama1b.yaml`; `src/configs/topology/t6_weight_edit.yaml`;
 `src/component/factagent_bench/config/weightedit.py` (defaults)
 **Supersedes:** —
+
+---
+
+### D-201 · 2026-11-12 · T6 editor credentials: re-read the AWS chain every turn, and wait for new keys when Bedrock rejects the current ones
+
+**Decision:** the T6 editor client (`weightedit/editor.py`) resolves AWS credentials from the
+standard chain (environment variables, then `~/.aws/credentials`) afresh for every call, instead of
+once per process. When Bedrock rejects a call because the keys are expired or invalid (HTTP 403
+with error type `ExpiredToken`, `UnrecognizedClient` or `InvalidSignature`, or the matching
+message), the run logs one warning asking for new keys, checks the chain every 60 s, never re-sends
+keys Bedrock has rejected, and repeats the same call once different keys appear. The conversation,
+the kernel's state and the budgets are kept while it waits. Any other error, such as a model the
+account may not call, still fails the run. The time spent waiting is recorded per turn
+(`credential_wait_s` in `metrics.csv`) and per run (`summary.json`), apart from the editor's
+latency, and is not cost.
+
+**Why:** the university account issues temporary IAM access keys from its portal, copied by hand,
+that expire after about four hours. The SDK caches its AWS session for the life of the process
+(`anthropic/lib/bedrock/_auth.py`, `lru_cache` on `_get_session`, anthropic 1.5.0), so keys pasted
+into the file mid-run would never be used and a run longer than the keys' lifetime would fail
+(D-200 expects 3–16 hours per run). Re-reading a local file sends nothing to the model and costs no
+tokens.
+
+**Key handling:** key values are never logged, written to any run file, or passed anywhere but the
+request signature; the client keeps only a SHA-256 digest of rejected keys to tell new keys from
+old. The kernel's sandbox has a cleared environment, no network and no `/home` (D-200), so the
+editor's code cannot reach them.
+
+**Source:** Sameer, 2026-11-12 (how the university issues keys); anthropic 1.5.0 source; D-172,
+D-200
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/component/factagent_bench/config/weightedit.py` (`credential_check_s`)
+**Supersedes:** —
