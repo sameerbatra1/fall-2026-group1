@@ -6515,3 +6515,84 @@ interval ends at +0.183; D-171 printed +0.184, a last-digit difference.
 **Approved:** Sameer, 2026-11-10
 **Config:** `src/configs/topology/t5_rl_agent.yaml` (Llama-3.2-1B, training seed 0); `src/run_matrix.csv` (25 rows)
 **Supersedes:** —
+
+---
+
+### D-200 · 2026-11-12 · T6 weight editing: Claude Opus 5 edits Llama-3.2-1B's weights directly, with no gradient step, on XSum
+
+**Decision:** the project adds a seventh technique, **T6, weight editing**, after Takehi, Teoh,
+Zhang and Khattab, "Sparks of Weight-Space Programming" (MIT CSAIL blog, 2026-11-02; logs at
+github.com/RikiyaT/lm_understand-logs, Exp 8). Claude Opus 5 on Bedrock reads
+Llama-3.2-1B-Instruct's weights in a sandboxed Python kernel, writes edits to them, and checks them
+with a limited number of forward passes on XSum training articles. No gradient step is taken. The
+final edited model is evaluated as T0 is, through the topology `t6_weight_edit`: one call with T0's
+prompt, on XSum-500.
+
+| Setting | Value | Reason |
+| --- | --- | --- |
+| Editor | `us.anthropic.claude-opus-5`, effort `max`, adaptive thinking, no sampling setting | The model the account may call (D-173); the paper ran its Exp 8 editor at maximum effort |
+| Editor output cap | 128,000 tokens per call | The model's ceiling, so thinking at `max` is never cut off |
+| Editor retries | 8, with the SDK's backoff | One of the paper's runs lost its model connection for 4.7 hours (repo, run p50c) |
+| Target | `llama-3.2-1b-instruct` at its pinned revision | D-195; T0 already run (D-199) |
+| Practice articles | The frozen 10,000-article training pool (D-058); never a test article | The articles the T5 fine-tunes had available (D-055, D-068) |
+| Python kernel | Weights on CPU as `W`, no forward pass, 300 code runs per run | The paper's Exp 8 |
+| Code-run time limit | 600 s | The paper gives none. A full SVD of every MLP matrix fits well inside it; a slower run is likely a runaway loop. A shorter limit would make the editor split analyses into more runs |
+| Kernel memory cap | 20 GiB address space | 30 GiB of RAM, less room for vLLM's host process during a pass |
+| Output returned per code run | 20,000 characters | Bounds each turn's context; larger results go to files |
+| Forward-pass budget | 10, 25 or 50 per run | The paper's three budgets |
+| `generate` | Up to 512 practice articles, chosen or drawn at random (seeded from `run.seed` and the pass number); T0's prompt, the backbone's sampling defaults, 256-token cap; up to 20 summaries shown with their articles | The paper's 512 practice problems; T0's settings (D-011, D-012, D-195), so the feedback matches how T6 is evaluated |
+| Feedback score | AlignScore against the article | MiniCheck stays held out as the headline (D-048) |
+| `inspect` | Up to 1,024 texts; hidden states, MLP activations, attention or log-probabilities saved for the kernel; a request whose arrays exceed the kernel's memory cap is refused | The paper's 1,024 texts |
+| Serving | bitsandbytes 4-bit, as T0; `inspect` loads NF4 with double quantization in bf16 (D-008, D-041) | The edited model and T0 then differ only in the edit |
+| Handoff | A fresh conversation every 40 turns, starting from the editor's own notes file | The paper's 40-turn handoff |
+| Runs | One run each at 10 and 25 passes (seed 0); three at 50 passes (seeds 0, 1, 2) | Three at the full budget, matching the three fine-tunes (D-195) |
+| Evaluation | Each final edit on XSum-500, eval seeds 0, 1, 2, paired with T0's runs `20261108_213906`, `_214626`, `_215138` | D-115 aggregation: MiniCheck headline, paired bootstrap |
+| Edit storage | `~/.cache/factagent_bench/weight_edits/<run_id>/` | Weights stay out of `results/` (D-053) |
+| Dollar cost | Not computed in the run; token counts are recorded, and dollars are computed later from the Bedrock price on the day | The price is not known here (AGENTS.md §12.5) |
+
+**The editor is told nothing about any other technique or result.** Its prompts
+(`weightedit/prompts.py`, version `xsum_weight_edit@v1`) describe only the model, the task, the
+tools and the budgets. The system prompt is the paper's own ("Answer the user's request."). The task
+reads: make the model's one-sentence summaries of news articles stay faithful to the article without
+losing what makes them summaries; the final model is judged on held-out articles by a different
+faithfulness metric, which is not named. The kernel runs under bubblewrap with no network, a cleared
+environment, no GPU and the memory cap. It sees `/usr`, the interpreter, a `pyvenv.cfg` holding only
+the keys Python reads, the environment's `site-packages` without the project's own package, TRL or
+PEFT (absent, not merely empty), the base weights read-only, and its working folder. The repository,
+`/home`, `results/`, the adapter cache and the HuggingFace cache are not mounted. Tool replies carry
+scores and summaries, never host paths or run names. Every run scans everything the harness sent the
+editor, except article texts and the model's summaries, for the patterns in
+`weightedit.leak_patterns`; a hit is recorded in `summary.json` and makes the run not a result until
+it is reviewed.
+
+**A run ends** when the editor calls `submit`, ends a turn without calling a tool, is refused by the
+model's safety filter, or one turn after both budgets are spent. Whatever ends it, the weights as they
+are at that moment are saved as the final edit.
+
+**Cost** is recorded per run: the editor's input, cache-write, cache-read and output tokens; GPU
+seconds of the forward passes; wall clock. The evaluation runs record their own GPU time as every
+benchmark run does.
+
+**Why:** fine-tuning is the most effective technique and the most expensive one (D-199: 12.3–12.5
+GPU-hours per Llama-3.2-1B fine-tune). The paper reports that a frontier model can find a small
+weight edit, 0.016% of Qwen3.5-0.8B's weights, that removes a failure with no training. Whether that
+holds for faithfulness in summaries is open. The paper's large gain removed a looping failure (93%
+of answers hit the token cap), and its Gemma 3 270M follow-up found no gain. Llama-3.2-1B on XSum
+shows no such structural failure: across the 1,500 outputs of its T0 runs (`20261108_213906`,
+`_214626`, `_215138`), none hits the length cap or is blank, and 3.1% repeat a three-word phrase,
+but 42.5% score below 0.5 on MiniCheck. The question is whether unfaithfulness also sits in a few
+directions an editor can find. A small or null gain is a plausible outcome and will be reported as
+found.
+
+**Checked:** `bwrap` runs here with unprivileged user namespaces; in the sandbox the kernel imports
+torch and loads the 1B weights in bf16, has no network (the instance metadata address is
+unreachable), cannot see `/home`, and stops at the memory cap with a catchable error; a saved edit
+survives a kernel restart. The rendered task prompt and every other prompt string match none of the
+leak patterns (`src/tests/test_weightedit.py`).
+
+**Source:** Takehi et al. 2026 (blog and logs repository); D-008, D-011, D-012, D-041, D-048,
+D-053, D-055, D-058, D-068, D-115, D-173, D-195, D-199
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/configs/weightedit/xsum_llama1b.yaml`; `src/configs/topology/t6_weight_edit.yaml`;
+`src/component/factagent_bench/config/weightedit.py` (defaults)
+**Supersedes:** —
