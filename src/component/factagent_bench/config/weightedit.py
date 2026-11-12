@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from collections.abc import Mapping
+from dataclasses import dataclass, field
 
 from .validation import ConfigError, _check_positive, _check_text
 
@@ -11,6 +12,13 @@ from .validation import ConfigError, _check_positive, _check_text
 _EFFORTS = ("low", "medium", "high", "xhigh", "max")
 #: Compute dtypes the 4-bit model may run its matmuls in, as for training.
 _COMPUTE_DTYPES = ("bfloat16", "float16", "float32")
+#: Token counts a price is given for: the four the editor's usage reports for every turn.
+_PRICED_TOKENS = (
+    "input_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+    "output_tokens",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +70,14 @@ class WeightEditConfig:
             installed or built (D-200).
         leak_patterns: Regular expressions that must not appear in anything the harness sends
             the editor; a hit marks the run as not a result (D-200).
+        usd_per_mtok: US dollars per million editor tokens, keyed by the four token counts
+            recorded per turn (``input_tokens``, ``cache_creation_input_tokens``,
+            ``cache_read_input_tokens``, ``output_tokens``), to report what a run cost (D-202).
+            Thinking is billed as output. Empty: no dollar cost is reported. Affects reporting
+            only, never the run. Safe range: every key, each >= 0.
+        instance_usd_per_hour: US dollars per hour of the machine the run holds for its whole
+            wall clock, waiting on the editor included (D-202). None: no instance cost is
+            reported. Affects reporting only. Safe range: >= 0.
     """
 
     forward_passes: int
@@ -87,6 +103,8 @@ class WeightEditConfig:
     compute_dtype: str = "bfloat16"
     hidden_packages: tuple[str, ...] = ()
     leak_patterns: tuple[str, ...] = ()
+    usd_per_mtok: Mapping[str, float] = field(default_factory=dict)
+    instance_usd_per_hour: float | None = None
 
     def __post_init__(self) -> None:
         group = "weightedit"
@@ -144,3 +162,14 @@ class WeightEditConfig:
                 re.compile(pattern)
             except (re.error, TypeError) as exc:
                 raise ConfigError(f"{group}.leak_patterns: {pattern!r} is not a regex") from exc
+        if self.usd_per_mtok and set(self.usd_per_mtok) != set(_PRICED_TOKENS):
+            raise ConfigError(
+                f"{group}.usd_per_mtok must price exactly {', '.join(_PRICED_TOKENS)}, "
+                f"got {sorted(self.usd_per_mtok)}"
+            )
+        prices = dict(self.usd_per_mtok)
+        if self.instance_usd_per_hour is not None:
+            prices["instance_usd_per_hour"] = self.instance_usd_per_hour
+        for name, value in prices.items():
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+                raise ConfigError(f"{group}: price {name} must be a number >= 0, got {value!r}")

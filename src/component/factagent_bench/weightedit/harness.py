@@ -33,7 +33,7 @@ from ..registry import DATASETS
 from ..run import RunDirectory, make_run_id
 from ..serving import BackboneSpec, load_model_registry, select_backbone
 from ..types import Example
-from .editor import USAGE_KEYS, EditorClient, EditorReply
+from .editor import USAGE_KEYS, EditorClient, EditorReply, usage_usd
 from .edits import EditWorkspace, base_snapshot, model_card, sha256_file
 from .forward import ForwardPass, RequestError
 from .leaks import LeakCheck
@@ -66,6 +66,8 @@ TURN_COLUMNS = (
     "forward_items",
     "feedback_mean",
     "kernel_restarts",
+    "editor_usd",
+    "run_usd",
 )
 
 #: How a run ended.
@@ -267,6 +269,7 @@ class _Session:
         self._conversation = 1
         self._turns_here = 0
         self._totals: Counter[str] = Counter()
+        self._started = time.monotonic()
         self._gpu_s = 0.0
         self._feedback: list[dict[str, Any]] = []
         self._ended_by: str | None = None
@@ -467,8 +470,45 @@ class _Session:
                 "forward_items": row.forward_items,
                 "feedback_mean": row.feedback_mean,
                 "kernel_restarts": self._kernel.restarts,
+                "editor_usd": _dollars(usage_usd(row.reply.usage, self._edit.usd_per_mtok)),
+                "run_usd": _dollars(self._cost()["total_usd"]),
             }
         )
+        # One line per turn, so a monitor watching the console sees steady progress; a run
+        # waiting for credentials goes quiet after its own warning (D-201, D-202).
+        spent = self._cost()["total_usd"]
+        logger.info(
+            "turn %d step %d: %s; python runs %d/%d, forward passes %d/%d; %s",
+            row.turn,
+            row.turn,
+            ",".join(row.tools) or row.reply.stop_reason,
+            self._python_used,
+            self._edit.python_runs,
+            self._forward_used,
+            self._edit.forward_passes,
+            "cost not priced" if spent is None else f"${spent:.2f} so far",
+        )
+
+    def _cost(self) -> dict[str, Any]:
+        """What the run has cost so far, in US dollars (D-202); None where no price is set.
+
+        The instance is charged for the whole wall clock since the session began, waiting on
+        the editor included, since the run holds the machine throughout.
+        """
+        seconds = time.monotonic() - self._started
+        editor = usage_usd(self._totals, self._edit.usd_per_mtok)
+        rate = self._edit.instance_usd_per_hour
+        instance = None if rate is None else seconds / 3600 * rate
+        known = [part for part in (editor, instance) if part is not None]
+        return {
+            "wall_clock_s": round(seconds, 3),
+            "editor_usd": _dollars(editor),
+            "instance_usd": _dollars(instance),
+            "total_usd": _dollars(sum(known)) if known else None,
+            "complete": editor is not None and instance is not None,
+            "usd_per_mtok": dict(self._edit.usd_per_mtok),
+            "instance_usd_per_hour": rate,
+        }
 
     def _trace(self, role: str, content: Any, **extra: Any) -> None:
         self._run.record_trace(
@@ -506,6 +546,7 @@ class _Session:
             editor_latency_s=round(self._totals["editor_latency_s"], 3),
             credential_wait_s=round(self._totals["credential_wait_s"], 3),
             forward_gpu_hours=round(self._gpu_s / 3600, 4),
+            cost=self._cost(),
             feedback_by_pass=self._feedback,
             final_save_error=final_save_error,
             final_checkpoint=str(final),
@@ -575,6 +616,11 @@ def _tensor_table(tensors: Mapping[str, Mapping[str, Any]]) -> str:
         repeat = f" (x{count})" if "{i}" in key else ""
         lines.append(f"- {key}: {shape} {dtype}{repeat}")
     return "\n".join(lines)
+
+
+def _dollars(value: float | None) -> float | None:
+    """A dollar amount rounded for the record; None stays None."""
+    return None if value is None else round(value, 4)
 
 
 def _quote(text: str) -> str:

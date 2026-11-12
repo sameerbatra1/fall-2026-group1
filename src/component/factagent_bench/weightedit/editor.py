@@ -15,14 +15,14 @@ from __future__ import annotations
 import copy
 import hashlib
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 from ..config import WeightEditConfig
 from ..logging_utils import get_logger
 
-__all__ = ["EditorClient", "EditorReply", "USAGE_KEYS", "credentials_rejected"]
+__all__ = ["EditorClient", "EditorReply", "USAGE_KEYS", "credentials_rejected", "usage_usd"]
 
 logger = get_logger(__name__)
 
@@ -33,6 +33,8 @@ USAGE_KEYS = (
     "cache_read_input_tokens",
     "output_tokens",
 )
+#: Tokens per unit of the prices in ``weightedit.usd_per_mtok``.
+_TOKENS_PER_PRICE_UNIT = 1_000_000
 
 #: Bedrock's error types and messages for keys that are expired or not valid. Any other error,
 #: such as a model the account may not call, still fails the run.
@@ -64,6 +66,22 @@ class EditorReply:
     usage: dict[str, int]
     latency_s: float
     credential_wait_s: float = 0.0
+
+
+def usage_usd(usage: Mapping[str, int], usd_per_mtok: Mapping[str, float]) -> float | None:
+    """What a set of editor token counts cost, in US dollars (D-202).
+
+    Args:
+        usage: Token counts keyed by ``USAGE_KEYS``.
+        usd_per_mtok: Dollars per million tokens for each of ``USAGE_KEYS``; empty when no
+            prices are configured.
+
+    Returns:
+        The cost, or None when no prices are configured.
+    """
+    if not usd_per_mtok:
+        return None
+    return sum(usage[key] * usd_per_mtok[key] for key in USAGE_KEYS) / _TOKENS_PER_PRICE_UNIT
 
 
 def credentials_rejected(exc: BaseException) -> bool:

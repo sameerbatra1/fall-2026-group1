@@ -45,3 +45,15 @@ weightedit:
     - '(?i)factagent'
     - 'results/'
     - '\d{8}_\d{6}_'
+  # What a run cost, for comparison with the fine-tunes (D-202); reporting only. Claude Opus 5's
+  # list prices, US dollars per million tokens: $5 input, $25 output (thinking included), 5-minute
+  # cache writes 1.25x input, cache reads 0.1x input. AWS does not list Claude in Bedrock's price
+  # list, so these are Anthropic's; the account's bill is the check (a geographic profile such
+  # as us. may carry a premium).
+  usd_per_mtok:
+    input_tokens: 5.0
+    cache_creation_input_tokens: 6.25
+    cache_read_input_tokens: 0.5
+    output_tokens: 25.0
+  # g5.2xlarge on-demand, us-east-1, Linux (D-202): the instance T6 runs on.
+  instance_usd_per_hour: 1.212

@@ -33,7 +33,7 @@ from factagent_bench.serving import BackboneSpec, ChatClient, Completion, Servin
 from factagent_bench.serving.launch import build_serve_command
 from factagent_bench.topologies import SingleAgent, WeightEditAgent
 from factagent_bench.types import Example, TokenCost
-from factagent_bench.weightedit.editor import EditorReply, _with_cache_breakpoint
+from factagent_bench.weightedit.editor import EditorReply, _with_cache_breakpoint, usage_usd
 from factagent_bench.weightedit.edits import EditWorkspace
 from factagent_bench.weightedit.forward import (
     ForwardPass,
@@ -72,6 +72,13 @@ USAGE = {
     "cache_creation_input_tokens": 2,
     "cache_read_input_tokens": 3,
     "output_tokens": 5,
+}
+#: Prices that make each usage key's cost easy to check by hand.
+PRICES = {
+    "input_tokens": 1.0,
+    "cache_creation_input_tokens": 10.0,
+    "cache_read_input_tokens": 100.0,
+    "output_tokens": 1000.0,
 }
 
 
@@ -237,6 +244,7 @@ class TestConfig:
         assert edit.forward_passes == 50 and edit.editor_model == "us.anthropic.claude-opus-5"
         assert edit.effort == "max" and edit.feedback_metric == "alignscore"
         assert edit.prompt_version in PROMPTS
+        assert set(edit.usd_per_mtok) == set(USAGE) and edit.instance_usd_per_hour > 0
 
     def test_forward_passes_has_no_default(self):
         with pytest.raises(ConfigError, match="weightedit.forward_passes"):
@@ -251,6 +259,10 @@ class TestConfig:
             ({"leak_patterns": ("(",)}, "leak_patterns"),
             ({"summaries_shown": -1}, "summaries_shown"),
             ({"forward_passes": 0}, "forward_passes"),
+            ({"usd_per_mtok": {"input_tokens": 1.0}}, "usd_per_mtok"),
+            ({"usd_per_mtok": {**PRICES, "output_tokens": -1.0}}, "output_tokens"),
+            ({"instance_usd_per_hour": -0.5}, "instance_usd_per_hour"),
+            ({"instance_usd_per_hour": True}, "instance_usd_per_hour"),
         ],
     )
     def test_bad_values_are_refused(self, change, match):
@@ -406,6 +418,10 @@ class TestEditor:
         sent = _with_cache_breakpoint(messages)
         assert sent[-1]["content"][-1]["cache_control"] == {"type": "ephemeral"}
         assert sent[0]["content"] == "task" and "cache_control" not in messages[-1]["content"][-1]
+
+    def test_usage_is_priced_per_million_tokens_of_each_kind(self):
+        assert usage_usd(USAGE, PRICES) == (10 * 1 + 2 * 10 + 3 * 100 + 5 * 1000) / 1_000_000
+        assert usage_usd(USAGE, {}) is None
 
 
 # --------------------------------------------------------------------------------------------
@@ -663,6 +679,47 @@ class TestHarness:
         assert reply["type"] == "tool_result" and reply["content"][1]["text"].startswith("Article")
         trace = (path / "trace.jsonl").read_text(encoding="utf-8").splitlines()
         assert len(trace) == 1 + 3 + 2 + 1
+
+    def test_cost_is_reported_per_turn_and_for_the_run(self, tmp_path):
+        script = [
+            ([_tool("python", {"code": "print(1)"}, "t1")], "tool_use"),
+            ([_tool("submit", {"explanation": "none"}, "t2")], "tool_use"),
+        ]
+        run, _ = _offline(tmp_path, script, usd_per_mtok=PRICES, instance_usd_per_hour=3600.0)
+        path = run.run()
+        cost = _summary(path)["cost"]
+        per_turn = usage_usd(USAGE, PRICES)
+        assert cost["editor_usd"] == round(2 * per_turn, 4)
+        # One instance dollar per second: the instance's share is the session's wall clock.
+        assert cost["instance_usd"] == pytest.approx(cost["wall_clock_s"], abs=1e-3)
+        assert cost["total_usd"] == pytest.approx(
+            cost["editor_usd"] + cost["instance_usd"], abs=1e-3
+        )
+        assert cost["complete"] is True and cost["usd_per_mtok"] == PRICES
+        rows = _rows(path)
+        assert [float(r["editor_usd"]) for r in rows] == [round(per_turn, 4)] * 2
+        assert float(rows[0]["run_usd"]) <= float(rows[1]["run_usd"]) <= cost["total_usd"]
+
+    def test_every_turn_logs_a_progress_line(self, tmp_path):
+        script = [
+            ([_tool("python", {"code": "print(1)"}, "t1")], "tool_use"),
+            ([_tool("submit", {"explanation": "none"}, "t2")], "tool_use"),
+        ]
+        run, _ = _offline(tmp_path, script, usd_per_mtok=PRICES)
+        log = (run.run() / "run.log").read_text(encoding="utf-8")
+        lines = [line.split(" | ", 1)[1] for line in log.splitlines() if " | turn " in line]
+        assert len(lines) == 2
+        assert lines[0].startswith("turn 1 step 1: python; python runs 1/5, forward passes 0/2; $")
+        assert lines[1].startswith("turn 2 step 2: submit;") and lines[1].endswith("so far")
+
+    def test_no_prices_means_no_dollar_figures(self, tmp_path):
+        run, _ = _offline(tmp_path, [([_tool("submit", {"explanation": "x"}, "t1")], "tool_use")])
+        path = run.run()
+        cost = _summary(path)["cost"]
+        assert cost["editor_usd"] is None and cost["instance_usd"] is None
+        assert cost["total_usd"] is None and cost["complete"] is False
+        assert cost["wall_clock_s"] >= 0
+        assert _rows(path)[0]["editor_usd"] == "" and _rows(path)[0]["run_usd"] == ""
 
     def test_a_turn_without_a_tool_call_ends_the_run_with_the_current_weights(self, tmp_path):
         run, _ = _offline(tmp_path, [([{"type": "text", "text": "done"}], "end_turn")])
