@@ -10,10 +10,12 @@ import pytest
 import torch
 from factagent_bench.agents import AgentError, Executor, Planner, Verifier
 from factagent_bench.agents import verifier as verifier_module
-from factagent_bench.agents.executor import CNNDM_SUMCOT_EXECUTE
-from factagent_bench.agents.planner import XSUM_SUMCOT_PLAN
+from factagent_bench.agents.executor import ASQA_EXECUTE, CNNDM_SUMCOT_EXECUTE
+from factagent_bench.agents.generator import ASQA_ALCE_VANILLA
+from factagent_bench.agents.planner import ASQA_PLAN, XSUM_SUMCOT_PLAN
 from factagent_bench.agents.tools import NLIFactCheckTool, WeakClaim
 from factagent_bench.agents.verifier import (
+    ANSWER_REPORT,
     FACTSCORE_ATOMIC_FACTS,
     FAILED_HEADER,
     PASSED_HEADER,
@@ -28,6 +30,7 @@ from factagent_bench.config import (
     TopologyConfig,
     load_config,
 )
+from factagent_bench.datasets.asqa import format_passages
 from factagent_bench.registry import AGENTS, TOPOLOGIES
 from factagent_bench.serving import BackboneSpec, ChatClient, Completion
 from factagent_bench.topologies import PlannerExecutorVerifier, TopologyError
@@ -253,6 +256,10 @@ class FakeTool:
         self.calls.append((article, list(claims)))
         return [WeakClaim(claim, "NEUTRAL", 0.1) for claim in claims if claim in self.weak]
 
+    def check_claims_in(self, documents, claims):
+        self.calls.append((tuple(documents), list(claims)))
+        return [WeakClaim(claim, "NEUTRAL", 0.1) for claim in claims if claim in self.weak]
+
 
 def _article_example():
     return Example(
@@ -289,7 +296,7 @@ class TestPlanner:
 
     def test_a_dataset_without_a_plan_template_is_refused(self):
         with pytest.raises(AgentError, match="Planner"):
-            Planner(AgentConfig(dataset="tier2_asqa", seed=0), ScriptedClient([]))
+            Planner(AgentConfig(dataset="tier1_samsum", seed=0), ScriptedClient([]))
 
 
 class TestExecutor:
@@ -674,4 +681,170 @@ class TestEndToEnd:
         assert cfg.topology.name == "t4_pev"
         assert cfg.topology.max_rounds == 4
         assert cfg.topology.backbone_by_role() == {}
+        assert cfg.serving.gpu_memory_utilization == 0.75
+
+
+ASQA_CFG = AgentConfig(dataset="tier2_asqa", seed=0)
+QUESTION = "Who played Galen in Planet of the Apes?"
+PASSAGES = format_passages(
+    [
+        {"title": "Galen", "text": "Galen was played by Roddy McDowall. He starred in 1974."},
+        {"title": "Planet of the Apes", "text": "Wright King played Galen in the 1968 film."},
+    ]
+)
+#: The premises the Verifier builds from ``PASSAGES``: one per passage, as the citation metric.
+PREMISES = (
+    "Title: Galen\nGalen was played by Roddy McDowall. He starred in 1974.",
+    "Title: Planet of the Apes\nWright King played Galen in the 1968 film.",
+)
+
+
+def _qa_state(history=(), round_index=0, question=QUESTION):
+    example = Example(
+        id="q1",
+        tier=2,
+        task="grounded_qa",
+        source=PASSAGES,
+        evidence=PASSAGES,
+        reference="r",
+        question=question,
+    )
+    return AgentState(example, tuple(history), round_index, include_role_preface=False)
+
+
+class TestASQA:
+    def test_planner_sends_the_question_and_passages_then_the_asqa_questions(self):
+        client = ScriptedClient(["1. The 1968 film."])
+        planner = Planner(ASQA_CFG, client)
+        planner.act(_qa_state())
+        assert client.calls == [
+            f"Question: {QUESTION}\n\n{PASSAGES}\n\nWhat are the different interpretations of "
+            "this question? Which search results answer each interpretation, and what answer "
+            "does each give?\nPlease answer the above questions:"
+        ]
+        assert planner.prompt_templates == {"asqa_plan": "asqa_plan@v1"}
+
+    def test_planner_and_executor_refuse_an_example_with_no_question(self):
+        with pytest.raises(AgentError, match="question"):
+            Planner(ASQA_CFG, ScriptedClient(["p"])).act(_qa_state(question=None))
+        history = [_msg("planner", "the plan")]
+        with pytest.raises(AgentError, match="question"):
+            Executor(ASQA_CFG, ScriptedClient(["d"])).act(_qa_state(history, question=None))
+
+    def test_executor_drafts_and_revises_under_alces_citation_rules(self):
+        client = ScriptedClient(["d0", "d1"])
+        executor = Executor(ASQA_CFG, client)
+        history = [_msg("planner", "the plan")]
+        executor.act(_qa_state(history))
+        history += [_msg("executor", "d0"), _msg("verifier", "report 0")]
+        executor.act(_qa_state(history, 1))
+        planned = f"Question: {QUESTION}\n\n{PASSAGES}\n\n{ASQA_PLAN.questions}\nthe plan\n\n"
+        request = f"{ASQA_EXECUTE.integrate} Reply with only the answer."
+        assert client.calls == [
+            f"{planned}{request}",
+            f"{planned}Context: d0\nreport 0\n\n"
+            f"Correct the answer so that every fact in it is supported by the search results. "
+            f"{request}",
+        ]
+        assert executor.prompt_templates == {
+            "asqa_plan": "asqa_plan@v1",
+            "asqa_execute": "asqa_execute@v1",
+        }
+
+    def test_the_answer_request_keeps_alces_four_citation_sentences_word_for_word(self):
+        rules = ASQA_ALCE_VANILLA.instruction[ASQA_ALCE_VANILLA.instruction.index("Always cite") :]
+        assert ASQA_EXECUTE.integrate.startswith("Let's integrate the above information and ")
+        assert ASQA_EXECUTE.integrate.endswith(rules)
+
+    def test_verifier_splits_sentences_without_their_citation_markers(self):
+        client, tool = ScriptedClient(["- A.", "- B."]), FakeTool()
+        verifier = Verifier(ASQA_CFG, client, tool=tool)
+        draft = "Galen was played by Roddy McDowall [1]. Wright King played Galen [2][1]."
+        verifier.act(_qa_state([_msg("planner", "p"), _msg("executor", draft)]))
+        assert client.calls == [
+            f"{FACTSCORE_ATOMIC_FACTS.instruction} Galen was played by Roddy McDowall.",
+            f"{FACTSCORE_ATOMIC_FACTS.instruction} Wright King played Galen.",
+        ]
+        assert verifier.prompt_templates == {"factscore_atomic_facts": FACTSCORE_ATOMIC_FACTS.label}
+
+    def test_a_sentence_of_citation_markers_alone_is_not_split(self):
+        client = ScriptedClient(["- Galen was played by Roddy McDowall."])
+        verifier = Verifier(ASQA_CFG, client, tool=FakeTool())
+        draft = "Galen was played by Roddy McDowall. [1][2]"
+        verifier.act(_qa_state([_msg("planner", "p"), _msg("executor", draft)]))
+        assert client.calls == [
+            f"{FACTSCORE_ATOMIC_FACTS.instruction} Galen was played by Roddy McDowall."
+        ]
+
+    def test_verifier_checks_facts_passage_by_passage_and_reports_in_answer_wording(self):
+        client = ScriptedClient(["- Galen was played by Roddy McDowall.\n- It was in 1975."])
+        tool = FakeTool({"It was in 1975."})
+        verifier = Verifier(ASQA_CFG, client, tool=tool)
+        history = [_msg("planner", "p"), _msg("executor", "Galen was played in 1975 [1].")]
+        report = verifier.act(_qa_state(history))
+        assert tool.calls == [
+            (PREMISES, ["Galen was played by Roddy McDowall.", "It was in 1975."])
+        ]
+        assert report.content == (
+            "From another source, these facts in the answer are not supported by the search "
+            "results:\n- It was in 1975. (neutral)"
+        )
+        assert verifier.is_stop(report) is False
+
+    def test_a_supported_answer_passes_under_the_answer_header_only(self):
+        client = ScriptedClient(["- Galen was played by Roddy McDowall."])
+        verifier = Verifier(ASQA_CFG, client, tool=FakeTool())
+        history = [_msg("planner", "p"), _msg("executor", "Galen was played by McDowall [1].")]
+        report = verifier.act(_qa_state(history))
+        assert report.content == (
+            f"{ANSWER_REPORT.passed_header}\n- Galen was played by Roddy McDowall."
+        )
+        assert verifier.is_stop(report) is True
+        summary_verifier = Verifier(AGENT_CFG, ScriptedClient([]), tool=FakeTool())
+        assert summary_verifier.is_stop(report) is False
+        assert verifier.is_stop(_msg("verifier", f"{PASSED_HEADER}\n- A.")) is False
+
+    def test_windows_do_not_join_one_passage_to_the_next(self):
+        documents = ["Item 1 was sold. Item 2 was sold.", "Item 3 was sold."]
+        claim = "Item 2 was sold. Item 3 was sold"
+        tool = _fake_batched_tool(3, scale=3)
+        assert tool.check_claims(" ".join(documents), [claim]) == []
+        weak = tool.check_claims_in(documents, [claim])
+        assert [c.sentence for c in weak] == [claim]
+        assert tool.check_claims_in(documents, ["Item 3 was sold", "Item 1 was sold"]) == []
+
+    def test_one_document_gives_the_same_flags_as_check_claims(self):
+        claims = ["The council voted", "Item 6 was sold", "The mayor resigned"]
+        tool = _fake_batched_tool(3, scale=3)
+        assert tool.check_claims_in([LONG_ARTICLE], claims) == tool.check_claims(
+            LONG_ARTICLE, claims
+        )
+
+    def test_real_roles_revise_an_answer_until_every_fact_is_supported(self):
+        agents = {
+            "planner": Planner(ASQA_CFG, ScriptedClient(["1. The 1968 film."])),
+            "executor": Executor(
+                ASQA_CFG,
+                ScriptedClient(["King played Galen in 1975 [2].", "King played Galen [2]."]),
+            ),
+            "verifier": Verifier(
+                ASQA_CFG,
+                ScriptedClient(["- King played Galen in 1975.", "- King played Galen."]),
+                tool=FakeTool({"King played Galen in 1975."}),
+            ),
+        }
+        result = PlannerExecutorVerifier(T4).run(_qa_state().example, agents)
+        assert result.output == "King played Galen [2]."
+        assert result.converged is True
+        assert result.n_rounds == 2
+
+    def test_shipped_yaml_composes_with_asqa(self):
+        cfg = load_config(
+            CONFIGS / "data" / "tier2_asqa.yaml",
+            ["run.owner=kartik"],
+            extra_paths=[CONFIGS / "topology" / "t4_pev.yaml"],
+        )
+        assert (cfg.topology.name, cfg.topology.max_rounds) == ("t4_pev", 4)
+        assert cfg.data.name == "tier2_asqa"
+        assert cfg.sampling.max_tokens == 300
         assert cfg.serving.gpu_memory_utilization == 0.75

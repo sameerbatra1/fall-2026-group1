@@ -1,6 +1,7 @@
 """The Executor role of T4: writes the summary from the Planner's element extraction with SumCoT's
 integration prompt (Wang et al. 2023, §4.1), and rewrites it from the Verifier's report in the
-layout of CoVe's final verified response (Dhuliawala et al. 2023, App. A)."""
+layout of CoVe's final verified response (Dhuliawala et al. 2023, App. A). On ASQA it answers
+the question from the plan under ALCE's citation rules (D-206)."""
 
 from __future__ import annotations
 
@@ -13,14 +14,22 @@ from ..registry import AGENTS
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
-from .planner import CNNDM_SUMCOT_PLAN, XSUM_SUMCOT_PLAN, PlanPromptTemplate
+from .planner import (
+    ASQA_PLAN,
+    CNNDM_SUMCOT_PLAN,
+    XSUM_SUMCOT_PLAN,
+    PlanPromptTemplate,
+    qa_source,
+)
 
 __all__ = [
+    "ASQA_EXECUTE",
     "CNNDM_SUMCOT_EXECUTE",
     "EXECUTE_TEMPLATES",
     "XSUM_SUMCOT_EXECUTE",
     "ExecutePromptTemplate",
     "Executor",
+    "QAExecutePromptTemplate",
 ]
 
 
@@ -82,6 +91,18 @@ class ExecutePromptTemplate(VersionedTemplate):
         return f"{example.source}\n\n{self.plan.questions}\n{plan_text}"
 
 
+@dataclass(frozen=True, slots=True)
+class QAExecutePromptTemplate(ExecutePromptTemplate):
+    """The answer request for grounded QA: the question and its passages replace the article.
+
+    Raises:
+        AgentError: On render, if the example has no question.
+    """
+
+    def _planned(self, example: Example, plan_text: str) -> str:
+        return f"{qa_source(example, self.label)}\n\n{self.plan.questions}\n{plan_text}"
+
+
 #: Wang et al. 2023 (arXiv 2305.13412), §4.1 Stage 2, footnote 5: the XSum request, verbatim,
 #: after the article, the questions and their answers. ``revise`` is ours: CoVe's final step is
 #: few-shot and its demonstrations are not published, so a zero-shot revision needs the request.
@@ -108,10 +129,33 @@ CNNDM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     reply=XSUM_SUMCOT_EXECUTE.reply,
 )
 
+#: D-206: SumCoT's "Let's integrate the above information and", then T1's restatement of T0's ALCE
+#: instruction (D-150, item 3): its shortened first sentence, turned into the request, and ALCE's
+#: four citation sentences word for word (D-118), so T4's answers are held to T0's task and
+#: citation rules. ``revise`` and ``reply`` as for XSum, with "answer" and "search results" for
+#: "summary" and "article". Zero-shot: ALCE's worked examples answer without a plan, so they are
+#: not sent.
+ASQA_EXECUTE = QAExecutePromptTemplate(
+    name="asqa_execute",
+    version="v1",
+    plan=ASQA_PLAN,
+    integrate=(
+        "Let's integrate the above information and write an accurate, engaging, and concise "
+        "answer to the question in an unbiased and journalistic tone, using only the search "
+        "results. Always cite for any factual claim. When citing several search results, use "
+        "[1][2][3]. Cite at least one document and at most three documents in each sentence. If "
+        "multiple documents support the sentence, only cite a minimum sufficient subset of the "
+        "documents."
+    ),
+    revise="Correct the answer so that every fact in it is supported by the search results.",
+    reply="Reply with only the answer.",
+)
+
 #: Dataset name -> the Executor's template. A dataset without an entry cannot be executed for.
 EXECUTE_TEMPLATES: dict[str, ExecutePromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_EXECUTE,
     "tier1_cnndm": CNNDM_SUMCOT_EXECUTE,
+    "tier2_asqa": ASQA_EXECUTE,
 }
 
 

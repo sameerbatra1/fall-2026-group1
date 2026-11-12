@@ -5113,7 +5113,7 @@ triggers a bounded revision loop.
 - Where the NLI check runs: on CPU it is too slow for CNN/DM (D-201); a GPU setting gets its own
   entry.
 - Heterogeneous T4 (proposal Week 10: Executor/Verifier contrast with the Planner held fixed).
-- T4 on ASQA: the roles have prompts for XSum and CNN/DM only.
+- T4 on ASQA: the roles have prompts for XSum and CNN/DM only. *Answered by D-206.*
 
 **Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1, footnote 5, App. D); Min et al. 2023 (arXiv
 2305.14251: App. Table 13); Dhuliawala et al. 2023 (CoVe, App. A); `docs/proposal.md` (T4, Weeks
@@ -5483,6 +5483,77 @@ partly reflect cut plans; a T4 result that is better is not explained by them.
 **Config:** `sampling.max_tokens` (D-012), unchanged
 **Supersedes:** — (answers D-200's "Not yet verified" item on the 256-token cap, for XSum and
 CNN/DM)
+
+### D-206 · 2026-11-10 · T4 on ASQA: a plan of the question's interpretations, an answer under ALCE's citation rules, and facts checked passage by passage with the markers removed
+
+*Numbering:* T4's entries are D-200 to D-205 (renumbered from D-179 to D-184, which collided with
+`main`); D-190 to D-199 are reserved for T1. This entry continues T4's block.
+
+**Decision:** T4 runs on ASQA (Tier 2) with the same three roles, loop, budget, decoding and
+serving as on XSum and CNN/DM (D-200 to D-204), and new prompts for the Planner and the Executor.
+The Verifier keeps FActScore's prompt and the NLI rule. Every change is keyed by dataset, so the
+XSum and CNN/DM prompts and checks are unchanged.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Source layout | `Question: <question>`, a blank line, then the five passages in ALCE's format (D-117), for the Planner and the Executor | the layout of T0's `asqa_alce_vanilla` user message (D-118) without its instruction, and of T1's ASQA prompts (D-150, item 4), so every topology shows ASQA the same way |
+| Planner, `asqa_plan@v1` | the source, a blank line, "What are the different interpretations of this question? Which search results answer each interpretation, and what answer does each give?" on one line, then SumCoT's "Please answer the above questions:" | SumCoT's questions (entities, dates, events, result) are written for news. ASQA's questions are ambiguous, and a good answer covers each interpretation (Stelmakh et al. 2022), so the plan lists the interpretations and the passages that answer them, as SumCoT's plan lists an article's elements. The questions are ours; SumCoT has no QA variant. SumCoT's layout and answer cue are kept |
+| Executor, first draft, `asqa_execute@v1` | the source, the plan questions and the plan, then "Let's integrate the above information and write an accurate, engaging, and concise answer to the question in an unbiased and journalistic tone, using only the search results." followed by ALCE's four citation sentences word for word ("Always cite for any factual claim. …"), then "Reply with only the answer." | SumCoT's Stage 2 opening, then T1's restatement of T0's ALCE instruction (D-150, item 3) turned into the request, so T4's answers are held to the same task and citation rules as T0's and T1's. The metrics need citations: D-120's citation quality reads the `[n]` markers |
+| Executor, revision | as D-200, with "Correct the answer so that every fact in it is supported by the search results." | D-200's wording with "answer" for "summary" and "search results" for "article" |
+| Worked examples | none | ALCE's examples answer without a plan, so they do not show the Executor's input; T4 on XSum and CNN/DM is zero-shot too. T0 and T1 send two ALCE examples (D-118), so T4's answers may cite less consistently; this is measured by the smoke run and the citation metric, not assumed |
+| Verifier, fact split | each answer sentence (NLTK `sent_tokenize`) with its citation markers removed by D-126's rule (ALCE's `remove_citations`); a sentence left empty is dropped; then `factscore_atomic_facts@v1`, unchanged | the markers name passages; they are not facts, and FActScore's demonstrations have none |
+| Verifier, premises | one premise text per passage, `Title: <title>`, a newline, then the passage text: the form the citation metric gives its judge (`metrics/citation.py`, from ALCE's `eval.py`). Every sentence of every passage is a premise; D-204's 2- and 3-sentence windows run inside one passage and never join the end of one passage to the start of the next (`BatchedNLIFactCheckTool.check_claims_in`) | the five passages are separate 100-word Wikipedia chunks that often start and end mid-sentence; joined into one text, NLTK would merge one passage's last fragment with the next one's first |
+| Verifier, what is checked | every fact against all five passages, not only the ones its sentence cites | FActScore checks against the whole knowledge source; T1's ASQA feedback checks the cited passages (D-150, item 1), so T4 does not check citations. Citation quality is left to D-120's metric |
+| Report | "Every fact in the answer is supported by the search results:" or "From another source, these facts in the answer are not supported by the search results:", then the facts as in D-200 | D-200's sentences with ASQA's words; the stop still reads only the first line the Verifier writes |
+| Decoding | D-119's ASQA cap, `sampling.max_tokens` 300, for every call, from `tier2_asqa.yaml`; seeds and sampling as D-007 | as T0 and T1 on ASQA |
+| Serving | `t4_pev.yaml` unchanged: the NLI model on the GPU, vLLM at 0.75 (D-202) | ASQA's five passages (median 527 words) are shorter than a CNN/DM article (604), which ran at 0.75 with no memory error (D-205) |
+| Data, metrics | D-122's frozen 500-question sample and D-120's suite, unchanged (`tier2_asqa.yaml`) | as T0 and T1 |
+
+**Recorded per run:** as D-200: `n_rounds`, `converged`, `verified`, `verified_by_round`, and every
+call's tokens and latency.
+
+**Expected time:** about 27 GPU-hours for nine runs (22–37 h): Qwen ~2.3 h, Llama ~2.6 h, Mistral
+~4.1 h per seed. This is the eighteen XSum and CNN/DM runs (D-205) scaled by ASQA's answer length
+(1.8 sentences on T0, against 1.0 on XSum and 3.0 on CNN/DM), since the Verifier's time follows
+the number of draft sentences. Not yet measured on ASQA.
+
+**Known limitations:**
+- The Planner's questions and the Executor's request are ours; neither paper evaluated QA.
+- The Verifier does not check that a fact is supported by the passage its sentence cites, so a
+  revision can keep or introduce a wrong citation while every fact passes. T4's ASQA citation
+  scores are read with this in mind.
+- Facts are checked against passages that may be irrelevant to the question (ALCE's instruction
+  says some may be); a fact supported by an off-topic passage passes.
+- As on XSum and CNN/DM, the plan can be cut at the token cap (D-205); ASQA's cap is 300.
+
+**Smoke run, 2026-11-10** (`20261110_030309_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed0`,
+Qwen2.5-7B, seed 0, six questions, two from each stratum, run from an uncommitted tree; not kept
+in `results/` and not cited):
+- Status `success`, no blank outputs, no final output cut at the cap; every answer cites passages
+  as `[n]`, so the zero-shot request is followed for citation format on these six.
+- Three of six passed the Verifier, all after one revision; none passed its first draft. The
+  revisions removed unsupported details (e.g. "through a series of executive actions") rather
+  than rewording them, so answers get shorter, as D-150 expected of T1 (`str_em` may fall).
+- One answer said the winner "cannot be determined" from the passages. Claims about the passages
+  ("none of the documents mention …") are never entailed by them, so such an answer cannot pass
+  and uses the whole budget; this is a known limitation, not fixed here.
+- The Planner's plan stopped at the 300-token cap on 5 of 6 questions, as on XSum and CNN/DM (D-205).
+- Generation took 99 s for six questions (about 17 s each, about 2.3 h for 500 on Qwen),
+  in line with the estimate above; vLLM startup took 170 s and scoring 98 s.
+
+**Not yet verified:**
+- Citation quality and `str_em` against T0 and T1 at scale: to be read from the full runs.
+- The time estimate for Llama and Mistral: to be checked against the first full runs.
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1); Min et al. 2023 (arXiv 2305.14251: App.
+Table 13); Dhuliawala et al. 2023 (CoVe, App. A); Stelmakh et al. 2022 (ASQA); Gao et al. 2023
+(ALCE, `prompts/asqa_default.json`, `eval.py`); D-007, D-117 to D-122, D-126, D-150, D-200 to
+D-205
+**Approved:** — (pending team review)
+**Config:** `src/configs/data/tier2_asqa.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
+prompts in `agents/planner.py` (`ASQA_PLAN`), `agents/executor.py` (`ASQA_EXECUTE`) and
+`agents/verifier.py` (`ANSWER_REPORT`, `PASSAGE_DATASETS`); `src/shellscripts/run_t4_asqa.sh`
+**Supersedes:** — (answers D-200's "Not decided here" item on ASQA)
 
 ### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
 

@@ -1,5 +1,7 @@
 """The Planner role of T4: answers SumCoT's guiding questions about the article -- its entities,
-dates, events and their result -- as the plan the Executor writes from (Wang et al. 2023, §4.1)."""
+dates, events and their result -- as the plan the Executor writes from (Wang et al. 2023, §4.1).
+On ASQA it answers questions about the question's interpretations and the search results that
+answer each, in SumCoT's layout (D-206)."""
 
 from __future__ import annotations
 
@@ -13,11 +15,14 @@ from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
 
 __all__ = [
+    "ASQA_PLAN",
     "CNNDM_SUMCOT_PLAN",
     "PLAN_TEMPLATES",
     "XSUM_SUMCOT_PLAN",
     "PlanPromptTemplate",
     "Planner",
+    "QAPlanPromptTemplate",
+    "qa_source",
 ]
 
 
@@ -45,6 +50,37 @@ class PlanPromptTemplate(VersionedTemplate):
         return f"{example.source}\n\n{self.questions}\n{self.answer_cue}"
 
 
+def qa_source(example: Example, label: str) -> str:
+    """A grounded-QA source as T0 shows it: the question, a blank line, then the passages.
+
+    The layout of ``asqa_alce_vanilla``'s user message (D-118) without its instruction, so T4's
+    roles read the question and the five passages in ALCE's format exactly as T0 and T1 do.
+
+    Args:
+        example: The item under work; ``question`` is asked and ``source`` holds the passages.
+        label: The template's label, for the error message.
+
+    Raises:
+        AgentError: If the example has no question.
+    """
+    if example.question is None:
+        raise AgentError(f"{label} needs a question; example {example.id!r} has none")
+    return f"Question: {example.question}\n\n{example.source}"
+
+
+@dataclass(frozen=True, slots=True)
+class QAPlanPromptTemplate(PlanPromptTemplate):
+    """The plan request for grounded QA: the question and its passages replace the article."""
+
+    def render(self, example: Example) -> str:
+        """The question, a blank line, the passages, a blank line, the questions, the cue.
+
+        Raises:
+            AgentError: If the example has no question.
+        """
+        return f"{qa_source(example, self.label)}\n\n{self.questions}\n{self.answer_cue}"
+
+
 #: Wang et al. 2023 (arXiv 2305.13412), §4.1 Stage 1 and App. D: the four guiding questions for
 #: Entity, Date, Event and Result, and the answer cue, verbatim. The paper's examples put the
 #: article first; the blank line after it is ours, the paper does not state its separators.
@@ -68,10 +104,25 @@ CNNDM_SUMCOT_PLAN = PlanPromptTemplate(
     answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
 )
 
+#: D-206: SumCoT's layout and answer cue, with questions written for ASQA: its questions are
+#: ambiguous, and a good answer gives the answer to each interpretation (Stelmakh et al. 2022), so
+#: the plan lists the interpretations and the search results that answer each, as SumCoT's plan
+#: lists an article's elements. The questions are ours; SumCoT has no QA variant.
+ASQA_PLAN = QAPlanPromptTemplate(
+    name="asqa_plan",
+    version="v1",
+    questions=(
+        "What are the different interpretations of this question? Which search results answer "
+        "each interpretation, and what answer does each give?"
+    ),
+    answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
+)
+
 #: Dataset name -> the Planner's template. A dataset without an entry cannot be planned for.
 PLAN_TEMPLATES: dict[str, PlanPromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_PLAN,
     "tier1_cnndm": CNNDM_SUMCOT_PLAN,
+    "tier2_asqa": ASQA_PLAN,
 }
 
 

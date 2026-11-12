@@ -1,20 +1,22 @@
 """The Verifier role of T4: breaks the latest draft into atomic facts with FActScore's prompt (Min
 et al. 2023) and checks every fact against the article with the shared NLI tool (D-043), run on
 the GPU in batches of article sentences (D-202), and against runs of consecutive sentences for a
-fact no single sentence entails (D-204)."""
+fact no single sentence entails (D-204). On ASQA it checks the answer's facts, citation markers
+removed, against the five search results, one passage at a time (D-206)."""
 
 from __future__ import annotations
 
 import time
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
 import numpy as np
 
 from ..config import AgentConfig
+from ..datasets.asqa import parse_passages
 from ..registry import AGENTS
 from ..serving.base import ChatClient, Completion
-from ..types import AgentState, Message, TokenCost
+from ..types import AgentState, Example, Message, TokenCost
 from .base import Agent, AgentError, VersionedTemplate
 from .tools import (
     MAX_INPUT_TOKENS,
@@ -25,16 +27,22 @@ from .tools import (
 )
 
 __all__ = [
+    "ANSWER_REPORT",
     "ATOMIC_FACTS_TEMPLATES",
     "FACTSCORE_ATOMIC_FACTS",
     "FAILED_HEADER",
     "NLI_BATCH_SIZE",
+    "PASSAGE_DATASETS",
     "PASSED_HEADER",
+    "REPORT_WORDING",
+    "SUMMARY_REPORT",
     "WINDOW_MIN_ENTAILMENT",
     "WINDOW_SIZES",
     "AtomicFactsPromptTemplate",
     "BatchedNLIFactCheckTool",
+    "ReportWording",
     "Verifier",
+    "passage_premises",
 ]
 
 #: D-202: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
@@ -60,6 +68,41 @@ PASSED_HEADER = "Every fact in the summary is supported by the article:"
 FAILED_HEADER = "From another source, these facts in the summary are not supported by the article:"
 #: Marks a fact on its own line, in FActScore's demonstrations and in the report.
 _FACT_MARK = "- "
+
+
+@dataclass(frozen=True, slots=True)
+class ReportWording:
+    """The two first lines a report can open with: a pass, read by ``Verifier.is_stop``, or a fail.
+
+    Attributes:
+        passed_header: Opens a report whose every fact is supported.
+        failed_header: Opens a report listing the facts that are not, in CoVe's "From another
+            source" wording, which the Executor reads verbatim.
+    """
+
+    passed_header: str
+    failed_header: str
+
+
+#: The summarization wording (D-200), unchanged.
+SUMMARY_REPORT = ReportWording(PASSED_HEADER, FAILED_HEADER)
+#: D-206: the same sentences with "answer" for "summary" and "search results" for "article", the
+#: words the Executor's ASQA request uses.
+ANSWER_REPORT = ReportWording(
+    passed_header="Every fact in the answer is supported by the search results:",
+    failed_header=(
+        "From another source, these facts in the answer are not supported by the search results:"
+    ),
+)
+#: Dataset name -> its report wording.
+REPORT_WORDING: dict[str, ReportWording] = {
+    "tier1_xsum": SUMMARY_REPORT,
+    "tier1_cnndm": SUMMARY_REPORT,
+    "tier2_asqa": ANSWER_REPORT,
+}
+#: D-206: datasets whose evidence is passages in ALCE's format and whose outputs cite them as
+#: ``[1][2]``. Their facts are split with the markers removed and checked passage by passage.
+PASSAGE_DATASETS: frozenset[str] = frozenset({"tier2_asqa"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,7 +246,20 @@ FACTSCORE_ATOMIC_FACTS = AtomicFactsPromptTemplate(
 ATOMIC_FACTS_TEMPLATES: dict[str, AtomicFactsPromptTemplate] = {
     "tier1_xsum": FACTSCORE_ATOMIC_FACTS,
     "tier1_cnndm": FACTSCORE_ATOMIC_FACTS,
+    "tier2_asqa": FACTSCORE_ATOMIC_FACTS,
 }
+
+
+def passage_premises(evidence: str) -> list[str]:
+    """ALCE-format passages as the NLI premises: ``Title: <title>``, a newline, then the text.
+
+    The form the citation metric gives its judge (``metrics/citation.py``, ALCE's
+    ``eval.py``), one string per passage, in retrieval order (D-206).
+
+    Raises:
+        ValueError: If ``evidence`` is not passages in ALCE's format.
+    """
+    return [f"Title: {p['title']}\n{p['text']}" for p in parse_passages(evidence)]
 
 
 class BatchedNLIFactCheckTool(NLIFactCheckTool):
@@ -267,12 +323,26 @@ class BatchedNLIFactCheckTool(NLIFactCheckTool):
             sentence's label. Empty if every claim is entailed or cleared, or if there are no
             claims or no article sentences.
         """
+        return self.check_claims_in([article], claims)
+
+    def check_claims_in(self, documents: Sequence[str], claims: list[str]) -> list[WeakClaim]:
+        """``check_claims`` over several documents: every sentence of each is a premise, and a
+        window never joins the end of one document to the start of the next (D-206).
+
+        Args:
+            documents: The source documents, e.g. one per passage.
+            claims: The claims to check.
+
+        Returns:
+            As ``check_claims``; one document gives exactly ``check_claims``'s result.
+        """
         import nltk
 
-        article_sentences = nltk.tokenize.sent_tokenize(article)
+        split = [nltk.tokenize.sent_tokenize(document) for document in documents]
+        article_sentences = [sentence for sentences in split for sentence in sentences]
         if not article_sentences or not claims:
             return []
-        windows = _windows(article_sentences, self._window_sizes)
+        windows = [w for sentences in split for w in _windows(sentences, self._window_sizes)]
         weak: list[WeakClaim] = []
         for claim in claims:
             probs = self._claim_probs(article_sentences, claim)
@@ -346,14 +416,18 @@ class Verifier(Agent):
     time to theirs, so a staged run's wall-clock time counts the check (``StagedTopology``).
     Facts answered from the cache add no check time.
 
+    On a dataset in ``PASSAGE_DATASETS`` (ASQA, D-206), each draft sentence's citation markers
+    are removed before it is split, and the facts are checked against the passages one at a
+    time with ``check_claims_in``. The report's wording follows the dataset (``REPORT_WORDING``).
+
     Args:
-        cfg: Selects the template by dataset and supplies the request seed.
+        cfg: Selects the template and report wording by dataset and supplies the request seed.
         client: The serving client.
         tool: The NLI fact-check tool. When not given, a ``BatchedNLIFactCheckTool`` on the GPU
             when there is one (D-202); tests inject a fake.
 
     Raises:
-        AgentError: If the dataset has no fact-splitting template.
+        AgentError: If the dataset has no fact-splitting template or report wording.
     """
 
     ROLE = "verifier"
@@ -364,11 +438,13 @@ class Verifier(Agent):
         super().__init__(cfg, client)
         try:
             self._template = ATOMIC_FACTS_TEMPLATES[cfg.dataset]
+            self._wording = REPORT_WORDING[cfg.dataset]
         except KeyError:
             raise AgentError(
                 f"no Verifier prompt template for dataset {cfg.dataset!r}; available: "
                 f"{', '.join(sorted(ATOMIC_FACTS_TEMPLATES))}"
             ) from None
+        self._passages = cfg.dataset in PASSAGE_DATASETS
         self._turns = self._template.turns()
         self._tool = tool if tool is not None else BatchedNLIFactCheckTool()
         #: (example id, fact) -> its weak-claim record, or None if the article entails it.
@@ -386,9 +462,9 @@ class Verifier(Agent):
             message: A report this role wrote.
 
         Returns:
-            True if the report opens with ``PASSED_HEADER``.
+            True if the report opens with the dataset's pass header.
         """
-        return message.content.startswith(PASSED_HEADER)
+        return message.content.startswith(self._wording.passed_header)
 
     def act(self, state: AgentState) -> Message:
         """Split the latest Executor draft into facts and check each against the article.
@@ -409,6 +485,8 @@ class Verifier(Agent):
         if not state.history or state.history[-1].role != "executor":
             raise AgentError("the Verifier needs the Executor's draft as the last message")
         sentences = nltk.tokenize.sent_tokenize(state.history[-1].content)
+        if self._passages:
+            sentences = _uncited(sentences)
         completions = [
             self._client.complete(self._template.render(s), seed=self._seed, turns=self._turns)
             for s in sentences
@@ -420,29 +498,33 @@ class Verifier(Agent):
                 for fact in _facts(completion.text, sentence)
             )
         )
-        weak, check_s = self._check(state.example.id, state.example.source, facts)
+        weak, check_s = self._check(state.example, facts)
         return Message(
             role=self.ROLE,
-            content=_report(facts, weak),
+            content=_report(facts, weak, self._wording),
             round_index=state.round_index,
             token_cost=sum((c.token_cost for c in completions), start=TokenCost.zero()),
             latency_s=sum(c.latency_s for c in completions) + check_s,
             finish_reason=_finish_reason(completions),
         )
 
-    def _check(
-        self, example_id: str, article: str, facts: list[str]
-    ) -> tuple[list[WeakClaim], float]:
+    def _check(self, example: Example, facts: list[str]) -> tuple[list[WeakClaim], float]:
         """The weak facts, in ``facts`` order, and the seconds spent on the NLI check.
 
         Only facts not yet checked for this example go to the tool; the rest come from the cache.
-        With none new, the tool is not called and the check takes no time.
+        With none new, the tool is not called and the check takes no time. Summaries are checked
+        against the article; ASQA answers against each passage of the evidence (D-206).
         """
+        example_id = example.id
         new = [fact for fact in facts if (example_id, fact) not in self._checked]
         check_s = 0.0
         if new:
             started = time.perf_counter()
-            flagged = {claim.sentence: claim for claim in self._tool.check_claims(article, new)}
+            if self._passages:
+                found = self._tool.check_claims_in(passage_premises(example.evidence), new)
+            else:
+                found = self._tool.check_claims(example.source, new)
+            flagged = {claim.sentence: claim for claim in found}
             check_s = time.perf_counter() - started
             for fact in new:
                 self._checked[(example_id, fact)] = flagged.get(fact)
@@ -457,16 +539,30 @@ def _facts(reply: str, sentence: str) -> list[str]:
     return [fact for fact in facts if fact] or [sentence]
 
 
-def _report(facts: list[str], weak: list[WeakClaim]) -> str:
-    """The Verifier's report: every fact under ``PASSED_HEADER``, or the weak ones and labels.
+def _uncited(sentences: list[str]) -> list[str]:
+    """Draft sentences with ALCE's citation markers removed (D-126's rule), empty ones dropped.
+
+    The markers say which passage a sentence cites; they are not facts, so the split never sees
+    them (D-206). Imported here: ``metrics`` imports ``agents``.
+    """
+    from ..metrics.citation_markers import remove_citations
+
+    stripped = (remove_citations(sentence).strip() for sentence in sentences)
+    return [sentence for sentence in stripped if sentence]
+
+
+def _report(
+    facts: list[str], weak: list[WeakClaim], wording: ReportWording = SUMMARY_REPORT
+) -> str:
+    """The Verifier's report: every fact under the pass header, or the weak ones and labels.
 
     A draft with no sentences has no facts to support, so it fails with no fact listed rather
     than passing vacuously.
     """
     if facts and not weak:
-        return "\n".join([PASSED_HEADER, *(f"{_FACT_MARK}{fact}" for fact in facts)])
+        return "\n".join([wording.passed_header, *(f"{_FACT_MARK}{fact}" for fact in facts)])
     lines = (f"{_FACT_MARK}{claim.sentence} ({claim.label.lower()})" for claim in weak)
-    return "\n".join([FAILED_HEADER, *lines])
+    return "\n".join([wording.failed_header, *lines])
 
 
 def _finish_reason(completions: list[Completion]) -> str | None:
