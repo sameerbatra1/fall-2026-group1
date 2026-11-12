@@ -5,7 +5,9 @@ as for the ground-truth labeler (D-172). The university account issues temporary
 replaced by hand every few hours, while a run lasts much longer, so the chain is resolved afresh
 for every call (D-201): keys pasted into the file mid-run are used from the next turn on. When
 Bedrock rejects the keys as expired or invalid, the call waits and is retried once new keys
-appear; the conversation, the kernel and the budgets are kept meanwhile. Key values are never
+appear; the conversation, the kernel and the budgets are kept meanwhile. A call that breaks off on
+a server error or a dropped connection, which the SDK's own retries do not cover once a stream has
+opened, is sent again unchanged a few times before the run fails (D-204). Key values are never
 logged, recorded or sent anywhere but the request signature, and the kernel's sandbox runs with a
 cleared environment, no network and no ``/home``, so the editor's code cannot reach them.
 """
@@ -22,7 +24,14 @@ from typing import Any
 from ..config import WeightEditConfig
 from ..logging_utils import get_logger
 
-__all__ = ["EditorClient", "EditorReply", "USAGE_KEYS", "credentials_rejected", "usage_usd"]
+__all__ = [
+    "EditorClient",
+    "EditorReply",
+    "USAGE_KEYS",
+    "credentials_rejected",
+    "server_side_failure",
+    "usage_usd",
+]
 
 logger = get_logger(__name__)
 
@@ -35,6 +44,8 @@ USAGE_KEYS = (
 )
 #: Tokens per unit of the prices in ``weightedit.usd_per_mtok``.
 _TOKENS_PER_PRICE_UNIT = 1_000_000
+#: Characters of a broken-off call's error message written to the log.
+_ERROR_CHARS_LOGGED = 300
 
 #: Bedrock's error types and messages for keys that are expired or not valid. Any other error,
 #: such as a model the account may not call, still fails the run.
@@ -44,6 +55,12 @@ _REJECTED_MESSAGES = (
     "security token included in the request is invalid",
     "request signature we calculated does not match",
 )
+#: Error types in a Messages API error body that mean the server failed, not the request (D-204).
+#: A stream that has opened reports these as an ``error`` event, which the SDK raises without
+#: retrying.
+_SERVER_ERROR_TYPES = ("api_error", "overloaded_error")
+#: Lowest HTTP status of a server-side failure.
+_SERVER_ERROR_STATUS = 500
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,6 +76,9 @@ class EditorReply:
         latency_s: Wall-clock seconds of the successful call, waiting excluded.
         credential_wait_s: Seconds spent waiting for valid credentials before the call; not
             cost.
+        stream_retries: Times the call broke off on a server error or a dropped connection and
+            was sent again (D-204). Those attempts report no token usage, so any cost they
+            carried is not in ``usage``.
     """
 
     content: list[dict[str, Any]]
@@ -66,6 +86,7 @@ class EditorReply:
     usage: dict[str, int]
     latency_s: float
     credential_wait_s: float = 0.0
+    stream_retries: int = 0
 
 
 def usage_usd(usage: Mapping[str, int], usd_per_mtok: Mapping[str, float]) -> float | None:
@@ -102,17 +123,38 @@ def credentials_rejected(exc: BaseException) -> bool:
     return error_type.startswith(_REJECTED_TYPES) or any(m in message for m in _REJECTED_MESSAGES)
 
 
+def server_side_failure(exc: BaseException) -> bool:
+    """Whether a Bedrock error means the server failed rather than the request (D-204).
+
+    Args:
+        exc: An exception raised by the Anthropic client.
+
+    Returns:
+        True for an HTTP 5xx, or for an error body of type ``api_error`` or
+        ``overloaded_error``: what an open stream reports, under the stream's own HTTP 200.
+    """
+    status = getattr(exc, "status_code", None)
+    if isinstance(status, int) and status >= _SERVER_ERROR_STATUS:
+        return True
+    body = getattr(exc, "body", None)
+    error = body.get("error") if isinstance(body, dict) else None
+    return isinstance(error, dict) and error.get("type") in _SERVER_ERROR_TYPES
+
+
 class EditorClient:
     """Sends the conversation to the editor model and returns its reply.
 
     Every request carries adaptive thinking and ``weightedit.effort``; no sampling setting is
     sent. Two cache breakpoints, the system prompt and the newest message, keep a long
     conversation's repeated prefix cached. Resolving the credentials reads a local file and
-    sends nothing to the model, so it costs no tokens.
+    sends nothing to the model, so it costs no tokens. A call that breaks off on a server error
+    or a dropped connection is sent again unchanged, up to ``weightedit.stream_retries`` times
+    per turn (D-204); nothing from the broken attempt is kept.
 
     Args:
         cfg: The T6 config: model, region, effort, output cap, retries, credential checks.
-        sleep: How the client waits between credential checks. Injectable for tests.
+        sleep: How the client waits between credential checks and between resends. Injectable
+            for tests.
     """
 
     def __init__(self, cfg: WeightEditConfig, sleep: Callable[[float], None] = time.sleep) -> None:
@@ -134,10 +176,13 @@ class EditorClient:
             The reply.
 
         Raises:
-            anthropic.APIError: If the call fails after the client's retries for any reason
-                other than expired or invalid credentials.
+            anthropic.APIError: If the call fails for any reason other than expired or invalid
+                credentials or a server-side failure, or still fails after
+                ``weightedit.stream_retries`` resends.
+            httpx2.TransportError: If the connection still drops after those resends.
         """
         import anthropic
+        import httpx2
 
         request = {
             "model": self._cfg.editor_model,
@@ -149,6 +194,7 @@ class EditorClient:
             "output_config": {"effort": self._cfg.effort},
         }
         waiting_since: float | None = None
+        retries = 0
         while True:
             credentials = self._resolve_credentials()
             if credentials is None or _fingerprint(credentials) == self._rejected:
@@ -157,10 +203,18 @@ class EditorClient:
             try:
                 message, latency = self._call(credentials, request)
             except anthropic.APIStatusError as exc:
-                if not credentials_rejected(exc):
+                if credentials_rejected(exc):
+                    self._rejected = _fingerprint(credentials)
+                    waiting_since = self._wait(waiting_since)
+                    continue
+                if not server_side_failure(exc) or retries >= self._cfg.stream_retries:
                     raise
-                self._rejected = _fingerprint(credentials)
-                waiting_since = self._wait(waiting_since)
+                retries = self._resend(retries, exc)
+                continue
+            except (anthropic.APIConnectionError, httpx2.TransportError) as exc:
+                if retries >= self._cfg.stream_retries:
+                    raise
+                retries = self._resend(retries, exc)
                 continue
             break
         waited = 0.0 if waiting_since is None else time.monotonic() - waiting_since
@@ -168,7 +222,22 @@ class EditorClient:
             logger.warning("Bedrock accepted the new credentials after %.0f s of waiting", waited)
         usage = {key: int(getattr(message.usage, key, 0) or 0) for key in USAGE_KEYS}
         content = [block.model_dump(mode="json", exclude_none=True) for block in message.content]
-        return EditorReply(content, str(message.stop_reason), usage, latency, waited)
+        return EditorReply(content, str(message.stop_reason), usage, latency, waited, retries)
+
+    def _resend(self, retries: int, exc: BaseException) -> int:
+        """Wait before sending a broken-off call again; returns the retries used so far."""
+        waits = self._cfg.stream_retry_wait_s
+        wait = waits[min(retries, len(waits) - 1)]
+        logger.warning(
+            "the editor call broke off (%s: %s); sending it again in %s s, retry %d of %d",
+            type(exc).__name__,
+            str(exc)[:_ERROR_CHARS_LOGGED],
+            wait,
+            retries + 1,
+            self._cfg.stream_retries,
+        )
+        self._sleep(wait)
+        return retries + 1
 
     def _wait(self, waiting_since: float | None) -> float:
         """Sleep one check interval; warn once, when a wait starts."""

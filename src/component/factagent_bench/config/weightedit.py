@@ -40,6 +40,11 @@ class WeightEditConfig:
             paper's runs lost its model connection for 4.7 hours (D-200). Safe range: >= 0.
         credential_check_s: Seconds between checks for new AWS credentials while Bedrock rejects
             the current ones as expired or invalid (D-201). Affects waiting only. Safe: > 0.
+        stream_retries: Times one turn's call is sent again after it breaks off on a server
+            error or a dropped connection, which the SDK does not retry once a stream has opened;
+            the p10 run of 2026-11-12 was lost to one such error (D-204). Safe range: >= 0.
+        stream_retry_wait_s: Seconds to wait before each resend, in order; the last value is
+            reused for any further resend (D-204). Affects waiting only. Safe range: each > 0.
         python_runs: Code runs one run may spend in the kernel; the paper's Exp 8. Safe: >= 1.
         python_timeout_s: Seconds one code run may take before it is interrupted (D-200).
             Safe range: > 0.
@@ -87,6 +92,8 @@ class WeightEditConfig:
     max_tokens: int = 128000
     max_retries: int = 8
     credential_check_s: float = 60.0
+    stream_retries: int = 5
+    stream_retry_wait_s: tuple[float, ...] = (30.0, 60.0, 120.0, 240.0)
     python_runs: int = 300
     python_timeout_s: float = 600.0
     python_memory_gb: int = 20
@@ -140,7 +147,7 @@ class WeightEditConfig:
                 f"{group}.compute_dtype must be one of {', '.join(_COMPUTE_DTYPES)}, "
                 f"got {self.compute_dtype!r}"
             )
-        for name in ("max_retries", "summaries_shown"):
+        for name in ("max_retries", "stream_retries", "summaries_shown"):
             value = getattr(self, name)
             if type(value) is not int or value < 0:
                 raise ConfigError(f"{group}.{name} must be an integer >= 0, got {value!r}")
@@ -153,6 +160,14 @@ class WeightEditConfig:
             value = getattr(self, name)
             if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
                 raise ConfigError(f"{group}.{name} must be > 0, got {value!r}")
+        if not self.stream_retry_wait_s or any(
+            isinstance(w, bool) or not isinstance(w, (int, float)) or w <= 0
+            for w in self.stream_retry_wait_s
+        ):
+            raise ConfigError(
+                f"{group}.stream_retry_wait_s must be one or more numbers > 0, "
+                f"got {self.stream_retry_wait_s!r}"
+            )
         if not isinstance(self.double_quant, bool):
             raise ConfigError(f"{group}.double_quant must be true or false")
         if any(not isinstance(p, str) or not p.strip() for p in self.hidden_packages):

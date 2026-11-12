@@ -68,6 +68,7 @@ TURN_COLUMNS = (
     "kernel_restarts",
     "editor_usd",
     "run_usd",
+    "stream_retries",
 )
 
 #: How a run ended.
@@ -454,6 +455,7 @@ class _Session:
             self._totals[key] += row.reply.usage[key]
         self._totals["editor_latency_s"] += row.reply.latency_s
         self._totals["credential_wait_s"] += row.reply.credential_wait_s
+        self._totals["stream_retries"] += row.reply.stream_retries
         self._run.metrics.write(
             {
                 "turn": row.turn,
@@ -472,6 +474,7 @@ class _Session:
                 "kernel_restarts": self._kernel.restarts,
                 "editor_usd": _dollars(usage_usd(row.reply.usage, self._edit.usd_per_mtok)),
                 "run_usd": _dollars(self._cost()["total_usd"]),
+                "stream_retries": row.reply.stream_retries,
             }
         )
         # One line per turn, so a monitor watching the console sees steady progress; a run
@@ -545,6 +548,7 @@ class _Session:
             editor_tokens={key: self._totals[key] for key in USAGE_KEYS},
             editor_latency_s=round(self._totals["editor_latency_s"], 3),
             credential_wait_s=round(self._totals["credential_wait_s"], 3),
+            stream_retries=self._totals["stream_retries"],
             forward_gpu_hours=round(self._gpu_s / 3600, 4),
             cost=self._cost(),
             feedback_by_pass=self._feedback,

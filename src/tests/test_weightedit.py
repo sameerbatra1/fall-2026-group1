@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import csv
 import dataclasses
 import json
@@ -699,6 +700,8 @@ class TestHarness:
         rows = _rows(path)
         assert [float(r["editor_usd"]) for r in rows] == [round(per_turn, 4)] * 2
         assert float(rows[0]["run_usd"]) <= float(rows[1]["run_usd"]) <= cost["total_usd"]
+        assert [r["stream_retries"] for r in rows] == ["0", "0"]
+        assert _summary(path)["stream_retries"] == 0
 
     def test_every_turn_logs_a_progress_line(self, tmp_path):
         script = [
@@ -996,3 +999,105 @@ class TestCredentials:
     def test_the_check_interval_is_validated(self):
         with pytest.raises(ConfigError, match="credential_check_s"):
             WeightEditConfig(forward_passes=1, credential_check_s=0)
+
+
+# --------------------------------------------------------------------------------------------
+# Calls that break off on a server error (D-204)
+
+
+def _stream_error(error_type="api_error"):
+    """What the SDK raises when an open stream reports an error event: the stream's HTTP 200,
+    with the error in the body (the p10 run of 2026-11-12)."""
+    from types import SimpleNamespace
+
+    import anthropic
+
+    body = {"type": "error", "error": {"type": error_type, "message": "Internal server error"}}
+    response = SimpleNamespace(status_code=200, request=None, headers={})
+    return anthropic.APIStatusError(str(body), response=response, body=body)
+
+
+def _flaky_editor(errors, **overrides):
+    """``EditorClient`` whose calls raise ``errors`` in order, then succeed."""
+    from factagent_bench.weightedit.editor import EditorClient
+
+    class _Client(EditorClient):
+        def _resolve_credentials(self):
+            return _Keys("a")
+
+        def _call(self, credentials, request):
+            self.requests.append(copy.deepcopy(request))
+            if errors:
+                raise errors.pop(0)
+            return _message(), 2.0
+
+    sleeps = []
+    client = _Client(WeightEditConfig(forward_passes=1, **overrides), sleep=sleeps.append)
+    client.requests, client.sleeps = [], sleeps
+    return client
+
+
+class TestStreamRetries:
+    def test_server_side_failures_are_recognized(self):
+        from factagent_bench.weightedit.editor import server_side_failure
+
+        assert server_side_failure(_stream_error("api_error"))
+        assert server_side_failure(_stream_error("overloaded_error"))
+        assert server_side_failure(_bedrock_error(500, "Internal server error"))
+        assert server_side_failure(_bedrock_error(529, "Overloaded"))
+        assert not server_side_failure(_stream_error("invalid_request_error"))
+        assert not server_side_failure(_bedrock_error(400, "bad request"))
+        assert not server_side_failure(_bedrock_error(403, "denied", "AccessDeniedException"))
+
+    def test_a_broken_stream_is_sent_again_unchanged(self):
+        editor = _flaky_editor([_stream_error(), _stream_error("overloaded_error")])
+        reply = editor.respond("s", [{"role": "user", "content": "go"}], TOOLS)
+        assert reply.stream_retries == 2 and reply.usage == USAGE
+        assert editor.sleeps == [30.0, 60.0]
+        assert len(editor.requests) == 3
+        assert editor.requests[0] == editor.requests[1] == editor.requests[2]
+
+    def test_a_dropped_connection_is_sent_again(self):
+        import httpx2
+
+        editor = _flaky_editor([httpx2.RemoteProtocolError("peer closed connection")])
+        assert editor.respond("s", [{"role": "user", "content": "go"}], TOOLS).stream_retries == 1
+
+    def test_the_run_fails_once_the_resends_are_used_up(self):
+        import anthropic
+
+        editor = _flaky_editor([_stream_error() for _ in range(6)])
+        with pytest.raises(anthropic.APIStatusError):
+            editor.respond("s", [{"role": "user", "content": "go"}], TOOLS)
+        assert editor.sleeps == [30.0, 60.0, 120.0, 240.0, 240.0]
+        assert len(editor.requests) == 6
+
+    def test_request_errors_fail_at_once(self):
+        import anthropic
+
+        editor = _flaky_editor([_bedrock_error(400, "bad request")])
+        with pytest.raises(anthropic.APIStatusError):
+            editor.respond("s", [{"role": "user", "content": "go"}], TOOLS)
+        assert editor.sleeps == [] and len(editor.requests) == 1
+
+    def test_no_resends_when_switched_off(self):
+        import anthropic
+
+        editor = _flaky_editor([_stream_error()], stream_retries=0)
+        with pytest.raises(anthropic.APIStatusError):
+            editor.respond("s", [{"role": "user", "content": "go"}], TOOLS)
+        assert editor.sleeps == []
+
+    @pytest.mark.parametrize(
+        "overrides",
+        [
+            {"stream_retries": -1},
+            {"stream_retries": True},
+            {"stream_retry_wait_s": ()},
+            {"stream_retry_wait_s": (30.0, 0)},
+            {"stream_retry_wait_s": (True,)},
+        ],
+    )
+    def test_retry_settings_are_validated(self, overrides):
+        with pytest.raises(ConfigError, match="stream_retr"):
+            WeightEditConfig(forward_passes=1, **overrides)
