@@ -6733,3 +6733,38 @@ AlignScore went 0.713 → 0.758 and length 48 → 39 tokens. The smoke run is no
 **Approved:** Sameer, 2026-11-12
 **Config:** —
 **Supersedes:** —
+
+### D-204 · 2026-11-12 · T6: an editor call that breaks off on a server error is sent again, not fatal
+
+**What happened:** the first 10-pass run (`20261112_193526_weightedit_xsum_llama-3.2-1b-instruct_seed0`)
+failed at turn 40, after 55.5 minutes and $7.54 (D-202 prices). It had used all 10 forward passes
+and 30 code runs and had not submitted. While the editor was replying, Bedrock ended the stream
+with an `error` event: `api_error`, "Internal server error". `weightedit.max_retries` (8) did not
+apply. The SDK retries a request that fails before its stream opens; an error that arrives inside
+an open stream is raised to the caller, under the stream's HTTP 200. Nothing caught it, so the
+run stopped. The run is `failed`, not used, and kept in `results/` as a record. The harness saved
+the edit so far to `final/`, but the editor never submitted, so that edit is not evaluated.
+
+**Decision:** when an editor call breaks off on a server-side failure, the client waits and sends
+the same request again:
+- **Server-side failure:** an HTTP 5xx, an error body of type `api_error` or `overloaded_error`,
+  or a dropped connection (the SDK's `APIConnectionError`, or its HTTP library's
+  `TransportError`).
+- **How often and how long:** up to `weightedit.stream_retries` = 5 resends per turn, waiting
+  `weightedit.stream_retry_wait_s` = 30, 60, 120, 240 s (the last reused): at most 11.5 minutes
+  of waiting, inside atlas's 30-minute stale window. A sixth failure fails the run as before.
+- **Unchanged:** request errors (4xx, such as a bad request or a model the account may not call)
+  fail at once. Expired or invalid keys still wait for new keys (D-201).
+- **Nothing from a broken attempt is kept:** the editor sees exactly the conversation it would
+  have seen. Each resend is logged as a warning.
+
+**Cost:** a broken attempt reports no token usage, so whatever Bedrock bills for it is not in the
+D-202 figures. `metrics.csv` gains a `stream_retries` column per turn and `summary.json` a run
+total, so a run's cost note can say how many such attempts it had.
+
+**Source:** run `20261112_193526`, its `run.log` (request id kept there); Anthropic SDK 1.5.0
+(`_streaming.py`: an `error` event is raised without retrying); D-200, D-201, D-202
+**Approved:** Sameer, 2026-11-12
+**Config:** `weightedit.stream_retries`, `weightedit.stream_retry_wait_s` (defaults in
+`config/weightedit.py`); `src/run_matrix.csv` (row `t6_xsum_llama-3.2-1b-instruct_p10_seed0_attempt1`)
+**Supersedes:** —
