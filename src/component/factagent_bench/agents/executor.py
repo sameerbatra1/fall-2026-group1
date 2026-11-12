@@ -1,7 +1,8 @@
 """The Executor role of T4: writes the summary from the Planner's element extraction with SumCoT's
 integration prompt (Wang et al. 2023, §4.1), and rewrites it from the Verifier's report in the
 layout of CoVe's final verified response (Dhuliawala et al. 2023, App. A). On ASQA it answers
-the question from the plan under ALCE's citation rules (D-206)."""
+the question from the plan under ALCE's citation rules (D-206), and on SAMSum it summarizes the
+dialogue with no length set, as T0 does (D-207)."""
 
 from __future__ import annotations
 
@@ -17,6 +18,7 @@ from .base import Agent, AgentError, VersionedTemplate
 from .planner import (
     ASQA_PLAN,
     CNNDM_SUMCOT_PLAN,
+    SAMSUM_SUMCOT_PLAN,
     XSUM_SUMCOT_PLAN,
     PlanPromptTemplate,
     qa_source,
@@ -30,6 +32,7 @@ __all__ = [
     "ExecutePromptTemplate",
     "Executor",
     "QAExecutePromptTemplate",
+    "SAMSUM_SUMCOT_EXECUTE",
 ]
 
 
@@ -129,6 +132,18 @@ CNNDM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     reply=XSUM_SUMCOT_EXECUTE.reply,
 )
 
+#: D-207: SumCoT's Stage 2 request with T0's object, "the dialogue snippet" (D-043), and, like
+#: T0, no length: SAMSum is the one summarization set where no topology asks for one. ``revise``
+#: says "dialogue" for "article"; ``reply`` as for XSum.
+SAMSUM_SUMCOT_EXECUTE = ExecutePromptTemplate(
+    name="samsum_sumcot_execute",
+    version="v1",
+    plan=SAMSUM_SUMCOT_PLAN,
+    integrate="Let's integrate the above information and summarize the dialogue snippet:",
+    revise="Correct the summary so that every fact in it is supported by the dialogue.",
+    reply=XSUM_SUMCOT_EXECUTE.reply,
+)
+
 #: D-206: SumCoT's "Let's integrate the above information and", then T1's restatement of T0's ALCE
 #: instruction (D-150, item 3): its shortened first sentence, turned into the request, and ALCE's
 #: four citation sentences word for word (D-118), so T4's answers are held to T0's task and
@@ -155,6 +170,7 @@ ASQA_EXECUTE = QAExecutePromptTemplate(
 EXECUTE_TEMPLATES: dict[str, ExecutePromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_EXECUTE,
     "tier1_cnndm": CNNDM_SUMCOT_EXECUTE,
+    "tier1_samsum": SAMSUM_SUMCOT_EXECUTE,
     "tier2_asqa": ASQA_EXECUTE,
 }
 

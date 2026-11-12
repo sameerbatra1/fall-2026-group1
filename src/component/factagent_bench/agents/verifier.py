@@ -2,7 +2,9 @@
 et al. 2023) and checks every fact against the article with the shared NLI tool (D-043), run on
 the GPU in batches of article sentences (D-202), and against runs of consecutive sentences for a
 fact no single sentence entails (D-204). On ASQA it checks the answer's facts, citation markers
-removed, against the five search results, one passage at a time (D-206)."""
+removed, against the five search results, one passage at a time (D-206). On SAMSum it checks
+the summary's facts against the dialogue turn by turn, one ``Speaker: message`` line each
+(D-207)."""
 
 from __future__ import annotations
 
@@ -29,6 +31,7 @@ from .tools import (
 __all__ = [
     "ANSWER_REPORT",
     "ATOMIC_FACTS_TEMPLATES",
+    "DIALOGUE_REPORT",
     "FACTSCORE_ATOMIC_FACTS",
     "FAILED_HEADER",
     "NLI_BATCH_SIZE",
@@ -36,12 +39,14 @@ __all__ = [
     "PASSED_HEADER",
     "REPORT_WORDING",
     "SUMMARY_REPORT",
+    "TURN_DATASETS",
     "WINDOW_MIN_ENTAILMENT",
     "WINDOW_SIZES",
     "AtomicFactsPromptTemplate",
     "BatchedNLIFactCheckTool",
     "ReportWording",
     "Verifier",
+    "dialogue_turns",
     "passage_premises",
 ]
 
@@ -94,15 +99,29 @@ ANSWER_REPORT = ReportWording(
         "From another source, these facts in the answer are not supported by the search results:"
     ),
 )
+#: D-207: the summarization sentences with "dialogue" for "article", the word the Executor's
+#: SAMSum revision request uses.
+DIALOGUE_REPORT = ReportWording(
+    passed_header="Every fact in the summary is supported by the dialogue:",
+    failed_header=(
+        "From another source, these facts in the summary are not supported by the dialogue:"
+    ),
+)
 #: Dataset name -> its report wording.
 REPORT_WORDING: dict[str, ReportWording] = {
     "tier1_xsum": SUMMARY_REPORT,
     "tier1_cnndm": SUMMARY_REPORT,
+    "tier1_samsum": DIALOGUE_REPORT,
     "tier2_asqa": ANSWER_REPORT,
 }
 #: D-206: datasets whose evidence is passages in ALCE's format and whose outputs cite them as
 #: ``[1][2]``. Their facts are split with the markers removed and checked passage by passage.
 PASSAGE_DATASETS: frozenset[str] = frozenset({"tier2_asqa"})
+#: D-207: datasets whose source is a dialogue, one ``Speaker: message`` turn per line. Each turn,
+#: speaker included, is one premise, and D-204's windows join consecutive turns: NLTK's sentence
+#: split merges a turn with no closing stop into the next speaker's turn and drops the speaker
+#: from a turn's later sentences.
+TURN_DATASETS: frozenset[str] = frozenset({"tier1_samsum"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -246,6 +265,7 @@ FACTSCORE_ATOMIC_FACTS = AtomicFactsPromptTemplate(
 ATOMIC_FACTS_TEMPLATES: dict[str, AtomicFactsPromptTemplate] = {
     "tier1_xsum": FACTSCORE_ATOMIC_FACTS,
     "tier1_cnndm": FACTSCORE_ATOMIC_FACTS,
+    "tier1_samsum": FACTSCORE_ATOMIC_FACTS,
     "tier2_asqa": FACTSCORE_ATOMIC_FACTS,
 }
 
@@ -260,6 +280,15 @@ def passage_premises(evidence: str) -> list[str]:
         ValueError: If ``evidence`` is not passages in ALCE's format.
     """
     return [f"Title: {p['title']}\n{p['text']}" for p in parse_passages(evidence)]
+
+
+def dialogue_turns(dialogue: str) -> list[str]:
+    """A dialogue's turns as the NLI premises: each non-blank line, stripped, in order (D-207).
+
+    SAMSum gives one ``Speaker: message`` turn per line (``datasets/samsum.py``), so each premise
+    keeps the speaker its message belongs to.
+    """
+    return [line.strip() for line in dialogue.splitlines() if line.strip()]
 
 
 class BatchedNLIFactCheckTool(NLIFactCheckTool):
@@ -338,7 +367,20 @@ class BatchedNLIFactCheckTool(NLIFactCheckTool):
         """
         import nltk
 
-        split = [nltk.tokenize.sent_tokenize(document) for document in documents]
+        return self.check_claims_on([nltk.tokenize.sent_tokenize(d) for d in documents], claims)
+
+    def check_claims_on(self, units: Sequence[Sequence[str]], claims: list[str]) -> list[WeakClaim]:
+        """``check_claims_in`` on premises already split: each inner sequence is one document's
+        units, every unit is a premise, and windows run only within one document (D-207).
+
+        Args:
+            units: Per document, its premise units in order, e.g. a dialogue's turns.
+            claims: The claims to check.
+
+        Returns:
+            As ``check_claims_in``; sentences from ``sent_tokenize`` give exactly its result.
+        """
+        split = [list(document) for document in units]
         article_sentences = [sentence for sentences in split for sentence in sentences]
         if not article_sentences or not claims:
             return []
@@ -418,7 +460,9 @@ class Verifier(Agent):
 
     On a dataset in ``PASSAGE_DATASETS`` (ASQA, D-206), each draft sentence's citation markers
     are removed before it is split, and the facts are checked against the passages one at a
-    time with ``check_claims_in``. The report's wording follows the dataset (``REPORT_WORDING``).
+    time with ``check_claims_in``. On a dataset in ``TURN_DATASETS`` (SAMSum, D-207), facts are
+    checked against the dialogue's turns, and windows of consecutive turns, with
+    ``check_claims_on``. The report's wording follows the dataset (``REPORT_WORDING``).
 
     Args:
         cfg: Selects the template and report wording by dataset and supplies the request seed.
@@ -445,6 +489,7 @@ class Verifier(Agent):
                 f"{', '.join(sorted(ATOMIC_FACTS_TEMPLATES))}"
             ) from None
         self._passages = cfg.dataset in PASSAGE_DATASETS
+        self._dialogue = cfg.dataset in TURN_DATASETS
         self._turns = self._template.turns()
         self._tool = tool if tool is not None else BatchedNLIFactCheckTool()
         #: (example id, fact) -> its weak-claim record, or None if the article entails it.
@@ -513,7 +558,8 @@ class Verifier(Agent):
 
         Only facts not yet checked for this example go to the tool; the rest come from the cache.
         With none new, the tool is not called and the check takes no time. Summaries are checked
-        against the article; ASQA answers against each passage of the evidence (D-206).
+        against the article; ASQA answers against each passage of the evidence (D-206); SAMSum
+        summaries against the dialogue's turns (D-207).
         """
         example_id = example.id
         new = [fact for fact in facts if (example_id, fact) not in self._checked]
@@ -522,6 +568,8 @@ class Verifier(Agent):
             started = time.perf_counter()
             if self._passages:
                 found = self._tool.check_claims_in(passage_premises(example.evidence), new)
+            elif self._dialogue:
+                found = self._tool.check_claims_on([dialogue_turns(example.source)], new)
             else:
                 found = self._tool.check_claims(example.source, new)
             flagged = {claim.sentence: claim for claim in found}

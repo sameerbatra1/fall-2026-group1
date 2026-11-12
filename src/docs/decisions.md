@@ -5555,6 +5555,61 @@ prompts in `agents/planner.py` (`ASQA_PLAN`), `agents/executor.py` (`ASQA_EXECUT
 `agents/verifier.py` (`ANSWER_REPORT`, `PASSAGE_DATASETS`); `src/shellscripts/run_t4_asqa.sh`
 **Supersedes:** — (answers D-200's "Not decided here" item on ASQA)
 
+### D-207 · 2026-11-12 · T4 on SAMSum: SumCoT's questions asked of the dialogue, a summary with no length set, and facts checked turn by turn
+
+*Numbering:* continues T4's block after D-206.
+
+**Decision:** T4 runs on SAMSum (Tier 1) with the same three roles, loop, budget, decoding and
+serving as on XSum and CNN/DM (D-200 to D-204). The Planner and the Executor get SAMSum templates,
+and the Verifier checks facts against the dialogue's turns instead of NLTK sentences. Every change
+is keyed by dataset, so the XSum, CNN/DM and ASQA prompts and checks are unchanged.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Source layout | the dialogue as the dataset gives it, one `Speaker: message` turn per line, for the Planner and the Executor | as T0 sends it (D-043) and as T4 sends an article |
+| Planner, `samsum_sumcot_plan@v1` | SumCoT's four questions and answer cue word for word, as `xsum_sumcot_plan` and `cnndm_sumcot_plan` | SumCoT did not evaluate dialogue; keeping its questions unchanged ("this document") keeps T4's plan step the same on every summarization set. A dialogue often has no dates; the Planner can say so |
+| Executor, first draft, `samsum_sumcot_execute@v1` | the source, the plan questions and the plan, then "Let's integrate the above information and summarize the dialogue snippet: Reply with only the summary." | SumCoT's Stage 2 opening with T0's object, "the dialogue snippet" (D-043), and, like T0, no length: D-043 sets none for SAMSum. "Reply with only the summary." as D-203 |
+| Executor, revision | as D-200, with "Correct the summary so that every fact in it is supported by the dialogue." | D-200's wording with "dialogue" for "article" |
+| Verifier, fact split | each summary sentence (NLTK `sent_tokenize`), then `factscore_atomic_facts@v1`, unchanged | summaries are prose, as on XSum and CNN/DM |
+| Verifier, premises | each non-blank line of the dialogue, stripped: one turn, speaker included, per premise (`dialogue_turns`). D-204's 2- and 3-unit windows join consecutive turns (`BatchedNLIFactCheckTool.check_claims_on`); same 0.8 cutoff | NLTK's sentence split does not fit dialogue. On the frozen 500-dialogue sample it gives 9.4 "sentences" per dialogue against 11.7 turns: a turn with no closing stop ("Maya: Bring home the clothes that are hanging outside") is merged into the next speaker's turn, and a turn's later sentences lose their speaker, so "Boris will ask Brian" could not be checked against who said it. Every one of the 5,868 turns in the sample has a `Speaker:` prefix |
+| Report | "Every fact in the summary is supported by the dialogue:" or "From another source, these facts in the summary are not supported by the dialogue:", then the facts as in D-200 | D-200's sentences with "dialogue" for "article"; the stop still reads only the first line the Verifier writes |
+| Decoding | D-012's cap, `sampling.max_tokens` 256, for every call; seeds and sampling as D-007 | as T0 on SAMSum (D-043) |
+| Serving | `t4_pev.yaml` unchanged: the NLI model on the GPU, vLLM at 0.75 (D-202) | SAMSum dialogues (about 12 turns, about 32 premises and windows) are far shorter than a CNN/DM article, which ran at 0.75 with no memory error (D-205) |
+| Data, metrics | D-042's frozen 500-dialogue sample and the Tier 1 suite, unchanged (`tier1_samsum.yaml`) | as T0 and T5 on SAMSum |
+
+**Recorded per run:** as D-200: `n_rounds`, `converged`, `verified`, `verified_by_round`, and every
+call's tokens and latency.
+
+**Expected time:** about 26–33 GPU-hours for nine runs: Qwen ~2.2–2.8 h, Llama ~2.8–3.6 h, Mistral
+~3.6–4.6 h per seed. This is the nine CNN/DM runs (D-205: 3.1, 4.0 and 5.1 h per seed) scaled
+down. T0's SAMSum outputs are about 80% as long as its CNN/DM outputs (completion tokens), so the
+Verifier splits a similar number of draft sentences, and each fact is checked against about 32
+premises and windows, not a CNN/DM article's hundreds. Not yet measured on SAMSum.
+
+**Known limitations:**
+- The Planner's questions are SumCoT's news questions; neither SumCoT nor CoVe evaluated dialogue.
+- The NLI model (D-043) was not validated on dialogue premises; D-115's note that MiniCheck's
+  dialogue coverage is still to be checked applies to the Verifier's check too. A fact that paraphrases
+  chat language ("Boris will get Brian to do it" from "I'll tell Brian to take care of that") may
+  be judged neutral and cost a revision.
+- With no length set, drafts may run longer than the references (D-043's trade-off), and each
+  extra sentence adds Verifier calls.
+- As on the other datasets, the plan can be cut at the token cap (D-205).
+
+**Not yet verified:**
+- A smoke run on SAMSum: to be run before the nine seeds, and its results added here.
+- The time estimate: to be checked against the first full run.
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1); Min et al. 2023 (arXiv 2305.14251: App.
+Table 13); Dhuliawala et al. 2023 (CoVe, App. A); D-007, D-012, D-042, D-043, D-200 to D-206; turn
+and sentence counts measured on the frozen sample, 2026-11-12
+**Approved:** — (pending team review)
+**Config:** `src/configs/data/tier1_samsum.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
+prompts in `agents/planner.py` (`SAMSUM_SUMCOT_PLAN`), `agents/executor.py`
+(`SAMSUM_SUMCOT_EXECUTE`) and `agents/verifier.py` (`DIALOGUE_REPORT`, `TURN_DATASETS`,
+`dialogue_turns`); `src/shellscripts/run_t4_samsum.sh`
+**Supersedes:** —
+
 ### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
 
 **Finding:** the 20-article smoke test (run

@@ -10,12 +10,17 @@ import pytest
 import torch
 from factagent_bench.agents import AgentError, Executor, Planner, Verifier
 from factagent_bench.agents import verifier as verifier_module
-from factagent_bench.agents.executor import ASQA_EXECUTE, CNNDM_SUMCOT_EXECUTE
+from factagent_bench.agents.executor import (
+    ASQA_EXECUTE,
+    CNNDM_SUMCOT_EXECUTE,
+    SAMSUM_SUMCOT_EXECUTE,
+)
 from factagent_bench.agents.generator import ASQA_ALCE_VANILLA
 from factagent_bench.agents.planner import ASQA_PLAN, XSUM_SUMCOT_PLAN
 from factagent_bench.agents.tools import NLIFactCheckTool, WeakClaim
 from factagent_bench.agents.verifier import (
     ANSWER_REPORT,
+    DIALOGUE_REPORT,
     FACTSCORE_ATOMIC_FACTS,
     FAILED_HEADER,
     PASSED_HEADER,
@@ -260,6 +265,10 @@ class FakeTool:
         self.calls.append((tuple(documents), list(claims)))
         return [WeakClaim(claim, "NEUTRAL", 0.1) for claim in claims if claim in self.weak]
 
+    def check_claims_on(self, units, claims):
+        self.calls.append((tuple(tuple(u) for u in units), list(claims)))
+        return [WeakClaim(claim, "NEUTRAL", 0.1) for claim in claims if claim in self.weak]
+
 
 def _article_example():
     return Example(
@@ -296,7 +305,7 @@ class TestPlanner:
 
     def test_a_dataset_without_a_plan_template_is_refused(self):
         with pytest.raises(AgentError, match="Planner"):
-            Planner(AgentConfig(dataset="tier1_samsum", seed=0), ScriptedClient([]))
+            Planner(AgentConfig(dataset="tier2_asqa_train", seed=0), ScriptedClient([]))
 
 
 class TestExecutor:
@@ -847,4 +856,134 @@ class TestASQA:
         assert (cfg.topology.name, cfg.topology.max_rounds) == ("t4_pev", 4)
         assert cfg.data.name == "tier2_asqa"
         assert cfg.sampling.max_tokens == 300
+        assert cfg.serving.gpu_memory_utilization == 0.75
+
+
+SAMSUM_CFG = AgentConfig(dataset="tier1_samsum", seed=0)
+#: A SAMSum-style dialogue: one turn per line, CRLF as in the dataset, the first turn with no
+#: closing stop, so NLTK's sentence split would run it into the second.
+DIALOGUE = (
+    "Maya: Bring home the clothes that are hanging outside\r\n"
+    "Boris: I'm not home right now. I'll tell Brian to do it\r\n"
+    "\r\n"
+    "Maya: Fine, thanks"
+)
+TURNS = (
+    "Maya: Bring home the clothes that are hanging outside",
+    "Boris: I'm not home right now. I'll tell Brian to do it",
+    "Maya: Fine, thanks",
+)
+
+
+def _dialogue_state(history=(), round_index=0):
+    example = Example(
+        id="s1", tier=1, task="summarization", source=DIALOGUE, evidence=DIALOGUE, reference="r"
+    )
+    return AgentState(example, tuple(history), round_index, include_role_preface=False)
+
+
+class TestSAMSum:
+    def test_planner_asks_sumcots_questions_of_the_dialogue(self):
+        client = ScriptedClient(["1. Maya, Boris."])
+        planner = Planner(SAMSUM_CFG, client)
+        planner.act(_dialogue_state())
+        assert client.calls == [XSUM_SUMCOT_PLAN.render(_dialogue_state().example)]
+        assert client.calls[0].startswith(DIALOGUE)
+        assert planner.prompt_templates == {"samsum_sumcot_plan": "samsum_sumcot_plan@v1"}
+
+    def test_executor_summarizes_the_dialogue_snippet_with_no_length(self):
+        client = ScriptedClient(["d0", "d1"])
+        executor = Executor(SAMSUM_CFG, client)
+        history = [_msg("planner", "the plan")]
+        executor.act(_dialogue_state(history))
+        history += [_msg("executor", "d0"), _msg("verifier", "report 0")]
+        executor.act(_dialogue_state(history, 1))
+        planned = f"{DIALOGUE}\n\n{XSUM_SUMCOT_PLAN.questions}\nthe plan\n\n"
+        request = (
+            "Let's integrate the above information and summarize the dialogue snippet: "
+            "Reply with only the summary."
+        )
+        assert client.calls == [
+            f"{planned}{request}",
+            f"{planned}Context: d0\nreport 0\n\n"
+            f"Correct the summary so that every fact in it is supported by the dialogue. {request}",
+        ]
+        assert "sentence" not in SAMSUM_SUMCOT_EXECUTE.integrate
+        assert executor.prompt_templates == {
+            "samsum_sumcot_plan": "samsum_sumcot_plan@v1",
+            "samsum_sumcot_execute": "samsum_sumcot_execute@v1",
+        }
+
+    def test_verifier_checks_facts_turn_by_turn_and_reports_in_dialogue_wording(self):
+        client = ScriptedClient(["- Maya asks Boris to bring the clothes in.\n- It is raining."])
+        tool = FakeTool({"It is raining."})
+        verifier = Verifier(SAMSUM_CFG, client, tool=tool)
+        history = [_msg("planner", "p"), _msg("executor", "Maya asks Boris to get the clothes.")]
+        report = verifier.act(_dialogue_state(history))
+        assert client.calls == [
+            f"{FACTSCORE_ATOMIC_FACTS.instruction} Maya asks Boris to get the clothes."
+        ]
+        assert tool.calls == [
+            ((TURNS,), ["Maya asks Boris to bring the clothes in.", "It is raining."])
+        ]
+        assert report.content == (
+            "From another source, these facts in the summary are not supported by the "
+            "dialogue:\n- It is raining. (neutral)"
+        )
+        assert verifier.is_stop(report) is False
+        assert verifier.prompt_templates == {"factscore_atomic_facts": FACTSCORE_ATOMIC_FACTS.label}
+
+    def test_a_supported_summary_passes_under_the_dialogue_header_only(self):
+        client = ScriptedClient(["- Boris will ask Brian."])
+        verifier = Verifier(SAMSUM_CFG, client, tool=FakeTool())
+        history = [_msg("planner", "p"), _msg("executor", "Boris will ask Brian.")]
+        report = verifier.act(_dialogue_state(history))
+        assert report.content == f"{DIALOGUE_REPORT.passed_header}\n- Boris will ask Brian."
+        assert verifier.is_stop(report) is True
+        assert verifier.is_stop(_msg("verifier", f"{PASSED_HEADER}\n- A.")) is False
+
+    def test_turns_keep_their_speaker_and_windows_join_consecutive_turns(self):
+        tool = _fake_batched_tool(3, scale=3)
+        units = [list(TURNS)]
+        assert tool.check_claims_on(units, ["Boris: I'm not home right now"]) == []
+        joined = f"{TURNS[0]} {TURNS[1]}"
+        assert tool.check_claims_on(units, [joined]) == []
+        weak = tool.check_claims_on(units, [f"{TURNS[0]} {TURNS[2]}"])
+        assert len(weak) == 1
+
+    def test_check_claims_in_is_check_claims_on_the_nltk_sentences(self):
+        import nltk
+
+        claims = ["The council voted", "Item 6 was sold", "The mayor resigned"]
+        tool = _fake_batched_tool(3, scale=3)
+        units = [nltk.tokenize.sent_tokenize(LONG_ARTICLE)]
+        assert tool.check_claims_on(units, claims) == tool.check_claims_in([LONG_ARTICLE], claims)
+
+    def test_real_roles_revise_a_summary_until_every_fact_is_supported(self):
+        agents = {
+            "planner": Planner(SAMSUM_CFG, ScriptedClient(["1. Maya, Boris."])),
+            "executor": Executor(
+                SAMSUM_CFG,
+                ScriptedClient(["Brian will help as it rains.", "Brian will help."]),
+            ),
+            "verifier": Verifier(
+                SAMSUM_CFG,
+                ScriptedClient(["- Brian will help.\n- It rains.", "- Brian will help."]),
+                tool=FakeTool({"It rains."}),
+            ),
+        }
+        result = PlannerExecutorVerifier(T4).run(_dialogue_state().example, agents)
+        assert result.output == "Brian will help."
+        assert result.converged is True
+        assert result.n_rounds == 2
+
+    def test_shipped_yaml_composes_with_samsum(self):
+        cfg = load_config(
+            CONFIGS / "data" / "tier1_samsum.yaml",
+            ["run.owner=kartik"],
+            extra_paths=[CONFIGS / "topology" / "t4_pev.yaml"],
+        )
+        assert (cfg.topology.name, cfg.topology.max_rounds) == ("t4_pev", 4)
+        assert cfg.data.name == "tier1_samsum"
+        assert cfg.sampling.max_tokens == 256
         assert cfg.serving.gpu_memory_utilization == 0.75

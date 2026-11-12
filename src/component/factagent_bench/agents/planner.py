@@ -1,7 +1,8 @@
 """The Planner role of T4: answers SumCoT's guiding questions about the article -- its entities,
 dates, events and their result -- as the plan the Executor writes from (Wang et al. 2023, §4.1).
 On ASQA it answers questions about the question's interpretations and the search results that
-answer each, in SumCoT's layout (D-206)."""
+answer each, in SumCoT's layout (D-206). On SAMSum it asks SumCoT's questions of the dialogue
+(D-207)."""
 
 from __future__ import annotations
 
@@ -21,6 +22,7 @@ __all__ = [
     "XSUM_SUMCOT_PLAN",
     "PlanPromptTemplate",
     "Planner",
+    "SAMSUM_SUMCOT_PLAN",
     "QAPlanPromptTemplate",
     "qa_source",
 ]
@@ -104,6 +106,16 @@ CNNDM_SUMCOT_PLAN = PlanPromptTemplate(
     answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
 )
 
+#: D-207: the same questions and cue again, asked of a SAMSum dialogue in place of an article, as
+#: T0 sends the dialogue on its own (D-043). SumCoT did not evaluate dialogue; its questions are
+#: kept word for word ("this document") so T4's plan step is the same on every summarization set.
+SAMSUM_SUMCOT_PLAN = PlanPromptTemplate(
+    name="samsum_sumcot_plan",
+    version="v1",
+    questions=XSUM_SUMCOT_PLAN.questions,
+    answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
+)
+
 #: D-206: SumCoT's layout and answer cue, with questions written for ASQA: its questions are
 #: ambiguous, and a good answer gives the answer to each interpretation (Stelmakh et al. 2022), so
 #: the plan lists the interpretations and the search results that answer each, as SumCoT's plan
@@ -122,6 +134,7 @@ ASQA_PLAN = QAPlanPromptTemplate(
 PLAN_TEMPLATES: dict[str, PlanPromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_PLAN,
     "tier1_cnndm": CNNDM_SUMCOT_PLAN,
+    "tier1_samsum": SAMSUM_SUMCOT_PLAN,
     "tier2_asqa": ASQA_PLAN,
 }
 
