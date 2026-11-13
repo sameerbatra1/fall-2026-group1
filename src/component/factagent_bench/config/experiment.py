@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .analysis import AnalysisConfig
+from .analysis import AnalysisConfig, FramingConfig
 from .data import DataConfig
 from .measurement import MeasurementConfig
 from .metrics import MetricsConfig
@@ -116,6 +116,7 @@ class ExperimentConfig:
         pool: The training pool's prompt-length filter, or None for runs that do not freeze one.
         analysis: The finished runs an analysis reads, or None for runs that are not analyses.
         weightedit: T6 weight editing (D-200), or None for runs that do not edit weights.
+        framing: The T6 framing control (D-206), or None for any other run.
     """
 
     run: RunConfig
@@ -133,3 +134,4 @@ class ExperimentConfig:
     pool: PoolConfig | None = None
     analysis: AnalysisConfig | None = None
     weightedit: WeightEditConfig | None = None
+    framing: FramingConfig | None = None
