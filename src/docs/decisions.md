@@ -6768,3 +6768,68 @@ total, so a run's cost note can say how many such attempts it had.
 **Config:** `weightedit.stream_retries`, `weightedit.stream_retry_wait_s` (defaults in
 `config/weightedit.py`); `src/run_matrix.csv` (row `t6_xsum_llama-3.2-1b-instruct_p10_seed0_attempt1`)
 **Supersedes:** —
+
+### D-206 · 2026-11-13 · T6 p10 result and the framing control, logged before it runs: is the gain the frame "The article discusses", or the content?
+
+**The p10 result** (edit run `20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0`, clean
+tree `9895def`, leak check passed, submitted at turn 150 with 9 of 10 forward passes; evaluated in
+`20261113_020610`, `20261113_021229`, `20261113_021810`, all `t6_weight_edit`, seeds 0–2):
+
+| | MiniCheck | Paired MiniCheck gain over T0 (D-115) | AlignScore gain | Tokens |
+| --- | --- | --- | --- | --- |
+| T0 (D-199) | 0.567 | — | — | 48 |
+| T6 p10, eval seed 0 | 0.759 | +0.195 [+0.156, +0.234] | +0.093 | 35 |
+| T6 p10, eval seed 1 | 0.791 | +0.226 [+0.189, +0.264] | +0.062 | 35 |
+| T6 p10, eval seed 2 | 0.756 | +0.184 [+0.147, +0.221] | +0.075 | 35 |
+| T5, three fine-tunes (D-199) | 0.682–0.689 | +0.115 to +0.122 | +0.104 to +0.110 | 46–47 |
+
+ROUGE-L F1 (0.175) and BERTScore F1 (0.881) are unchanged. The edit changes 22,512 weights: three
+layer-15 MLP neurons rewired so that every summary opens "The article discusses" (94% do), and the
+embedding rows of '.' (×1.35) and ',' (×0.85). The editor itself tried the final norm ×1.8
+(temperature 0.6 → 0.33) on its third forward pass, saw no gain and reverted it. Cost: $23.00
+recorded (D-202); $19.15 without the 3.17 h spent waiting for university keys.
+
+**Why a control is needed before this is read as a faithfulness gain:** the share of summaries with
+a name, number or date not in the article did not fall (T0 22.5%, T6 24.7%), yet MiniCheck scores
+those summaries 0.537 under T6 against 0.356 under T0. The checkers may score the frame itself
+higher, rather than the content being more faithful. No conclusion is drawn and the p25/p50 runs
+wait until the control has run.
+
+**Decision: the framing control.** `src/score_framing_control.py` with
+`src/configs/analysis/framing_t6_xsum.yaml` re-scores the 3,000 summaries of the six runs above
+and the three T0 runs (D-199), with MiniCheck, AlignScore, SummaC and FactCC. Nothing is generated.
+Each summary is scored twice:
+- **T6:** as written, and with "The article discusses" (and a following "how") removed, the rest
+  capitalised: "The article discusses a fire in Leeds." → "A fire in Leeds."
+- **T0:** as written, and with "The article discusses how" put in front, the first letter lowered
+  for common first words: "A man was arrested." → "The article discusses how a man was arrested."
+  "How" is needed because a T0 summary is a full sentence, while what follows the frame in T6 is a
+  noun phrase. T0 summaries that already open with a meta frame ("The article …", "Here is …";
+  8.9%) are scored as written only.
+
+Four paired comparisons per metric, an article's seeds averaged first, D-115 intervals:
+`frame_on_edited` (T6 minus T6 with the frame removed), `frame_on_baseline` (T0 with the frame
+added minus T0), `content` (T6 with the frame removed minus T0) and `total` (T6 minus T0). Every
+summary's score as written must lie within 0.02 of the score its run recorded, or the run fails.
+
+**How the result is read, fixed now:**
+- **Mostly framing:** on MiniCheck, `frame_on_baseline` ≥ +0.10 (half the total gain) and
+  `frame_on_edited` ≥ +0.10.
+- **Mostly content:** both frame effects < +0.05 and `content` ≥ +0.10.
+- **Anything else:** reported as a split, with all four numbers. If the reading is still unclear, a
+  blind Claude-labeler check of a sample of T0 and T6 summaries follows (D-173, D-176); it is not
+  decided here.
+
+**Known limit:** removing the frame leaves a noun phrase, not a sentence, which a checker may score
+differently for that reason alone. Adding the frame to T0 has no such problem, so the two
+directions are read together.
+
+**Hypotheses (D-203) as they stand:** H6b does not apply to this edit (no temperature change in
+the final weights). H6c is contradicted: the MiniCheck gain is larger than the AlignScore gain.
+H6d is open until the control and the key-wait cost rule are settled.
+
+**Source:** the run ids above; D-115, D-199, D-202, D-203
+**Approved:** Sameer, 2026-11-13
+**Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv` (row
+`t6_framing_xsum_llama-3.2-1b-instruct_p10`)
+**Supersedes:** —
