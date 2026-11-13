@@ -6833,3 +6833,43 @@ H6d is open until the control and the key-wait cost rule are settled.
 **Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv` (row
 `t6_framing_xsum_llama-3.2-1b-instruct_p10`)
 **Supersedes:** —
+
+### D-207 · 2026-11-13 · T6 framing control result: the frame is worth +0.04 MiniCheck, the content +0.16; "mostly content" under D-206's rule
+
+**Run:** `20261113_025520_framing_t6_xsum_seed0` (status success, clean tree `bededfb`). Every
+summary's score as written matched the score its run recorded (largest gap 0.013, SummaC-conv;
+limit 0.02). 1,405 T6 summaries had the frame removed; 1,366 T0 summaries had it added (the other
+134 already open with a meta frame).
+
+| Metric | Frame on T6 | Frame on T0 | Content | Total |
+| --- | --- | --- | --- | --- |
+| MiniCheck | +0.041 [+0.035, +0.048] | +0.040 [+0.034, +0.046] | **+0.163 [+0.139, +0.187]** | +0.202 [+0.177, +0.226] |
+| AlignScore | +0.025 [+0.018, +0.032] | +0.027 [+0.017, +0.038] | +0.054 [+0.031, +0.078] | +0.077 [+0.054, +0.101] |
+| SummaC-conv | −0.031 [−0.038, −0.026] | −0.002 [−0.005, −0.001] | +0.059 [+0.050, +0.069] | +0.031 [+0.024, +0.037] |
+| FactCC | +0.051 [+0.039, +0.064] | +0.028 [+0.019, +0.037] | +0.072 [+0.043, +0.100] | +0.119 [+0.088, +0.149] |
+
+Paired by article, seeds averaged first, D-115 intervals. "Frame on T6": T6 as written minus T6
+with the frame removed. "Frame on T0": T0 with the frame added minus T0 as written. "Content": T6
+with the frame removed minus T0.
+
+**Reading (D-206's rule, fixed before the run): mostly content.** On MiniCheck both frame effects
+are under +0.05 and the content effect is over +0.10. The frame accounts for about a fifth of
+T6's gain; the rest is in what the summaries say. The two directions agree (+0.040 and +0.041), so
+the noun-phrase limit of removing the frame did not distort the result. Every checker shows a
+content gain, and SummaC scores the frame itself lower. Length does not explain the content
+effect: T6's summaries without the frame are 12.6 words shorter than T0's, and with the
+per-article length change held fixed (D-115's regression) the content effect is +0.181
+[+0.126, +0.235] (slope +0.0015 per word).
+
+**Reported as:** T6's MiniCheck gain is mostly a change in content; about +0.04 of the +0.20 comes
+from the frame's wording, and the paper says so.
+
+**Still open:** the share of summaries with a name, number or date not in the article did not
+fall (22.5% → 24.7%), yet every checker scores the content higher. A blind Claude-labeler check of
+T0 and T6 summaries (D-172, D-173, D-176) is to explain that gap; approved by Sameer on
+2026-11-13, its design to follow in its own entry. The p25 and p50 runs (D-200) may proceed.
+
+**Source:** run above; D-115, D-206
+**Approved:** Sameer, 2026-11-13
+**Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —
