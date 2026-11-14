@@ -169,12 +169,11 @@ class Critic(Agent):
         A subclass overrides this to return ``None`` and critique from the article and draft
         alone, with no deterministic checker's findings spliced in (D-049).
         """
-        # D-047: forced to CPU, not auto-detected. Measured on the real A10G (2026-10-05): the
-        # tool loading onto CUDA before vLLM starts left only 20.03/22.06 GiB free, under vLLM's
-        # own 0.92 utilization target (20.3 GiB) -- vLLM refused to start. CPU avoids the two
-        # models competing for the same GPU memory at all; the cost is latency on the critique
-        # step, not correctness.
-        return NLIFactCheckTool(device="cpu")
+        # D-185: on the GPU beside vLLM, batched. It was forced to CPU after vLLM refused to start
+        # with this model on the GPU (A10G, 2026-10-05: 20.03/22.06 GiB left, under vLLM's 0.92
+        # target); on CPU, NLI was 75-95% of a run's time. t2_critique_revise.yaml now lowers
+        # vLLM's memory share to 0.75 so both fit.
+        return NLIFactCheckTool()
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:

@@ -8,6 +8,7 @@ suite gate behind ``@pytest.mark.gpu`` rather than requiring in the default CPU 
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -15,8 +16,13 @@ import yaml
 from factagent_bench.agents import CRITIQUE_TEMPLATES, Critic, CriticNoNLI, Generator
 from factagent_bench.agents.critic import CNNDM_CRITIQUE, NO_PROBLEMS_PHRASE, XSUM_CRITIQUE
 from factagent_bench.agents.generator import CRITIQUE_REVISE_TEMPLATES
-from factagent_bench.agents.tools import WeakClaim, classify_claim, rank_entailment
-from factagent_bench.config import AgentConfig, TopologyConfig
+from factagent_bench.agents.tools import (
+    NLIFactCheckTool,
+    WeakClaim,
+    classify_claim,
+    rank_entailment,
+)
+from factagent_bench.config import AgentConfig, TopologyConfig, load_config
 from factagent_bench.registry import AGENTS, TOPOLOGIES
 from factagent_bench.serving import BackboneSpec
 from factagent_bench.topologies import CritiqueRevise, CritiqueReviseNoNLI, TopologyError
@@ -442,6 +448,21 @@ def test_topology_config_file_names_its_topology_and_sets_four_rounds(name):
     assert isinstance(TOPOLOGIES.build(name, cfg), CritiqueRevise)
 
 
+def test_t2_with_the_tool_serves_at_a_075_memory_share_and_no_nli_at_the_default():
+    """D-185: the Critic's NLI model shares the GPU with vLLM only when it is loaded."""
+
+    def share(name):
+        cfg = load_config(
+            CONFIGS / "data" / "tier1_xsum.yaml",
+            ["run.owner=kartik"],
+            extra_paths=[CONFIGS / "topology" / f"{name}.yaml"],
+        )
+        return cfg.serving.gpu_memory_utilization
+
+    assert share("t2_critique_revise") == 0.75
+    assert share("t2_critique_revise_no_nli") is None
+
+
 def test_critic_and_t2_are_registered():
     assert AGENTS.get("critic") is Critic
     assert TOPOLOGIES.get("t2_critique_revise") is CritiqueRevise
@@ -520,3 +541,74 @@ class TestNLIToolLogic:
         assert claim == WeakClaim(
             sentence="unrelated claim", label="NEUTRAL", best_entailment_prob=0.1
         )
+
+
+class _FakeTokenizer:
+    """Encodes each premise as one token id (its index in ``vocab``), padded per batch."""
+
+    def __init__(self, vocab):
+        self.vocab = vocab
+        self.batches: list[int] = []
+
+    def __call__(self, premises, hypotheses, **kwargs):
+        import torch
+
+        self.batches.append(len(premises))
+        return {"input_ids": torch.tensor([[self.vocab.index(p)] for p in premises])}
+
+
+class _FakeNLIModel:
+    """Logits fixed per premise, so a premise scores the same in any batch."""
+
+    def __init__(self, logits):
+        self.logits = logits
+
+    def __call__(self, input_ids):
+        import torch
+
+        return SimpleNamespace(logits=torch.tensor(self.logits)[input_ids[:, 0]])
+
+
+def _tool_with_fakes(article_sentences, logits, batch_size):
+    """An NLIFactCheckTool with no real model loaded: the constructor is skipped."""
+    tool = object.__new__(NLIFactCheckTool)
+    tool._device = "cpu"
+    tool._batch_size = batch_size
+    tool._tokenizer = _FakeTokenizer(article_sentences)
+    tool._model = _FakeNLIModel(logits)
+    tool._entailment, tool._contradiction = 2, 0
+    return tool
+
+
+class TestNLIToolBatching:
+    """D-185: the forward pass is split into batches; the probabilities are unchanged."""
+
+    ARTICLE = ["One.", "Two.", "Three.", "Four.", "Five."]
+    LOGITS = [[0.1, 2.0, 0.3], [0.5, 0.2, 3.0], [2.5, 0.1, 0.1], [0.0, 1.0, 1.0], [1.0, 1.0, 0.0]]
+
+    @pytest.mark.parametrize("batch_size", [1, 2, 3, 5, 8])
+    def test_any_batch_size_gives_the_one_pass_probabilities(self, batch_size):
+        whole = _tool_with_fakes(self.ARTICLE, self.LOGITS, batch_size=len(self.ARTICLE))
+        batched = _tool_with_fakes(self.ARTICLE, self.LOGITS, batch_size=batch_size)
+        expected = whole._sentence_probs(self.ARTICLE, "claim")
+        np.testing.assert_allclose(batched._sentence_probs(self.ARTICLE, "claim"), expected)
+        assert expected.shape == (5, 3)
+
+    def test_premises_are_sent_at_most_batch_size_at_a_time(self):
+        tool = _tool_with_fakes(self.ARTICLE, self.LOGITS, batch_size=2)
+        tool._sentence_probs(self.ARTICLE, "claim")
+        assert tool._tokenizer.batches == [2, 2, 1]
+
+    def test_batch_size_below_one_is_refused_before_any_model_loads(self):
+        with pytest.raises(ValueError, match="batch size must be >= 1"):
+            NLIFactCheckTool(device="cpu", batch_size=0)
+
+    def test_the_critic_no_longer_forces_the_cpu(self, monkeypatch):
+        built = {}
+
+        def record(self, device=None, batch_size=8):
+            built.update(device=device, batch_size=batch_size)
+
+        monkeypatch.setattr(NLIFactCheckTool, "__init__", record)
+        Critic(AgentConfig(dataset="tier1_xsum", seed=0), CannedClient())
+        assert built == {"device": None, "batch_size": 8}
