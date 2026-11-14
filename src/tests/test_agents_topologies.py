@@ -322,6 +322,47 @@ class TestGenerator:
             generator.act(AgentState(example=_example(), history=(draft, critique), round_index=2))
 
 
+class TestNamedPromptTemplate:
+    """``prompt_template`` swaps the first-generation template, for D-208's prompt control."""
+
+    def test_the_topic_phrase_template_replaces_the_d016_wording(self):
+        client = CannedClient()
+        generator = Generator(
+            AgentConfig(dataset="tier1_xsum", seed=0, prompt_template="xsum_topic_phrase"), client
+        )
+        generator.act(
+            AgentState(example=_example(), history=(), round_index=0, include_role_preface=False)
+        )
+        prompt, _, _ = client.calls[0]
+        assert prompt == (
+            "Describe in one phrase what the following article is about:\n\n"
+            "The council voted to close the {old} library in Zürich."
+        )
+        templates = dict(generator.prompt_templates)
+        assert templates["xsum_topic_phrase"] == "xsum_topic_phrase@v1"
+        assert "xsum_one_sentence" not in templates
+
+    def test_the_topic_phrase_template_is_not_any_datasets_default(self):
+        assert "xsum_topic_phrase" not in {t.name for t in TEMPLATES.values()}
+
+    def test_an_unknown_name_is_refused(self):
+        with pytest.raises(AgentError, match="no Generator prompt template named 'nope'"):
+            Generator(AgentConfig(dataset="tier1_xsum", seed=0, prompt_template="nope"), None)
+
+    def test_a_template_of_another_kind_is_refused(self):
+        with pytest.raises(AgentError, match="FewShotQAPromptTemplate"):
+            Generator(
+                AgentConfig(dataset="tier1_xsum", seed=0, prompt_template="asqa_alce_zero_shot"),
+                None,
+            )
+
+    @pytest.mark.parametrize("make", [AgentConfig, TopologyConfig])
+    def test_a_blank_name_is_refused(self, make):
+        args = {"dataset": "tier1_xsum", "seed": 0} if make is AgentConfig else {"name": "t0"}
+        with pytest.raises(ConfigError, match="prompt_template must be None or a template name"):
+            make(**args, prompt_template=" ")
+
+
 class TestSingleAgent:
     def test_one_call_one_round_and_a_complete_result(self):
         client = CannedClient()

@@ -1,10 +1,15 @@
-"""Analyses of finished runs: which runs are read and how gains are bootstrapped (D-115, D-206)."""
+"""Analyses of finished runs: which runs are read and how gains are bootstrapped (D-115, D-206,
+D-208)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .validation import ConfigError
+
+#: The arm name that stands for each article's first sentence (D-208).
+LEAD1 = "lead1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -135,3 +140,95 @@ class FramingConfig:
         tolerance = self.recorded_tolerance
         if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance <= 0:
             raise ConfigError(f"framing.recorded_tolerance must be > 0, got {tolerance!r}")
+
+
+#: An arm name: lower-case letters, digits and underscores.
+_ARM_NAME = re.compile(r"[a-z0-9_]+")
+
+
+@dataclass(frozen=True, slots=True)
+class ArmConfig:
+    """One system in the Lead-1 control (D-208): a name and its finished runs, one per seed.
+
+    Attributes:
+        name: Lower-case letters, digits and underscores, e.g. ``t6_p50_s1``. Required.
+        runs: Run ids under ``run.output_root``; an article's scores are averaged over them.
+            Required; no repeats.
+    """
+
+    name: str
+    runs: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(
+                f"lead_control arm names use a-z, 0-9 and underscores, got {self.name!r}"
+            )
+        if not self.runs or any(not isinstance(r, str) or not r for r in self.runs):
+            raise ConfigError(f"lead_control arm {self.name!r} needs a non-empty list of runs")
+        if len(set(self.runs)) != len(self.runs):
+            raise ConfigError(f"lead_control arm {self.name!r} repeats a run")
+
+
+@dataclass(frozen=True, slots=True)
+class ComparisonConfig:
+    """One paired comparison in the Lead-1 control: ``arm`` minus ``against``, per article.
+
+    Attributes:
+        arm: An arm name, or ``lead1`` for each article's first sentence. Required.
+        against: An arm name, or ``lead1``. Required; differs from ``arm``.
+    """
+
+    arm: str
+    against: str
+
+    def __post_init__(self) -> None:
+        if self.arm == self.against:
+            raise ConfigError(f"lead_control compares {self.arm!r} with itself")
+
+
+@dataclass(frozen=True, slots=True)
+class LeadControlConfig:
+    """The Lead-1 control (D-208): finished runs compared with each article's first sentence.
+
+    Each article's first sentence is the Lead-1 summary. It is scored only when a comparison
+    names ``lead1``; every arm's scores are the ones its runs recorded. Nothing is generated.
+
+    Attributes:
+        arms: The systems compared, each with its runs. Required; names unique and not ``lead1``.
+        comparisons: The paired comparisons reported, each naming arms or ``lead1``. Required.
+        metrics: Registered metrics the Lead-1 summaries are scored with; their keys are read from
+            every arm's ``metrics.csv``. Required.
+        bootstrap: The confidence-interval settings (D-115).
+    """
+
+    arms: tuple[ArmConfig, ...]
+    comparisons: tuple[ComparisonConfig, ...]
+    metrics: tuple[str, ...]
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        names = [arm.name for arm in self.arms]
+        if not names:
+            raise ConfigError("lead_control.arms must name at least one arm")
+        if len(set(names)) != len(names) or LEAD1 in names:
+            raise ConfigError(f"lead_control arm names must be unique and not {LEAD1!r}: {names}")
+        runs = [run for arm in self.arms for run in arm.runs]
+        if len(set(runs)) != len(runs):
+            raise ConfigError("lead_control: a run belongs to more than one arm")
+        if not self.comparisons:
+            raise ConfigError("lead_control.comparisons must name at least one comparison")
+        known = {*names, LEAD1}
+        for comparison in self.comparisons:
+            unknown = sorted({comparison.arm, comparison.against} - known)
+            if unknown:
+                raise ConfigError(f"lead_control.comparisons name unknown arms: {unknown}")
+        if not self.metrics or any(not isinstance(m, str) or not m for m in self.metrics):
+            raise ConfigError("lead_control.metrics must be a non-empty list of names")
+        if len(set(self.metrics)) != len(self.metrics):
+            raise ConfigError("lead_control.metrics must not repeat a name")
+
+    @property
+    def scores_lead1(self) -> bool:
+        """Whether any comparison needs the Lead-1 summaries, and so the metrics."""
+        return any(LEAD1 in (c.arm, c.against) for c in self.comparisons)

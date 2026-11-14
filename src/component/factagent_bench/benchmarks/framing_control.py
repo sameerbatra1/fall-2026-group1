@@ -30,22 +30,19 @@ from __future__ import annotations
 import argparse
 import csv
 import dataclasses
-import json
 import math
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
-
-import numpy as np
 
 from ..analysis.bootstrap import PairedBootstrap
 from ..config import ConfigError, ExperimentConfig, FramingConfig, load_config
 from ..env import EnvFileError, load_env_file
 from ..logging_utils import configure_logging, get_logger
 from ..metrics import MetricError
-from ..registry import DATASETS, METRICS, RegistryError
+from ..registry import DATASETS, RegistryError
 from ..run import RunDirectory
-from .runner import _release_gpu_memory
+from .rescoring import article_interval, check_source, score_texts
 
 __all__ = ["FramingControl", "add_frame", "compare", "main", "remove_frame"]
 
@@ -138,7 +135,7 @@ class FramingControl:
         sources, seeds = [], {}
         for arm, run_ids in arms.items():
             for run_id in run_ids:
-                source, seed = _check_source(root / run_id, first)
+                source, seed = check_source(root / run_id, first)
                 sources.append(source | {"arm": arm})
                 seeds.setdefault(arm, []).append(seed)
         if sorted(seeds[BASELINE]) != sorted(seeds[EDITED]) or len(set(seeds[BASELINE])) != len(
@@ -225,23 +222,14 @@ class FramingControl:
         ]
         for summary in summaries:
             summary.scores = {variant: {} for variant in summary.texts}
-        keys: list[str] = []
-        for name in self._framing.metrics:
-            metric_class = METRICS.get(name)
-            keys.extend(metric_class.KEYS)
-            logger.info("scoring %d summaries with %s", len(items), name)
-            metric = METRICS.build(name, cfg.metrics)
-            chosen = [examples[summary.example_id] for summary, _, _ in items]
-            values = metric.score(
-                [text for _, _, text in items],
-                [e.reference for e in chosen],
-                [e.evidence for e in chosen],
-                [e.gold for e in chosen],
-            )
-            for (summary, variant, _), row in zip(items, values, strict=True):
-                summary.scores[variant].update(row)
-            del metric
-            _release_gpu_memory()
+        keys, rows = score_texts(
+            self._framing.metrics,
+            cfg.metrics,
+            [text for _, _, text in items],
+            [examples[summary.example_id] for summary, _, _ in items],
+        )
+        for (summary, variant, _), row in zip(items, rows, strict=True):
+            summary.scores[variant].update(row)
         return keys
 
 
@@ -297,7 +285,7 @@ def compare(
                 diffs["content"].append((example_id, _diff(edit, content, base, AS_WRITTEN, key)))
                 diffs["total"].append((example_id, _diff(edit, AS_WRITTEN, base, AS_WRITTEN, key)))
         comparisons[key] = {
-            name: _interval(values, bootstrap)
+            name: article_interval(values, bootstrap)
             for name in ("frame_on_edited", "frame_on_baseline", "content", "total")
             if (values := diffs.get(name))
         }
@@ -307,16 +295,6 @@ def compare(
 def _diff(a: _Summary, va: str, b: _Summary, vb: str, key: str) -> float | None:
     x, y = a.scores[va].get(key), b.scores[vb].get(key)
     return None if x is None or y is None else x - y
-
-
-def _interval(values: list[tuple[str, float | None]], bootstrap: PairedBootstrap) -> dict:
-    per_article: dict[str, list[float]] = defaultdict(list)
-    for example_id, value in values:
-        if value is not None:
-            per_article[example_id].append(value)
-    articles = sorted(per_article)
-    interval = bootstrap.mean(np.array([np.mean(per_article[a]) for a in articles]))
-    return dataclasses.asdict(interval) | {"articles": len(articles)}
 
 
 def _recorded_gaps(summaries: list[_Summary], keys: list[str]) -> dict[str, float | None]:
@@ -330,20 +308,6 @@ def _recorded_gaps(summaries: list[_Summary], keys: list[str]) -> dict[str, floa
         ]
         gaps[key] = max(found) if found else None
     return gaps
-
-
-def _check_source(path: Path, first: ExperimentConfig) -> tuple[dict[str, Any], int]:
-    """A source run's ID, commit and status, and its seed, after checking it matches the first."""
-    source = load_config(path / "config.resolved.yaml")
-    if source.data != first.data or source.metrics != first.metrics:
-        raise ConfigError(f"{path.name} differs from the first run in its articles or metrics")
-    manifest = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
-    summary = json.loads((path / "summary.json").read_text(encoding="utf-8"))
-    if summary.get("status") != "success":
-        raise ConfigError(f"{path.name} did not finish with status success")
-    git = manifest.get("git", {})
-    record = {"run_id": path.name, "sha": git.get("sha"), "dirty": git.get("dirty")}
-    return record, source.run.seed
 
 
 def _mean(values: Any) -> float | None:

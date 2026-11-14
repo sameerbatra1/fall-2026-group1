@@ -148,7 +148,9 @@ class BenchmarkRunner:
         lora_adapter = self._lora_adapter(topology_cfg, backbone.name)
         weight_edit = self._weight_edit(topology_cfg, backbone.name)
         role_backbones = self._role_backbones(topology, topology_cfg, cell, registry)
-        agent_cfg = AgentConfig(dataset=cfg.data.name, seed=cfg.run.seed)
+        agent_cfg = AgentConfig(
+            dataset=cfg.data.name, seed=cfg.run.seed, prompt_template=topology_cfg.prompt_template
+        )
         if role_backbones:
             clients = {
                 spec.name: get_client(cfg.serving, cfg.sampling, spec)
@@ -180,7 +182,11 @@ class BenchmarkRunner:
             manifest["role_backbones"] = {
                 role: dataclasses.asdict(spec) for role, spec in role_backbones.items()
             }
-        named = dataclasses.replace(cfg, name=f"{cell.topology}_{cell.task}_{cell.backbone}")
+        # A prompt control carries its template in the name, so it cannot pass for T0 (D-208).
+        variant = f"_{topology_cfg.prompt_template}" if topology_cfg.prompt_template else ""
+        named = dataclasses.replace(
+            cfg, name=f"{cell.topology}{variant}_{cell.task}_{cell.backbone}"
+        )
         with RunDirectory(named, self._repo_root, manifest_extra=manifest) as run:
             if role_backbones:
                 results = self._generate_staged(

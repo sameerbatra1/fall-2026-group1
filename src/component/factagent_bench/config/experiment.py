@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .analysis import AnalysisConfig, FramingConfig
+from .analysis import AnalysisConfig, FramingConfig, LeadControlConfig
 from .data import DataConfig
 from .measurement import MeasurementConfig
 from .metrics import MetricsConfig
@@ -117,6 +117,7 @@ class ExperimentConfig:
         analysis: The finished runs an analysis reads, or None for runs that are not analyses.
         weightedit: T6 weight editing (D-200), or None for runs that do not edit weights.
         framing: The T6 framing control (D-206), or None for any other run.
+        lead_control: The Lead-1 control (D-208), or None for any other run.
     """
 
     run: RunConfig
@@ -135,3 +136,4 @@ class ExperimentConfig:
     analysis: AnalysisConfig | None = None
     weightedit: WeightEditConfig | None = None
     framing: FramingConfig | None = None
+    lead_control: LeadControlConfig | None = None

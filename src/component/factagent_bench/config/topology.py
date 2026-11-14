@@ -17,16 +17,21 @@ class AgentConfig:
     Attributes:
         dataset: Registered dataset name. Selects the role's prompt template (D-016).
         seed: Per-request sampling seed sent with every model call; the run's seed (D-003).
+        prompt_template: Name of the Generator's first-generation template, for a prompt other
+            than the dataset's, from ``topology.prompt_template`` (D-208). None uses the
+            dataset's template, as every evaluation does.
     """
 
     dataset: str
     seed: int
+    prompt_template: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.dataset, str) or not self.dataset.strip():
             raise ConfigError("agent dataset must be a non-empty string")
         if type(self.seed) is not int or self.seed < 0:
             raise ConfigError(f"agent seed must be a non-negative integer, got {self.seed!r}")
+        _check_template_name("agent prompt_template", self.prompt_template)
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +52,9 @@ class TopologyConfig:
         role_backbones: Which backbone fills each role, as ``role=backbone`` entries, for a
             topology whose roles run on different models (T3, D-174). Empty for every other
             topology: all roles then run on the cell's backbone.
+        prompt_template: Name of a Generator template to send instead of the dataset's, for a
+            prompt control such as D-208's; the run's name then carries it. None for every
+            evaluation run.
     """
 
     name: str
@@ -54,6 +62,7 @@ class TopologyConfig:
     requires_adapter: bool = False
     requires_weight_edit: bool = False
     role_backbones: tuple[str, ...] = ()
+    prompt_template: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -70,6 +79,7 @@ class TopologyConfig:
         roles = [_split_role(entry)[0] for entry in self.role_backbones]
         if len(set(roles)) != len(roles):
             raise ConfigError(f"topology.role_backbones names a role twice: {roles}")
+        _check_template_name("topology.prompt_template", self.prompt_template)
 
     def backbone_by_role(self) -> dict[str, str]:
         """``role_backbones`` as role name mapped to backbone name; empty when unset."""
@@ -84,3 +94,9 @@ def _split_role(entry: str) -> tuple[str, str]:
             f"topology.role_backbones entries must look like role=backbone, got {entry!r}"
         )
     return role.strip(), backbone.strip()
+
+
+def _check_template_name(field: str, value: str | None) -> None:
+    """Refuse a template name that is not None or a non-empty string."""
+    if value is not None and (not isinstance(value, str) or not value.strip()):
+        raise ConfigError(f"{field} must be None or a template name, got {value!r}")

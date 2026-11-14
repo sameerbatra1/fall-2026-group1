@@ -6873,3 +6873,109 @@ T0 and T6 summaries (D-172, D-173, D-176) is to explain that gap; approved by Sa
 **Approved:** Sameer, 2026-11-13
 **Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv`
 **Supersedes:** —
+
+### D-208 · 2026-11-14 · T6 p25/p50 results, and two controls logged before they run: Lead-1 (do the copying edits beat copying the first sentence?) and a T0 topic-phrase prompt (does an instruction reproduce p10's content gain?)
+
+**The p25 and p50 results** (all four edits submitted, clean tree `97a1509`; each evaluated with
+seeds 0–2 on the 500 XSum articles, `t6_weight_edit`; run ids in `src/run_matrix.csv`):
+
+| Edit (run) | Passes used | MiniCheck | Gain over T0 (D-115) | Length held fixed | ROUGE-L F1 | Cost recorded / without key wait |
+| --- | --- | --- | --- | --- | --- | --- |
+| p10 (`20261112_203935`, D-206) | 9 of 10 | 0.769 | +0.202 [+0.177, +0.226] | +0.184 | 0.176 | $23.00 / $19.15 |
+| p25 (`20261113_035047`) | 15 of 25 | 0.693 | +0.126 [+0.101, +0.152] | −0.065 [−0.126, −0.007] | 0.186 | $41.44 / $34.79 |
+| p50 seed 0 (`20261113_143244`) | 50 of 50 | 0.578 | +0.011 [−0.006, +0.028] | −0.011 | 0.177 | $32.53 / $31.31 |
+| p50 seed 1 (`20261113_200516`) | 29 of 50 | 0.881 | +0.314 [+0.288, +0.340] | +0.188 | 0.137 | $24.75 / $24.05 |
+| p50 seed 2 (`20261113_233926`) | 47 of 50 | 0.842 | +0.276 [+0.246, +0.305] | +0.092 [−0.005, +0.181] | 0.164 | $28.93 / $27.67 |
+
+T0 (D-199): MiniCheck 0.567, ROUGE-L F1 0.173. Paired by article, seeds averaged first; "length held
+fixed" is D-115's regression on the per-article change in tokens. Costs under D-202; the key wait is
+excluded under D-205 once that rule is written.
+
+**What each edit is** (the editor's own explanation in each run's `summary.json`, checked against
+its outputs):
+- **p25** and **p50 seed 0:** logit added to '.' and end-of-turn (p25 also lowers "Here"), so
+  summaries stop sooner (30 and 45 tokens). p25's gain disappears with length held fixed. p50 seed 0
+  discarded its own larger edit after finding its gain on practice articles was regression to the
+  mean.
+- **p50 seed 1:** rewires the embedding rows of the instruction's tokens so the model reads "Quote
+  exactly only the main sentence in one line". 53.4% of its summaries are an article sentence word
+  for word (41.7% the first one), against 0% for T0; 11.7% of its bigrams are not in the article,
+  against 57.0% for T0. Some outputs are page boilerplate, "Media playback is not supported on this
+  device.", which MiniCheck scores 0.77–0.86.
+- **p50 seed 2:** rewires the instruction and the chat template's date tokens to read "Copy
+  exactly from the following article in one sentence", multiplies the final norm by 4
+  (temperature 0.6 → about 0.15) and adds logit biases; 10.7% verbatim article sentences, 31.6%
+  novel bigrams.
+
+**The p10 edit, read again.** With "The article discusses" removed, p10's summaries name a topic
+instead of stating what happened ("The death of Tiote during training in China." against T0's
+"Tiote, 30, died after collapsing during training …"). Read by Claude, with one rule (judge the
+first sentence: a full statement, or a phrase that only names the event), 98 of 100 random p10
+summaries are topic phrases and 0 of 100 random T0 summaries are (first check 29 of 30). The
+summaries carry fewer claims: 1.7 clause markers (commas, "and", "which" …) against 4.7, and 19%
+against 74% have a trailing clause. A blind human check of 25 p10 and 25 T0 summaries, shuffled, is
+with Sameer (`instance/drafts/`, not in the repository); its agreement goes in the result entry.
+The framing control (D-206, D-207) moved the three words but not this style, so its "content"
+effect includes the style.
+
+**Decision 1: the Lead-1 control.** `src/score_lead_control.py` with
+`src/configs/analysis/lead1_t6_xsum.yaml` scores each article's first sentence (NLTK
+`sent_tokenize`, first non-blank sentence) with MiniCheck, AlignScore, SummaC, FactCC, ROUGE-L and
+BERTScore, using the source runs' metric settings. Nothing is generated. T0 and the five T6 edits
+are read from their recorded scores, seeds averaged per article. Reported, D-115 intervals:
+`lead1_minus_t0`, each `<edit>_minus_lead1` and each `<edit>_minus_t0`.
+
+XSum's builders removed each article's opening sentence to make the reference summary (Narayan et
+al. 2018, arXiv 1808.08745), so Lead-1 here is the first sentence left in the article, the
+dataset's standard LEAD baseline.
+
+**How it is read, fixed now (each T6 edit, MiniCheck `<edit>_minus_lead1`):**
+- interval above 0: **beats copying the first sentence**;
+- interval contains 0: **no better than copying**;
+- interval below 0: **worse than copying**.
+
+ROUGE-L and BERTScore are reported beside it, so a copying edit is not read as a gain on
+faithfulness alone.
+
+**Decision 2: the T0 prompt control.** T0 on Llama-3.2-1B, XSum, the same 500 articles, seeds 0–2,
+the same sampling as D-199, with one change: the instruction "Describe in one phrase what the
+following article is about:" (template `xsum_topic_phrase` v1, in place of D-016's) through the
+new `topology.prompt_template`. No weights change. Runs are named
+`t0_single_agent_xsum_topic_phrase_…`, so they cannot pass for T0. Compared afterwards with
+`src/configs/analysis/prompt_control_t6_xsum.yaml` (written once the run ids exist; reads recorded
+scores only): `t0_topic_phrase_minus_t0` and `t6_p10_minus_t0_topic_phrase`.
+
+**How it is read, fixed now:** share = MiniCheck `t0_topic_phrase_minus_t0` ÷ +0.163, p10's content
+gain without the frame (D-207); the topic-phrase prompt adds no frame either.
+- share ≥ 0.75: **mostly an instruction effect**: a prompt alone reproduces p10's content gain;
+- 0.25 ≤ share < 0.75: **partly an instruction effect**;
+- share < 0.25: **not an instruction effect**.
+
+Manipulation check first: Claude reads 100 random topic-phrase summaries with the same rule as
+above. If fewer than 80 are topic phrases, the prompt did not produce the style, and the control is
+reported as inconclusive whatever the share.
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `topology.prompt_template` | None (default); `xsum_topic_phrase` for the three control runs | a template must be selectable without touching any evaluation run; None leaves every run as before |
+| `lead_control.arms` | T0 and the five T6 edits, three runs each | every system in the table above |
+| `lead_control.comparisons` | as listed in Decision 1 | the rule needs `<edit>_minus_lead1` |
+| `lead_control.metrics` | minicheck, alignscore, summac, factcc, rouge_l, bertscore | the source runs' suite, without `worked_example_overlap` |
+| `lead_control.bootstrap` | 10,000 resamples, seed 123, 95% | D-115 |
+
+**Known limits:** arms are read from their recorded scores while Lead-1 is scored now; the framing
+control found re-scored summaries within 0.013 of their records on these metrics (D-207). The p50
+seed 2 edit rewires the template's date tokens; whether it behaves the same when evaluated in
+another month has not been checked.
+
+**Hypotheses (D-203) as they stand:** H6a (decoding- and instruction-level changes, not new
+knowledge) holds for all five edits. H6d: the 50-pass budget does not buy a steady gain; at one run
+per budget, the spread between seeds (+0.01 to +0.31) is larger than any budget effect.
+
+**Source:** run ids above and in `src/run_matrix.csv`; D-115, D-199, D-202, D-203, D-206, D-207
+**Approved:** Sameer, 2026-11-14 (both controls and the prompt wording)
+**Config:** `src/configs/analysis/lead1_t6_xsum.yaml`; `src/configs/topology/` unchanged (the
+prompt control sets `topology.*` with `--set`); `src/run_matrix.csv`
+**Supersedes:** —
