@@ -6440,3 +6440,52 @@ a weaker signal than on XSum. The paper reports this with the SAMSum results.
 **Config:** `CRITIQUE_TEMPLATES` (`agents/critic.py`) and `CRITIQUE_REVISE_TEMPLATES`
 (`agents/generator.py`); `data/tier1_samsum.yaml`, `topology/t2_critique_revise.yaml`
 **Supersedes:** —
+
+### D-185 · 2026-11-14 · T2's NLI check on the GPU in batches of 8, with vLLM at a 0.75 memory share
+
+**Decision:** the Critic's NLI tool (`NLIFactCheckTool`, D-043) runs on the GPU beside vLLM
+instead of on CPU, and every T2 Tier 1 run is redone under it. Values follow T4's (D-181, branch
+`T4Scripts`), measured on the same A10G; T2 keeps its own code and T4's is untouched.
+
+| Change | Value | Reason |
+| --- | --- | --- |
+| Device | auto-detected: CUDA when there is one (`Critic._build_tool`) | on CPU, NLI was 75–95% of each run's time (table below); a CNN/DM Mistral run took about 39 h |
+| vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t2_critique_revise.yaml` (16.55 of 22.06 GiB) | with the NLI model loaded first, 20.03 GiB is left (A10G, 2026-10-05), under vLLM's default target, and vLLM refused to start; this is why the Critic was on CPU. T4 ran 20 XSum and 20 CNN/DM articles at 0.75 with no memory error (D-181). A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112) |
+| Batching | each summary sentence is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`, `agents/tools.py`) | 8 pairs at the 512-token cap peak at 2.84 GiB with the weights (D-181); a whole CNN/DM article in one pass would not fit. Padding is per batch and masked, so the probabilities match one pass up to float rounding |
+| Precision | fp32, unchanged | as D-181 |
+| T4's window check (D-183) | not used | T2's check stays D-043's: each summary sentence against single article sentences |
+
+The no-NLI variant (`t2_critique_revise_no_nli`) loads no NLI model and keeps vLLM's default
+share.
+
+**Time on CPU, per seed** (the archived runs below; model-call time is the sum of the messages'
+`latency_s`, NLI time the rest of `wall_clock_s`):
+
+| Run (dataset, backbone) | Total | Model calls | NLI | NLI per critique |
+| --- | --- | --- | --- | --- |
+| XSum, Qwen2.5-7B | 1.2 h | 0.2 h | 1.0 h | 7.0 s |
+| XSum, Llama-3.1-8B | 4.9 h | 1.2 h | 3.8 h | 7.5 s |
+| XSum, Mistral-7B | 8.9 h | 1.7 h | 7.2 h | 14.5 s |
+| CNN/DM, Qwen2.5-7B | 7.7 h | 0.3 h | 7.4 h | 51 s |
+| CNN/DM, Mistral-7B | 38.9 h | 2.5 h | 36.4 h | 66 s |
+
+Means over seeds 0–2.
+
+**Effect on results:** none intended. The generated text and the NLI flags should match the CPU
+runs, apart from float rounding on borderline sentences, which can change a flag and so a
+critique. All 27 Tier 1 runs (3 datasets × 3 backbones × seeds 0–2) are redone so every T2
+result shares one setup.
+
+**Archived:** every earlier T2 run (23 folders: 7 CNN/DM, 9 XSum, 7 SAMSum; two of them empty)
+moved to `.dump/t2_cpu-nli_tier1_xsum-cnndm-samsum_upto-86cbef5_archived-2026-11-14/`, commit
+`baf2bc0`, with a README listing each run's code SHA and stop rule.
+
+**To check in the smoke run (about 20 XSum and 20 CNN/DM articles, Mistral-7B) before the
+sweep:** vLLM starts at 0.75 with the NLI model loaded; no out-of-memory error on the longest
+CNN/DM article; the NLI time per critique on the A10G.
+
+**Source:** D-043, D-102, D-112, D-181, D-183; `agents/critic.py`; the archived runs above
+**Approved:** Kartik, 2026-11-14
+**Config:** `src/configs/topology/t2_critique_revise.yaml` (`serving.gpu_memory_utilization`);
+`NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/tools.py`
+**Supersedes:** the Critic's CPU placement (comment in `agents/critic.py`, 2026-10-05; no entry)
