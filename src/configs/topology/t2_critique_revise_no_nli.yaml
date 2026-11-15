@@ -1,8 +1,0 @@
-# T2 Critique-Revise, Critic without the NLI tool (D-049). Merged by the runner for
-# --topology t2_critique_revise_no_nli (D-100).
-topology:
-  name: t2_critique_revise_no_nli
-  # Must match t2_critique_revise.yaml: the two variants differ only in the Critic's tool access.
-  # Maximum critique -> revise iterations; the Critic's no-problems reply stops the loop earlier.
-  # Safe range: >= 1.
-  max_rounds: 4

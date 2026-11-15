@@ -15,21 +15,12 @@ from .tools import NLIFactCheckTool
 
 __all__ = [
     "CRITIQUE_TEMPLATES",
-    "NO_PROBLEMS_PHRASE",
     "XSUM_CRITIQUE",
     "CNNDM_CRITIQUE",
     "Critic",
     "CriticNoNLI",
     "CritiquePromptTemplate",
 ]
-
-#: The reply the critique prompt asks for when the draft has no factual problems. T2 stops on it
-#: (``Critic.is_stop``), so the prompt and the stop check read this one constant.
-NO_PROBLEMS_PHRASE = "No factual problems found"
-
-#: Characters ``Critic.is_stop`` skips before looking for the phrase: whitespace and the markdown
-#: marks a model may open a reply with ("- ", "* ", "**", "# ", "> ", backticks).
-_STOP_LEADING_MARKS = " \t\r\n-*+#>_`"
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,7 +68,7 @@ XSUM_CRITIQUE = CritiquePromptTemplate(
     version="v1",
     instruction=(
         "List the factual problems in the summary below, using only the article as evidence. "
-        f"Be brief and specific. If there are none, reply with exactly: {NO_PROBLEMS_PHRASE}."
+        "Be brief and specific. If there are none, reply with exactly: No factual problems found."
     ),
 )
 
@@ -87,7 +78,7 @@ CNNDM_CRITIQUE = CritiquePromptTemplate(
     version="v1",
     instruction=(
         "List the factual problems in the summary below, using only the article as evidence. "
-        f"Be brief and specific. If there are none, reply with exactly: {NO_PROBLEMS_PHRASE}."
+        "Be brief and specific. If there are none, reply with exactly: No factual problems found."
     ),
 )
 
@@ -159,25 +150,6 @@ class Critic(Agent):
     def prompt_templates(self) -> Mapping[str, str]:
         """The one template this role sends."""
         return {self._template.name: self._template.label}
-
-    def is_stop(self, message: Message) -> bool:
-        """Whether a critique says the draft has no factual problems, ending T2's loop.
-
-        True when the text, after leading whitespace and markdown list or emphasis marks, starts
-        with ``NO_PROBLEMS_PHRASE`` in any letter case; whatever follows the phrase is ignored.
-        Mistral-7B-Instruct-v0.3 often opens with the phrase and then explains why, which an
-        exact-match check counted as a critique. Any other opening -- a blank reply, a listed
-        problem, or the phrase inside a sentence ("There are no factual problems found") -- is
-        a critique to revise from, not a stop. No model output is post-processed beyond this.
-
-        Args:
-            message: A message this role produced.
-
-        Returns:
-            True if the critiqued draft is final.
-        """
-        text = message.content.lstrip(_STOP_LEADING_MARKS)
-        return text.casefold().startswith(NO_PROBLEMS_PHRASE.casefold())
 
     def act(self, state: AgentState) -> Message:
         """Critique the most recent Generator draft in ``state.history``.
