@@ -5147,3 +5147,80 @@ outputs for human review, and their agreement is the reliability reported for th
 `metrics.claude_judge.temperatures: [none, "0"]`);
 `src/component/factagent_bench/metrics/claude_judge.py` (`extra_body`)
 **Supersedes:** D-173 — only its Sonnet sampling setting (no temperature → 0)
+
+### D-213 · 2026-11-15 · Ground truth complete: the human sides with Opus on 147 of 179 disagreements; MiniCheck is a weak item-level judge (AUC 0.687) but agrees on direction; T5's gain is clearest on the 1.5B model
+
+**Finding:** Sameer labelled all 179 outputs on which the two Claude labelers disagreed (D-172,
+prompt `xsum_claim_check@v2`, D-176), by the rule given to the labelers: a claim is supported only
+if the article states or clearly implies it, with D-175's single exception for well-known
+identifying facts. With the 921 outputs on which the labelers agree, every one of the 1,100 outputs
+of the check `20261102_213511_xsum_ground_truth_seed0` has a ground-truth label: 627 faithful
+(57.0%), 473 unfaithful. No labeler refused. All numbers below are from run
+`20261115_061746_xsum_ground_truth_labels_seed0` (clean commit `e4a416d`).
+
+**Labelers against the human:**
+
+| Measure | Value |
+| --- | --- |
+| Labeler agreement on 1,100 outputs | 83.7%, Cohen's κ 0.668 |
+| Human sides with Opus 5 / Sonnet 4.5 on the 179 disagreements | 147 / 32 |
+| Opus said faithful (84): human faithful / unfaithful | 70 / 14 |
+| Opus said unfaithful (95): human faithful / unfaithful | 18 / 77 |
+| Accuracy against the ground truth, Opus / Sonnet (upper bound*) | 97.1% / 86.6% |
+
+\* The 921 agreed outputs count as correct for both labelers; no human checked them.
+
+Sonnet's errors run both ways, so Opus is the better single labeler, as on the held-out pilot
+(D-175, D-176).
+
+**Judges against the ground truth** (ROC AUC; balanced accuracy with the threshold at 0.5):
+
+| Outputs | n | Faithful | MiniCheck AUC | MiniCheck BAcc | AlignScore AUC | AlignScore BAcc |
+| --- | --- | --- | --- | --- | --- | --- |
+| All | 1,100 | 0.570 | 0.687 | 0.602 | 0.661 | 0.556 |
+| T0 | 400 | 0.510 | 0.719 | 0.642 | 0.661 | 0.583 |
+| T1 Self-Refine | 300 | 0.590 | 0.635 | 0.557 | 0.636 | 0.512 |
+| T5 RL-trained | 400 | 0.615 | 0.684 | 0.584 | 0.672 | 0.555 |
+
+Both judges discriminate above chance but below their validation on human-labelled XSum
+(MiniCheck 74.3 balanced accuracy on AggreFact-XSum, D-024). MiniCheck stays the better of the two,
+including on T5's outputs, where AlignScore is the training reward. Neither should be read item by
+item.
+
+**Faithful rate and paired differences under the ground truth** (100 articles, seed 0; mean of
+the per-article difference in label):
+
+| Backbone | T0 | T1 | T5 | T1 − T0 | T5 − T0 |
+| --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B | 0.67 | 0.71 | 0.74 | +0.04 | +0.07 |
+| Qwen2.5-7B | 0.58 | 0.59 | 0.63 | +0.01 | +0.05 |
+| Mistral-7B | 0.50 | 0.47 | 0.51 | −0.03 | +0.01 |
+| Qwen2.5-1.5B | 0.29 | — | 0.58 | — | +0.29 |
+
+The direction matches the 500-article MiniCheck results on every backbone (T5 above T0; T1 below
+T0 only on Mistral). No interval is reported: the paired bootstrap (D-115) is not on this branch,
+and one seed of 100 articles is a check of the judge, not a result in its own right.
+
+**Decision:**
+1. The ground truth for D-172 is the agreed label where Opus and Sonnet agree, and Sameer's label
+   on the 179 disagreements. The human labels are committed apart from the check run, which is
+   left unchanged (AGENTS.md §12.6), in `src/docs/human_labels/d172_ground_truth.csv`
+   (1 = faithful, 0 = unfaithful, as in the check's `metrics.csv`).
+2. `judge_check --ground-truth` computes every statistic of the check against that label in a run
+   of its own, recording the check run and the SHA-256 of the label file.
+3. The paper keeps MiniCheck as the headline metric, reports this table as its validation on our
+   own outputs, and states that it is reliable only in aggregate. T5 − T0 under the ground truth
+   is reported next to the MiniCheck gain, as agreement in direction.
+
+**Not done:** none of the 921 agreed outputs was re-checked by a human, so labeler accuracy is an
+upper bound; an audit of a random sample would measure it. T2 is not in the sample (D-172).
+Intervals for the paired differences wait for the D-115 bootstrap.
+
+**Source:** runs `20261102_213511_xsum_ground_truth_seed0` and
+`20261115_061746_xsum_ground_truth_labels_seed0`; Sameer's labels of 2026-11-15; D-024, D-115,
+D-172, D-175, D-176
+**Approved:** Sameer, 2026-11-15
+**Config:** `src/configs/metrics/xsum_ground_truth_labels.yaml`
+(`metrics.claude_judge.human_labels`); `src/component/factagent_bench/metrics/judge_check.py`
+(`GroundTruth`)
+**Supersedes:** —
