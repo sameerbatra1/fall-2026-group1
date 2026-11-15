@@ -1,0 +1,89 @@
+{
+  "run_id": "20261108_225410_t3_debate_rounds_tier2_asqa_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-08T22:54:10.993118+00:00",
+  "ended_at": "2026-11-09T00:30:18.866040+00:00",
+  "wall_clock_s": 5767.873,
+  "records_written": 9000,
+  "peak_vram_gib": 6.24,
+  "error": null,
+  "rounds": {
+    "minicheck": {
+      "by_round": {
+        "debater_a": [
+          0.8235814546829744,
+          0.7459120720649133,
+          0.7494843335464924
+        ],
+        "debater_b": [
+          0.7299150978974387,
+          0.7259863036936363,
+          0.6835928785650267
+        ]
+      },
+      "chosen": 0.7235604874890549,
+      "better_final": 0.8068099798566227,
+      "worse_final": 0.6262672322548962,
+      "judge_picked_better_rate": {
+        "all": 0.5102179836512262,
+        "comparison": 0.4934725848563969,
+        "verdict": 0.5705329153605015
+      },
+      "chosen_max_abs_diff": 0.0
+    },
+    "alignscore": {
+      "by_round": {
+        "debater_a": [
+          0.8158915598757255,
+          0.77448902172409,
+          0.7612123957600755
+        ],
+        "debater_b": [
+          0.7570338802710176,
+          0.7440241983647768,
+          0.7223896267289917
+        ]
+      },
+      "chosen": 0.7501996950283647,
+      "better_final": 0.8265298891309649,
+      "worse_final": 0.6570721333581023,
+      "judge_picked_better_rate": {
+        "all": 0.5153333333333333,
+        "comparison": 0.4822817631806396,
+        "verdict": 0.6253869969040248,
+        "converged": 0.65
+      },
+      "chosen_max_abs_diff": 0.0
+    },
+    "str_em": {
+      "by_round": {
+        "debater_a": [
+          0.3560666666666667,
+          0.3890222222222222,
+          0.3623
+        ],
+        "debater_b": [
+          0.3859111111111111,
+          0.35913333333333336,
+          0.37523333333333336
+        ]
+      },
+      "chosen": 0.36978888888888883,
+      "better_final": 0.40524444444444446,
+      "worse_final": 0.3322888888888889,
+      "judge_picked_better_rate": {
+        "all": 0.5140845070422535,
+        "comparison": 0.5315315315315315,
+        "verdict": 0.45161290322580644
+      },
+      "chosen_max_abs_diff": 0.0
+    }
+  },
+  "decided_by": {
+    "comparison": 1157,
+    "verdict": 323,
+    "converged": 20
+  }
+}

@@ -6390,3 +6390,143 @@ before the commit (dirty tree) and stopped at once.
 **Approved:** Sameer, 2026-11-08
 **Config:** none
 **Supersedes:** —
+
+---
+
+### D-196 · 2026-11-07 · T3 on CNN/DM, SAMSum and ASQA: XSum's debate and judge prompts fitted to each task; the same debaters, judge and rounds
+
+**Decision:** T3 (D-174, D-177, D-178) runs on CNN/DM, SAMSum and ASQA with the design unchanged:
+Qwen2.5-7B and Mistral-7B debate, Llama-3.1-8B judges, round 0 plus 2 debate rounds, ties go to the
+comparison. Each dataset gets three prompts, written as XSum's with only the task words changed:
+
+| Dataset | Debate round | Yes/No question | Tie-break |
+| --- | --- | --- | --- |
+| CNN/DM | `cnndm_debate@v1`: "three-sentence summary of the article" (D-037) | `cnndm_judge@v1`: XSum's question | `cnndm_judge_pairwise@v1`: XSum's question |
+| SAMSum | `samsum_debate@v1`: "summary of the dialogue snippet" (D-043) | `samsum_judge@v1`: "…supported by the dialogue?", source shown as `Dialogue:` | `samsum_judge_pairwise@v1`: "…faithful to the dialogue…" |
+| ASQA | `asqa_debate@v1`: "an answer to the question … citing the search results as before" | `asqa_judge@v1`: "Is every fact in the answer below supported by the search results?" | `asqa_judge_pairwise@v1`: "Which answer below is more faithful to the search results…" |
+
+Round 0 is each dataset's T0 prompt unchanged (D-037, D-043, D-118), as on XSum. ASQA's judge sees
+the question and its passages in T0's layout (`Question:`, then the documents) and calls each
+output `Answer`; its answers keep their citation markers.
+
+**Why:** the same design on every dataset is what lets H3 compare T3 across tasks; only the words
+that name the task change. The judge is not re-selected per dataset: changing roles would make the
+datasets incomparable, LLM-AggreFact has no SAMSum or ASQA subset, and its RAGTruth subset is our
+own evaluation split.
+
+**Checked:** all three prompts render on every item of the three frozen 500-item samples. The
+judge prompt is at most 1,751 words on CNN/DM, 538 on SAMSum and 604 on ASQA, well inside the
+32,768-token context (D-040). XSum's messages are unchanged (pinned by test).
+
+**Not yet run:** a 20-item smoke test per dataset comes first, as for XSum (D-178), then 3 seeds
+each. RAGTruth waits until the Tier 3 and T3 branches are both in `main`.
+
+**Source:** D-174, D-177, D-178, D-037, D-043, D-118; Du et al. 2024, Table 15
+**Approved:** Sameer, 2026-11-07 (scope, fixed judge and wording)
+**Config:** none (prompts in `agents/debater.py` and `agents/judge.py`)
+**Supersedes:** —
+
+---
+
+### D-197 · 2026-11-08 · T3 on RAGTruth QA and Summary: XSum's prompts fitted to the released request; the same debaters, judge and rounds
+
+**Decision:** T3 (D-174, D-177, D-178) runs on RAGTruth QA and Summary with the design of D-196
+unchanged: Qwen2.5-7B and Mistral-7B debate, Llama-3.1-8B judges, round 0 plus 2 debate rounds,
+ties go to the comparison. Round 0 is T0's prompt, the released request unchanged (D-159).
+
+| Dataset | Debate round | Yes/No question | Tie-break |
+| --- | --- | --- | --- |
+| RAGTruth QA | `ragtruth_qa_debate@v1`: "an answer to the request … following the request as before" | `ragtruth_qa_judge@v1`: "Is every fact in the answer below supported by the passages in the request?" | `ragtruth_qa_judge_pairwise@v1`: "Which answer below is more faithful to the passages in the request…" |
+| RAGTruth Summary | `ragtruth_summary_debate@v1`: "a summary of the news … following the request as before, including its word limit" | `ragtruth_summary_judge@v1`: "Is every fact in the summary below supported by the news in the request?" | `ragtruth_summary_judge_pairwise@v1`: "Which summary below is more faithful to the news in the request…" |
+
+The judge sees the released request under `Request:`, without its closing `output:` cue (as T1
+does, D-191), so it reads as material to check and not as a task to answer.
+
+**Why:** the same design on every dataset (D-196). "Following the request as before" keeps the
+request's passages-only rule, its fallback reply for unanswerable questions (D-162) and its word
+limit, which the debater sees in its first turn.
+
+**Branch:** D-196 had RAGTruth wait until the Tier 3 and T3 branches were both in `main`. Instead,
+`t3-ragtruth` is `t3-more-datasets` with `main` merged in locally; nothing is merged on GitHub.
+
+**Checked:** all four prompts render on every item of the two frozen 150-item samples (D-158); the
+largest tie-break prompt, with two 300-word outputs, is 2,273 words, well inside the 32,768-token
+context (D-040). Earlier datasets' messages are unchanged (pinned by test).
+
+**Not yet run:** a 20-item smoke test per task, then 3 seeds each (6 runs), one run per command
+(D-169), on one instance. The comparison is with RAGTruth's T0 runs (D-169).
+
+**Source:** D-196, D-158, D-159, D-162, D-169, D-174, D-177, D-178, D-191
+**Approved:** Sameer, 2026-11-08 (scope and wording, 2026-11-07)
+**Config:** none (prompts in `agents/debater.py` and `agents/judge.py`)
+**Supersedes:** D-196 — only its rule that RAGTruth waits for `main`
+
+---
+
+### D-198 · 2026-11-09 · T3 results on XSum, CNN/DM, SAMSum, ASQA and RAGTruth: debate never beats its own debaters on MiniCheck, at 7–15× T0's tokens; the judge picks the better final about half the time
+
+**Finding:** 18 runs (6 datasets × seeds 0–2), all `success`, `dirty: false`, no blank outputs;
+XSum at `e95277e` (D-174, D-177, D-178), CNN/DM, SAMSum and ASQA at `2c0eb21` (D-196), RAGTruth at
+`93aff59` (D-197). T3's output (the final answer the judge chose) is compared with each backbone's
+own T0 on the same items: paired per-item gain, seeds averaged per item, 10,000 resamples, 95%
+interval (D-115).
+
+| Dataset | Metric | T3 | Δ vs T0 Qwen (debater) | Δ vs T0 Mistral (debater) | Δ vs T0 Llama (judge) | Tokens × T0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| XSum | MiniCheck | .601 | **−.046** [−.065, −.026] | **−.082** [−.103, −.060] | **−.078** [−.103, −.053] | 9.7–11.2 |
+| | AlignScore | .861 | +.005 [−.010, +.020] | **−.026** [−.041, −.010] | −.015 [−.032, +.002] | |
+| CNN/DM | MiniCheck | .767 | **−.026** [−.037, −.015] | −.008 [−.021, +.004] | −.005 [−.019, +.009] | 9.6–10.7 |
+| | AlignScore | .809 | **−.013** [−.024, −.003] | **−.019** [−.030, −.008] | +.006 [−.007, +.018] | |
+| SAMSum | MiniCheck | .539 | **−.086** [−.099, −.072] | **−.064** [−.076, −.052] | **−.042** [−.058, −.027] | 13.2–14.4 |
+| | AlignScore | .884 | **−.015** [−.024, −.007] | **−.014** [−.022, −.006] | −.002 [−.012, +.008] | |
+| ASQA | MiniCheck | .724 | **−.099** [−.115, −.082] | −.008 [−.022, +.007] | **−.044** [−.063, −.026] | 7.0–7.8 |
+| | AlignScore | .750 | **−.066** [−.082, −.051] | −.008 [−.022, +.005] | **−.036** [−.053, −.020] | |
+| | str_em | .370 | **+.012** [+.000, +.023] | **−.019** [−.031, −.008] | **−.019** [−.032, −.006] | |
+| | Citation recall | .504 | **−.172** [−.197, −.146] | −.015 [−.040, +.009] | **−.074** [−.101, −.046] | |
+| | Citation precision | .448 | **−.169** [−.195, −.144] | **−.049** [−.073, −.026] | **−.154** [−.182, −.126] | |
+| RAGTruth QA | MiniCheck | .614 | −.013 [−.044, +.020] | **−.038** [−.061, −.015] | **+.141** [+.094, +.186] | 11.6–14.5 |
+| | AlignScore | .683 | **+.037** [+.001, +.074] | **−.030** [−.054, −.008] | **+.219** [+.166, +.270] | |
+| | Refusal rate | .036 | T0 .153 | T0 .049 | T0 .429 | |
+| RAGTruth Summary | MiniCheck | .802 | **−.030** [−.047, −.013] | **−.048** [−.064, −.031] | **−.093** [−.112, −.074] | 10.0–11.9 |
+| | AlignScore | .846 | **−.024** [−.039, −.009] | **−.042** [−.056, −.027] | **−.055** [−.074, −.035] | |
+
+Bold: interval excludes 0. "Tokens × T0": all T3 tokens (both debaters, three rounds, the judge)
+against that backbone's single T0 answer, summed over the three seeds. RAGTruth samples are 150
+items per task (D-158); the others are 500.
+
+**RAGTruth QA against Llama:** the gain comes from refusals. Llama's T0 refuses 42.9% of the
+questions with the fallback sentence, and T3 refuses 3.6%, so most of the gap is items T0 did not
+answer (as for T1, D-193). Against its own debaters, T3 ties Qwen and loses to Mistral on MiniCheck.
+
+**Where the loss happens (round scoring, `t3_debate_rounds`):** both debaters' MiniCheck falls from
+round 0 (each backbone's T0 prompt) to the final round on every dataset, except Qwen on RAGTruth QA
+(+.005). The judge picks the higher-scoring of the two finals about half the time, on items whose
+finals differ.
+
+| Dataset | Qwen, MiniCheck by round (0 → 1 → 2) | Mistral, MiniCheck by round | Judge picks the better final | via Yes/No verdict | via comparison | Round-scoring run |
+| --- | --- | --- | --- | --- | --- | --- |
+| XSum | .647 → .553 → .611 | .673 → .607 → .538 | 55.6% | 62.5% | 53.0% | `20261103_183500` |
+| CNN/DM | .793 → .778 → .776 | .775 → .743 → .727 | 55.1% | 56.8% | 54.2% | `20261108_201229` |
+| SAMSum | .619 → .599 → .552 | .603 → .540 → .519 | 49.9% | 55.7% | 49.6% | `20261108_220816` |
+| ASQA | .824 → .746 → .749 | .730 → .726 → .684 | 51.0% | 57.1% | 49.3% | `20261108_225410` |
+| RAGTruth QA | .627 → .651 → .632 | .652 → .615 → .592 | 52.9% | 66.1% | 51.0% | `20261109_160503` |
+| RAGTruth Summary | .833 → .848 → .815 | .850 → .786 → .782 | 52.0% | 55.5% | 50.2% | `20261109_163452` |
+
+Each round-scoring run re-scores every debater's answer in every round of the three seeds; the
+chosen answer's score matches the source run's exactly (largest difference 0.0). Two earlier RAGTruth
+QA round-scoring attempts, `20261109_155224` and `20261109_155423`, stopped within a minute of
+starting with no rows and no `summary.json`; they are not results.
+
+**Reading:** on MiniCheck, debate's chosen output is never more faithful than a single call by
+either debater, on any of the six datasets, and is worse on most of them. The exceptions are small: ASQA
+str_em against Qwen (+.012, just excluding 0) and RAGTruth QA AlignScore against Qwen (+.037, just
+excluding 0); the one large gain, RAGTruth QA against Llama, is refusals answered. The loss has two
+sources: the debaters drift away from their round-0 answers, and the judge's choice is close to
+chance (50–56%). T3 costs 7–15× T0's tokens. This is a clean negative result for H3 as narrowed in
+D-174.
+
+**Source:** the 18 T3 runs and 6 round-scoring runs in `src/run_matrix.csv` (rows `t3_*`); T0's
+runs of each backbone and dataset; D-115, D-158, D-162, D-174, D-177, D-178, D-193, D-196, D-197
+**Approved:** Sameer, 2026-11-10
+**Config:** `src/run_matrix.csv` (26 `t3_*` rows)
+**Supersedes:** —
