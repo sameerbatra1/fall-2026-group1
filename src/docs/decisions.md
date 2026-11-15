@@ -7272,3 +7272,61 @@ as in D-172, is decided after the run.
 **Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
 `src/configs/analysis/claim_check_t6_xsum.yaml` (after the labelling run); `src/run_matrix.csv`
 **Supersedes:** —
+
+### D-212 · 2026-11-15 · Claim-check result (D-211): on Opus's labels T6 p10 and T5 both make fewer claims and a lower share of unsupported ones; the topic-phrase prompt only says less; T5 keeps T0's supported claims, T6 drops about one per summary
+
+**Runs (both success, clean trees):** labelling `20261115_053512_xsum_claim_check_t6_seed0`
+(branch `ground-truth-labels`, `eabcd8a`; 400 of 400 summaries labelled by both labelers, 10 min,
+Opus 0.64 M input / 0.27 M output tokens, Sonnet 0.48 M / 0.11 M); comparison
+`20261115_054958_claim_check_t6_xsum_seed0` (`814758f`). Openings removed before labelling: T6 p10
+95, the topic-phrase prompt 80, T5 11, T0 2 of 100 each.
+
+**Labeler agreement:** 90.3% on the 400 (Cohen's κ 0.80); 39 disagreements.
+
+**Per system (100 summaries each; mean per summary):**
+
+| System | Claims, Opus | Unsupported, Opus | Share unsupported, Opus | All supported, Opus | Claims, Sonnet | Unsupported, Sonnet | Share unsupported, Sonnet | All supported, Sonnet |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T0 | 5.69 | 1.33 | 0.219 | 0.29 | 4.46 | 1.25 | 0.271 | 0.31 |
+| T6 p10 | 4.15 | 0.75 | 0.169 | 0.50 | 2.92 | 0.71 | 0.238 | 0.46 |
+| topic-phrase prompt | 4.19 | 0.85 | 0.193 | 0.43 | 3.15 | 0.83 | 0.268 | 0.42 |
+| T5 | 5.27 | 0.93 | 0.163 | 0.47 | 4.08 | 0.95 | 0.229 | 0.43 |
+
+**Against T0, paired by article (D-115 intervals) and D-211's reading:**
+
+| Comparison | Labeler | Claims | Unsupported claims | Share unsupported | All supported | Reading |
+| --- | --- | --- | --- | --- | --- | --- |
+| T6 p10 − T0 | Opus | −1.54 [−1.84, −1.24] | −0.58 [−0.80, −0.36] | −0.050 [−0.090, −0.009] | +0.21 [+0.09, +0.32] | **both** |
+| | Sonnet | −1.54 [−1.85, −1.23] | −0.54 [−0.77, −0.31] | −0.033 [−0.095, +0.028] | +0.15 [+0.03, +0.26] | says less |
+| prompt − T0 | Opus | −1.50 [−1.84, −1.17] | −0.48 [−0.74, −0.23] | −0.026 [−0.073, +0.022] | +0.14 [+0.03, +0.25] | **says less** |
+| | Sonnet | −1.31 [−1.63, −1.00] | −0.42 [−0.66, −0.19] | −0.004 [−0.067, +0.059] | +0.11 [+0.01, +0.22] | says less |
+| T5 − T0 | Opus | −0.42 [−0.71, −0.14] | −0.40 [−0.62, −0.18] | −0.056 [−0.094, −0.019] | +0.18 [+0.07, +0.29] | **both** |
+| | Sonnet | −0.38 [−0.65, −0.11] | −0.30 [−0.50, −0.11] | −0.042 [−0.089, +0.001] | +0.12 [+0.02, +0.23] | says less |
+
+**Reading (D-211's rule, Opus's labels):** T6 p10 is **both**: fewer claims and a lower share of
+them unsupported. The topic-phrase prompt **says less**. T5 is **both**, with a small cut in claims.
+On Sonnet's labels all three say less; its share-unsupported intervals point the same way for T6
+and T5 but include 0.
+
+**Beside the rule: supported claims kept** (claims minus unsupported, from the means above;
+descriptive, not fixed in advance). Opus: T0 4.36, T5 4.34, T6 p10 3.40, the prompt 3.34. Sonnet:
+T0 3.21, T5 3.13, T6 2.21, the prompt 2.32. T5 removes almost only unsupported claims; T6 and the
+prompt each drop about one supported claim per summary along with about half an unsupported one.
+
+**Reported as:** both labelers find that T6 says less (−1.5 claims per summary). On the primary
+labeler (D-172, D-211) T6 also lowers the share of claims unsupported, by about as much as T5
+(−0.050 and −0.056); the secondary labeler agrees in direction without a significant difference.
+So D-210's "the gain is in how much the summaries claim, not in getting claims right" is too
+strong: T6's gain is mostly claiming less, with a smaller accuracy gain on the primary labeler.
+T5 reaches a similar accuracy gain while keeping T0's supported claims; the one-line prompt only
+says less.
+
+**Known limits:** seed 0 only, 100 articles; the 39 disagreements are not reviewed by hand; the
+editor and the primary labeler are the same model, though the labeler sees only Llama's summaries
+and finds the same pattern for T5, which Opus never touched.
+
+**Source:** runs above; D-115, D-172, D-176, D-210, D-211
+**Approved:** Sameer, 2026-11-15 (rule fixed in D-211)
+**Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
+`src/configs/analysis/claim_check_t6_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** — (qualifies the "Reported as" of D-210)
