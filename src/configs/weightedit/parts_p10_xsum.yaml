@@ -1,0 +1,28 @@
+# The T6 10-pass edit split into its two parts (D-209), each applied to the base on its own.
+# Nothing is generated or scored; each variant is evaluated afterwards as a T6 checkpoint.
+#
+#   python3 src/build_weight_parts.py --config src/configs/weightedit/parts_p10_xsum.yaml \
+#       --set run.owner=sameer
+#
+# The parts must cover every weight the edit changed (22,512), each in exactly one part.
+defaults: [../base]
+name: parts_p10_xsum
+
+weight_parts:
+  # The 10-pass edit of D-206, evaluated in 20261113_020610/_021229/_021810.
+  edit_run: 20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0
+  parts:
+    # Three layer-15 MLP neurons rewritten as a chain: end of the assistant header -> "The" ->
+    # " article" -> " discusses", so a summary opens "The article discusses".
+    - name: opening_neurons
+      select:
+        - {tensor: model.layers.15.mlp.gate_proj.weight, rows: [635, 3610, 3814]}
+        - {tensor: model.layers.15.mlp.up_proj.weight, rows: [635, 3610, 3814]}
+        - {tensor: model.layers.15.mlp.down_proj.weight, cols: [635, 3610, 3814]}
+    # The tied embedding rows of "," (token 11, x0.85) and "." (token 13, x1.35).
+    - name: punctuation
+      select:
+        - {tensor: model.embed_tokens.weight, rows: [11, 13]}
+  variants:
+    - {name: only_opening_neurons, parts: [opening_neurons]}
+    - {name: only_punctuation, parts: [punctuation]}

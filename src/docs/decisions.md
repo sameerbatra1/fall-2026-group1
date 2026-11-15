@@ -6655,3 +6655,818 @@ interval ends at +0.183; D-171 printed +0.184, a last-digit difference.
 **Approved:** Sameer, 2026-11-10
 **Config:** `src/configs/topology/t5_rl_agent.yaml` (Llama-3.2-1B, training seed 0); `src/run_matrix.csv` (25 rows)
 **Supersedes:** —
+
+---
+
+### D-200 · 2026-11-12 · T6 weight editing: Claude Opus 5 edits Llama-3.2-1B's weights directly, with no gradient step, on XSum
+
+**Decision:** the project adds a seventh technique, **T6, weight editing**, after Takehi, Teoh,
+Zhang and Khattab, "Sparks of Weight-Space Programming" (MIT CSAIL blog, 2026-11-02; logs at
+github.com/RikiyaT/lm_understand-logs, Exp 8). Claude Opus 5 on Bedrock reads
+Llama-3.2-1B-Instruct's weights in a sandboxed Python kernel, writes edits to them, and checks them
+with a limited number of forward passes on XSum training articles. No gradient step is taken. The
+final edited model is evaluated as T0 is, through the topology `t6_weight_edit`: one call with T0's
+prompt, on XSum-500.
+
+| Setting | Value | Reason |
+| --- | --- | --- |
+| Editor | `us.anthropic.claude-opus-5`, effort `max`, adaptive thinking, no sampling setting | The model the account may call (D-173); the paper ran its Exp 8 editor at maximum effort |
+| Editor output cap | 128,000 tokens per call | The model's ceiling, so thinking at `max` is never cut off |
+| Editor retries | 8, with the SDK's backoff | One of the paper's runs lost its model connection for 4.7 hours (repo, run p50c) |
+| Target | `llama-3.2-1b-instruct` at its pinned revision | D-195; T0 already run (D-199) |
+| Practice articles | The frozen 10,000-article training pool (D-058); never a test article | The articles the T5 fine-tunes had available (D-055, D-068) |
+| Python kernel | Weights on CPU as `W`, no forward pass, 300 code runs per run | The paper's Exp 8 |
+| Code-run time limit | 600 s | The paper gives none. A full SVD of every MLP matrix fits well inside it; a slower run is likely a runaway loop. A shorter limit would make the editor split analyses into more runs |
+| Kernel memory cap | 20 GiB address space | 30 GiB of RAM, less room for vLLM's host process during a pass |
+| Output returned per code run | 20,000 characters | Bounds each turn's context; larger results go to files |
+| Forward-pass budget | 10, 25 or 50 per run | The paper's three budgets |
+| `generate` | Up to 512 practice articles, chosen or drawn at random (seeded from `run.seed` and the pass number); T0's prompt, the backbone's sampling defaults, 256-token cap; up to 20 summaries shown with their articles | The paper's 512 practice problems; T0's settings (D-011, D-012, D-195), so the feedback matches how T6 is evaluated |
+| Feedback score | AlignScore against the article | MiniCheck stays held out as the headline (D-048) |
+| `inspect` | Up to 1,024 texts; hidden states, MLP activations, attention or log-probabilities saved for the kernel; a request whose arrays exceed the kernel's memory cap is refused | The paper's 1,024 texts |
+| Serving | bitsandbytes 4-bit, as T0; `inspect` loads NF4 with double quantization in bf16 (D-008, D-041) | The edited model and T0 then differ only in the edit |
+| Handoff | A fresh conversation every 40 turns, starting from the editor's own notes file | The paper's 40-turn handoff |
+| Runs | One run each at 10 and 25 passes (seed 0); three at 50 passes (seeds 0, 1, 2) | Three at the full budget, matching the three fine-tunes (D-195) |
+| Evaluation | Each final edit on XSum-500, eval seeds 0, 1, 2, paired with T0's runs `20261108_213906`, `_214626`, `_215138` | D-115 aggregation: MiniCheck headline, paired bootstrap |
+| Edit storage | `~/.cache/factagent_bench/weight_edits/<run_id>/` | Weights stay out of `results/` (D-053) |
+| Dollar cost | Not computed in the run; token counts are recorded, and dollars are computed later from the Bedrock price on the day | The price is not known here (AGENTS.md §12.5) |
+
+**The editor is told nothing about any other technique or result.** Its prompts
+(`weightedit/prompts.py`, version `xsum_weight_edit@v1`) describe only the model, the task, the
+tools and the budgets. The system prompt is the paper's own ("Answer the user's request."). The task
+reads: make the model's one-sentence summaries of news articles stay faithful to the article without
+losing what makes them summaries; the final model is judged on held-out articles by a different
+faithfulness metric, which is not named. The kernel runs under bubblewrap with no network, a cleared
+environment, no GPU and the memory cap. It sees `/usr`, the interpreter, a `pyvenv.cfg` holding only
+the keys Python reads, the environment's `site-packages` without the project's own package, TRL or
+PEFT (absent, not merely empty), the base weights read-only, and its working folder. The repository,
+`/home`, `results/`, the adapter cache and the HuggingFace cache are not mounted. Tool replies carry
+scores and summaries, never host paths or run names. Every run scans everything the harness sent the
+editor, except article texts and the model's summaries, for the patterns in
+`weightedit.leak_patterns`; a hit is recorded in `summary.json` and makes the run not a result until
+it is reviewed.
+
+**A run ends** when the editor calls `submit`, ends a turn without calling a tool, is refused by the
+model's safety filter, or one turn after both budgets are spent. Whatever ends it, the weights as they
+are at that moment are saved as the final edit.
+
+**Cost** is recorded per run: the editor's input, cache-write, cache-read and output tokens; GPU
+seconds of the forward passes; wall clock. The evaluation runs record their own GPU time as every
+benchmark run does.
+
+**Why:** fine-tuning is the most effective technique and the most expensive one (D-199: 12.3–12.5
+GPU-hours per Llama-3.2-1B fine-tune). The paper reports that a frontier model can find a small
+weight edit, 0.016% of Qwen3.5-0.8B's weights, that removes a failure with no training. Whether that
+holds for faithfulness in summaries is open. The paper's large gain removed a looping failure (93%
+of answers hit the token cap), and its Gemma 3 270M follow-up found no gain. Llama-3.2-1B on XSum
+shows no such structural failure: across the 1,500 outputs of its T0 runs (`20261108_213906`,
+`_214626`, `_215138`), none hits the length cap or is blank, and 3.1% repeat a three-word phrase,
+but 42.5% score below 0.5 on MiniCheck. The question is whether unfaithfulness also sits in a few
+directions an editor can find. A small or null gain is a plausible outcome and will be reported as
+found.
+
+**Checked:** `bwrap` runs here with unprivileged user namespaces; in the sandbox the kernel imports
+torch and loads the 1B weights in bf16, has no network (the instance metadata address is
+unreachable), cannot see `/home`, and stops at the memory cap with a catchable error; a saved edit
+survives a kernel restart. The rendered task prompt and every other prompt string match none of the
+leak patterns (`src/tests/test_weightedit.py`).
+
+**Source:** Takehi et al. 2026 (blog and logs repository); D-008, D-011, D-012, D-041, D-048,
+D-053, D-055, D-058, D-068, D-115, D-173, D-195, D-199
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/configs/weightedit/xsum_llama1b.yaml`; `src/configs/topology/t6_weight_edit.yaml`;
+`src/component/factagent_bench/config/weightedit.py` (defaults)
+**Supersedes:** —
+
+---
+
+### D-201 · 2026-11-12 · T6 editor credentials: re-read the AWS chain every turn, and wait for new keys when Bedrock rejects the current ones
+
+**Decision:** the T6 editor client (`weightedit/editor.py`) resolves AWS credentials from the
+standard chain (environment variables, then `~/.aws/credentials`) afresh for every call, instead of
+once per process. When Bedrock rejects a call because the keys are expired or invalid (HTTP 403
+with error type `ExpiredToken`, `UnrecognizedClient` or `InvalidSignature`, or the matching
+message), the run logs one warning asking for new keys, checks the chain every 60 s, never re-sends
+keys Bedrock has rejected, and repeats the same call once different keys appear. The conversation,
+the kernel's state and the budgets are kept while it waits. Any other error, such as a model the
+account may not call, still fails the run. The time spent waiting is recorded per turn
+(`credential_wait_s` in `metrics.csv`) and per run (`summary.json`), apart from the editor's
+latency, and is not cost.
+
+**Why:** the university account issues temporary IAM access keys from its portal, copied by hand,
+that expire after about four hours. The SDK caches its AWS session for the life of the process
+(`anthropic/lib/bedrock/_auth.py`, `lru_cache` on `_get_session`, anthropic 1.5.0), so keys pasted
+into the file mid-run would never be used and a run longer than the keys' lifetime would fail
+(D-200 expects 3–16 hours per run). Re-reading a local file sends nothing to the model and costs no
+tokens.
+
+**Key handling:** key values are never logged, written to any run file, or passed anywhere but the
+request signature; the client keeps only a SHA-256 digest of rejected keys to tell new keys from
+old. The kernel's sandbox has a cleared environment, no network and no `/home` (D-200), so the
+editor's code cannot reach them.
+
+**Source:** Sameer, 2026-11-12 (how the university issues keys); anthropic 1.5.0 source; D-172,
+D-200
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/component/factagent_bench/config/weightedit.py` (`credential_check_s`)
+**Supersedes:** —
+
+### D-202 · 2026-11-12 · T6 cost: every run reports what it cost in dollars, editor and instance, and logs one progress line per turn
+
+**Decision:** each T6 run prices its editor tokens and the machine it holds, and writes:
+- per turn (`metrics.csv`): `editor_usd`, the turn's editor cost, and `run_usd`, the run's
+  cost so far (editor so far plus instance time so far);
+- per run (`summary.json` → `cost`): `wall_clock_s`, `editor_usd`, `instance_usd`, `total_usd`,
+  `complete`, and the prices used;
+- per turn on the console and in `run.log`: one line, `turn N step N: <tools>; python runs a/b,
+  forward passes c/d; $x so far`.
+
+The instance is charged for the session's whole wall clock, waiting on the editor and on
+credentials included, since the run holds the GPU machine throughout; the credential wait is
+recorded apart (`credential_wait_s`, D-201) so it can be taken out when comparing. Prices live in
+`src/configs/weightedit/xsum_llama1b.yaml`; with none set, the dollar fields are empty and the run
+is unaffected. Nothing about cost is sent to the editor.
+
+**Prices:** Claude Opus 5, US dollars per million tokens: input $5, output $25 (thinking is billed
+as output), 5-minute cache writes $6.25 (1.25× input), cache reads $0.50 (0.1× input). These are
+Anthropic's list prices: AWS's Bedrock price list does not list Claude (Anthropic models are sold
+through AWS Marketplace), and the Bedrock pricing page shows no Claude table. The `us.` geographic
+profile may carry a premium over these, so the university account's bill is the check. Instance:
+g5.2xlarge on-demand, us-east-1, $1.212/hour (instances.vantage.sh, 2026-11-12; not checked
+against AWS's own page).
+
+**Why:** T5 is the strongest topology and the most expensive to train (D-199: 12.3–12.5 GPU-h per
+Llama-3.2-1B fine-tune, about $15 at this rate). T6 is meant as a cheaper alternative, so the
+comparison needs T6's full cost on the same terms: editor tokens and the machine's hours, not
+GPU-seconds alone, since a T6 run keeps the instance up for hours while the GPU mostly waits on the
+editor. The progress line exists because the smoke run logged 14 lines in 20 minutes: a full run
+would go quiet for over an hour between forward passes, and the job monitor (atlas, `--stale-after`)
+could not tell that from a run stuck waiting for new keys. With a line per turn, the longest normal
+quiet stretch is one turn.
+
+**Smoke run, priced afterwards** (`20261112_181032`, 10 code runs, 2 forward passes, submitted at
+turn 12; not a result): editor $1.92 (output $1.33, cache writes $0.41, cache reads $0.18),
+instance $0.40 (19.6 min), total $2.31.
+
+**Source:** Anthropic model docs (Opus 5 prices, cache multipliers); AWS Bedrock pricing page and
+price list, 2026-11-12; D-199, D-201
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/configs/weightedit/xsum_llama1b.yaml` (`usd_per_mtok`, `instance_usd_per_hour`);
+`src/component/factagent_bench/config/weightedit.py`
+**Supersedes:** —
+
+### D-203 · 2026-11-12 · T6 hypotheses, logged before the runs: what is wrong with T0's summaries, and what we expect the editor to find
+
+**Basis:** T0 Llama-3.2-1B on XSum, 3 seeds × 500 articles (`20261108_213906`, `_214626`,
+`_215138`), MiniCheck 0.567, AlignScore 0.735, read from their `metrics.csv` against the articles.
+None of this was or will be sent to the editor.
+
+**What the T0 summaries show:**
+
+| Feature | Share of summaries | MiniCheck with / without | Rank corr. with MiniCheck |
+| --- | --- | --- | --- |
+| Names, numbers or dates not in the article | 22.5% | 0.356 / 0.628 | −0.27 (numbers), −0.23 (names) |
+| Share of words not in the article | mean 18.6% | ≤10% new: 0.668; 30–50%: 0.439 | −0.24 |
+| Length (mean 48 tokens) | — | 25–45 tok: 0.60; 55+ tok: 0.50 | −0.10 (AlignScore −0.20) |
+| Trailing clause (", while / with / leading to / marking …") | 58% | 0.556 / 0.581 | small |
+| Preamble ("Here is …", "The article …") | 8.9% | — | — |
+| Repeated trigram, length-cap hits, blanks, multi-sentence | 5.6%, 0, 0, 0.9% | — | — |
+
+1. **No mechanical failure** of the kind Takehi et al. fixed in Qwen (looping): no cap hits, no
+   blanks. The failures are invented specifics (a year such as "2023" in a 2010s article, an age,
+   a place, a club), usually in detail added after the main clause.
+2. **Much of the failure is sampling noise.** T0 samples at the model's own settings, temperature
+   0.6 and top-p 0.9. The same article's MiniCheck correlates only 0.375 across seeds; 93 of 500
+   articles fail (MiniCheck < 0.5) in all three seeds.
+
+**What the smoke run's editor found on its own** (practice articles, AlignScore feedback): length
+drives the score, and trailing clauses invent names, ages and dates. Its edit scaled the embedding
+rows of the period (id 13) and `<|eot_id|>` (×1.20, ×1.25; the embeddings are tied to the output
+layer, so those tokens' logits rise and sentences end sooner) and `model.norm.weight` (×2.5,
+measured 2.491–2.509 in bf16). The output layer is linear with no bias and neither the norm nor the
+tied embeddings are quantized in serving, so the last change multiplies every logit by 2.5: the same
+distribution as sampling at temperature 0.6 / 2.5 = 0.24, with top-p acting identically. Practice
+AlignScore went 0.713 → 0.758 and length 48 → 39 tokens. The smoke run is not a result.
+
+**Hypotheses:**
+- **H6a (mechanism):** T6's gains come mostly from decoding-level changes made in the weights
+  (sharper distributions, earlier stopping), not from changing what the model knows. Test: the
+  edits' tensors and explanations, and the control below.
+- **H6b (temperature):** a large part of any T6 gain is matched by T0 sampled at the effective
+  temperature its edit implies. Test: the control below.
+- **H6c (metric gap):** T6's held-out AlignScore gain (its feedback metric) exceeds its MiniCheck
+  gain, because length correlates with AlignScore twice as strongly as with MiniCheck, while
+  invented specifics, which MiniCheck penalises most, are harder to remove by editing weights.
+- **H6d (cost):** per MiniCheck point, T6 at the 10-pass budget costs less than T5, and the
+  50-pass budget adds little gain for its cost (D-202 prices).
+
+**Decided with these:**
+- **The editor's rules stay as they are.** Lowering the effective temperature through the weights
+  is within the task: the editor can change only weights, never the sampling settings. Forbidding
+  it would mean telling the editor what to avoid. It is reported as found.
+- **A temperature-only control runs after the T6 runs:** T0 at temperature 0.24, top-p 0.9 (and
+  possibly greedy or one more temperature), on the same 500 articles × 3 seeds. Every topology
+  stays at the default sampling settings; the control is a diagnostic row. It needs a temperature
+  field in `sampling`, added then. It also bears on T5, since GRPO sharpens the output
+  distribution.
+
+**Source:** T0 run ids above; smoke run `20261112_181032`; Takehi et al. 2026 (D-200); D-199
+**Approved:** Sameer, 2026-11-12
+**Config:** —
+**Supersedes:** —
+
+### D-204 · 2026-11-12 · T6: an editor call that breaks off on a server error is sent again, not fatal
+
+**What happened:** the first 10-pass run (`20261112_193526_weightedit_xsum_llama-3.2-1b-instruct_seed0`)
+failed at turn 40, after 55.5 minutes and $7.54 (D-202 prices). It had used all 10 forward passes
+and 30 code runs and had not submitted. While the editor was replying, Bedrock ended the stream
+with an `error` event: `api_error`, "Internal server error". `weightedit.max_retries` (8) did not
+apply. The SDK retries a request that fails before its stream opens; an error that arrives inside
+an open stream is raised to the caller, under the stream's HTTP 200. Nothing caught it, so the
+run stopped. The run is `failed`, not used, and kept in `results/` as a record. The harness saved
+the edit so far to `final/`, but the editor never submitted, so that edit is not evaluated.
+
+**Decision:** when an editor call breaks off on a server-side failure, the client waits and sends
+the same request again:
+- **Server-side failure:** an HTTP 5xx, an error body of type `api_error` or `overloaded_error`,
+  or a dropped connection (the SDK's `APIConnectionError`, or its HTTP library's
+  `TransportError`).
+- **How often and how long:** up to `weightedit.stream_retries` = 5 resends per turn, waiting
+  `weightedit.stream_retry_wait_s` = 30, 60, 120, 240 s (the last reused): at most 11.5 minutes
+  of waiting, inside atlas's 30-minute stale window. A sixth failure fails the run as before.
+- **Unchanged:** request errors (4xx, such as a bad request or a model the account may not call)
+  fail at once. Expired or invalid keys still wait for new keys (D-201).
+- **Nothing from a broken attempt is kept:** the editor sees exactly the conversation it would
+  have seen. Each resend is logged as a warning.
+
+**Cost:** a broken attempt reports no token usage, so whatever Bedrock bills for it is not in the
+D-202 figures. `metrics.csv` gains a `stream_retries` column per turn and `summary.json` a run
+total, so a run's cost note can say how many such attempts it had.
+
+**Source:** run `20261112_193526`, its `run.log` (request id kept there); Anthropic SDK 1.5.0
+(`_streaming.py`: an `error` event is raised without retrying); D-200, D-201, D-202
+**Approved:** Sameer, 2026-11-12
+**Config:** `weightedit.stream_retries`, `weightedit.stream_retry_wait_s` (defaults in
+`config/weightedit.py`); `src/run_matrix.csv` (row `t6_xsum_llama-3.2-1b-instruct_p10_seed0_attempt1`)
+**Supersedes:** —
+
+### D-206 · 2026-11-13 · T6 p10 result and the framing control, logged before it runs: is the gain the frame "The article discusses", or the content?
+
+**The p10 result** (edit run `20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0`, clean
+tree `9895def`, leak check passed, submitted at turn 150 with 9 of 10 forward passes; evaluated in
+`20261113_020610`, `20261113_021229`, `20261113_021810`, all `t6_weight_edit`, seeds 0–2):
+
+| | MiniCheck | Paired MiniCheck gain over T0 (D-115) | AlignScore gain | Tokens |
+| --- | --- | --- | --- | --- |
+| T0 (D-199) | 0.567 | — | — | 48 |
+| T6 p10, eval seed 0 | 0.759 | +0.195 [+0.156, +0.234] | +0.093 | 35 |
+| T6 p10, eval seed 1 | 0.791 | +0.226 [+0.189, +0.264] | +0.062 | 35 |
+| T6 p10, eval seed 2 | 0.756 | +0.184 [+0.147, +0.221] | +0.075 | 35 |
+| T5, three fine-tunes (D-199) | 0.682–0.689 | +0.115 to +0.122 | +0.104 to +0.110 | 46–47 |
+
+ROUGE-L F1 (0.175) and BERTScore F1 (0.881) are unchanged. The edit changes 22,512 weights: three
+layer-15 MLP neurons rewired so that every summary opens "The article discusses" (94% do), and the
+embedding rows of '.' (×1.35) and ',' (×0.85). The editor itself tried the final norm ×1.8
+(temperature 0.6 → 0.33) on its third forward pass, saw no gain and reverted it. Cost: $23.00
+recorded (D-202); $19.15 without the 3.17 h spent waiting for university keys.
+
+**Why a control is needed before this is read as a faithfulness gain:** the share of summaries with
+a name, number or date not in the article did not fall (T0 22.5%, T6 24.7%), yet MiniCheck scores
+those summaries 0.537 under T6 against 0.356 under T0. The checkers may score the frame itself
+higher, rather than the content being more faithful. No conclusion is drawn and the p25/p50 runs
+wait until the control has run.
+
+**Decision: the framing control.** `src/score_framing_control.py` with
+`src/configs/analysis/framing_t6_xsum.yaml` re-scores the 3,000 summaries of the six runs above
+and the three T0 runs (D-199), with MiniCheck, AlignScore, SummaC and FactCC. Nothing is generated.
+Each summary is scored twice:
+- **T6:** as written, and with "The article discusses" (and a following "how") removed, the rest
+  capitalised: "The article discusses a fire in Leeds." → "A fire in Leeds."
+- **T0:** as written, and with "The article discusses how" put in front, the first letter lowered
+  for common first words: "A man was arrested." → "The article discusses how a man was arrested."
+  "How" is needed because a T0 summary is a full sentence, while what follows the frame in T6 is a
+  noun phrase. T0 summaries that already open with a meta frame ("The article …", "Here is …";
+  8.9%) are scored as written only.
+
+Four paired comparisons per metric, an article's seeds averaged first, D-115 intervals:
+`frame_on_edited` (T6 minus T6 with the frame removed), `frame_on_baseline` (T0 with the frame
+added minus T0), `content` (T6 with the frame removed minus T0) and `total` (T6 minus T0). Every
+summary's score as written must lie within 0.02 of the score its run recorded, or the run fails.
+
+**How the result is read, fixed now:**
+- **Mostly framing:** on MiniCheck, `frame_on_baseline` ≥ +0.10 (half the total gain) and
+  `frame_on_edited` ≥ +0.10.
+- **Mostly content:** both frame effects < +0.05 and `content` ≥ +0.10.
+- **Anything else:** reported as a split, with all four numbers. If the reading is still unclear, a
+  blind Claude-labeler check of a sample of T0 and T6 summaries follows (D-173, D-176); it is not
+  decided here.
+
+**Known limit:** removing the frame leaves a noun phrase, not a sentence, which a checker may score
+differently for that reason alone. Adding the frame to T0 has no such problem, so the two
+directions are read together.
+
+**Hypotheses (D-203) as they stand:** H6b does not apply to this edit (no temperature change in
+the final weights). H6c is contradicted: the MiniCheck gain is larger than the AlignScore gain.
+H6d is open until the control and the key-wait cost rule are settled.
+
+**Source:** the run ids above; D-115, D-199, D-202, D-203
+**Approved:** Sameer, 2026-11-13
+**Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv` (row
+`t6_framing_xsum_llama-3.2-1b-instruct_p10`)
+**Supersedes:** —
+
+### D-207 · 2026-11-13 · T6 framing control result: the frame is worth +0.04 MiniCheck, the content +0.16; "mostly content" under D-206's rule
+
+**Run:** `20261113_025520_framing_t6_xsum_seed0` (status success, clean tree `bededfb`). Every
+summary's score as written matched the score its run recorded (largest gap 0.013, SummaC-conv;
+limit 0.02). 1,405 T6 summaries had the frame removed; 1,366 T0 summaries had it added (the other
+134 already open with a meta frame).
+
+| Metric | Frame on T6 | Frame on T0 | Content | Total |
+| --- | --- | --- | --- | --- |
+| MiniCheck | +0.041 [+0.035, +0.048] | +0.040 [+0.034, +0.046] | **+0.163 [+0.139, +0.187]** | +0.202 [+0.177, +0.226] |
+| AlignScore | +0.025 [+0.018, +0.032] | +0.027 [+0.017, +0.038] | +0.054 [+0.031, +0.078] | +0.077 [+0.054, +0.101] |
+| SummaC-conv | −0.031 [−0.038, −0.026] | −0.002 [−0.005, −0.001] | +0.059 [+0.050, +0.069] | +0.031 [+0.024, +0.037] |
+| FactCC | +0.051 [+0.039, +0.064] | +0.028 [+0.019, +0.037] | +0.072 [+0.043, +0.100] | +0.119 [+0.088, +0.149] |
+
+Paired by article, seeds averaged first, D-115 intervals. "Frame on T6": T6 as written minus T6
+with the frame removed. "Frame on T0": T0 with the frame added minus T0 as written. "Content": T6
+with the frame removed minus T0.
+
+**Reading (D-206's rule, fixed before the run): mostly content.** On MiniCheck both frame effects
+are under +0.05 and the content effect is over +0.10. The frame accounts for about a fifth of
+T6's gain; the rest is in what the summaries say. The two directions agree (+0.040 and +0.041), so
+the noun-phrase limit of removing the frame did not distort the result. Every checker shows a
+content gain, and SummaC scores the frame itself lower. Length does not explain the content
+effect: T6's summaries without the frame are 12.6 words shorter than T0's, and with the
+per-article length change held fixed (D-115's regression) the content effect is +0.181
+[+0.126, +0.235] (slope +0.0015 per word).
+
+**Reported as:** T6's MiniCheck gain is mostly a change in content; about +0.04 of the +0.20 comes
+from the frame's wording, and the paper says so.
+
+**Still open:** the share of summaries with a name, number or date not in the article did not
+fall (22.5% → 24.7%), yet every checker scores the content higher. A blind Claude-labeler check of
+T0 and T6 summaries (D-172, D-173, D-176) is to explain that gap; approved by Sameer on
+2026-11-13, its design to follow in its own entry. The p25 and p50 runs (D-200) may proceed.
+
+**Source:** run above; D-115, D-206
+**Approved:** Sameer, 2026-11-13
+**Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-208 · 2026-11-14 · T6 p25/p50 results, and two controls logged before they run: Lead-1 (do the copying edits beat copying the first sentence?) and a T0 topic-phrase prompt (does an instruction reproduce p10's content gain?)
+
+**The p25 and p50 results** (all four edits submitted, clean tree `97a1509`; each evaluated with
+seeds 0–2 on the 500 XSum articles, `t6_weight_edit`; run ids in `src/run_matrix.csv`):
+
+| Edit (run) | Passes used | MiniCheck | Gain over T0 (D-115) | Length held fixed | ROUGE-L F1 | Cost recorded / without key wait |
+| --- | --- | --- | --- | --- | --- | --- |
+| p10 (`20261112_203935`, D-206) | 9 of 10 | 0.769 | +0.202 [+0.177, +0.226] | +0.184 | 0.176 | $23.00 / $19.15 |
+| p25 (`20261113_035047`) | 15 of 25 | 0.693 | +0.126 [+0.101, +0.152] | −0.065 [−0.126, −0.007] | 0.186 | $41.44 / $34.79 |
+| p50 seed 0 (`20261113_143244`) | 50 of 50 | 0.578 | +0.011 [−0.006, +0.028] | −0.011 | 0.177 | $32.53 / $31.31 |
+| p50 seed 1 (`20261113_200516`) | 29 of 50 | 0.881 | +0.314 [+0.288, +0.340] | +0.188 | 0.137 | $24.75 / $24.05 |
+| p50 seed 2 (`20261113_233926`) | 47 of 50 | 0.842 | +0.276 [+0.246, +0.305] | +0.092 [−0.005, +0.181] | 0.164 | $28.93 / $27.67 |
+
+T0 (D-199): MiniCheck 0.567, ROUGE-L F1 0.173. Paired by article, seeds averaged first; "length held
+fixed" is D-115's regression on the per-article change in tokens. Costs under D-202; the key wait is
+excluded under D-205 once that rule is written.
+
+**What each edit is** (the editor's own explanation in each run's `summary.json`, checked against
+its outputs):
+- **p25** and **p50 seed 0:** logit added to '.' and end-of-turn (p25 also lowers "Here"), so
+  summaries stop sooner (30 and 45 tokens). p25's gain disappears with length held fixed. p50 seed 0
+  discarded its own larger edit after finding its gain on practice articles was regression to the
+  mean.
+- **p50 seed 1:** rewires the embedding rows of the instruction's tokens so the model reads "Quote
+  exactly only the main sentence in one line". 53.4% of its summaries are an article sentence word
+  for word (41.7% the first one), against 0% for T0; 11.7% of its bigrams are not in the article,
+  against 57.0% for T0. Some outputs are page boilerplate, "Media playback is not supported on this
+  device.", which MiniCheck scores 0.77–0.86.
+- **p50 seed 2:** rewires the instruction and the chat template's date tokens to read "Copy
+  exactly from the following article in one sentence", multiplies the final norm by 4
+  (temperature 0.6 → about 0.15) and adds logit biases; 10.7% verbatim article sentences, 31.6%
+  novel bigrams.
+
+**The p10 edit, read again.** With "The article discusses" removed, p10's summaries name a topic
+instead of stating what happened ("The death of Tiote during training in China." against T0's
+"Tiote, 30, died after collapsing during training …"). Read by Claude, with one rule (judge the
+first sentence: a full statement, or a phrase that only names the event), 98 of 100 random p10
+summaries are topic phrases and 0 of 100 random T0 summaries are (first check 29 of 30). The
+summaries carry fewer claims: 1.7 clause markers (commas, "and", "which" …) against 4.7, and 19%
+against 74% have a trailing clause. A blind human check of 25 p10 and 25 T0 summaries, shuffled, is
+with Sameer (`instance/drafts/`, not in the repository); its agreement goes in the result entry.
+The framing control (D-206, D-207) moved the three words but not this style, so its "content"
+effect includes the style.
+
+**Decision 1: the Lead-1 control.** `src/score_lead_control.py` with
+`src/configs/analysis/lead1_t6_xsum.yaml` scores each article's first sentence (NLTK
+`sent_tokenize`, first non-blank sentence) with MiniCheck, AlignScore, SummaC, FactCC, ROUGE-L and
+BERTScore, using the source runs' metric settings. Nothing is generated. T0 and the five T6 edits
+are read from their recorded scores, seeds averaged per article. Reported, D-115 intervals:
+`lead1_minus_t0`, each `<edit>_minus_lead1` and each `<edit>_minus_t0`.
+
+XSum's builders removed each article's opening sentence to make the reference summary (Narayan et
+al. 2018, arXiv 1808.08745), so Lead-1 here is the first sentence left in the article, the
+dataset's standard LEAD baseline.
+
+**How it is read, fixed now (each T6 edit, MiniCheck `<edit>_minus_lead1`):**
+- interval above 0: **beats copying the first sentence**;
+- interval contains 0: **no better than copying**;
+- interval below 0: **worse than copying**.
+
+ROUGE-L and BERTScore are reported beside it, so a copying edit is not read as a gain on
+faithfulness alone.
+
+**Decision 2: the T0 prompt control.** T0 on Llama-3.2-1B, XSum, the same 500 articles, seeds 0–2,
+the same sampling as D-199, with one change: the instruction "Describe in one phrase what the
+following article is about:" (template `xsum_topic_phrase` v1, in place of D-016's) through the
+new `topology.prompt_template`. No weights change. Runs are named
+`t0_single_agent_xsum_topic_phrase_…`, so they cannot pass for T0. Compared afterwards with
+`src/configs/analysis/prompt_control_t6_xsum.yaml` (written once the run ids exist; reads recorded
+scores only): `t0_topic_phrase_minus_t0` and `t6_p10_minus_t0_topic_phrase`.
+
+**How it is read, fixed now:** share = MiniCheck `t0_topic_phrase_minus_t0` ÷ +0.163, p10's content
+gain without the frame (D-207); the topic-phrase prompt adds no frame either.
+- share ≥ 0.75: **mostly an instruction effect**: a prompt alone reproduces p10's content gain;
+- 0.25 ≤ share < 0.75: **partly an instruction effect**;
+- share < 0.25: **not an instruction effect**.
+
+Manipulation check first: Claude reads 100 random topic-phrase summaries with the same rule as
+above. If fewer than 80 are topic phrases, the prompt did not produce the style, and the control is
+reported as inconclusive whatever the share.
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `topology.prompt_template` | None (default); `xsum_topic_phrase` for the three control runs | a template must be selectable without touching any evaluation run; None leaves every run as before |
+| `lead_control.arms` | T0 and the five T6 edits, three runs each | every system in the table above |
+| `lead_control.comparisons` | as listed in Decision 1 | the rule needs `<edit>_minus_lead1` |
+| `lead_control.metrics` | minicheck, alignscore, summac, factcc, rouge_l, bertscore | the source runs' suite, without `worked_example_overlap` |
+| `lead_control.bootstrap` | 10,000 resamples, seed 123, 95% | D-115 |
+
+**Known limits:** arms are read from their recorded scores while Lead-1 is scored now; the framing
+control found re-scored summaries within 0.013 of their records on these metrics (D-207). The p50
+seed 2 edit rewires the template's date tokens; whether it behaves the same when evaluated in
+another month has not been checked.
+
+**Hypotheses (D-203) as they stand:** H6a (decoding- and instruction-level changes, not new
+knowledge) holds for all five edits. H6d: the 50-pass budget does not buy a steady gain; at one run
+per budget, the spread between seeds (+0.01 to +0.31) is larger than any budget effect.
+
+**Source:** run ids above and in `src/run_matrix.csv`; D-115, D-199, D-202, D-203, D-206, D-207
+**Approved:** Sameer, 2026-11-14 (both controls and the prompt wording)
+**Config:** `src/configs/analysis/lead1_t6_xsum.yaml`; `src/configs/topology/` unchanged (the
+prompt control sets `topology.*` with `--set`); `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-209 · 2026-11-15 · T6 controls of D-208: every edit is worse than copying the first sentence; the topic-phrase prompt reaches 0.75 of p10's content gain, on the line. Two more logged before they run: p10 split into its two parts, and the prompt's opening removed
+
+**Runs (all success, clean trees):** Lead-1 `20261114_190318_lead1_t6_xsum_seed0` (`03571b3`);
+topic-phrase T0 `20261114_184729_…_seed0`, `20261114_185357_…_seed1`, `20261114_185837_…_seed2`
+(`03571b3`); prompt-control comparison `20261115_024204_prompt_control_t6_xsum_seed0` (`7f5f2ab`).
+
+**Decision 1 result, Lead-1 (D-208's rule): all five edits are worse than copying.** Lead-1 scores
+MiniCheck 0.921, AlignScore 0.992, FactCC 1.000; T0 scores 0.567.
+
+| Edit | MiniCheck | Edit minus Lead-1, MiniCheck | Reading | ROUGE-L F1 (Lead-1 0.120) | BERTScore F1 (Lead-1 0.862) |
+| --- | --- | --- | --- | --- | --- |
+| p10 | 0.769 | −0.152 [−0.176, −0.130] | worse than copying | 0.176 | 0.881 |
+| p25 | 0.693 | −0.228 [−0.255, −0.202] | worse than copying | 0.186 | 0.882 |
+| p50 s0 | 0.578 | −0.343 [−0.370, −0.316] | worse than copying | 0.177 | 0.880 |
+| p50 s1 | 0.881 | −0.040 [−0.055, −0.026] | worse than copying | 0.137 | 0.866 |
+| p50 s2 | 0.842 | −0.079 [−0.101, −0.056] | worse than copying | 0.164 | 0.876 |
+
+Paired by article, seeds averaged first, D-115 intervals; `lead1_minus_t0` is +0.354
+[+0.328, +0.381]. Every edit beats Lead-1 on ROUGE-L and BERTScore against the reference. The
+checkers score a copied sentence near their ceiling, so the two copying edits (p50 s1, s2) come
+close to Lead-1 without passing it. **Reported as:** no T6 edit is more faithful than copying the
+article's first sentence; the edits write closer to the reference than copying does.
+
+**Decision 2 result, the prompt control (D-208's rule): mostly an instruction effect, on the
+line.** Manipulation check: Claude read 100 topic-phrase summaries drawn with
+`random.seed(2026)`; 85 are topic phrases (bar 80), so the control counts. The labels are kept
+outside the repository (`instance/drafts/t6_p10_topic_phrase_check/`).
+
+| Comparison | MiniCheck | AlignScore | FactCC |
+| --- | --- | --- | --- |
+| `t0_topic_phrase_minus_t0` | +0.123 [+0.096, +0.149] | +0.105 [+0.081, +0.129] | +0.117 [+0.087, +0.147] |
+| `t6_p10_minus_t0_topic_phrase` | +0.079 [+0.054, +0.104] | −0.028 [−0.049, −0.008] | +0.002 [−0.030, +0.034] |
+
+Share = 0.1227 ÷ 0.163 = **0.753** (from the interval's ends: 0.59 to 0.91): **mostly an
+instruction effect**, 0.003 above the line. p10 still beats the instruction on MiniCheck, by
++0.079, but not on AlignScore (the instruction is ahead) or FactCC (no difference).
+
+**What D-208 assumed and did not hold:** "the topic-phrase prompt adds no frame either". 80.7% of
+the topic-phrase summaries open with a meta frame ("The article is about" 53.1%, "The article
+discusses" 19.0%, others 8.6%); p10's open with "The article discusses" 93.7% of the time. D-207
+measured that frame at +0.040 MiniCheck. Part of the +0.123 is therefore frame, while the +0.163 it
+is divided by is not, and the share is overstated by an amount not yet measured. The share stands
+as the pre-registered reading; Decision 4 measures it without the frame.
+
+**Decision 3, logged before it runs: p10 split into its parts.** p10 changed 22,512 weights in two
+parts, and nothing else (checked against the base, 2026-11-15):
+
+| Part | Weights | What it does (the editor's notes, `work/notes.md`) |
+| --- | --- | --- |
+| `opening_neurons` | layer-15 MLP neurons 635, 3610, 3814: their `gate_proj` and `up_proj` rows and `down_proj` columns, 18,416 weights | a chain, one neuron per link: end of the assistant header → "The" → " article" → " discusses" (about +20 logits each); the editor found it reproduces, token for token, appending "The article discusses" to the answer on 10 practice articles |
+| `punctuation` | tied embedding rows of "," (token 11, ×0.85) and "." (token 13, ×1.35), 4,096 weights | fewer commas, more full stops: shorter sentences |
+
+Two checkpoints are built from the base and the edit (`src/build_weight_parts.py`, CPU): **only
+the opening neurons**, and **only the punctuation**. The builder refuses to write unless the two
+parts together cover every changed weight, each in one part, and the base and edit have the hashes
+the editing run recorded. Each checkpoint is evaluated as T6 is (D-200): Llama-3.2-1B, XSum, the
+same 500 articles, seeds 0–2, `t6_weight_edit` with `serving.weight_edits` set to the checkpoint.
+With T0 (neither part) and p10 (both), this is a 2 × 2 design. Compared afterwards with
+`src/configs/analysis/parts_p10_t6_xsum.yaml` (written once the run ids exist; reads recorded scores
+only): `only_opening_neurons_minus_t0`, `only_punctuation_minus_t0`,
+`t6_p10_minus_only_punctuation`, `t6_p10_minus_only_opening_neurons`, and the interaction
+`p10 − only_opening_neurons − only_punctuation + T0`.
+
+**How it is read, fixed now (MiniCheck; p10's total gain is +0.202):**
+- each part's share = its gain alone ÷ 0.202: **≥ 0.75 carries the gain**, 0.25–0.75 **part of
+  the gain**, < 0.25 **little of the gain**;
+- the interaction: interval contains 0, **the parts add up**; above 0, **they help each other**;
+  below 0, **they overlap**;
+- AlignScore, FactCC and ROUGE-L are reported beside it.
+
+**Decision 4, logged before it runs: the prompt control without its opening.** The framing control
+(D-206) re-scores the topic-phrase summaries with their opening removed, against T0 as written.
+`framing.other_frames` (new; empty keeps D-206's behaviour) adds the openings to remove: "The
+article is about", "This article is about", "The article describes", "The article reports on",
+"This article discusses", "This article reports on", besides "The article discusses"; the longest
+match is removed. That removes an opening from 1,210 of the 1,500 summaries (80.7%); the rest are
+scored as written, as in D-207. Everything else is D-207's settings, so its "frame on T0" repeats
+D-207's measurement.
+
+**How it is read, fixed now:** share without the frame = MiniCheck `content` ÷ 0.163, with D-208's
+lines: ≥ 0.75 **mostly an instruction effect**, 0.25–0.75 **partly**, < 0.25 **not**. The paper
+reports D-208's share (0.753) first, as pre-registered, and this one beside it.
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `weight_parts.edit_run` | `20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0` | the p10 edit (D-206) |
+| `weight_parts.parts` | `opening_neurons`, `punctuation`, as in the table | the only two things p10 changed |
+| `weight_parts.variants` | `only_opening_neurons`, `only_punctuation` | with T0 and p10, every combination of the two parts |
+| part checkpoints | `<edit folder>/parts/<variant>/`, never overwritten | outside the repository, like every edit (D-053) |
+| `framing.other_frames` | the six openings above; default empty | the topic-phrase summaries' openings; empty leaves D-207 as it ran |
+| `lead_control.interactions` | new; default empty | the 2 × 2 interaction needs four arms per article |
+
+**Known limits:** the part evaluations carry T6's run name (`t6_weight_edit_…`); which checkpoint a
+run served is in its manifest (path and SHA-256) and in `src/run_matrix.csv`. The interaction is
+read on MiniCheck's 0–1 scale, where effects near the ceiling cannot add fully. Removing an
+opening leaves a noun phrase, which D-207 found does not distort its result (+0.040 and +0.041 in
+the two directions).
+
+**Source:** run ids above and in `src/run_matrix.csv`; D-053, D-115, D-200, D-206, D-207, D-208
+**Approved:** Sameer, 2026-11-15 (the parts breakdown, and removing the prompt's opening)
+**Config:** `src/configs/weightedit/parts_p10_xsum.yaml`;
+`src/configs/analysis/framing_topic_phrase_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-210 · 2026-11-15 · T6 p10 traced to its weights: the three opening neurons give 0.41 of its MiniCheck gain and the "," and "." rows 0.49, and the two add up; without its opening, the topic-phrase prompt is partly an instruction effect (0.58); a blind human check agrees with Claude's topic-phrase labels on 43 of 45
+
+**Runs (all success, clean trees):** part checkpoints `20261115_025658_parts_p10_xsum_seed0`
+(`497001b`); only the opening neurons `20261115_025717_…_seed0`, `20261115_030251_…_seed1`,
+`20261115_030811_…_seed2`; only the punctuation `20261115_031329_…_seed0`,
+`20261115_031839_…_seed1`, `20261115_032336_…_seed2` (all `t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct`,
+`497001b`); topic-phrase framing control `20261115_032833_framing_topic_phrase_xsum_seed0`
+(`497001b`); parts comparison `20261115_041229_parts_p10_t6_xsum_seed0` (`8ddbd2f`).
+
+**The checkpoints.** The builder found the two parts cover all 22,512 weights p10 changed, each
+in one part (18,416 + 4,096), and both source files had the hashes the editing run recorded. Every
+part evaluation's manifest names the checkpoint it served, and its SHA-256 matches the one the
+builder recorded.
+
+**Decision 3 result, p10 split into its parts (D-209's rule): each part is part of the gain, and
+the parts add up.**
+
+| Comparison | MiniCheck | Share of +0.202 | AlignScore | FactCC | ROUGE-L F1 |
+| --- | --- | --- | --- | --- | --- |
+| `only_opening_neurons_minus_t0` | +0.083 [+0.060, +0.104] | **0.41** | +0.063 [+0.041, +0.085] | +0.042 [+0.016, +0.069] | −0.009 [−0.013, −0.005] |
+| `only_punctuation_minus_t0` | +0.099 [+0.075, +0.122] | **0.49** | +0.012 [−0.011, +0.034] | +0.053 [+0.029, +0.077] | +0.017 [+0.013, +0.021] |
+| `t6_p10_minus_only_punctuation` | +0.103 [+0.078, +0.128] | | +0.065 [+0.042, +0.088] | +0.066 [+0.037, +0.094] | −0.014 [−0.019, −0.010] |
+| `t6_p10_minus_only_opening_neurons` | +0.119 [+0.099, +0.140] | | +0.014 [−0.004, +0.032] | +0.076 [+0.050, +0.103] | +0.011 [+0.008, +0.015] |
+| interaction (p10 − neurons − punctuation + T0) | +0.021 [−0.008, +0.050] | | +0.002 [−0.024, +0.029] | +0.023 [−0.009, +0.055] | −0.005 [−0.010, −0.001] |
+
+Paired by article, seeds averaged first, D-115 intervals, 500 articles in every arm. Mean MiniCheck:
+T0 0.567, only the opening neurons 0.649, only the punctuation 0.665, p10 0.769.
+
+**Reading:** both shares fall between 0.25 and 0.75, so **each part is part of the gain**, and
+neither carries it alone. The MiniCheck interaction interval contains 0, so **the parts add up**:
+0.083 + 0.099 + 0.021 ≈ 0.202. The two parts do different things (read from the recorded outputs):
+
+| Arm | Mean words | Opens "The article discusses" |
+| --- | --- | --- |
+| T0 | 36.8 | 2.7% |
+| only the opening neurons | 37.8 | 93.5% |
+| only the punctuation | 25.2 | 2.7% |
+| p10 | 27.1 | 93.7% |
+
+The neurons alone give the opening, after which the summary names a topic, but at T0's length. The
+punctuation alone shortens the summaries, but they stay statements. p10's short topic phrases need
+both. On AlignScore, the gain is the neurons' alone: the punctuation part's interval contains 0
+whichever part is added first. FactCC agrees with MiniCheck. Beside the rule: SummaC-ZS's
+interaction is above 0 (+0.039 [+0.013, +0.066]), and ROUGE-L's is slightly below.
+
+**Reported as:** p10's whole MiniCheck gain traces to two small weight changes, with nothing
+significant left over. Three layer-15 neurons give about two fifths: the summary opens "The article
+discusses" and names a topic. The "," and "." embedding rows give about half: shorter sentences.
+Neither change adds information from the article; with D-209's Lead-1 result, the gain is in how
+much the summaries claim, not in getting claims right.
+
+**Beside the rule: the other metrics.** Every checker scores p10 above T0, but none moves as far
+as MiniCheck. From `20261114_190318_lead1_t6_xsum_seed0` (D-115 intervals); "gap closed" is
+p10 − T0 divided by Lead-1 − T0, each metric's distance from T0 to copying. It is descriptive and
+was not fixed before the runs.
+
+| Metric | T0 | p10 | p10 − T0 | Lead-1 − T0 | Gap closed |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck | 0.567 | 0.769 | +0.202 [+0.177, +0.226] | +0.354 | 0.57 |
+| AlignScore | 0.735 | 0.812 | +0.077 [+0.054, +0.101] | +0.257 | 0.30 |
+| FactCC | 0.257 | 0.376 | +0.119 [+0.088, +0.149] | +0.743 | 0.16 |
+| SummaC-ZS | −0.340 | −0.266 | +0.074 [+0.050, +0.099] | +0.914 | 0.08 |
+| SummaC-Conv | 0.234 | 0.264 | +0.031 [+0.024, +0.037] | +0.677 | 0.05 |
+| ROUGE-L F1 (reference) | 0.173 | 0.176 | +0.002 [−0.002, +0.007] | −0.054 | — |
+| BERTScore F1 (reference) | 0.879 | 0.881 | +0.002 [+0.001, +0.003] | −0.017 | — |
+
+The checkers also differ on the parts: AlignScore credits only the opening neurons (punctuation
+alone +0.012 [−0.011, +0.034]); SummaC-ZS credits only the punctuation (+0.103 [+0.080, +0.126])
+and scores the opening neurons alone below T0 (−0.068 [−0.084, −0.051]); MiniCheck and FactCC
+credit both. Against the topic-phrase prompt (`20261115_024204_prompt_control_t6_xsum_seed0`),
+p10 is ahead on MiniCheck and SummaC, behind on AlignScore (0.812 against 0.840), and level on
+FactCC. **Reported as:** p10's gain is largest on MiniCheck, the headline metric (D-115), and
+two to ten times smaller on the other checkers when measured against the distance to copying;
+the checkers react to different parts of the edit. The paper reports every checker beside
+MiniCheck.
+
+**Decision 4 result, the prompt control without its opening (D-209's rule): partly an
+instruction effect.** Openings were removed from 1,210 of the 1,500 topic-phrase summaries, and the
+frame added to 1,366 of the 1,500 T0 summaries (the rest already open with a frame).
+
+| Comparison | MiniCheck | AlignScore | FactCC |
+| --- | --- | --- | --- |
+| frame on the topic-phrase summaries | +0.034 [+0.028, +0.040] | +0.065 [+0.054, +0.076] | +0.056 [+0.043, +0.069] |
+| frame on T0 | +0.040 [+0.034, +0.046] | +0.027 [+0.017, +0.038] | +0.028 [+0.019, +0.037] |
+| content (opening removed minus T0) | +0.095 [+0.069, +0.122] | +0.052 [+0.027, +0.078] | +0.070 [+0.041, +0.099] |
+| total (as written minus T0) | +0.123 [+0.096, +0.149] | +0.105 [+0.081, +0.129] | +0.117 [+0.087, +0.147] |
+
+Share without the frame = 0.0953 ÷ 0.163 = **0.58** (from the interval's ends: 0.42 to 0.75):
+**partly an instruction effect**. Frame on T0 repeats D-207's +0.040. **Reported as**, in the
+order D-209 fixed: D-208's pre-registered share is 0.753, mostly an instruction effect, on the
+line; without the frame it is 0.58, partly. Asking for one phrase reproduces about three fifths
+of p10's content gain on MiniCheck; the rest needs the edit.
+
+**The blind human check (D-208).** Sameer labelled 50 summaries (25 p10 with the frame removed,
+25 T0, shuffled, the system hidden) with D-208's rule: the first sentence is a statement (S) or a
+topic phrase (T). Items M01–M05 were discussed while the rule was checked, so the agreement counts
+M06–M50 (45 items: 23 p10, 22 T0).
+
+| | Value |
+| --- | --- |
+| agreement with Claude's labels | 43 of 45 (95.6%) |
+| Cohen's κ | 0.91 (chance agreement 0.50) |
+| p10 summaries labelled T by Sameer | 22 of 23 |
+| T0 summaries labelled T by Sameer | 1 of 22 |
+
+The two disagreements are borderline. M21 (T0, "Chris Froome finished second …"): Claude S,
+Sameer T. M37 (p10, "The FBI's demand for Apple to disable … However, Apple has refused to
+comply."): Claude T, Sameer S; its first sentence has no main verb, and the second is a
+statement. Both labels stand as given. The labels are kept outside the repository
+(`instance/drafts/t6_p10_topic_phrase_check/`).
+
+**Known limits:** one human labeller, who knew the hypothesis but not the system; M01–M05 left
+out. The part evaluations carry T6's run name (D-209); the table of words and openings is read
+from the recorded outputs, not reported by the comparison run.
+
+**Source:** runs above; D-115, D-206, D-207, D-208, D-209
+**Approved:** Sameer, 2026-11-15 (rules fixed in D-209)
+**Config:** `src/configs/weightedit/parts_p10_xsum.yaml`;
+`src/configs/analysis/parts_p10_t6_xsum.yaml`; `src/configs/analysis/framing_topic_phrase_xsum.yaml`;
+`src/run_matrix.csv`
+**Supersedes:** —
+
+### D-211 · 2026-11-15 · Claim-by-claim check of T6, logged before it runs: the D-172 labelers label T0, T6 p10, the topic-phrase prompt and T5 on Llama-3.2-1B, to tell "says less" from "says it more accurately"
+
+**Question.** D-210 traced T6 p10's MiniCheck gain to two weight changes that make the model name a
+topic in shorter sentences. Every checker scores that higher, but the share of summaries with an
+invented name, number or date did not fall (22.5% → 24.7%, D-207). Do p10's summaries make **fewer
+wrong claims**, or only **fewer claims**? T5 is added as the contrast: on the same backbone it gains
++0.115 to +0.122 MiniCheck with T0's length and punctuation (36 words and 2.8 commas against 37 and
+2.9; p10 27 and 0.5).
+
+**Method: the D-172 labelers, unchanged.** `metrics.judge_check` with `xsum_claim_check@v2` (frozen
+by D-176): Claude Opus 5 at effort high and Claude Sonnet 4.5 at temperature 0 each split a summary
+into atomic claims and mark each supported or unsupported by the article. They see the article and
+the summary only, in a shuffled order.
+
+| Item | Value | Why |
+| --- | --- | --- |
+| Articles | D-172's 100 (`sample_seed` 123, stratified 34/33/33) | the draw of the 1,100-output check |
+| Outputs | seed 0 of T0 `20261108_213906`, T6 p10 `20261113_020610`, the topic-phrase prompt `20261114_184729`, T5 training seed 0 `20261109_102233`: 400 summaries | one per article and system; T5 is the contrast above |
+| Openings | `metrics.claude_judge.remove_openings`: "The article discusses" (D-207) and D-209's six `other_frames`, longest first, with the joiner "how"; removed from every system's summaries alike before labelling | a meta opening is not a claim about the article; the same rule for every system |
+| Where it runs | the ground-truth branch (`ground-truth-labels`), which has the labelers; the source runs are read from this branch's `results/` by path, with each `metrics.csv`'s SHA-256 recorded | no merge between the branches; T6 runs stay clean |
+| Systems | the topic-phrase run is told from T0 by its prompt template (`t0_single_agent+xsum_topic_phrase`) | both are `t0_single_agent` |
+| Comparison | `src/score_claim_check.py` on this branch with `src/configs/analysis/claim_check_t6_xsum.yaml` (written once the labelling run exists), reading its `metrics.csv` | the D-115 bootstrap is on this branch |
+
+A dry run with a stand-in labeler (no Bedrock call) removed an opening from 95 p10 summaries, 80 of
+the topic-phrase prompt's, 11 of T5's and 2 of T0's.
+
+**Reported, per system and labeler:** claims per summary; unsupported claims per summary; the share
+of a summary's claims unsupported; the share of summaries with every claim supported (D-172's
+faithful label). Each is compared with T0, paired by article, D-115 interval.
+
+**How it is read, fixed now (Opus 5's labels; Sonnet 4.5's beside):**
+- **says less:** fewer claims than T0 (interval below 0), unsupported share not lower;
+- **says it more accurately:** unsupported share lower than T0's (interval below 0), claims not
+  fewer;
+- **both:** fewer claims and a lower unsupported share;
+- **neither:** no difference in either.
+The same rule reads p10, the topic-phrase prompt and T5. The tool reports the reading
+(`readings`).
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `metrics.claude_judge.remove_openings` | the seven openings above; default empty | D-172's check labels every summary as written |
+| `metrics.claude_judge.opening_joiner` | `how`; default empty | D-207's joiner |
+| `claim_check.check_dir` | the labelling run's directory | the comparison reads it; nothing is labelled twice |
+| `claim_check.systems` | t0, t6_p10, t0_topic_phrase, t5, each with its system and run | the four outputs above |
+| `claim_check.baseline` | t0 | every reading is against T0 |
+| `claim_check.labelers` | `claude_opus_5`, `claude_sonnet_4_5` | Opus first, as D-172's primary labeler |
+
+**Cost:** the 1,100-output check used 1.80 M input and 0.93 M output tokens on Opus, and 1.34 M and
+0.39 M on Sonnet, in 32 min; 400 outputs is 36% of that.
+
+**Known limits:** one output per article (seed 0), so no seed variation; the labelers are strict on
+outside knowledge (D-175: Opus's recall on faithful items 0.55), alike for every system; the editor
+and the primary labeler are the same model (Opus 5), though the labeler sees only Llama's
+summaries. Disagreements between the labelers are reported; whether they are reviewed by hand,
+as in D-172, is decided after the run.
+
+**Source:** D-115, D-172, D-175, D-176, D-207, D-209, D-210
+**Approved:** Sameer, 2026-11-15
+**Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
+`src/configs/analysis/claim_check_t6_xsum.yaml` (after the labelling run); `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-212 · 2026-11-15 · Claim-check result (D-211): on Opus's labels T6 p10 and T5 both make fewer claims and a lower share of unsupported ones; the topic-phrase prompt only says less; T5 keeps T0's supported claims, T6 drops about one per summary
+
+**Runs (both success, clean trees):** labelling `20261115_053512_xsum_claim_check_t6_seed0`
+(branch `ground-truth-labels`, `eabcd8a`; 400 of 400 summaries labelled by both labelers, 10 min,
+Opus 0.64 M input / 0.27 M output tokens, Sonnet 0.48 M / 0.11 M); comparison
+`20261115_054958_claim_check_t6_xsum_seed0` (`814758f`). Openings removed before labelling: T6 p10
+95, the topic-phrase prompt 80, T5 11, T0 2 of 100 each.
+
+**Labeler agreement:** 90.3% on the 400 (Cohen's κ 0.80); 39 disagreements.
+
+**Per system (100 summaries each; mean per summary):**
+
+| System | Claims, Opus | Unsupported, Opus | Share unsupported, Opus | All supported, Opus | Claims, Sonnet | Unsupported, Sonnet | Share unsupported, Sonnet | All supported, Sonnet |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T0 | 5.69 | 1.33 | 0.219 | 0.29 | 4.46 | 1.25 | 0.271 | 0.31 |
+| T6 p10 | 4.15 | 0.75 | 0.169 | 0.50 | 2.92 | 0.71 | 0.238 | 0.46 |
+| topic-phrase prompt | 4.19 | 0.85 | 0.193 | 0.43 | 3.15 | 0.83 | 0.268 | 0.42 |
+| T5 | 5.27 | 0.93 | 0.163 | 0.47 | 4.08 | 0.95 | 0.229 | 0.43 |
+
+**Against T0, paired by article (D-115 intervals) and D-211's reading:**
+
+| Comparison | Labeler | Claims | Unsupported claims | Share unsupported | All supported | Reading |
+| --- | --- | --- | --- | --- | --- | --- |
+| T6 p10 − T0 | Opus | −1.54 [−1.84, −1.24] | −0.58 [−0.80, −0.36] | −0.050 [−0.090, −0.009] | +0.21 [+0.09, +0.32] | **both** |
+| | Sonnet | −1.54 [−1.85, −1.23] | −0.54 [−0.77, −0.31] | −0.033 [−0.095, +0.028] | +0.15 [+0.03, +0.26] | says less |
+| prompt − T0 | Opus | −1.50 [−1.84, −1.17] | −0.48 [−0.74, −0.23] | −0.026 [−0.073, +0.022] | +0.14 [+0.03, +0.25] | **says less** |
+| | Sonnet | −1.31 [−1.63, −1.00] | −0.42 [−0.66, −0.19] | −0.004 [−0.067, +0.059] | +0.11 [+0.01, +0.22] | says less |
+| T5 − T0 | Opus | −0.42 [−0.71, −0.14] | −0.40 [−0.62, −0.18] | −0.056 [−0.094, −0.019] | +0.18 [+0.07, +0.29] | **both** |
+| | Sonnet | −0.38 [−0.65, −0.11] | −0.30 [−0.50, −0.11] | −0.042 [−0.089, +0.001] | +0.12 [+0.02, +0.23] | says less |
+
+**Reading (D-211's rule, Opus's labels):** T6 p10 is **both**: fewer claims and a lower share of
+them unsupported. The topic-phrase prompt **says less**. T5 is **both**, with a small cut in claims.
+On Sonnet's labels all three say less; its share-unsupported intervals point the same way for T6
+and T5 but include 0.
+
+**Beside the rule: supported claims kept** (claims minus unsupported, from the means above;
+descriptive, not fixed in advance). Opus: T0 4.36, T5 4.34, T6 p10 3.40, the prompt 3.34. Sonnet:
+T0 3.21, T5 3.13, T6 2.21, the prompt 2.32. T5 removes almost only unsupported claims; T6 and the
+prompt each drop about one supported claim per summary along with about half an unsupported one.
+
+**Reported as:** both labelers find that T6 says less (−1.5 claims per summary). On the primary
+labeler (D-172, D-211) T6 also lowers the share of claims unsupported, by about as much as T5
+(−0.050 and −0.056); the secondary labeler agrees in direction without a significant difference.
+So D-210's "the gain is in how much the summaries claim, not in getting claims right" is too
+strong: T6's gain is mostly claiming less, with a smaller accuracy gain on the primary labeler.
+T5 reaches a similar accuracy gain while keeping T0's supported claims; the one-line prompt only
+says less.
+
+**Known limits:** seed 0 only, 100 articles; the 39 disagreements are not reviewed by hand; the
+editor and the primary labeler are the same model, though the labeler sees only Llama's summaries
+and finds the same pattern for T5, which Opus never touched.
+
+**Source:** runs above; D-115, D-172, D-176, D-210, D-211
+**Approved:** Sameer, 2026-11-15 (rule fixed in D-211)
+**Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
+`src/configs/analysis/claim_check_t6_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** — (qualifies the "Reported as" of D-210)

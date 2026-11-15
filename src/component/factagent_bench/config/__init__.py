@@ -13,7 +13,18 @@ and reward groups arrive with their modules, each carrying the parameter table t
 for it.
 """
 
-from .analysis import AnalysisConfig, BootstrapConfig
+from .analysis import (
+    LEAD1,
+    AnalysisConfig,
+    ArmConfig,
+    BootstrapConfig,
+    ClaimCheckConfig,
+    ClaimSystemConfig,
+    ComparisonConfig,
+    FramingConfig,
+    InteractionConfig,
+    LeadControlConfig,
+)
 from .data import DataConfig, SourceFile
 from .experiment import ExperimentConfig, LoggingConfig, RunConfig, SeedingConfig
 from .loading import apply_overrides, load_config, load_group, to_dict
@@ -37,6 +48,13 @@ from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
 from .training import TrainingConfig
 from .validation import ConfigError
+from .weightedit import (
+    WeightEditConfig,
+    WeightPart,
+    WeightPartsConfig,
+    WeightSelection,
+    WeightVariant,
+)
 
 __all__ = [
     "AgentConfig",
@@ -44,6 +62,8 @@ __all__ = [
     "AnalysisConfig",
     "BertScoreConfig",
     "BootstrapConfig",
+    "ClaimCheckConfig",
+    "ClaimSystemConfig",
     "CitationConfig",
     "ConfigError",
     "DataConfig",
@@ -66,9 +86,20 @@ __all__ = [
     "TopologyConfig",
     "TrainingConfig",
     "ExperimentConfig",
+    "FramingConfig",
+    "LEAD1",
+    "ArmConfig",
+    "ComparisonConfig",
+    "InteractionConfig",
+    "LeadControlConfig",
     "load_config",
     "load_group",
     "apply_overrides",
     "to_dict",
+    "WeightEditConfig",
+    "WeightPart",
+    "WeightPartsConfig",
+    "WeightSelection",
+    "WeightVariant",
     "WorkedExampleOverlapConfig",
 ]

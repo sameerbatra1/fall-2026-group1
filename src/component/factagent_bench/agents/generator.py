@@ -39,6 +39,7 @@ __all__ = [
     "XSUM_CRITIQUE_REVISE",
     "XSUM_ONE_SENTENCE",
     "XSUM_SELF_REFINE",
+    "XSUM_TOPIC_PHRASE",
     "CritiqueRevisePromptTemplate",
     "FewShotQAPromptTemplate",
     "Generator",
@@ -256,6 +257,15 @@ ASQA_ALCE_ZERO_SHOT = FewShotQAPromptTemplate(
     n_examples=0,
 )
 
+#: D-208: the T0 prompt control for the T6 p10 edit, which makes summaries name the article's
+#: topic instead of stating what happened. D-016's layout with a different instruction. Not an
+#: evaluation prompt: T0-T6 use ``XSUM_ONE_SENTENCE``.
+XSUM_TOPIC_PHRASE = PromptTemplate(
+    name="xsum_topic_phrase",
+    version="v1",
+    instruction="Describe in one phrase what the following article is about:",
+)
+
 #: D-159: RAGTruth's released prompt for each source, sent unchanged; one template for its three
 #: task types.
 RAGTRUTH_RELEASED_PROMPT = VerbatimPromptTemplate(name="ragtruth_released_prompt", version="v1")
@@ -273,9 +283,11 @@ TEMPLATES: dict[str, PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTe
     **{name: RAGTRUTH_RELEASED_PROMPT for name in ("tier3_ragtruth_qa", "tier3_ragtruth_summary")},
 }
 
-#: Template name -> every first-generation template, for ``training.prompt_template`` (D-136).
+#: Template name -> every first-generation template, for ``training.prompt_template`` (D-136) and
+#: ``topology.prompt_template`` (D-208).
 TEMPLATES_BY_NAME: dict[str, PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate] = {
-    template.name: template for template in (*TEMPLATES.values(), ASQA_ALCE_ZERO_SHOT)
+    template.name: template
+    for template in (*TEMPLATES.values(), ASQA_ALCE_ZERO_SHOT, XSUM_TOPIC_PHRASE)
 }
 
 
@@ -361,11 +373,13 @@ class Generator(Agent):
     message before it. The Generator never branches on which topology is running it.
 
     Args:
-        cfg: Selects the prompt templates by dataset and supplies the request seed.
+        cfg: Selects the prompt templates by dataset, or the initial one by name when
+            ``cfg.prompt_template`` is set (D-208), and supplies the request seed.
         client: The serving client.
 
     Raises:
-        AgentError: If no initial-generation template exists for the dataset.
+        AgentError: If no initial-generation template exists for the dataset, or the named one
+            is unknown or of a different kind from the dataset's.
     """
 
     ROLE = "generator"
@@ -390,6 +404,8 @@ class Generator(Agent):
                 f"no Generator prompt template for dataset {cfg.dataset!r}; available: "
                 f"{', '.join(sorted(TEMPLATES))}"
             ) from None
+        if cfg.prompt_template is not None:
+            self._template = _named_template(cfg.prompt_template, self._template)
         self._refine_template = REFINE_TEMPLATES.get(cfg.dataset)
         self._critique_revise_template = CRITIQUE_REVISE_TEMPLATES.get(cfg.dataset)
         # Drawn once per run, so every question in the run sees the same worked examples (D-118).
@@ -479,3 +495,26 @@ class Generator(Agent):
         return self._critique_revise_template.render(
             state.example, state.history[-2].content, state.history[-1].content
         )
+
+
+def _named_template(
+    name: str, default: PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate
+) -> PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate:
+    """The first-generation template called ``name``, if it is the same kind as ``default``.
+
+    A summarisation dataset can take another plain instruction, but never a few-shot QA or
+    verbatim template, whose rendering expects different examples (D-208).
+    """
+    try:
+        template = TEMPLATES_BY_NAME[name]
+    except KeyError:
+        raise AgentError(
+            f"no Generator prompt template named {name!r}; available: "
+            f"{', '.join(sorted(TEMPLATES_BY_NAME))}"
+        ) from None
+    if type(template) is not type(default):
+        raise AgentError(
+            f"prompt template {name!r} is a {type(template).__name__}, but the dataset's "
+            f"template {default.name!r} is a {type(default).__name__}"
+        )
+    return template

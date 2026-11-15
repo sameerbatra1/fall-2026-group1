@@ -28,12 +28,12 @@ class SamplingConfig:
             )
 
 
-def _split_adapter(entry: str) -> tuple[str, str]:
-    """``backbone=directory`` as its two stripped parts."""
+def _split_adapter(entry: str, field: str = "lora_adapters") -> tuple[str, str]:
+    """``backbone=directory`` as its two stripped parts; ``field`` names the list in errors."""
     name, sep, path = entry.partition("=") if isinstance(entry, str) else ("", "", "")
     if not sep or not name.strip() or not path.strip():
         raise ConfigError(
-            f"serving.lora_adapters entries must look like backbone=directory, got {entry!r}"
+            f"serving.{field} entries must look like backbone=directory, got {entry!r}"
         )
     return name.strip(), path.strip()
 
@@ -64,6 +64,10 @@ class ServingConfig:
         gpu_memory_utilization: Share of GPU memory vLLM may reserve, or None to leave vLLM's
             own default (every run before D-112). Lower values shrink only the KV cache; with
             one request at a time the generated text is unchanged. Safe range: (0, 1].
+        weight_edits: Edited checkpoints to serve, as ``backbone=checkpoint_directory`` entries;
+            a backbone with an entry is served from that directory, with the base's quantization
+            and under the base's model name (D-200). Empty for every topology except T6. A
+            backbone may not have both an adapter and an edited checkpoint. ``~`` is expanded.
     """
 
     client: str = "vllm_openai"
@@ -77,6 +81,7 @@ class ServingConfig:
     lora_adapters: tuple[str, ...] = ()
     max_lora_rank: int = 16
     gpu_memory_utilization: float | None = None
+    weight_edits: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         text_fields = (
@@ -108,6 +113,12 @@ class ServingConfig:
         names = [_split_adapter(entry)[0] for entry in self.lora_adapters]
         if len(set(names)) != len(names):
             raise ConfigError(f"serving.lora_adapters names a backbone twice: {names}")
+        edited = [_split_adapter(entry, "weight_edits")[0] for entry in self.weight_edits]
+        if len(set(edited)) != len(edited):
+            raise ConfigError(f"serving.weight_edits names a backbone twice: {edited}")
+        both = sorted(set(names) & set(edited))
+        if both:
+            raise ConfigError(f"serving names both an adapter and a weight edit for {both}")
 
     def adapter_for(self, backbone: str) -> str | None:
         """The adapter directory to serve with ``backbone``, or None to serve the base model.
@@ -120,6 +131,21 @@ class ServingConfig:
         """
         for entry in self.lora_adapters:
             name, path = _split_adapter(entry)
+            if name == backbone:
+                return path
+        return None
+
+    def weights_for(self, backbone: str) -> str | None:
+        """The edited checkpoint directory to serve for ``backbone``, or None for the base.
+
+        Args:
+            backbone: Name from ``model_registry.csv``.
+
+        Returns:
+            The directory as written in config, or None when the backbone has no entry.
+        """
+        for entry in self.weight_edits:
+            name, path = _split_adapter(entry, "weight_edits")
             if name == backbone:
                 return path
         return None

@@ -6,7 +6,8 @@
 # Only the packages the CPU suite imports are installed, at the exact versions pinned in
 # requirements.txt (read from that file, never restated here). transformers, trl, peft and
 # accelerate are installed for the GRPO trainer tests, which train a tiny model built in memory.
-# vLLM, bitsandbytes, bert-score and MiniCheck are only loaded by gpu-marked tests and are skipped
+# anthropic[bedrock] and botocore are installed for the weight-editing client's tests (T6), which
+# build the SDK's and Bedrock's error types offline; nothing calls the API. vLLM, bitsandbytes, bert-score and MiniCheck are only loaded by gpu-marked tests and are skipped
 # to keep the runner within its disk and time budget. torch comes from the CPU wheel index for the
 # same reason.
 
@@ -44,10 +45,10 @@ jobs:
 
       - name: Install pinned test dependencies
         run: |
-          pins=$(grep -E '^(torch|numpy|datasets|PyYAML|rouge-score|nltk|pytest|transformers|trl|peft|accelerate)==' requirements.txt)
+          pins=$(grep -E '^(torch|numpy|datasets|PyYAML|rouge-score|nltk|pytest|transformers|trl|peft|accelerate|anthropic\[bedrock\]|botocore)==' requirements.txt)
           echo "$pins"
           # Fail loudly if a pin was renamed or removed instead of installing an unpinned version.
-          test "$(echo "$pins" | wc -l)" -eq 11
+          test "$(echo "$pins" | wc -l)" -eq 13
           python -m pip install --upgrade pip
           python -m pip install \
             --index-url https://download.pytorch.org/whl/cpu \
