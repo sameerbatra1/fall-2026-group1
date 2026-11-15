@@ -20,7 +20,8 @@ answer better. \todo{Link to the error analysis (Section~\ref{sec:errors}).}
 \paragraph{Reward and judge.} AlignScore (the reward) and MiniCheck (the judge) are different models
 trained on different data, but they agree at $r \approx 0.7$ on our outputs, so a gain on the judge
 is not fully independent of the reward. The human check (Section~\ref{sec:human}) tests the judge
-directly. \todo{Report its result here.}
+directly: against human-validated labels MiniCheck is a weak judge of single outputs
+(ROC AUC 0.687) but agrees with the ground truth on the direction of every gain.
 
 \paragraph{Why self-correction fails on some backbones.} \todo{Summarize Section~\ref{sec:errors}:
 feedback that never says \texttt{NONE}, critics that miss the stop phrase, revisions that add new

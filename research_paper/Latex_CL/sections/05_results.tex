@@ -167,10 +167,78 @@ gain across training seeds next to the bootstrap interval, or state this as a li
 \subsection{Human check of the judges}
 \label{sec:human}
 
-\todo{Ground-truth labels for XSum outputs from two LLM labelers (Claude Opus and Sonnet), with
-every disagreement adjudicated by a human annotator; agreement of MiniCheck and AlignScore with
-these labels on T0 and T5 outputs, including the 1.5B arm; inter-annotator agreement (Cohen's
-$\kappa$) between the labelers and between labelers and the adjudicator.}
+Automatic judges validated on published human labels may not transfer to the outputs of our
+systems, least of all to the outputs of a policy trained against one of them. We therefore built a
+ground truth for a sample of our own XSum outputs. From the frozen 500 articles we drew 100,
+stratified by source length; for each, we took the seed-0 output of T0 and T5 on all four
+backbones and of T1 on the three 7--8B backbones, 1,100 outputs in all. Two LLM labelers, Claude
+Opus~5 and Claude Sonnet~4.5, labelled every output blind to its system and backbone: each split
+the summary into atomic claims and marked each claim supported or unsupported by the article, and
+an output is faithful only if every claim is supported. Outside knowledge counts as unsupported,
+with one exception for well-known facts identifying an entity the article names; the instruction
+was fixed on a held-out half of AggreFact-XSum before any of our outputs was labelled. Where the
+labelers disagreed, a human annotator (the first author) labelled the output by the same rule,
+also blind to system and backbone. The ground truth is the agreed label, otherwise the human's.
+
+\paragraph{Labelers.} The two labelers agree on 83.7\% of the 1,100 outputs (Cohen's
+$\kappa = 0.668$). On the 179 disagreements the human sided with Opus 147 times and with Sonnet 32
+times, and Sonnet's errors run in both directions. Counting every agreed output as correct, Opus
+matches the ground truth on 97.1\% of outputs and Sonnet on 86.6\%; these are upper bounds, since
+no human re-checked the agreed outputs. \todo{Audit of 50 agreed outputs (25 per label): human
+agreement with the labelers' shared label, turning these bounds into estimates.}
+
+\paragraph{Judges.} Table~\ref{tab:human} compares the two primary metrics with the ground truth.
+Both separate faithful from unfaithful outputs better than chance but well below their validation
+on published human labels (Table~\ref{tab:validation}): MiniCheck reaches an ROC AUC of 0.687 and
+AlignScore 0.661. MiniCheck remains the better judge on every system, including T5, whose
+training reward is AlignScore. Neither judge should be read output by output; only averages over
+many items are claims.
+
+\begin{table}[t]
+	\centering
+	\caption{MiniCheck and AlignScore against the human-validated ground truth on 1,100 XSum
+	outputs (100 articles, seed 0): ROC AUC, and balanced accuracy with the threshold at 0.5.}
+	\label{tab:human}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lrrrrrr}
+		\toprule
+		& & & \multicolumn{2}{c}{MiniCheck} & \multicolumn{2}{c}{AlignScore} \\
+		\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+		Outputs & $n$ & Faithful & AUC & BAcc & AUC & BAcc \\
+		\midrule
+		All & 1,100 & 0.570 & 0.687 & 0.602 & 0.661 & 0.556 \\
+		T0 single agent & 400 & 0.510 & 0.719 & 0.642 & 0.661 & 0.583 \\
+		T1 Self-Refine & 300 & 0.590 & 0.635 & 0.557 & 0.636 & 0.512 \\
+		T5 RL-trained & 400 & 0.615 & 0.684 & 0.584 & 0.672 & 0.555 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\paragraph{Gains under the ground truth.} Table~\ref{tab:human-gain} repeats the comparison with
+T0 using the ground-truth label instead of a judge. On every backbone the direction matches the
+500-article MiniCheck results: T5 is above T0 everywhere, and T1 falls below T0 only on Mistral.
+The 1.5B model's faithful rate doubles, from 0.29 to 0.58, so its large MiniCheck gain is not an
+artefact of the judge despite its larger drift from the base model. With 100 articles and one
+seed, the 7--8B differences are a check of direction, not a result in their own right.
+\todo{Paired bootstrap intervals for these differences.}
+
+\begin{table}[t]
+	\centering
+	\caption{Faithful rate under the ground truth, and the mean paired difference from T0 on the
+	same 100 articles (seed 0).}
+	\label{tab:human-gain}
+	\small
+	\begin{tabular}{lrrrrr}
+		\toprule
+		Backbone & T0 & T1 & T5 & T1 $-$ T0 & T5 $-$ T0 \\
+		\midrule
+		Llama-3.1-8B & 0.67 & 0.71 & 0.74 & +0.04 & +0.07 \\
+		Qwen2.5-7B & 0.58 & 0.59 & 0.63 & +0.01 & +0.05 \\
+		Mistral-7B & 0.50 & 0.47 & 0.51 & $-$0.03 & +0.01 \\
+		Qwen2.5-1.5B & 0.29 & -- & 0.58 & -- & +0.29 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
 
 \subsection{A detected failure: T1 copied its worked examples}
 \label{sec:leak}
