@@ -146,3 +146,20 @@ class TestRun:
         absent = ClaimSystemConfig("t2", "t2_debate", "run_t2")
         with pytest.raises(AnalysisError, match="no outputs of run_t2"):
             _run(tmp_path, _check(check_dir=check, systems=(T0, absent)))
+
+
+def test_shipped_yaml_compares_the_four_d211_systems_with_t0():
+    from pathlib import Path
+
+    from factagent_bench.config import load_config
+
+    root = Path(__file__).resolve().parents[2]
+    check = load_config(
+        root / "src/configs/analysis/claim_check_t6_xsum.yaml", ["run.owner=sameer"]
+    ).claim_check
+    assert [s.name for s in check.systems] == ["t0", "t6_p10", "t0_topic_phrase", "t5"]
+    assert all((root / "results" / s.run).is_dir() for s in check.systems)
+    assert check.systems[2].system == "t0_single_agent+xsum_topic_phrase"
+    assert check.baseline == "t0" and check.labelers == KEYS
+    assert check.check_dir.endswith("_xsum_claim_check_t6_seed0")
+    assert check.bootstrap.n_resamples == 10000
