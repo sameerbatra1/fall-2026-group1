@@ -1,0 +1,20 @@
+% CL asks for an informative abstract of about 150-250 words.
+\begin{abstract}
+Inference-time self-correction and multi-agent debate are reported to reduce hallucination, but
+the evidence comes almost entirely from GPT-3.5- and GPT-4-class models, and every extra round of
+critique is paid again on every request. We ask whether these gains transfer to small open-weight
+models, and whether training a single model once for factual consistency is a cheaper route to the
+same gain. We compare a single agent, Self-Refine, Critique-Revise with an entailment tool,
+multi-agent debate, a planner--executor--verifier pipeline, and a single agent fine-tuned with
+GRPO on a reference-free entailment reward. All six run on three 7--8B instruction-tuned backbones
+(Llama-3.1, Mistral, Qwen2.5) and a 1.5B model, over frozen 500-item samples with three seeds. Every
+output is scored with a factual-consistency judge held out from training (MiniCheck), validated
+against human labels, and the token cost of every model call is recorded. On extreme news
+summarization (XSum) and long-form grounded question answering (ASQA), the trained single agent
+improves factual consistency over the untrained one on every backbone, at the same cost per
+request. Self-Refine helps only some backbones and costs 4.5 to 23 times as many tokens. Training
+helps the 1.5B model five times more than the 7B and lifts it above the untrained 7B. On ASQA,
+however, the trained agent cites better without answering more questions correctly.
+\todo{Critique-Revise, debate and pipeline results; held-out RAGTruth result; human-check result;
+final one-sentence answer to ``orchestrate or train?''.}
+\end{abstract}
