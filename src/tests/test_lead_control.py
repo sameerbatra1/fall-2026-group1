@@ -108,6 +108,22 @@ class TestConfig:
         assert lead.metrics[0] == "minicheck"
         assert lead.bootstrap.n_resamples == 10000
 
+    def test_shipped_prompt_control_yaml_compares_the_topic_phrase_runs_without_lead1(self):
+        root = Path(__file__).resolve().parents[2]
+        cfg = load_config(
+            root / "src/configs/analysis/prompt_control_t6_xsum.yaml", ["run.owner=sameer"]
+        )
+        lead = cfg.lead_control
+        assert [a.name for a in lead.arms] == ["t0", "t0_topic_phrase", "t6_p10"]
+        assert all(len(a.runs) == 3 for a in lead.arms)
+        assert all((root / "results" / r).is_dir() for a in lead.arms for r in a.runs)
+        assert lead.comparisons == (
+            ComparisonConfig("t0_topic_phrase", "t0"),
+            ComparisonConfig("t6_p10", "t0_topic_phrase"),
+        )
+        assert not lead.scores_lead1
+        assert lead.metrics[0] == "minicheck"
+
 
 # --- a full run over stub source runs -----------------------------------------------------------
 

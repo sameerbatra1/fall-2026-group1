@@ -1,0 +1,36 @@
+# T0 prompt control (D-208): does an instruction alone reproduce the T6 10-pass edit's gain?
+# Reads recorded scores only; nothing is generated and no metric loads (no comparison names lead1).
+#
+#   python3 src/score_lead_control.py --config src/configs/analysis/prompt_control_t6_xsum.yaml \
+#       --set run.owner=sameer
+#
+# The articles and metric settings come from the source runs, which must all match.
+defaults: [../base]
+name: prompt_control_t6_xsum
+
+lead_control:
+  arms:
+    # T0 on Llama-3.2-1B, XSum, seeds 0-2 (D-199).
+    - name: t0
+      runs:
+        - 20261108_213906_t0_single_agent_tier1_xsum_llama-3.2-1b-instruct_seed0
+        - 20261108_214626_t0_single_agent_tier1_xsum_llama-3.2-1b-instruct_seed1
+        - 20261108_215138_t0_single_agent_tier1_xsum_llama-3.2-1b-instruct_seed2
+    # T0 with the topic-phrase instruction (template xsum_topic_phrase v1), seeds 0-2 (D-208).
+    - name: t0_topic_phrase
+      runs:
+        - 20261114_184729_t0_single_agent_xsum_topic_phrase_tier1_xsum_llama-3.2-1b-instruct_seed0
+        - 20261114_185357_t0_single_agent_xsum_topic_phrase_tier1_xsum_llama-3.2-1b-instruct_seed1
+        - 20261114_185837_t0_single_agent_xsum_topic_phrase_tier1_xsum_llama-3.2-1b-instruct_seed2
+    # T6 10-pass edit 20261112_203935 (D-206).
+    - name: t6_p10
+      runs:
+        - 20261113_020610_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed0
+        - 20261113_021229_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed1
+        - 20261113_021810_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed2
+  # Read with D-208's rule: share = MiniCheck t0_topic_phrase_minus_t0 / +0.163 (D-207's content gain).
+  comparisons:
+    - {arm: t0_topic_phrase, against: t0}
+    - {arm: t6_p10, against: t0_topic_phrase}
+  # The source runs' suite; scores are read from their metrics.csv.
+  metrics: [minicheck, alignscore, summac, factcc, rouge_l, bertscore]
