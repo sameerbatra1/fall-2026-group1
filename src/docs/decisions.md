@@ -7207,3 +7207,68 @@ from the recorded outputs, not reported by the comparison run.
 `src/configs/analysis/parts_p10_t6_xsum.yaml`; `src/configs/analysis/framing_topic_phrase_xsum.yaml`;
 `src/run_matrix.csv`
 **Supersedes:** —
+
+### D-211 · 2026-11-15 · Claim-by-claim check of T6, logged before it runs: the D-172 labelers label T0, T6 p10, the topic-phrase prompt and T5 on Llama-3.2-1B, to tell "says less" from "says it more accurately"
+
+**Question.** D-210 traced T6 p10's MiniCheck gain to two weight changes that make the model name a
+topic in shorter sentences. Every checker scores that higher, but the share of summaries with an
+invented name, number or date did not fall (22.5% → 24.7%, D-207). Do p10's summaries make **fewer
+wrong claims**, or only **fewer claims**? T5 is added as the contrast: on the same backbone it gains
++0.115 to +0.122 MiniCheck with T0's length and punctuation (36 words and 2.8 commas against 37 and
+2.9; p10 27 and 0.5).
+
+**Method: the D-172 labelers, unchanged.** `metrics.judge_check` with `xsum_claim_check@v2` (frozen
+by D-176): Claude Opus 5 at effort high and Claude Sonnet 4.5 at temperature 0 each split a summary
+into atomic claims and mark each supported or unsupported by the article. They see the article and
+the summary only, in a shuffled order.
+
+| Item | Value | Why |
+| --- | --- | --- |
+| Articles | D-172's 100 (`sample_seed` 123, stratified 34/33/33) | the draw of the 1,100-output check |
+| Outputs | seed 0 of T0 `20261108_213906`, T6 p10 `20261113_020610`, the topic-phrase prompt `20261114_184729`, T5 training seed 0 `20261109_102233`: 400 summaries | one per article and system; T5 is the contrast above |
+| Openings | `metrics.claude_judge.remove_openings`: "The article discusses" (D-207) and D-209's six `other_frames`, longest first, with the joiner "how"; removed from every system's summaries alike before labelling | a meta opening is not a claim about the article; the same rule for every system |
+| Where it runs | the ground-truth branch (`ground-truth-labels`), which has the labelers; the source runs are read from this branch's `results/` by path, with each `metrics.csv`'s SHA-256 recorded | no merge between the branches; T6 runs stay clean |
+| Systems | the topic-phrase run is told from T0 by its prompt template (`t0_single_agent+xsum_topic_phrase`) | both are `t0_single_agent` |
+| Comparison | `src/score_claim_check.py` on this branch with `src/configs/analysis/claim_check_t6_xsum.yaml` (written once the labelling run exists), reading its `metrics.csv` | the D-115 bootstrap is on this branch |
+
+A dry run with a stand-in labeler (no Bedrock call) removed an opening from 95 p10 summaries, 80 of
+the topic-phrase prompt's, 11 of T5's and 2 of T0's.
+
+**Reported, per system and labeler:** claims per summary; unsupported claims per summary; the share
+of a summary's claims unsupported; the share of summaries with every claim supported (D-172's
+faithful label). Each is compared with T0, paired by article, D-115 interval.
+
+**How it is read, fixed now (Opus 5's labels; Sonnet 4.5's beside):**
+- **says less:** fewer claims than T0 (interval below 0), unsupported share not lower;
+- **says it more accurately:** unsupported share lower than T0's (interval below 0), claims not
+  fewer;
+- **both:** fewer claims and a lower unsupported share;
+- **neither:** no difference in either.
+The same rule reads p10, the topic-phrase prompt and T5. The tool reports the reading
+(`readings`).
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `metrics.claude_judge.remove_openings` | the seven openings above; default empty | D-172's check labels every summary as written |
+| `metrics.claude_judge.opening_joiner` | `how`; default empty | D-207's joiner |
+| `claim_check.check_dir` | the labelling run's directory | the comparison reads it; nothing is labelled twice |
+| `claim_check.systems` | t0, t6_p10, t0_topic_phrase, t5, each with its system and run | the four outputs above |
+| `claim_check.baseline` | t0 | every reading is against T0 |
+| `claim_check.labelers` | `claude_opus_5`, `claude_sonnet_4_5` | Opus first, as D-172's primary labeler |
+
+**Cost:** the 1,100-output check used 1.80 M input and 0.93 M output tokens on Opus, and 1.34 M and
+0.39 M on Sonnet, in 32 min; 400 outputs is 36% of that.
+
+**Known limits:** one output per article (seed 0), so no seed variation; the labelers are strict on
+outside knowledge (D-175: Opus's recall on faithful items 0.55), alike for every system; the editor
+and the primary labeler are the same model (Opus 5), though the labeler sees only Llama's
+summaries. Disagreements between the labelers are reported; whether they are reviewed by hand,
+as in D-172, is decided after the run.
+
+**Source:** D-115, D-172, D-175, D-176, D-207, D-209, D-210
+**Approved:** Sameer, 2026-11-15
+**Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
+`src/configs/analysis/claim_check_t6_xsum.yaml` (after the labelling run); `src/run_matrix.csv`
+**Supersedes:** —

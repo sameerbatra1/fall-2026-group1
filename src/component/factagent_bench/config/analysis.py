@@ -284,3 +284,69 @@ class LeadControlConfig:
     def scores_lead1(self) -> bool:
         """Whether any comparison needs the Lead-1 summaries, and so the metrics."""
         return any(LEAD1 in (c.arm, c.against) for c in self.comparisons)
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimSystemConfig:
+    """One system in the claim-by-claim check (D-211): its name, label and source run.
+
+    Attributes:
+        name: Lower-case letters, digits and underscores, e.g. ``t6_p10``. Required.
+        system: The ``system`` the labelling run recorded for it: the topology, with ``+`` and the
+            prompt template when not the default. Required.
+        run: The source run id the labelling run read. Required.
+    """
+
+    name: str
+    system: str
+    run: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(
+                f"claim_check system names use a-z, 0-9 and underscores, got {self.name!r}"
+            )
+        for field_name in ("system", "run"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"claim_check system {self.name!r} needs a {field_name}")
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimCheckConfig:
+    """The claim-by-claim check (D-211): a finished labelling run's claims, paired by article.
+
+    The labelling run (``metrics.judge_check`` on the ground-truth branch) split each summary into
+    claims and marked each supported or not. Nothing is labelled here: the counts are read from
+    its ``metrics.csv`` and each system is compared with ``baseline``.
+
+    Attributes:
+        check_dir: The labelling run's directory, absolute or under the repository. Required.
+        systems: The systems compared. Required; names, systems and runs unique.
+        baseline: The system every other is compared with. Required; one of ``systems``.
+        labelers: Label keys in the labelling run's columns (``claude_opus_5``); the first is the
+            one D-211's reading uses. Required; no repeats.
+        bootstrap: The confidence-interval settings (D-115).
+    """
+
+    check_dir: str
+    systems: tuple[ClaimSystemConfig, ...]
+    baseline: str
+    labelers: tuple[str, ...]
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.check_dir, str) or not self.check_dir.strip():
+            raise ConfigError("claim_check.check_dir must name the labelling run's directory")
+        if len(self.systems) < 2:
+            raise ConfigError("claim_check.systems must name at least two systems")
+        for attr in ("name", "system", "run"):
+            values = [getattr(s, attr) for s in self.systems]
+            if len(set(values)) != len(values):
+                raise ConfigError(f"claim_check.systems repeat a {attr}: {values}")
+        if self.baseline not in {s.name for s in self.systems}:
+            raise ConfigError(f"claim_check.baseline {self.baseline!r} is not one of the systems")
+        if not self.labelers or any(not isinstance(k, str) or not k for k in self.labelers):
+            raise ConfigError("claim_check.labelers must be a non-empty list of label keys")
+        if len(set(self.labelers)) != len(self.labelers):
+            raise ConfigError("claim_check.labelers must not repeat a key")
