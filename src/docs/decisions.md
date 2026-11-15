@@ -7085,3 +7085,125 @@ the two directions).
 **Config:** `src/configs/weightedit/parts_p10_xsum.yaml`;
 `src/configs/analysis/framing_topic_phrase_xsum.yaml`; `src/run_matrix.csv`
 **Supersedes:** —
+
+### D-210 · 2026-11-15 · T6 p10 traced to its weights: the three opening neurons give 0.41 of its MiniCheck gain and the "," and "." rows 0.49, and the two add up; without its opening, the topic-phrase prompt is partly an instruction effect (0.58); a blind human check agrees with Claude's topic-phrase labels on 43 of 45
+
+**Runs (all success, clean trees):** part checkpoints `20261115_025658_parts_p10_xsum_seed0`
+(`497001b`); only the opening neurons `20261115_025717_…_seed0`, `20261115_030251_…_seed1`,
+`20261115_030811_…_seed2`; only the punctuation `20261115_031329_…_seed0`,
+`20261115_031839_…_seed1`, `20261115_032336_…_seed2` (all `t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct`,
+`497001b`); topic-phrase framing control `20261115_032833_framing_topic_phrase_xsum_seed0`
+(`497001b`); parts comparison `20261115_041229_parts_p10_t6_xsum_seed0` (`8ddbd2f`).
+
+**The checkpoints.** The builder found the two parts cover all 22,512 weights p10 changed, each
+in one part (18,416 + 4,096), and both source files had the hashes the editing run recorded. Every
+part evaluation's manifest names the checkpoint it served, and its SHA-256 matches the one the
+builder recorded.
+
+**Decision 3 result, p10 split into its parts (D-209's rule): each part is part of the gain, and
+the parts add up.**
+
+| Comparison | MiniCheck | Share of +0.202 | AlignScore | FactCC | ROUGE-L F1 |
+| --- | --- | --- | --- | --- | --- |
+| `only_opening_neurons_minus_t0` | +0.083 [+0.060, +0.104] | **0.41** | +0.063 [+0.041, +0.085] | +0.042 [+0.016, +0.069] | −0.009 [−0.013, −0.005] |
+| `only_punctuation_minus_t0` | +0.099 [+0.075, +0.122] | **0.49** | +0.012 [−0.011, +0.034] | +0.053 [+0.029, +0.077] | +0.017 [+0.013, +0.021] |
+| `t6_p10_minus_only_punctuation` | +0.103 [+0.078, +0.128] | | +0.065 [+0.042, +0.088] | +0.066 [+0.037, +0.094] | −0.014 [−0.019, −0.010] |
+| `t6_p10_minus_only_opening_neurons` | +0.119 [+0.099, +0.140] | | +0.014 [−0.004, +0.032] | +0.076 [+0.050, +0.103] | +0.011 [+0.008, +0.015] |
+| interaction (p10 − neurons − punctuation + T0) | +0.021 [−0.008, +0.050] | | +0.002 [−0.024, +0.029] | +0.023 [−0.009, +0.055] | −0.005 [−0.010, −0.001] |
+
+Paired by article, seeds averaged first, D-115 intervals, 500 articles in every arm. Mean MiniCheck:
+T0 0.567, only the opening neurons 0.649, only the punctuation 0.665, p10 0.769.
+
+**Reading:** both shares fall between 0.25 and 0.75, so **each part is part of the gain**, and
+neither carries it alone. The MiniCheck interaction interval contains 0, so **the parts add up**:
+0.083 + 0.099 + 0.021 ≈ 0.202. The two parts do different things (read from the recorded outputs):
+
+| Arm | Mean words | Opens "The article discusses" |
+| --- | --- | --- |
+| T0 | 36.8 | 2.7% |
+| only the opening neurons | 37.8 | 93.5% |
+| only the punctuation | 25.2 | 2.7% |
+| p10 | 27.1 | 93.7% |
+
+The neurons alone give the opening, after which the summary names a topic, but at T0's length. The
+punctuation alone shortens the summaries, but they stay statements. p10's short topic phrases need
+both. On AlignScore, the gain is the neurons' alone: the punctuation part's interval contains 0
+whichever part is added first. FactCC agrees with MiniCheck. Beside the rule: SummaC-ZS's
+interaction is above 0 (+0.039 [+0.013, +0.066]), and ROUGE-L's is slightly below.
+
+**Reported as:** p10's whole MiniCheck gain traces to two small weight changes, with nothing
+significant left over. Three layer-15 neurons give about two fifths: the summary opens "The article
+discusses" and names a topic. The "," and "." embedding rows give about half: shorter sentences.
+Neither change adds information from the article; with D-209's Lead-1 result, the gain is in how
+much the summaries claim, not in getting claims right.
+
+**Beside the rule: the other metrics.** Every checker scores p10 above T0, but none moves as far
+as MiniCheck. From `20261114_190318_lead1_t6_xsum_seed0` (D-115 intervals); "gap closed" is
+p10 − T0 divided by Lead-1 − T0, each metric's distance from T0 to copying. It is descriptive and
+was not fixed before the runs.
+
+| Metric | T0 | p10 | p10 − T0 | Lead-1 − T0 | Gap closed |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck | 0.567 | 0.769 | +0.202 [+0.177, +0.226] | +0.354 | 0.57 |
+| AlignScore | 0.735 | 0.812 | +0.077 [+0.054, +0.101] | +0.257 | 0.30 |
+| FactCC | 0.257 | 0.376 | +0.119 [+0.088, +0.149] | +0.743 | 0.16 |
+| SummaC-ZS | −0.340 | −0.266 | +0.074 [+0.050, +0.099] | +0.914 | 0.08 |
+| SummaC-Conv | 0.234 | 0.264 | +0.031 [+0.024, +0.037] | +0.677 | 0.05 |
+| ROUGE-L F1 (reference) | 0.173 | 0.176 | +0.002 [−0.002, +0.007] | −0.054 | — |
+| BERTScore F1 (reference) | 0.879 | 0.881 | +0.002 [+0.001, +0.003] | −0.017 | — |
+
+The checkers also differ on the parts: AlignScore credits only the opening neurons (punctuation
+alone +0.012 [−0.011, +0.034]); SummaC-ZS credits only the punctuation (+0.103 [+0.080, +0.126])
+and scores the opening neurons alone below T0 (−0.068 [−0.084, −0.051]); MiniCheck and FactCC
+credit both. Against the topic-phrase prompt (`20261115_024204_prompt_control_t6_xsum_seed0`),
+p10 is ahead on MiniCheck and SummaC, behind on AlignScore (0.812 against 0.840), and level on
+FactCC. **Reported as:** p10's gain is largest on MiniCheck, the headline metric (D-115), and
+two to ten times smaller on the other checkers when measured against the distance to copying;
+the checkers react to different parts of the edit. The paper reports every checker beside
+MiniCheck.
+
+**Decision 4 result, the prompt control without its opening (D-209's rule): partly an
+instruction effect.** Openings were removed from 1,210 of the 1,500 topic-phrase summaries, and the
+frame added to 1,366 of the 1,500 T0 summaries (the rest already open with a frame).
+
+| Comparison | MiniCheck | AlignScore | FactCC |
+| --- | --- | --- | --- |
+| frame on the topic-phrase summaries | +0.034 [+0.028, +0.040] | +0.065 [+0.054, +0.076] | +0.056 [+0.043, +0.069] |
+| frame on T0 | +0.040 [+0.034, +0.046] | +0.027 [+0.017, +0.038] | +0.028 [+0.019, +0.037] |
+| content (opening removed minus T0) | +0.095 [+0.069, +0.122] | +0.052 [+0.027, +0.078] | +0.070 [+0.041, +0.099] |
+| total (as written minus T0) | +0.123 [+0.096, +0.149] | +0.105 [+0.081, +0.129] | +0.117 [+0.087, +0.147] |
+
+Share without the frame = 0.0953 ÷ 0.163 = **0.58** (from the interval's ends: 0.42 to 0.75):
+**partly an instruction effect**. Frame on T0 repeats D-207's +0.040. **Reported as**, in the
+order D-209 fixed: D-208's pre-registered share is 0.753, mostly an instruction effect, on the
+line; without the frame it is 0.58, partly. Asking for one phrase reproduces about three fifths
+of p10's content gain on MiniCheck; the rest needs the edit.
+
+**The blind human check (D-208).** Sameer labelled 50 summaries (25 p10 with the frame removed,
+25 T0, shuffled, the system hidden) with D-208's rule: the first sentence is a statement (S) or a
+topic phrase (T). Items M01–M05 were discussed while the rule was checked, so the agreement counts
+M06–M50 (45 items: 23 p10, 22 T0).
+
+| | Value |
+| --- | --- |
+| agreement with Claude's labels | 43 of 45 (95.6%) |
+| Cohen's κ | 0.91 (chance agreement 0.50) |
+| p10 summaries labelled T by Sameer | 22 of 23 |
+| T0 summaries labelled T by Sameer | 1 of 22 |
+
+The two disagreements are borderline. M21 (T0, "Chris Froome finished second …"): Claude S,
+Sameer T. M37 (p10, "The FBI's demand for Apple to disable … However, Apple has refused to
+comply."): Claude T, Sameer S; its first sentence has no main verb, and the second is a
+statement. Both labels stand as given. The labels are kept outside the repository
+(`instance/drafts/t6_p10_topic_phrase_check/`).
+
+**Known limits:** one human labeller, who knew the hypothesis but not the system; M01–M05 left
+out. The part evaluations carry T6's run name (D-209); the table of words and openings is read
+from the recorded outputs, not reported by the comparison run.
+
+**Source:** runs above; D-115, D-206, D-207, D-208, D-209
+**Approved:** Sameer, 2026-11-15 (rules fixed in D-209)
+**Config:** `src/configs/weightedit/parts_p10_xsum.yaml`;
+`src/configs/analysis/parts_p10_t6_xsum.yaml`; `src/configs/analysis/framing_topic_phrase_xsum.yaml`;
+`src/run_matrix.csv`
+**Supersedes:** —
