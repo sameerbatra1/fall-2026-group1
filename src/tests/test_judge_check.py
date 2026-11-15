@@ -7,6 +7,7 @@ text, and the dataset adapter is replaced by one that returns fixed examples.
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 from collections import Counter
 from pathlib import Path
@@ -26,6 +27,7 @@ from factagent_bench.metrics.claude_judge import (
     label_from_claims,
 )
 from factagent_bench.metrics.judge_check import (
+    GroundTruth,
     JudgeCheck,
     JudgeCheckError,
     cohen_kappa,
@@ -533,3 +535,127 @@ class TestJudgeCheck:
         short = _run_dir(tmp_path, "short", "t0_single_agent", "x", [("nope", "ok", "False", 1, 1)])
         with pytest.raises(JudgeCheckError, match="no output"):
             JudgeCheck(cfg, tmp_path, clients).run([short])
+
+
+LABELS_CONFIG = CONFIG.with_name("xsum_ground_truth_labels.yaml")
+
+
+def _check_run(tmp_path, rows, status="success"):
+    """A finished check run: (item, system, backbone, example_id, minicheck, opus, sonnet) rows,
+    in the pre-D-211 column layout (topology only) of the D-172 run."""
+    path = tmp_path / "check"
+    path.mkdir()
+    (path / "summary.json").write_text(
+        json.dumps({"run_id": "check", "status": status, "prompt_version": "xsum_claim_check@v2"}),
+        encoding="utf-8",
+    )
+    (path / "manifest.json").write_text(json.dumps({"judge_models": list(MODELS)}), "utf-8")
+    with (path / "metrics.csv").open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(
+            ["item", "source_run_id", "topology", "backbone", "example_id", "stratum",
+             "minicheck", "alignscore", "label_claude_opus_5", "label_claude_sonnet_4_5"]
+        )  # fmt: skip
+        for item, system, backbone, example_id, minicheck, opus, sonnet in rows:
+            writer.writerow(
+                [item, "r", system, backbone, example_id, 1, minicheck, minicheck, opus, sonnet]
+            )
+    return path
+
+
+def _labels(tmp_path, pairs):
+    path = tmp_path / "labels.csv"
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["item", "human_label", "human_note"])
+        writer.writerows([item, label, ""] for item, label in pairs)
+    return path
+
+
+# T0 and T5 on two articles: items 0, 1 and 2 agree; 3 and 4 are disagreements the human settles.
+GT_ROWS = [
+    (0, "t0_single_agent", "q", "a", 0.9, "1.0", "1.0"),
+    (1, "t0_single_agent", "q", "b", 0.2, "0.0", "0.0"),
+    (2, "t5_rl_agent", "q", "a", 0.8, "1.0", "1.0"),
+    (3, "t5_rl_agent", "q", "b", 0.7, "1.0", "0.0"),
+    (4, "t1_self_refine", "q", "a", 0.4, "0.0", "1.0"),
+]
+
+
+class TestGroundTruth:
+    def _cfg(self, tmp_path, labels):
+        return load_config(
+            LABELS_CONFIG,
+            [
+                "run.owner=sameer",
+                f"run.output_root={tmp_path / 'out'}",
+                f"metrics.claude_judge.human_labels={labels.name}",
+            ],
+        )
+
+    def test_the_config_names_the_committed_label_file(self):
+        cfg = load_config(LABELS_CONFIG, ["run.owner=sameer"])
+        assert (
+            cfg.metrics.claude_judge.human_labels == "src/docs/human_labels/d172_ground_truth.csv"
+        )
+        assert (
+            Path(__file__).resolve().parents[2] / cfg.metrics.claude_judge.human_labels
+        ).exists()
+
+    def test_agreed_labels_stand_and_the_human_settles_disagreements(self, tmp_path):
+        check = _check_run(tmp_path, GT_ROWS)
+        labels = _labels(tmp_path, [(3, 1), (4, 0)])
+        out = GroundTruth(self._cfg(tmp_path, labels), tmp_path).run(check)
+        with (out / "metrics.csv").open(encoding="utf-8") as handle:
+            rows = {int(r["item"]): r for r in csv.DictReader(handle)}
+        assert [rows[i]["label_ground_truth"] for i in range(5)] == ["1", "0", "1", "1", "0"]
+        assert rows[0]["human_label"] == "" and rows[3]["human_label"] == "1"
+        assert rows[0]["system"] == "t0_single_agent"
+        summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+        review = summary["human_review"]
+        assert review["n_reviewed"] == 2 and review["human_faithful"] == 1
+        # item 3: Opus 1 = human 1; item 4: Opus 0 = human 0. Sonnet is wrong on both.
+        assert review["sides_with"] == {MODELS[0]: 2, MODELS[1]: 0}
+        assert review["accuracy_upper_bound"] == {MODELS[0]: 1.0, MODELS[1]: 0.6}
+        assert review["by_primary_label"]["claude_opus_5_faithful"] == {
+            "human_faithful": 1,
+            "human_unfaithful": 0,
+        }
+        assert summary["judges"]["ground_truth"]["all"]["n"] == 5
+        assert summary["judges"]["ground_truth"]["all"]["faithful_rate"] == 0.6
+        # T5 - T0 on articles a (1 - 1) and b (1 - 0): mean 0.5; T1 - T0 on a: 0 - 1.
+        assert summary["t5_minus_t0"]["q"]["ground_truth"] == {"n": 2, "mean": 0.5}
+        assert summary["minus_t0"]["t1_self_refine"]["q"]["ground_truth"] == {"n": 1, "mean": -1.0}
+        assert summary["agreement"]["needs_human_review"] == 2
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        assert manifest["check_run_id"] == "check"
+        assert manifest["human_labels_sha256"] == hashlib.sha256(labels.read_bytes()).hexdigest()
+
+    def test_the_check_run_is_not_modified(self, tmp_path):
+        check = _check_run(tmp_path, GT_ROWS)
+        before = {p.name: p.read_bytes() for p in check.iterdir()}
+        GroundTruth(self._cfg(tmp_path, _labels(tmp_path, [(3, 1), (4, 0)])), tmp_path).run(check)
+        assert {p.name: p.read_bytes() for p in check.iterdir()} == before
+
+    @pytest.mark.parametrize(
+        ("pairs", "match"),
+        [
+            ([(3, 1)], "no human label"),
+            ([(3, 1), (4, 0), (0, 1)], "not disagreements"),
+            ([(3, 1), (4, 2)], "must be 0 or 1"),
+            ([(3, 1), (3, 0), (4, 0)], "labelled twice"),
+        ],
+    )
+    def test_refuses_incomplete_or_wrong_labels(self, tmp_path, pairs, match):
+        check = _check_run(tmp_path, GT_ROWS)
+        with pytest.raises(JudgeCheckError, match=match):
+            GroundTruth(self._cfg(tmp_path, _labels(tmp_path, pairs)), tmp_path).run(check)
+
+    def test_refuses_without_a_label_file_or_a_finished_check(self, tmp_path):
+        cfg = load_config(CONFIG, ["run.owner=sameer"])
+        with pytest.raises(JudgeCheckError, match="human_labels is not set"):
+            GroundTruth(cfg, tmp_path)
+        check = _check_run(tmp_path, GT_ROWS, status="failed")
+        labels = _labels(tmp_path, [(3, 1), (4, 0)])
+        with pytest.raises(JudgeCheckError, match="failed"):
+            GroundTruth(self._cfg(tmp_path, labels), tmp_path).run(check)

@@ -23,6 +23,18 @@ the default (D-211): T0 with a different instruction is a system of its own. Wit
 ``metrics.claude_judge.remove_openings`` set, a meta opening ("The article discusses") is removed
 from each summary before it is labelled, as D-207 removes T6's frame; each row records the opening
 removed and its claim counts.
+
+The ground-truth step (D-213) reads a finished check and the human's labels of its disagreements
+(``metrics.claude_judge.human_labels``), calling no model::
+
+    python -m factagent_bench.metrics.judge_check \\
+        --config src/configs/metrics/xsum_ground_truth_labels.yaml --set run.owner=sameer \\
+        --ground-truth results/<check run id>
+
+The ground-truth label of an output is the label both labelers agree on, otherwise the human's.
+It writes its own ``results/<run_id>/``, leaving the check run untouched: ``metrics.csv`` with the
+ground-truth label per output and ``summary.json`` with every statistic of ``summarize`` computed
+against it, plus how often the human sided with each labeler.
 """
 
 from __future__ import annotations
@@ -50,6 +62,7 @@ from .claude_judge import ClaudeJudge, JudgeResult
 from .validation import balanced_accuracy, roc_auc
 
 __all__ = [
+    "GroundTruth",
     "JudgeCheck",
     "JudgeCheckError",
     "SourceOutput",
@@ -69,6 +82,9 @@ logger = get_logger(__name__)
 _TASK = "tier1_xsum"
 #: Judge scores the source runs recorded, compared against the labels.
 _JUDGES = ("minicheck", "alignscore")
+#: The baseline every paired difference is taken against, and the systems compared with it.
+_BASELINE = "t0_single_agent"
+_COMPARED = ("t1_self_refine", "t5_rl_agent")
 
 
 class JudgeCheckError(RuntimeError):
@@ -420,7 +436,10 @@ def _judge_stats(group: Sequence[Mapping[str, Any]], label_column: str) -> dict[
 
 
 def summarize(
-    rows: Sequence[Mapping[str, Any]], models: Sequence[str], prompt_version: str
+    rows: Sequence[Mapping[str, Any]],
+    models: Sequence[str],
+    prompt_version: str,
+    extra_sources: Mapping[str, str] | None = None,
 ) -> dict[str, Any]:
     """Labeler agreement, judge statistics, and faithful rates by topology and backbone.
 
@@ -428,13 +447,15 @@ def summarize(
         rows: The check's per-output rows.
         models: Labeler model IDs, primary first.
         prompt_version: The labelling instruction the labels came from.
+        extra_sources: Further label sources, name to row column (the ground truth, D-213),
+            reported beside the labelers'.
 
     Returns:
         ``labelers`` (per model: labelled, unlabelled, faithful rate), ``agreement`` between the
         first two labelers, ``judges`` per label source (each labeler and, with two, ``agreed``)
         and system (topology, with its prompt template when not the default), ``by_cell``
-        faithful rates, ``t5_minus_t0`` per backbone on the same articles, and
-        ``openings_removed`` per system.
+        faithful rates, ``t5_minus_t0`` per backbone on the same articles, ``minus_t0`` (T1 and
+        T5 against T0) per backbone, and ``openings_removed`` per system.
     """
     keys = [label_key(m) for m in models]
     rows = [dict(r) for r in rows]
@@ -444,6 +465,7 @@ def summarize(
         for r in rows:
             r["label_agreed"] = r[a] if r[a] is not None and r[a] == r[b] else None
         sources["agreed"] = "label_agreed"
+    sources |= dict(extra_sources or {})
     out: dict[str, Any] = {"prompt_version": prompt_version, "n_outputs": len(rows)}
     out["labelers"] = {
         m: {
@@ -477,7 +499,8 @@ def summarize(
         cell: {name: _judge_stats(g, column)["faithful_rate"] for name, column in sources.items()}
         for cell, g in sorted(by_cell.items())
     }
-    out["t5_minus_t0"] = _t5_minus_t0(rows, sources)
+    out["t5_minus_t0"] = _minus_t0(rows, sources, "t5_rl_agent")
+    out["minus_t0"] = {system: _minus_t0(rows, sources, system) for system in _COMPARED}
     out["openings_removed"] = {
         system: sum(bool(r["opening_removed"]) for r in group)
         for system, group in sorted(by_topology.items())
@@ -485,25 +508,169 @@ def summarize(
     return out
 
 
-def _t5_minus_t0(rows: Sequence[Mapping[str, Any]], sources: Mapping[str, str]) -> dict[str, Any]:
-    """Mean paired difference in label, T5 minus T0, per backbone, on articles both have."""
+def _minus_t0(
+    rows: Sequence[Mapping[str, Any]], sources: Mapping[str, str], system: str
+) -> dict[str, Any]:
+    """Mean paired difference in label, ``system`` minus T0, per backbone, on articles both have.
+
+    A backbone without ``system`` is left out.
+    """
     labels: dict[tuple[str, str, str], Mapping[str, Any]] = {
         (r["system"], r["backbone"], r["example_id"]): r for r in rows
     }
     result: dict[str, Any] = {}
-    for backbone in sorted({r["backbone"] for r in rows}):
+    for backbone in sorted({r["backbone"] for r in rows if r["system"] == system}):
         block = {}
         for name, column in sources.items():
             diffs = []
             for (topology, b, example_id), r in labels.items():
-                if topology != "t5_rl_agent" or b != backbone:
+                if topology != system or b != backbone:
                     continue
-                base = labels.get(("t0_single_agent", backbone, example_id))
+                base = labels.get((_BASELINE, backbone, example_id))
                 if base is not None and r[column] is not None and base[column] is not None:
                     diffs.append(r[column] - base[column])
             block[name] = {"n": len(diffs), "mean": sum(diffs) / len(diffs) if diffs else None}
         result[backbone] = block
     return result
+
+
+class GroundTruth:
+    """The ground truth of a finished check: agreed labels, and the human's on disagreements.
+
+    Reads the check's ``metrics.csv`` and the human's label file and writes a new run; the check
+    run is never modified (AGENTS.md §12.6).
+
+    Args:
+        cfg: Config with ``metrics.claude_judge.human_labels`` set.
+        repo_root: Repository root; ``human_labels`` is relative to it.
+    """
+
+    def __init__(self, cfg: ExperimentConfig, repo_root: Path) -> None:
+        if not cfg.metrics.claude_judge.human_labels:
+            raise JudgeCheckError("metrics.claude_judge.human_labels is not set")
+        self._cfg = cfg
+        self._repo_root = repo_root
+
+    def run(self, check_dir: Path) -> Path:
+        """Label every output of ``check_dir`` with its ground truth and write the statistics.
+
+        Args:
+            check_dir: A finished ground-truth check run.
+
+        Returns:
+            The new run directory.
+
+        Raises:
+            JudgeCheckError: If the check did not succeed or had other than two labelers, a
+                disagreement has no human label, or the label file names an output that is not a
+                disagreement or gives a label other than 0 or 1.
+        """
+        check_dir = Path(check_dir).expanduser()
+        summary = json.loads((check_dir / "summary.json").read_text(encoding="utf-8"))
+        manifest = json.loads((check_dir / "manifest.json").read_text(encoding="utf-8"))
+        if summary.get("status") != "success":
+            raise JudgeCheckError(f"{check_dir.name}: status {summary.get('status')!r}")
+        models = list(manifest["judge_models"])
+        if len(models) != 2:
+            raise JudgeCheckError(f"{check_dir.name}: needs two labelers, has {models}")
+        keys = [label_key(m) for m in models]
+        metrics_raw = (check_dir / "metrics.csv").read_bytes()
+        rows = [_check_row(r, keys) for r in csv.DictReader(metrics_raw.decode().splitlines())]
+        labels_path = self._repo_root / self._cfg.metrics.claude_judge.human_labels
+        labels_raw = labels_path.read_bytes()
+        human = _read_human_labels(labels_raw.decode().splitlines())
+        disputed = {r["item"] for r in rows if _needs_review(r, keys)}
+        if missing := sorted(disputed - set(human)):
+            raise JudgeCheckError(f"no human label for disagreements {missing}")
+        if unexpected := sorted(set(human) - disputed):
+            raise JudgeCheckError(
+                f"human labels for outputs that are not disagreements: {unexpected}"
+            )
+        for r in rows:
+            r["human_label"] = human.get(r["item"])
+            agreed = r[f"label_{keys[0]}"] if r["item"] not in disputed else None
+            r["label_ground_truth"] = agreed if r["human_label"] is None else r["human_label"]
+        stats = summarize(
+            rows,
+            models,
+            summary["prompt_version"],
+            extra_sources={"ground_truth": "label_ground_truth"},
+        )
+        stats["human_review"] = _human_review(rows, models, keys)
+        extra = {
+            "check_run_id": summary["run_id"],
+            "check_metrics_sha256": hashlib.sha256(metrics_raw).hexdigest(),
+            "human_labels": self._cfg.metrics.claude_judge.human_labels,
+            "human_labels_sha256": hashlib.sha256(labels_raw).hexdigest(),
+            "judge_models": models,
+        }
+        columns = ["item", "source_run_id", "system", "backbone", "example_id", "stratum"]
+        columns += [*_JUDGES, *(f"label_{k}" for k in keys), "human_label", "label_ground_truth"]
+        with RunDirectory(self._cfg, self._repo_root, manifest_extra=extra) as run:
+            for r in rows:
+                run.metrics.write({c: r[c] for c in columns})
+            run.add_summary(**stats)
+        return run.path
+
+
+def _check_row(raw: Mapping[str, str], keys: Sequence[str]) -> dict[str, Any]:
+    """A check's ``metrics.csv`` row with typed scores and labels. Rows written before D-211 have
+    no ``system`` or ``opening_removed``: the system is then the topology."""
+    row: dict[str, Any] = dict(raw)
+    row["item"] = int(raw["item"])
+    row["system"] = raw.get("system") or raw["topology"]
+    row["opening_removed"] = raw.get("opening_removed", "")
+    for judge in _JUDGES:
+        row[judge] = float(raw[judge])
+    for key in keys:
+        value = raw[f"label_{key}"]
+        row[f"label_{key}"] = int(float(value)) if value != "" else None
+    return row
+
+
+def _read_human_labels(lines: Sequence[str]) -> dict[int, int]:
+    """Item to human label (1 faithful, 0 unfaithful) from the label file."""
+    labels: dict[int, int] = {}
+    for row in csv.DictReader(lines):
+        item, value = int(row["item"]), row["human_label"].strip()
+        if value not in ("0", "1"):
+            raise JudgeCheckError(f"item {item}: human_label must be 0 or 1, got {value!r}")
+        if item in labels:
+            raise JudgeCheckError(f"item {item} is labelled twice")
+        labels[item] = int(value)
+    return labels
+
+
+def _human_review(
+    rows: Sequence[Mapping[str, Any]], models: Sequence[str], keys: Sequence[str]
+) -> dict[str, Any]:
+    """How the human's labels fall against each labeler, on the outputs the human labelled.
+
+    ``accuracy_upper_bound`` counts every agreed output as correct for both labelers, since no
+    human checked them.
+    """
+    reviewed = [r for r in rows if r["human_label"] is not None]
+    out: dict[str, Any] = {
+        "n_reviewed": len(reviewed),
+        "human_faithful": sum(r["human_label"] for r in reviewed),
+        "sides_with": {},
+        "accuracy_upper_bound": {},
+    }
+    for model, key in zip(models, keys, strict=True):
+        column = f"label_{key}"
+        out["sides_with"][model] = sum(r[column] == r["human_label"] for r in reviewed)
+        out["accuracy_upper_bound"][model] = sum(
+            r[column] == r["label_ground_truth"] for r in rows
+        ) / len(rows)
+    first = f"label_{keys[0]}"
+    out["by_primary_label"] = {
+        f"{keys[0]}_{name}": {
+            "human_faithful": sum(r["human_label"] == 1 for r in reviewed if r[first] == value),
+            "human_unfaithful": sum(r["human_label"] == 0 for r in reviewed if r[first] == value),
+        }
+        for name, value in (("faithful", 1), ("unfaithful", 0))
+    }
+    return out
 
 
 def main(argv: list[str] | None, repo_root: Path) -> int:
@@ -519,12 +686,19 @@ def main(argv: list[str] | None, repo_root: Path) -> int:
     parser = argparse.ArgumentParser(description="Ground-truth check of the judges (D-172).")
     parser.add_argument("--config", required=True, type=Path, help="check config")
     parser.add_argument("--set", dest="overrides", action="append", help="key.path=value")
-    parser.add_argument("--runs", required=True, nargs="+", type=Path, help="XSum run dirs")
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--runs", nargs="+", type=Path, help="XSum run dirs to label")
+    mode.add_argument(
+        "--ground-truth", type=Path, help="finished check run: write its ground truth (D-213)"
+    )
     args = parser.parse_args(argv)
     try:
         cfg = load_config(args.config, args.overrides or [])
         configure_logging(cfg.logging)
-        JudgeCheck(cfg, repo_root).run(args.runs)
+        if args.ground_truth is not None:
+            GroundTruth(cfg, repo_root).run(args.ground_truth)
+        else:
+            JudgeCheck(cfg, repo_root).run(args.runs)
     except Exception:  # the one top-level catch (AGENTS.md §6)
         configure_logging(LoggingConfig())
         logger.exception("ground-truth check did not complete")

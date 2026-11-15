@@ -1,0 +1,12 @@
+# Ground truth for the D-172 check (D-213): the label both Claude labelers agree on, otherwise
+# Sameer's label for the disagreement. Reads the finished check run; calls no model.
+#
+#   python -m factagent_bench.metrics.judge_check \
+#       --config src/configs/metrics/xsum_ground_truth_labels.yaml --set run.owner=sameer \
+#       --ground-truth results/20261102_213511_xsum_ground_truth_seed0
+defaults: [../data/tier1_xsum]
+name: xsum_ground_truth_labels
+metrics:
+  claude_judge:
+    # Sameer's labels of the check's 179 disagreements, 2026-11-15 (1 = faithful, 0 = unfaithful).
+    human_labels: src/docs/human_labels/d172_ground_truth.csv

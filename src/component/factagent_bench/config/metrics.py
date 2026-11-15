@@ -307,6 +307,10 @@ class ClaudeJudgeConfig:
             (D-211). Default empty: every summary is labelled as written (D-172).
         opening_joiner: A word removed with an opening when it follows it ("how"); empty for
             none.
+        human_labels: Repository-relative CSV of the human's labels for a finished check's
+            disagreements (``item``, ``human_label`` 1 = faithful / 0 = unfaithful,
+            ``human_note``), read by the check's ground-truth step (D-213). Empty when no human
+            labels are used.
     """
 
     models: tuple[str, ...] = (
@@ -328,10 +332,13 @@ class ClaudeJudgeConfig:
     )  # fmt: skip
     remove_openings: tuple[str, ...] = ()
     opening_joiner: str = ""
+    human_labels: str = ""
 
     def __post_init__(self) -> None:
         group = "metrics.claude_judge"
         _check_text(group, self, ("prompt_version",))
+        if not isinstance(self.human_labels, str):
+            raise ConfigError(f"{group}.human_labels must be a path string or empty")
         if any(not isinstance(o, str) or not o.strip() for o in self.remove_openings):
             raise ConfigError(f"{group}.remove_openings must be non-empty strings")
         if len(set(self.remove_openings)) != len(self.remove_openings):
