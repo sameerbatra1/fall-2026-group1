@@ -15,13 +15,22 @@ from ..logging_utils import get_logger
 from ..registry import METRICS
 from .base import Metric, MetricError
 
-__all__ = ["MiniCheck", "sentence_mean"]
+__all__ = ["MiniCheck", "sentence_mean", "sentence_min"]
 
 logger = get_logger(__name__)
 
 # The package's internal selector for its Flan-T5 code paths (chunking by words, the
 # ``predict:`` prompt and the two label logits). It names a code path, not a checkpoint.
 _PACKAGE_MODEL_NAME = "flan-t5-large"
+
+
+def _sentences(text: str) -> list[str]:
+    import nltk
+
+    sentences = nltk.tokenize.sent_tokenize(text)
+    if not sentences:
+        raise MetricError("MiniCheck needs an output with at least one sentence")
+    return sentences
 
 
 def sentence_mean(text: str, support: Callable[[str], float]) -> float:
@@ -37,12 +46,27 @@ def sentence_mean(text: str, support: Callable[[str], float]) -> float:
     Raises:
         MetricError: If the text has no sentences.
     """
-    import nltk
-
-    sentences = nltk.tokenize.sent_tokenize(text)
-    if not sentences:
-        raise MetricError("MiniCheck needs an output with at least one sentence")
+    sentences = _sentences(text)
     return sum(support(sentence) for sentence in sentences) / len(sentences)
+
+
+def sentence_min(text: str, support: Callable[[str], float]) -> float:
+    """D-163's response-level score: the support of the output's weakest sentence.
+
+    Sentences are split as :func:`sentence_mean` splits them. An output counts as unsupported when
+    this falls below the threshold, so one unsupported sentence is enough.
+
+    Args:
+        text: Output to judge.
+        support: Returns the support probability of one claim.
+
+    Returns:
+        Minimum support over the output's sentences; in [0, 1].
+
+    Raises:
+        MetricError: If the text has no sentences.
+    """
+    return min(support(sentence) for sentence in _sentences(text))
 
 
 def _load_inferencer(cfg: MiniCheckConfig, device: str) -> object:

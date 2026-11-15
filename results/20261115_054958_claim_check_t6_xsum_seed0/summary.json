@@ -1,0 +1,291 @@
+{
+  "run_id": "20261115_054958_claim_check_t6_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-15T05:49:58.618007+00:00",
+  "ended_at": "2026-11-15T05:49:59.893626+00:00",
+  "wall_clock_s": 1.276,
+  "records_written": 400,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "means": {
+    "t0": {
+      "claude_opus_5": {
+        "claims": 5.69,
+        "unsupported_claims": 1.33,
+        "unsupported_share": 0.21887698412698411,
+        "faithful": 0.29,
+        "pooled_unsupported_share": 0.23374340949033393
+      },
+      "claude_sonnet_4_5": {
+        "claims": 4.46,
+        "unsupported_claims": 1.25,
+        "unsupported_share": 0.2714642857142857,
+        "faithful": 0.31,
+        "pooled_unsupported_share": 0.2802690582959641
+      }
+    },
+    "t6_p10": {
+      "claude_opus_5": {
+        "claims": 4.15,
+        "unsupported_claims": 0.75,
+        "unsupported_share": 0.16913095238095238,
+        "faithful": 0.5,
+        "pooled_unsupported_share": 0.18072289156626506
+      },
+      "claude_sonnet_4_5": {
+        "claims": 2.92,
+        "unsupported_claims": 0.71,
+        "unsupported_share": 0.2380238095238095,
+        "faithful": 0.46,
+        "pooled_unsupported_share": 0.24315068493150685
+      }
+    },
+    "t0_topic_phrase": {
+      "claude_opus_5": {
+        "claims": 4.19,
+        "unsupported_claims": 0.85,
+        "unsupported_share": 0.19258730158730158,
+        "faithful": 0.43,
+        "pooled_unsupported_share": 0.20286396181384247
+      },
+      "claude_sonnet_4_5": {
+        "claims": 3.15,
+        "unsupported_claims": 0.83,
+        "unsupported_share": 0.26785714285714285,
+        "faithful": 0.42,
+        "pooled_unsupported_share": 0.2634920634920635
+      }
+    },
+    "t5": {
+      "claude_opus_5": {
+        "claims": 5.27,
+        "unsupported_claims": 0.93,
+        "unsupported_share": 0.1629642857142857,
+        "faithful": 0.47,
+        "pooled_unsupported_share": 0.17647058823529413
+      },
+      "claude_sonnet_4_5": {
+        "claims": 4.08,
+        "unsupported_claims": 0.95,
+        "unsupported_share": 0.22899999999999998,
+        "faithful": 0.43,
+        "pooled_unsupported_share": 0.23284313725490197
+      }
+    }
+  },
+  "comparisons": {
+    "t6_p10_minus_t0": {
+      "claude_opus_5": {
+        "claims": {
+          "estimate": -1.54,
+          "low": -1.84,
+          "high": -1.24,
+          "articles": 100
+        },
+        "unsupported_claims": {
+          "estimate": -0.58,
+          "low": -0.8,
+          "high": -0.36,
+          "articles": 100
+        },
+        "unsupported_share": {
+          "estimate": -0.04974603174603174,
+          "low": -0.08969166666666663,
+          "high": -0.009050595238095252,
+          "articles": 100
+        },
+        "faithful": {
+          "estimate": 0.21,
+          "low": 0.09,
+          "high": 0.32,
+          "articles": 100
+        }
+      },
+      "claude_sonnet_4_5": {
+        "claims": {
+          "estimate": -1.54,
+          "low": -1.85,
+          "high": -1.23,
+          "articles": 100
+        },
+        "unsupported_claims": {
+          "estimate": -0.54,
+          "low": -0.77,
+          "high": -0.31,
+          "articles": 100
+        },
+        "unsupported_share": {
+          "estimate": -0.0334404761904762,
+          "low": -0.09486934523809525,
+          "high": 0.028454464285714246,
+          "articles": 100
+        },
+        "faithful": {
+          "estimate": 0.15,
+          "low": 0.03,
+          "high": 0.26,
+          "articles": 100
+        }
+      }
+    },
+    "t0_topic_phrase_minus_t0": {
+      "claude_opus_5": {
+        "claims": {
+          "estimate": -1.5,
+          "low": -1.84,
+          "high": -1.17,
+          "articles": 100
+        },
+        "unsupported_claims": {
+          "estimate": -0.48,
+          "low": -0.74,
+          "high": -0.23,
+          "articles": 100
+        },
+        "unsupported_share": {
+          "estimate": -0.026289682539682536,
+          "low": -0.07307182539682539,
+          "high": 0.02150099206349205,
+          "articles": 100
+        },
+        "faithful": {
+          "estimate": 0.14,
+          "low": 0.03,
+          "high": 0.25,
+          "articles": 100
+        }
+      },
+      "claude_sonnet_4_5": {
+        "claims": {
+          "estimate": -1.31,
+          "low": -1.63,
+          "high": -1.0,
+          "articles": 100
+        },
+        "unsupported_claims": {
+          "estimate": -0.42,
+          "low": -0.66,
+          "high": -0.19,
+          "articles": 100
+        },
+        "unsupported_share": {
+          "estimate": -0.003607142857142859,
+          "low": -0.06656339285714283,
+          "high": 0.05919345238095233,
+          "articles": 100
+        },
+        "faithful": {
+          "estimate": 0.11,
+          "low": 0.01,
+          "high": 0.22,
+          "articles": 100
+        }
+      }
+    },
+    "t5_minus_t0": {
+      "claude_opus_5": {
+        "claims": {
+          "estimate": -0.42,
+          "low": -0.71,
+          "high": -0.14,
+          "articles": 100
+        },
+        "unsupported_claims": {
+          "estimate": -0.4,
+          "low": -0.62,
+          "high": -0.18,
+          "articles": 100
+        },
+        "unsupported_share": {
+          "estimate": -0.05591269841269841,
+          "low": -0.09425456349206347,
+          "high": -0.018768154761904788,
+          "articles": 100
+        },
+        "faithful": {
+          "estimate": 0.18,
+          "low": 0.07,
+          "high": 0.29,
+          "articles": 100
+        }
+      },
+      "claude_sonnet_4_5": {
+        "claims": {
+          "estimate": -0.38,
+          "low": -0.65,
+          "high": -0.11,
+          "articles": 100
+        },
+        "unsupported_claims": {
+          "estimate": -0.3,
+          "low": -0.5,
+          "high": -0.11,
+          "articles": 100
+        },
+        "unsupported_share": {
+          "estimate": -0.04246428571428572,
+          "low": -0.08914315476190476,
+          "high": 0.0011431547619047623,
+          "articles": 100
+        },
+        "faithful": {
+          "estimate": 0.12,
+          "low": 0.02,
+          "high": 0.23,
+          "articles": 100
+        }
+      }
+    }
+  },
+  "readings": {
+    "t6_p10_minus_t0": {
+      "claude_opus_5": "both",
+      "claude_sonnet_4_5": "says_less"
+    },
+    "t0_topic_phrase_minus_t0": {
+      "claude_opus_5": "says_less",
+      "claude_sonnet_4_5": "says_less"
+    },
+    "t5_minus_t0": {
+      "claude_opus_5": "both",
+      "claude_sonnet_4_5": "says_less"
+    }
+  },
+  "counts": {
+    "t0": {
+      "outputs": 100,
+      "openings_removed": 2,
+      "labelled_claude_opus_5": 100,
+      "unlabelled_claude_opus_5": 0,
+      "labelled_claude_sonnet_4_5": 100,
+      "unlabelled_claude_sonnet_4_5": 0
+    },
+    "t6_p10": {
+      "outputs": 100,
+      "openings_removed": 95,
+      "labelled_claude_opus_5": 100,
+      "unlabelled_claude_opus_5": 0,
+      "labelled_claude_sonnet_4_5": 100,
+      "unlabelled_claude_sonnet_4_5": 0
+    },
+    "t0_topic_phrase": {
+      "outputs": 100,
+      "openings_removed": 80,
+      "labelled_claude_opus_5": 100,
+      "unlabelled_claude_opus_5": 0,
+      "labelled_claude_sonnet_4_5": 100,
+      "unlabelled_claude_sonnet_4_5": 0
+    },
+    "t5": {
+      "outputs": 100,
+      "openings_removed": 11,
+      "labelled_claude_opus_5": 100,
+      "unlabelled_claude_opus_5": 0,
+      "labelled_claude_sonnet_4_5": 100,
+      "unlabelled_claude_sonnet_4_5": 0
+    }
+  },
+  "primary_labeler": "claude_opus_5"
+}

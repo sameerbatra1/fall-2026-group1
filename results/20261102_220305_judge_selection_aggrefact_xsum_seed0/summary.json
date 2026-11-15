@@ -1,0 +1,33 @@
+{
+  "run_id": "20261102_220305_judge_selection_aggrefact_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-02T22:03:05.095929+00:00",
+  "ended_at": "2026-11-02T22:16:53.806751+00:00",
+  "wall_clock_s": 828.711,
+  "records_written": 1674,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "judges": {
+    "qwen2.5-7b-instruct": {
+      "selection_score": 60.11181800655485,
+      "balanced_accuracy_readable": 60.11181800655485,
+      "unreadable_rate": 0.0,
+      "rated_faithful_rate": 0.2168458781362007
+    },
+    "mistral-7b-instruct-v0.3": {
+      "selection_score": 55.427029111239634,
+      "balanced_accuracy_readable": 55.45665634674922,
+      "unreadable_rate": 0.0017921146953405018,
+      "rated_faithful_rate": 0.8924731182795699
+    },
+    "llama-3.1-8b-instruct": {
+      "selection_score": 60.501253132832076,
+      "balanced_accuracy_readable": 60.501253132832076,
+      "unreadable_rate": 0.0,
+      "rated_faithful_rate": 0.2025089605734767
+    }
+  },
+  "recommended_judge": "llama-3.1-8b-instruct"
+}

@@ -12,6 +12,7 @@ from .citation_markers import remove_citations
 from .claude_judge import ClaudeJudge
 from .factcc import FactCC
 from .minicheck import MiniCheck
+from .refusal import Refusal
 from .rouge import RougeL
 from .str_em import StrEM
 from .summac import SummaC
@@ -32,6 +33,7 @@ __all__ = [
     "Metric",
     "MetricError",
     "MiniCheck",
+    "Refusal",
     "RougeL",
     "StrEM",
     "SummaC",
