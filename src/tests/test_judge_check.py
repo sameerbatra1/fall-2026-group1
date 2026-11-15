@@ -32,11 +32,13 @@ from factagent_bench.metrics.judge_check import (
     draw_articles,
     label_key,
     read_source_run,
+    remove_opening,
 )
 from factagent_bench.metrics.reproduce import PAID, REPRODUCERS
 from factagent_bench.types import Example
 
 CONFIG = Path(__file__).resolve().parents[1] / "configs" / "metrics" / "xsum_ground_truth.yaml"
+T6_CONFIG = CONFIG.with_name("xsum_claim_check_t6.yaml")
 MODELS = ("us.anthropic.claude-opus-5", "us.anthropic.claude-sonnet-4-5-20250929-v1:0")
 COLUMNS = ("run_id", "output", "example_id", "blank_output", "minicheck", "alignscore")
 
@@ -222,7 +224,25 @@ class TestConfig:
         )
         assert (judge.sample_size, judge.sample_seed) == (100, 123)
         assert judge.temperatures == ("none", "0")
+        assert (judge.remove_openings, judge.opening_joiner) == ((), "")
         assert "claude_judge" not in cfg.suite
+
+    def test_the_t6_config_removes_d209s_openings_and_keeps_d172s_labelers(self):
+        judge = load_config(T6_CONFIG, ["run.owner=sameer"]).metrics.claude_judge
+        default = load_config(CONFIG, ["run.owner=sameer"]).metrics.claude_judge
+        assert set(judge.remove_openings) == {
+            "The article discusses",
+            "The article is about",
+            "This article is about",
+            "The article describes",
+            "The article reports on",
+            "This article discusses",
+            "This article reports on",
+        }
+        assert judge.opening_joiner == "how"
+        for name in ("models", "efforts", "temperatures", "prompt_version", "sample_size"):
+            assert getattr(judge, name) == getattr(default, name)
+        assert judge.sample_seed == 123
 
     def test_the_models_are_overridable(self):
         cfg = load_config(
@@ -250,6 +270,9 @@ class TestConfig:
             {"temperatures": ("none",)},
             {"temperatures": ("none", "hot")},
             {"temperatures": ("none", "1.5")},
+            {"remove_openings": ("",)},
+            {"remove_openings": ("The article", "The article")},
+            {"opening_joiner": "how that"},
         ],
     )
     def test_rejects_bad_values(self, bad):
@@ -291,10 +314,43 @@ def test_label_key():
     assert label_key("anthropic.claude-opus-5-5") == "claude_opus_5_5"
 
 
-def _run_dir(tmp_path, name, topology, backbone, rows, status="success", task="tier1_xsum"):
+class TestRemoveOpening:
+    OPENINGS = ("The article discusses", "The article is about", "The article")
+
+    @pytest.mark.parametrize(
+        ("text", "judged", "removed"),
+        [
+            ("The article discusses a fire in Leeds.", "A fire in Leeds.", "The article discusses"),
+            ("The article discusses how a man won.", "A man won.", "The article discusses"),
+            (
+                " The article is about the death of Tiote.",
+                "The death of Tiote.",
+                "The article is about",
+            ),
+            ("A fire closed the library.", "A fire closed the library.", ""),
+            ("The article discusses", "The article discusses", ""),
+        ],
+    )
+    def test_the_longest_opening_is_removed_as_d207_removes_the_frame(self, text, judged, removed):
+        assert remove_opening(text, self.OPENINGS, "how") == (judged, removed)
+
+    def test_no_openings_leaves_every_summary_as_written(self):
+        assert remove_opening("The article discusses a fire.", (), "how") == (
+            "The article discusses a fire.",
+            "",
+        )
+
+
+def _run_dir(
+    tmp_path, name, topology, backbone, rows, status="success", task="tier1_xsum", template=None
+):
     """An XSum run directory: (example_id, output, blank, minicheck, alignscore) rows."""
     path = tmp_path / name
     path.mkdir()
+    if template is not None:
+        (path / "config.resolved.yaml").write_text(
+            f"topology:\n  name: {topology}\n  prompt_template: {template}\n", encoding="utf-8"
+        )
     (path / "summary.json").write_text(
         json.dumps({"run_id": name, "status": status, "seed": 0}), encoding="utf-8"
     )
@@ -335,6 +391,13 @@ class TestReadSourceRun:
         )
         run = read_source_run(path)
         assert list(run.outputs) == ["a"] and run.topology == "t0_single_agent"
+        assert run.prompt_template is None and run.system == "t0_single_agent"
+
+    def test_a_non_default_prompt_template_names_its_own_system(self, tmp_path):
+        rows = [("a", "x", "False", 0.9, 0.8)]
+        path = _run_dir(tmp_path, "r0", "t0_single_agent", "b", rows, template="xsum_topic_phrase")
+        run = read_source_run(path)
+        assert run.system == "t0_single_agent+xsum_topic_phrase"
 
     @pytest.mark.parametrize(
         ("status", "task"), [("failed", "tier1_xsum"), ("success", "tier2_asqa")]
@@ -409,6 +472,61 @@ class TestJudgeCheck:
         cfg, runs, clients, _ = self._setup(monkeypatch, tmp_path)
         with pytest.raises(JudgeCheckError, match="appear twice"):
             JudgeCheck(cfg, tmp_path, clients).run([runs[0], runs[0]])
+
+    def test_openings_are_removed_before_labelling_and_prompt_variants_are_kept_apart(
+        self, monkeypatch, tmp_path
+    ):
+        cfg, runs, clients, drawn = self._setup(monkeypatch, tmp_path)
+        cfg = load_config(
+            T6_CONFIG,
+            [
+                "run.owner=sameer",
+                f"run.output_root={tmp_path / 'out'}",
+                "metrics.claude_judge.sample_size=4",
+            ],
+        )
+        ids = list(cfg.data.sample_ids)
+        framed = _run_dir(
+            tmp_path,
+            "t6",
+            "t6_weight_edit",
+            "qwen",
+            [(i, "The article discusses how a bad fire. Rain", "False", 0.9, 0.8) for i in ids],
+        )
+        phrase = _run_dir(
+            tmp_path,
+            "t0p",
+            "t0_single_agent",
+            "qwen",
+            [(i, "The article is about rain", "False", 0.9, 0.8) for i in ids],
+            template="xsum_topic_phrase",
+        )
+        out = JudgeCheck(cfg, tmp_path, clients).run([runs[0], framed, phrase])
+        with (out / "metrics.csv").open(encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        by_system = {}
+        for row in rows:
+            by_system.setdefault(row["system"], []).append(row)
+        assert set(by_system) == {
+            "t0_single_agent",
+            "t6_weight_edit",
+            "t0_single_agent+xsum_topic_phrase",
+        }
+        t6 = by_system["t6_weight_edit"][0]
+        assert t6["opening_removed"] == "The article discusses"
+        assert (t6["n_claims_claude_opus_5"], t6["n_unsupported_claude_opus_5"]) == ("2", "1")
+        assert json.loads(t6["claims_claude_opus_5"])[0]["claim"] == "A bad fire"
+        assert by_system["t0_single_agent"][0]["opening_removed"] == ""
+        summary = json.loads((out / "summary.json").read_text(encoding="utf-8"))
+        assert summary["openings_removed"] == {
+            "t0_single_agent": 0,
+            "t0_single_agent+xsum_topic_phrase": 4,
+            "t6_weight_edit": 4,
+        }
+        assert "t0_single_agent+xsum_topic_phrase|qwen" in summary["by_cell"]
+        manifest = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
+        assert "The article discusses" in manifest["removed_openings"]
+        assert len(rows) == 12 and {r["example_id"] for r in rows} == drawn
 
     def test_refuses_a_run_missing_a_drawn_article(self, monkeypatch, tmp_path):
         cfg, _, clients, drawn = self._setup(monkeypatch, tmp_path)

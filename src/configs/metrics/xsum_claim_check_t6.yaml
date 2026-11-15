@@ -1,0 +1,23 @@
+# Claim-by-claim check of T6 (D-211): the D-172 labelers, unchanged, label 100 summaries each from
+# T0, the T6 10-pass edit, T0 with the topic-phrase prompt and T5, all on Llama-3.2-1B, seed 0.
+# The statistics (claims per summary, unsupported claims, paired against T0) are computed on the
+# weight-space-editing branch from this check's metrics.csv.
+#
+#   python -m factagent_bench.metrics.judge_check \
+#       --config src/configs/metrics/xsum_claim_check_t6.yaml --set run.owner=sameer \
+#       --runs <the four seed-0 runs D-211 names>
+#
+# Bills Amazon Bedrock. The labelers, prompt, effort, token cap and the 100-article draw are D-172's
+# (metrics.claude_judge in base.yaml, frozen by D-176).
+defaults: [../data/tier1_xsum]
+name: xsum_claim_check_t6
+
+metrics:
+  claude_judge:
+    # The openings D-209 removes from the topic-phrase summaries, with D-207's "The article
+    # discusses"; removed before labelling so a meta opening is not counted as a claim.
+    remove_openings: [The article discusses, The article is about, This article is about,
+                      The article describes, The article reports on, This article discusses,
+                      This article reports on]
+    # D-207's joiner: "The article discusses how a man ..." -> "A man ...".
+    opening_joiner: how

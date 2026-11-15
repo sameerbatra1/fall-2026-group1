@@ -17,6 +17,12 @@ The check writes an ordinary ``results/<run_id>/``: one row per labelled output 
 which lists every output the labelers disagree on or could not label, without its topology or
 backbone, for a human to label. The source runs are named in the manifest with the SHA-256 of each
 ``metrics.csv`` read.
+
+A source run is identified by its topology, plus its prompt template when it used one other than
+the default (D-211): T0 with a different instruction is a system of its own. With
+``metrics.claude_judge.remove_openings`` set, a meta opening ("The article discusses") is removed
+from each summary before it is labelled, as D-207 removes T6's frame; each row records the opening
+removed and its claim counts.
 """
 
 from __future__ import annotations
@@ -32,6 +38,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+import yaml
 
 from ..config import ExperimentConfig, LoggingConfig, load_config
 from ..logging_utils import configure_logging, get_logger
@@ -51,6 +59,7 @@ __all__ = [
     "label_key",
     "main",
     "read_source_run",
+    "remove_opening",
     "summarize",
 ]
 
@@ -86,6 +95,16 @@ class SourceRun:
     seed: int
     metrics_sha256: str
     outputs: Mapping[str, SourceOutput]
+    prompt_template: str | None = None
+
+    @property
+    def system(self) -> str:
+        """The topology, with the prompt template when the run used a non-default one."""
+        return (
+            self.topology
+            if self.prompt_template is None
+            else (f"{self.topology}+{self.prompt_template}")
+        )
 
 
 def read_source_run(path: Path) -> SourceRun:
@@ -127,7 +146,46 @@ def read_source_run(path: Path) -> SourceRun:
         seed=int(summary["seed"]),
         metrics_sha256=hashlib.sha256(raw).hexdigest(),
         outputs=outputs,
+        prompt_template=_prompt_template(path),
     )
+
+
+def _prompt_template(path: Path) -> str | None:
+    """The run's ``topology.prompt_template`` from its resolved config, or None for the default."""
+    resolved = path / "config.resolved.yaml"
+    if not resolved.exists():
+        return None
+    topology = (yaml.safe_load(resolved.read_text(encoding="utf-8")) or {}).get("topology") or {}
+    template = topology.get("prompt_template")
+    return str(template) if template else None
+
+
+def remove_opening(text: str, openings: Sequence[str], joiner: str) -> tuple[str, str]:
+    """A summary with its meta opening removed, as D-207 removes T6's frame (D-211).
+
+    The longest matching opening is removed with ``joiner`` after it, when present, and the rest
+    starts with a capital: "The article discusses a fire in ..." becomes "A fire in ...". A summary
+    with no opening, or nothing after it, is returned as written.
+
+    Args:
+        text: The summary.
+        openings: Openings to remove.
+        joiner: A word removed after the opening when it follows it; empty for none.
+
+    Returns:
+        The summary to label, and the opening removed ("" for none).
+    """
+    stripped = text.lstrip()
+    for opening in sorted(openings, key=len, reverse=True):
+        if not stripped.startswith(opening):
+            continue
+        rest = stripped[len(opening) :].lstrip()
+        if joiner and rest.split(maxsplit=1)[:1] == [joiner]:
+            rest = rest[len(joiner) :].lstrip()
+        if not rest:
+            return text, ""
+        return rest[0].upper() + rest[1:], opening
+    return text, ""
 
 
 def draw_articles(
@@ -222,7 +280,7 @@ class JudgeCheck:
         """
         judge_cfg = self._cfg.metrics.claude_judge
         sources = [read_source_run(Path(d).expanduser()) for d in run_dirs]
-        cells = [(s.topology, s.backbone) for s in sources]
+        cells = [(s.system, s.backbone) for s in sources]
         if len(set(cells)) != len(cells):
             raise JudgeCheckError(f"a topology and backbone appear twice: {cells}")
         articles = draw_articles(
@@ -248,15 +306,23 @@ class JudgeCheck:
             "judge_prompt_version": judge_cfg.prompt_version,
             "judge_models": list(judge_cfg.models),
             "sampled_articles": [example_id for example_id, _ in articles],
+            "removed_openings": list(judge_cfg.remove_openings),
         }
         with RunDirectory(self._cfg, self._repo_root, manifest_extra=manifest) as run:
-            pairs = [(examples[o.example_id].evidence, o.output) for _, o, _ in items]
+            judged = [
+                remove_opening(o.output, judge_cfg.remove_openings, judge_cfg.opening_joiner)
+                for _, o, _ in items
+            ]
+            pairs = [
+                (examples[o.example_id].evidence, text)
+                for (_, o, _), (text, _) in zip(items, judged, strict=True)
+            ]
             verdicts: dict[str, list[JudgeResult]] = {}
             for model in judge_cfg.models:
                 logger.info("%s labelling %d outputs", model, len(pairs))
                 judge = ClaudeJudge(self._cfg.metrics, model=model, client=self._clients.get(model))
                 verdicts[model] = judge.judge_many(pairs)
-            rows = _rows(items, verdicts)
+            rows = _rows(items, verdicts, [opening for _, opening in judged])
             for row in rows:
                 run.metrics.write(row)
             _write_review(run.path / "human_review.csv", rows, pairs, judge_cfg.models)
@@ -267,6 +333,7 @@ class JudgeCheck:
 def _rows(
     items: Sequence[tuple[SourceRun, SourceOutput, int]],
     verdicts: Mapping[str, Sequence[JudgeResult]],
+    removed: Sequence[str],
 ) -> list[dict[str, Any]]:
     rows = []
     for index, (source, output, stratum) in enumerate(items):
@@ -274,15 +341,22 @@ def _rows(
             "item": index,
             "source_run_id": source.run_id,
             "topology": source.topology,
+            "system": source.system,
             "backbone": source.backbone,
             "example_id": output.example_id,
             "stratum": stratum,
             "minicheck": output.minicheck,
             "alignscore": output.alignscore,
+            "opening_removed": removed[index],
         }
         for model, results in verdicts.items():
             key, result = label_key(model), results[index]
+            labelled = result.label is not None
             row[f"label_{key}"] = result.label
+            row[f"n_claims_{key}"] = len(result.claims) if labelled else None
+            row[f"n_unsupported_{key}"] = (
+                sum(not c.supported for c in result.claims) if labelled else None
+            )
             row[f"supported_fraction_{key}"] = result.supported_fraction
             row[f"failure_{key}"] = result.failure
             row[f"claims_{key}"] = result.claims_json()
@@ -358,8 +432,9 @@ def summarize(
     Returns:
         ``labelers`` (per model: labelled, unlabelled, faithful rate), ``agreement`` between the
         first two labelers, ``judges`` per label source (each labeler and, with two, ``agreed``)
-        and topology, ``by_cell`` faithful rates, and ``t5_minus_t0`` per backbone on the same
-        articles.
+        and system (topology, with its prompt template when not the default), ``by_cell``
+        faithful rates, ``t5_minus_t0`` per backbone on the same articles, and
+        ``openings_removed`` per system.
     """
     keys = [label_key(m) for m in models]
     rows = [dict(r) for r in rows]
@@ -391,8 +466,8 @@ def summarize(
     by_topology: dict[str, list[dict[str, Any]]] = defaultdict(list)
     by_cell: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
-        by_topology[r["topology"]].append(r)
-        by_cell[f"{r['topology']}|{r['backbone']}"].append(r)
+        by_topology[r["system"]].append(r)
+        by_cell[f"{r['system']}|{r['backbone']}"].append(r)
     out["judges"] = {
         name: {"all": _judge_stats(rows, column)}
         | {t: _judge_stats(g, column) for t, g in sorted(by_topology.items())}
@@ -403,13 +478,17 @@ def summarize(
         for cell, g in sorted(by_cell.items())
     }
     out["t5_minus_t0"] = _t5_minus_t0(rows, sources)
+    out["openings_removed"] = {
+        system: sum(bool(r["opening_removed"]) for r in group)
+        for system, group in sorted(by_topology.items())
+    }
     return out
 
 
 def _t5_minus_t0(rows: Sequence[Mapping[str, Any]], sources: Mapping[str, str]) -> dict[str, Any]:
     """Mean paired difference in label, T5 minus T0, per backbone, on articles both have."""
     labels: dict[tuple[str, str, str], Mapping[str, Any]] = {
-        (r["topology"], r["backbone"], r["example_id"]): r for r in rows
+        (r["system"], r["backbone"], r["example_id"]): r for r in rows
     }
     result: dict[str, Any] = {}
     for backbone in sorted({r["backbone"] for r in rows}):

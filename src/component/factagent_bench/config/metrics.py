@@ -302,6 +302,11 @@ class ClaudeJudgeConfig:
             never read while writing a prompt (D-175).
         pilot_read_items: Positions of the AggreFact-XSum items read while writing v2; kept out
             of the held-out half.
+        remove_openings: Meta openings ("The article discusses") the ground-truth check removes
+            from a summary before it is labelled, longest first, as D-207 removes T6's frame
+            (D-211). Default empty: every summary is labelled as written (D-172).
+        opening_joiner: A word removed with an opening when it follows it ("how"); empty for
+            none.
     """
 
     models: tuple[str, ...] = (
@@ -321,10 +326,18 @@ class ClaudeJudgeConfig:
         0, 1, 2, 54, 55, 73, 259, 260, 292, 320, 327, 334, 338, 362, 364, 366, 370, 505, 510, 525,
         535,
     )  # fmt: skip
+    remove_openings: tuple[str, ...] = ()
+    opening_joiner: str = ""
 
     def __post_init__(self) -> None:
         group = "metrics.claude_judge"
         _check_text(group, self, ("prompt_version",))
+        if any(not isinstance(o, str) or not o.strip() for o in self.remove_openings):
+            raise ConfigError(f"{group}.remove_openings must be non-empty strings")
+        if len(set(self.remove_openings)) != len(self.remove_openings):
+            raise ConfigError(f"{group}.remove_openings must not repeat an opening")
+        if not isinstance(self.opening_joiner, str) or len(self.opening_joiner.split()) > 1:
+            raise ConfigError(f"{group}.opening_joiner must be one word or empty")
         if self.pilot_items not in _PILOT_ITEMS:
             raise ConfigError(f"{group}.pilot_items must be one of {', '.join(_PILOT_ITEMS)}")
         if any(type(i) is not int or i < 0 for i in self.pilot_read_items):
