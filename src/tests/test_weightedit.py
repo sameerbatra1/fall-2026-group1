@@ -8,6 +8,7 @@ import dataclasses
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -480,7 +481,24 @@ def _bwrap_works() -> bool:
     return probe.returncode == 0
 
 
-@pytest.mark.skipif(not _bwrap_works(), reason="bubblewrap user namespaces unavailable")
+def _sandbox_works() -> bool:
+    """Whether the kernel's sandbox can start here: bubblewrap runs, a virtual environment is
+    active, and its Python lives under ``/usr``, the only system tree the sandbox mounts. GitHub's
+    runners fail the last two (their Python is in ``/opt/hostedtoolcache``, with no venv), so
+    these tests run on the project's instances only."""
+    return (
+        _bwrap_works()
+        and sys.prefix != sys.base_prefix
+        and Path(sys.base_prefix).resolve().is_relative_to("/usr")
+    )
+
+
+needs_sandbox = pytest.mark.skipif(
+    not _sandbox_works(), reason="kernel sandbox unavailable: needs bubblewrap and a venv on /usr"
+)
+
+
+@needs_sandbox
 class TestSandboxedKernel:
     @pytest.fixture
     def kernel(self, tmp_path):
@@ -633,6 +651,7 @@ class TestHarness:
         with pytest.raises(WeightEditRunError, match="requires_weight_edit"):
             WeightEditRun(cfg, BACKBONE_NAME, tmp_path)
 
+    @needs_sandbox
     def test_python_forward_submit_writes_a_full_run(self, tmp_path):
         script = [
             (
@@ -681,6 +700,7 @@ class TestHarness:
         trace = (path / "trace.jsonl").read_text(encoding="utf-8").splitlines()
         assert len(trace) == 1 + 3 + 2 + 1
 
+    @needs_sandbox
     def test_cost_is_reported_per_turn_and_for_the_run(self, tmp_path):
         script = [
             ([_tool("python", {"code": "print(1)"}, "t1")], "tool_use"),
@@ -703,6 +723,7 @@ class TestHarness:
         assert [r["stream_retries"] for r in rows] == ["0", "0"]
         assert _summary(path)["stream_retries"] == 0
 
+    @needs_sandbox
     def test_every_turn_logs_a_progress_line(self, tmp_path):
         script = [
             ([_tool("python", {"code": "print(1)"}, "t1")], "tool_use"),
@@ -715,6 +736,7 @@ class TestHarness:
         assert lines[0].startswith("turn 1 step 1: python; python runs 1/5, forward passes 0/2; $")
         assert lines[1].startswith("turn 2 step 2: submit;") and lines[1].endswith("so far")
 
+    @needs_sandbox
     def test_no_prices_means_no_dollar_figures(self, tmp_path):
         run, _ = _offline(tmp_path, [([_tool("submit", {"explanation": "x"}, "t1")], "tool_use")])
         path = run.run()
@@ -724,12 +746,14 @@ class TestHarness:
         assert cost["wall_clock_s"] >= 0
         assert _rows(path)[0]["editor_usd"] == "" and _rows(path)[0]["run_usd"] == ""
 
+    @needs_sandbox
     def test_a_turn_without_a_tool_call_ends_the_run_with_the_current_weights(self, tmp_path):
         run, _ = _offline(tmp_path, [([{"type": "text", "text": "done"}], "end_turn")])
         summary = _summary(run.run())
         assert summary["ended_by"] == "no_tool_call" and summary["submitted"] is False
         assert summary["edit"]["weights_changed"] == 4  # the final save keeps W as it is
 
+    @needs_sandbox
     def test_a_handoff_starts_a_fresh_conversation_with_the_notes(self, tmp_path):
         script = [
             ([_tool("python", {"code": "x = 1"}, "t1")], "tool_use"),
@@ -747,6 +771,7 @@ class TestHarness:
             "tried layer 1" in fresh[0]["content"] and "Left: 3 python runs" in fresh[0]["content"]
         )
 
+    @needs_sandbox
     def test_spent_budgets_end_the_run_one_turn_later(self, tmp_path):
         script = [
             (
@@ -764,6 +789,7 @@ class TestHarness:
         notice = ScriptedEditor.requests[1][-1]["content"][-1]["text"]
         assert "Both budgets are spent" in notice
 
+    @needs_sandbox
     def test_a_bad_request_spends_nothing(self, tmp_path):
         script = [
             ([_tool("forward", {"mode": "generate", "articles": [99]}, "t1")], "tool_use"),
@@ -775,6 +801,7 @@ class TestHarness:
         result = ScriptedEditor.requests[1][-1]["content"][0]
         assert result["is_error"] is True and "nothing was spent" in result["content"][0]["text"]
 
+    @needs_sandbox
     def test_a_cut_off_reply_runs_none_of_its_calls(self, tmp_path):
         script = [
             ([_tool("python", {"code": "x"}, "t1")], "max_tokens"),
@@ -783,6 +810,7 @@ class TestHarness:
         run, _ = _offline(tmp_path, script)
         assert _summary(run.run())["python_runs_used"] == 0
 
+    @needs_sandbox
     def test_kernel_output_naming_another_technique_fails_the_leak_check(self, tmp_path):
         script = [
             ([_tool("python", {"code": "import os; print(os.listdir())"}, "t1")], "tool_use"),
@@ -798,6 +826,7 @@ class TestHarness:
         assert summary["leak_hits"][0]["source"] == "python_reply"
         assert summary["leak_hits"][0]["turn"] == 1
 
+    @needs_sandbox
     def test_a_failure_still_writes_the_final_edit(self, tmp_path):
         run, _ = _offline(tmp_path, [])  # the editor's first call fails: no scripted reply
         with pytest.raises(IndexError):
