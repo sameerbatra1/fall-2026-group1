@@ -130,6 +130,27 @@ class TestConfig:
         assert not lead.scores_lead1
         assert lead.metrics[0] == "minicheck"
 
+    def test_shipped_parts_yaml_is_the_d209_two_by_two(self):
+        root = Path(__file__).resolve().parents[2]
+        cfg = load_config(
+            root / "src/configs/analysis/parts_p10_t6_xsum.yaml", ["run.owner=sameer"]
+        )
+        lead = cfg.lead_control
+        names = ["t0", "only_opening_neurons", "only_punctuation", "t6_p10"]
+        assert [a.name for a in lead.arms] == names
+        assert all(len(a.runs) == 3 for a in lead.arms)
+        assert all((root / "results" / r).is_dir() for a in lead.arms for r in a.runs)
+        assert lead.comparisons == (
+            ComparisonConfig("only_opening_neurons", "t0"),
+            ComparisonConfig("only_punctuation", "t0"),
+            ComparisonConfig("t6_p10", "only_punctuation"),
+            ComparisonConfig("t6_p10", "only_opening_neurons"),
+        )
+        assert lead.interactions == (
+            InteractionConfig("t6_p10", "only_opening_neurons", "only_punctuation", "t0"),
+        )
+        assert not lead.scores_lead1
+
 
 # --- a full run over stub source runs -----------------------------------------------------------
 
