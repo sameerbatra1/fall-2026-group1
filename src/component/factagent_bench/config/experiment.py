@@ -14,7 +14,7 @@ from .serving import SamplingConfig, ServingConfig
 from .topology import TopologyConfig
 from .training import TrainingConfig
 from .validation import ConfigError
-from .weightedit import WeightEditConfig
+from .weightedit import WeightEditConfig, WeightPartsConfig
 
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -118,6 +118,7 @@ class ExperimentConfig:
         weightedit: T6 weight editing (D-200), or None for runs that do not edit weights.
         framing: The T6 framing control (D-206), or None for any other run.
         lead_control: The Lead-1 control (D-208), or None for any other run.
+        weight_parts: The parts of a T6 edit to build checkpoints from (D-209), or None.
     """
 
     run: RunConfig
@@ -137,3 +138,4 @@ class ExperimentConfig:
     weightedit: WeightEditConfig | None = None
     framing: FramingConfig | None = None
     lead_control: LeadControlConfig | None = None
+    weight_parts: WeightPartsConfig | None = None

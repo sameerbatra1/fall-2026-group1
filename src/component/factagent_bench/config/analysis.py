@@ -103,6 +103,9 @@ class FramingConfig:
         already_framed_prefixes: A baseline summary that starts with any of these (or with
             ``frame``) is already framed: it is scored as written and left out of the frame
             comparisons.
+        other_frames: Further openings removed from an edited summary, besides ``frame``, for
+            a system that opens with several ("The article is about ...", D-209). The longest
+            opening a summary starts with is removed. Empty: only ``frame`` (D-206).
         recorded_tolerance: Largest difference allowed between a summary's score as written
             and the score its source run recorded; a larger one fails the run, since the
             articles or metrics would not match. Safe range: > 0.
@@ -116,6 +119,7 @@ class FramingConfig:
     joiner: str
     lowercase_first_words: tuple[str, ...] = ()
     already_framed_prefixes: tuple[str, ...] = ()
+    other_frames: tuple[str, ...] = ()
     recorded_tolerance: float = 0.02
     bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
 
@@ -134,12 +138,19 @@ class FramingConfig:
             raise ConfigError("framing.frame must be non-empty text")
         if not isinstance(self.joiner, str) or " " in self.joiner.strip():
             raise ConfigError("framing.joiner must be one word or empty")
-        for name in ("lowercase_first_words", "already_framed_prefixes"):
+        for name in ("lowercase_first_words", "already_framed_prefixes", "other_frames"):
             if any(not isinstance(v, str) or not v.strip() for v in getattr(self, name)):
                 raise ConfigError(f"framing.{name} entries must be non-empty strings")
+        if len(set(self.removed_frames)) != len(self.removed_frames):
+            raise ConfigError("framing.other_frames must not repeat a frame or ``frame``")
         tolerance = self.recorded_tolerance
         if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance <= 0:
             raise ConfigError(f"framing.recorded_tolerance must be > 0, got {tolerance!r}")
+
+    @property
+    def removed_frames(self) -> tuple[str, ...]:
+        """Every opening removed from an edited summary, longest first."""
+        return tuple(sorted((self.frame, *self.other_frames), key=len, reverse=True))
 
 
 #: An arm name: lower-case letters, digits and underscores.
@@ -188,6 +199,36 @@ class ComparisonConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class InteractionConfig:
+    """How far two parts' effects fail to add up, per article (D-209).
+
+    The interaction is ``both - first - second + neither``: zero when the effect of ``both``
+    over ``neither`` is the sum of each part's effect alone.
+
+    Attributes:
+        both: The arm with both parts. Required.
+        first: The arm with the first part only. Required.
+        second: The arm with the second part only. Required.
+        neither: The arm with neither part. Required; the four arms differ.
+    """
+
+    both: str
+    first: str
+    second: str
+    neither: str
+
+    def __post_init__(self) -> None:
+        arms = (self.both, self.first, self.second, self.neither)
+        if len(set(arms)) != len(arms):
+            raise ConfigError(f"lead_control interaction needs four different arms: {arms}")
+
+    @property
+    def name(self) -> str:
+        """The key it is reported under."""
+        return f"interaction_{self.first}_{self.second}"
+
+
+@dataclass(frozen=True, slots=True)
 class LeadControlConfig:
     """The Lead-1 control (D-208): finished runs compared with each article's first sentence.
 
@@ -199,12 +240,15 @@ class LeadControlConfig:
         comparisons: The paired comparisons reported, each naming arms or ``lead1``. Required.
         metrics: Registered metrics the Lead-1 summaries are scored with; their keys are read from
             every arm's ``metrics.csv``. Required.
+        interactions: Two-part interactions reported beside the comparisons, each naming four
+            arms (D-209). Empty: none.
         bootstrap: The confidence-interval settings (D-115).
     """
 
     arms: tuple[ArmConfig, ...]
     comparisons: tuple[ComparisonConfig, ...]
     metrics: tuple[str, ...]
+    interactions: tuple[InteractionConfig, ...] = ()
     bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
 
     def __post_init__(self) -> None:
@@ -227,6 +271,14 @@ class LeadControlConfig:
             raise ConfigError("lead_control.metrics must be a non-empty list of names")
         if len(set(self.metrics)) != len(self.metrics):
             raise ConfigError("lead_control.metrics must not repeat a name")
+        for interaction in self.interactions:
+            arms = {interaction.both, interaction.first, interaction.second, interaction.neither}
+            unknown = sorted(arms - set(names))
+            if unknown:
+                raise ConfigError(f"lead_control.interactions name unknown arms: {unknown}")
+        keys = [interaction.name for interaction in self.interactions]
+        if len(set(keys)) != len(keys):
+            raise ConfigError("lead_control.interactions repeats a pair of parts")
 
     @property
     def scores_lead1(self) -> bool:

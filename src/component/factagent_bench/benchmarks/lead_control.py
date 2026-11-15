@@ -17,6 +17,8 @@ arm's runs (seeds) first. Writes one ``results/<run_id>/``: a row per (arm, arti
 - ``means``: each arm's mean per metric key, over articles;
 - ``comparisons``: per ``<arm>_minus_<against>`` and key, the mean per-article difference with
   its D-115 bootstrap interval and the number of articles both sides have;
+- ``interactions``: per ``interaction_<first>_<second>`` and key, the mean per-article
+  ``both - first - second + neither`` with its interval (D-209); empty when none is configured;
 - ``counts``: each arm's runs and articles, and the articles with no Lead-1 sentence.
 """
 
@@ -207,7 +209,24 @@ class LeadControl:
                 for key in keys
                 if any(key in a[i] and key in b[i] for i in common)
             }
-        return {"means": means, "comparisons": comparisons}
+        interactions: dict[str, Any] = {}
+        for interaction in self._lead.interactions:
+            arms = [
+                scores[interaction.both],
+                scores[interaction.first],
+                scores[interaction.second],
+                scores[interaction.neither],
+            ]
+            common = sorted(set.intersection(*(set(arm) for arm in arms)))
+            interactions[interaction.name] = {
+                key: article_interval(
+                    [(i, _interaction([arm[i].get(key) for arm in arms])) for i in common],
+                    bootstrap,
+                )
+                for key in keys
+                if any(all(key in arm[i] for arm in arms) for i in common)
+            }
+        return {"means": means, "comparisons": comparisons, "interactions": interactions}
 
     def _counts(self, scores: dict[str, dict[str, dict[str, float]]]) -> dict[str, Any]:
         runs = {arm.name: len(arm.runs) for arm in self._lead.arms}
@@ -219,6 +238,14 @@ class LeadControl:
 
 def _diff(x: float | None, y: float | None) -> float | None:
     return None if x is None or y is None else x - y
+
+
+def _interaction(values: list[float | None]) -> float | None:
+    """``both - first - second + neither``, or None if any is missing."""
+    if any(v is None for v in values):
+        return None
+    both, first, second, neither = values
+    return both - first - second + neither
 
 
 def _mean(values: Any) -> float | None:

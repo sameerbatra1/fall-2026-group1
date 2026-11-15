@@ -20,6 +20,7 @@ from factagent_bench.config import (
     ConfigError,
     DataConfig,
     ExperimentConfig,
+    InteractionConfig,
     LeadControlConfig,
     RunConfig,
     load_config,
@@ -64,6 +65,10 @@ class TestConfig:
             ({"comparisons": ()}, "at least one comparison"),
             ({"comparisons": (ComparisonConfig("t5", "t0"),)}, "unknown arms: \\['t5'\\]"),
             ({"metrics": ()}, "metrics"),
+            (
+                {"interactions": (InteractionConfig("t6", "t0", "t5", "t4"),)},
+                "unknown arms: \\['t4', 't5'\\]",
+            ),
         ],
     )
     def test_bad_values_are_refused(self, overrides, match):
@@ -77,6 +82,7 @@ class TestConfig:
             (lambda: ArmConfig("t6", ()), "non-empty list of runs"),
             (lambda: ArmConfig("t6", ("a", "a")), "repeats a run"),
             (lambda: ComparisonConfig("t6", "t6"), "with itself"),
+            (lambda: InteractionConfig("t6", "t0", "t0", "t5"), "four different arms"),
         ],
     )
     def test_bad_arms_and_comparisons_are_refused(self, make, match):
@@ -292,3 +298,24 @@ class TestLeadControl:
         )
         with pytest.raises(ConfigError, match="articles or metrics"):
             LeadControl(_control_cfg(), sources, split_sentences=_split).run()
+
+    def test_an_interaction_is_both_minus_each_part_plus_neither(self, sources):
+        _write_source(sources, "pa_s0", 0, {"a": 0.5, "b": 0.5})
+        _write_source(sources, "pb_s0", 0, {"a": 0.3, "b": 0.7})
+        arms = (
+            ArmConfig("t0", ("t0_s0",)),
+            ArmConfig("t6", ("t6_s0",)),
+            ArmConfig("pa", ("pa_s0",)),
+            ArmConfig("pb", ("pb_s0",)),
+        )
+        cfg = _control_cfg(
+            arms=arms,
+            comparisons=(ComparisonConfig("pa", "t0"),),
+            interactions=(InteractionConfig("t6", "pa", "pb", "t0"),),
+        )
+        path = LeadControl(cfg, sources, split_sentences=_split).run()
+        summary = json.loads((path / "summary.json").read_text())
+        # a: 0.8 - 0.5 - 0.3 + 0.2 = 0.2; b: 0.9 - 0.5 - 0.7 + 0.4 = 0.1.
+        interaction = summary["interactions"]["interaction_pa_pb"]["copy"]
+        assert interaction["estimate"] == pytest.approx(0.15)
+        assert interaction["articles"] == 2

@@ -20,6 +20,7 @@ from .analysis import (
     BootstrapConfig,
     ComparisonConfig,
     FramingConfig,
+    InteractionConfig,
     LeadControlConfig,
 )
 from .data import DataConfig, SourceFile
@@ -45,7 +46,13 @@ from .serving import SamplingConfig, ServingConfig
 from .topology import AgentConfig, TopologyConfig
 from .training import TrainingConfig
 from .validation import ConfigError
-from .weightedit import WeightEditConfig
+from .weightedit import (
+    WeightEditConfig,
+    WeightPart,
+    WeightPartsConfig,
+    WeightSelection,
+    WeightVariant,
+)
 
 __all__ = [
     "AgentConfig",
@@ -79,11 +86,16 @@ __all__ = [
     "LEAD1",
     "ArmConfig",
     "ComparisonConfig",
+    "InteractionConfig",
     "LeadControlConfig",
     "load_config",
     "load_group",
     "apply_overrides",
     "to_dict",
     "WeightEditConfig",
+    "WeightPart",
+    "WeightPartsConfig",
+    "WeightSelection",
+    "WeightVariant",
     "WorkedExampleOverlapConfig",
 ]

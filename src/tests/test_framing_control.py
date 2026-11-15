@@ -96,6 +96,8 @@ class TestConfig:
             ({"joiner": "how that"}, "joiner"),
             ({"recorded_tolerance": 0}, "recorded_tolerance"),
             ({"already_framed_prefixes": ("",)}, "already_framed_prefixes"),
+            ({"other_frames": ("",)}, "other_frames"),
+            ({"other_frames": (FRAME,)}, "must not repeat"),
         ],
     )
     def test_bad_values_are_refused(self, overrides, match):
@@ -109,6 +111,35 @@ class TestConfig:
         assert len(cfg.framing.baseline_runs) == len(cfg.framing.edited_runs) == 3
         assert cfg.framing.metrics[0] == "minicheck"
         assert cfg.framing.bootstrap.n_resamples == 10000
+        assert cfg.framing.other_frames == ()
+
+    def test_other_frames_are_tried_longest_first(self):
+        cfg = _framing(other_frames=("The article", "The article is about"))
+        longest_first = ("The article discusses", "The article is about", "The article")
+        assert cfg.removed_frames == longest_first
+
+    def test_shipped_topic_phrase_yaml_removes_the_topic_phrase_openings(self):
+        root = Path(__file__).resolve().parents[2]
+        path = root / "src/configs/analysis/framing_topic_phrase_xsum.yaml"
+        framing = load_config(path, ["run.owner=sameer"]).framing
+        original = load_config(
+            root / "src/configs/analysis/framing_t6_xsum.yaml", ["run.owner=sameer"]
+        ).framing
+        assert framing.baseline_runs == original.baseline_runs
+        assert all("_xsum_topic_phrase_" in run for run in framing.edited_runs)
+        assert all((root / "results" / run).is_dir() for run in framing.edited_runs)
+        assert "The article is about" in framing.other_frames
+        # Everything but the edited runs and the extra openings is D-207's.
+        for field in (
+            "metrics",
+            "frame",
+            "joiner",
+            "lowercase_first_words",
+            "already_framed_prefixes",
+            "recorded_tolerance",
+            "bootstrap",
+        ):
+            assert getattr(framing, field) == getattr(original, field)
 
 
 def _summary(arm, seed, example_id, as_written, swapped=None):
@@ -196,7 +227,7 @@ def _source_cfg(seed):
     )
 
 
-def _write_source(root, run_id, arm, seed, recorded_offset=0.0):
+def _write_source(root, run_id, arm, seed, recorded_offset=0.0, outputs=None):
     path = root / "results" / run_id
     path.mkdir(parents=True)
     (path / "config.resolved.yaml").write_text(yaml.safe_dump(to_dict(_source_cfg(seed))))
@@ -205,7 +236,7 @@ def _write_source(root, run_id, arm, seed, recorded_offset=0.0):
     with (path / "metrics.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.DictWriter(handle, fieldnames=["example_id", "output", "frame_lover"])
         writer.writeheader()
-        for example_id, text in SOURCE_OUTPUTS[arm].items():
+        for example_id, text in (outputs or SOURCE_OUTPUTS[arm]).items():
             score = (0.9 if text.startswith(FRAME) else 0.5) + recorded_offset
             writer.writerow({"example_id": example_id, "output": text, "frame_lover": score})
 
@@ -278,3 +309,18 @@ class TestFramingControl:
         )
         with pytest.raises(ConfigError, match="articles or metrics"):
             FramingControl(_control_cfg(), sources).run()
+
+    def test_other_frames_are_removed_from_edited_summaries_too(self, sources):
+        import shutil
+
+        outputs = SOURCE_OUTPUTS["t6"] | {"b": "The article is about a cup win."}
+        for seed in (0, 1):
+            shutil.rmtree(sources / "results" / f"t6_seed{seed}")
+            _write_source(sources, f"t6_seed{seed}", "t6", seed, outputs=outputs)
+        path = FramingControl(_control_cfg(other_frames=("The article is about",)), sources).run()
+        summary = json.loads((path / "summary.json").read_text())
+        assert summary["counts"][EDITED] == {"summaries": 4, "frame_swapped": 4}
+        with (path / "metrics.csv").open(encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        swapped = {r["output"] for r in rows if r["variant"] == SWAPPED and r["arm"] == EDITED}
+        assert swapped == {"A fire at a library.", "A cup win."}

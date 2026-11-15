@@ -188,3 +188,111 @@ class WeightEditConfig:
         for name, value in prices.items():
             if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
                 raise ConfigError(f"{group}: price {name} must be a number >= 0, got {value!r}")
+
+
+#: A part or variant name: lower-case letters, digits and underscores.
+_PART_NAME = re.compile(r"[a-z0-9_]+")
+
+
+@dataclass(frozen=True, slots=True)
+class WeightSelection:
+    """Some weights of one tensor: whole rows or whole columns of a matrix (D-209).
+
+    Attributes:
+        tensor: The tensor's name in the checkpoint, e.g. ``model.embed_tokens.weight``.
+            Required.
+        rows: Row indices taken, for a row selection.
+        cols: Column indices taken, for a column selection. Exactly one of ``rows`` and
+            ``cols`` is given; indices are unique and >= 0.
+    """
+
+    tensor: str
+    rows: tuple[int, ...] = ()
+    cols: tuple[int, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.tensor, str) or not self.tensor.strip():
+            raise ConfigError("weight_parts: a selection needs a tensor name")
+        if bool(self.rows) == bool(self.cols):
+            raise ConfigError(f"weight_parts: select rows or cols of {self.tensor}, not both")
+        indices = self.rows or self.cols
+        if any(type(i) is not int or i < 0 for i in indices) or len(set(indices)) != len(indices):
+            raise ConfigError(f"weight_parts: {self.tensor} indices must be unique integers >= 0")
+
+
+@dataclass(frozen=True, slots=True)
+class WeightPart:
+    """One named part of a finished edit: the weights it changed in some rows or columns.
+
+    Attributes:
+        name: Lower-case letters, digits and underscores. Required.
+        select: The weights that make up the part. Required.
+    """
+
+    name: str
+    select: tuple[WeightSelection, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _PART_NAME.fullmatch(self.name):
+            raise ConfigError(f"weight_parts names use a-z, 0-9 and underscores: {self.name!r}")
+        if not self.select:
+            raise ConfigError(f"weight_parts part {self.name!r} selects no weights")
+
+
+@dataclass(frozen=True, slots=True)
+class WeightVariant:
+    """A checkpoint to build: the base with only the named parts of the edit applied.
+
+    Attributes:
+        name: Lower-case letters, digits and underscores; the checkpoint's folder name.
+            Required.
+        parts: Names of the parts applied. Required; no repeats.
+    """
+
+    name: str
+    parts: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _PART_NAME.fullmatch(self.name):
+            raise ConfigError(f"weight_parts names use a-z, 0-9 and underscores: {self.name!r}")
+        if not self.parts or len(set(self.parts)) != len(self.parts):
+            raise ConfigError(f"weight_parts variant {self.name!r} needs distinct parts")
+
+
+@dataclass(frozen=True, slots=True)
+class WeightPartsConfig:
+    """Split a finished T6 edit into parts and build checkpoints with some parts only (D-209).
+
+    The parts must cover every weight the edit changed, each in exactly one part, so that all
+    parts together rebuild the edit bit for bit. Nothing is generated or scored; each variant is
+    evaluated afterwards like any T6 checkpoint (``serving.weight_edits``).
+
+    Attributes:
+        edit_run: Run id of the finished weight-editing run, under ``run.output_root``. Its
+            ``manifest.json`` gives the edit folder and the base's hash. Required.
+        parts: The edit's parts. Required; names unique.
+        variants: The checkpoints built, under ``<edit folder>/parts/<name>/``. Required; names
+            unique, each naming known parts and not all of them.
+    """
+
+    edit_run: str
+    parts: tuple[WeightPart, ...]
+    variants: tuple[WeightVariant, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.edit_run, str) or not self.edit_run.strip():
+            raise ConfigError("weight_parts.edit_run must name a run")
+        names = [part.name for part in self.parts]
+        if not names or len(set(names)) != len(names):
+            raise ConfigError(f"weight_parts.parts must be named uniquely: {names}")
+        variants = [variant.name for variant in self.variants]
+        if not variants or len(set(variants)) != len(variants):
+            raise ConfigError(f"weight_parts.variants must be named uniquely: {variants}")
+        for variant in self.variants:
+            unknown = sorted(set(variant.parts) - set(names))
+            if unknown:
+                raise ConfigError(f"weight_parts variant {variant.name!r} names {unknown}")
+            if set(variant.parts) == set(names):
+                raise ConfigError(
+                    f"weight_parts variant {variant.name!r} applies every part: that is the edit"
+                )

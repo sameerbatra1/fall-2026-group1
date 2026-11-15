@@ -6979,3 +6979,109 @@ per budget, the spread between seeds (+0.01 to +0.31) is larger than any budget 
 **Config:** `src/configs/analysis/lead1_t6_xsum.yaml`; `src/configs/topology/` unchanged (the
 prompt control sets `topology.*` with `--set`); `src/run_matrix.csv`
 **Supersedes:** —
+
+### D-209 · 2026-11-15 · T6 controls of D-208: every edit is worse than copying the first sentence; the topic-phrase prompt reaches 0.75 of p10's content gain, on the line. Two more logged before they run: p10 split into its two parts, and the prompt's opening removed
+
+**Runs (all success, clean trees):** Lead-1 `20261114_190318_lead1_t6_xsum_seed0` (`03571b3`);
+topic-phrase T0 `20261114_184729_…_seed0`, `20261114_185357_…_seed1`, `20261114_185837_…_seed2`
+(`03571b3`); prompt-control comparison `20261115_024204_prompt_control_t6_xsum_seed0` (`7f5f2ab`).
+
+**Decision 1 result, Lead-1 (D-208's rule): all five edits are worse than copying.** Lead-1 scores
+MiniCheck 0.921, AlignScore 0.992, FactCC 1.000; T0 scores 0.567.
+
+| Edit | MiniCheck | Edit minus Lead-1, MiniCheck | Reading | ROUGE-L F1 (Lead-1 0.120) | BERTScore F1 (Lead-1 0.862) |
+| --- | --- | --- | --- | --- | --- |
+| p10 | 0.769 | −0.152 [−0.176, −0.130] | worse than copying | 0.176 | 0.881 |
+| p25 | 0.693 | −0.228 [−0.255, −0.202] | worse than copying | 0.186 | 0.882 |
+| p50 s0 | 0.578 | −0.343 [−0.370, −0.316] | worse than copying | 0.177 | 0.880 |
+| p50 s1 | 0.881 | −0.040 [−0.055, −0.026] | worse than copying | 0.137 | 0.866 |
+| p50 s2 | 0.842 | −0.079 [−0.101, −0.056] | worse than copying | 0.164 | 0.876 |
+
+Paired by article, seeds averaged first, D-115 intervals; `lead1_minus_t0` is +0.354
+[+0.328, +0.381]. Every edit beats Lead-1 on ROUGE-L and BERTScore against the reference. The
+checkers score a copied sentence near their ceiling, so the two copying edits (p50 s1, s2) come
+close to Lead-1 without passing it. **Reported as:** no T6 edit is more faithful than copying the
+article's first sentence; the edits write closer to the reference than copying does.
+
+**Decision 2 result, the prompt control (D-208's rule): mostly an instruction effect, on the
+line.** Manipulation check: Claude read 100 topic-phrase summaries drawn with
+`random.seed(2026)`; 85 are topic phrases (bar 80), so the control counts. The labels are kept
+outside the repository (`instance/drafts/t6_p10_topic_phrase_check/`).
+
+| Comparison | MiniCheck | AlignScore | FactCC |
+| --- | --- | --- | --- |
+| `t0_topic_phrase_minus_t0` | +0.123 [+0.096, +0.149] | +0.105 [+0.081, +0.129] | +0.117 [+0.087, +0.147] |
+| `t6_p10_minus_t0_topic_phrase` | +0.079 [+0.054, +0.104] | −0.028 [−0.049, −0.008] | +0.002 [−0.030, +0.034] |
+
+Share = 0.1227 ÷ 0.163 = **0.753** (from the interval's ends: 0.59 to 0.91): **mostly an
+instruction effect**, 0.003 above the line. p10 still beats the instruction on MiniCheck, by
++0.079, but not on AlignScore (the instruction is ahead) or FactCC (no difference).
+
+**What D-208 assumed and did not hold:** "the topic-phrase prompt adds no frame either". 80.7% of
+the topic-phrase summaries open with a meta frame ("The article is about" 53.1%, "The article
+discusses" 19.0%, others 8.6%); p10's open with "The article discusses" 93.7% of the time. D-207
+measured that frame at +0.040 MiniCheck. Part of the +0.123 is therefore frame, while the +0.163 it
+is divided by is not, and the share is overstated by an amount not yet measured. The share stands
+as the pre-registered reading; Decision 4 measures it without the frame.
+
+**Decision 3, logged before it runs: p10 split into its parts.** p10 changed 22,512 weights in two
+parts, and nothing else (checked against the base, 2026-11-15):
+
+| Part | Weights | What it does (the editor's notes, `work/notes.md`) |
+| --- | --- | --- |
+| `opening_neurons` | layer-15 MLP neurons 635, 3610, 3814: their `gate_proj` and `up_proj` rows and `down_proj` columns, 18,416 weights | a chain, one neuron per link: end of the assistant header → "The" → " article" → " discusses" (about +20 logits each); the editor found it reproduces, token for token, appending "The article discusses" to the answer on 10 practice articles |
+| `punctuation` | tied embedding rows of "," (token 11, ×0.85) and "." (token 13, ×1.35), 4,096 weights | fewer commas, more full stops: shorter sentences |
+
+Two checkpoints are built from the base and the edit (`src/build_weight_parts.py`, CPU): **only
+the opening neurons**, and **only the punctuation**. The builder refuses to write unless the two
+parts together cover every changed weight, each in one part, and the base and edit have the hashes
+the editing run recorded. Each checkpoint is evaluated as T6 is (D-200): Llama-3.2-1B, XSum, the
+same 500 articles, seeds 0–2, `t6_weight_edit` with `serving.weight_edits` set to the checkpoint.
+With T0 (neither part) and p10 (both), this is a 2 × 2 design. Compared afterwards with
+`src/configs/analysis/parts_p10_t6_xsum.yaml` (written once the run ids exist; reads recorded scores
+only): `only_opening_neurons_minus_t0`, `only_punctuation_minus_t0`,
+`t6_p10_minus_only_punctuation`, `t6_p10_minus_only_opening_neurons`, and the interaction
+`p10 − only_opening_neurons − only_punctuation + T0`.
+
+**How it is read, fixed now (MiniCheck; p10's total gain is +0.202):**
+- each part's share = its gain alone ÷ 0.202: **≥ 0.75 carries the gain**, 0.25–0.75 **part of
+  the gain**, < 0.25 **little of the gain**;
+- the interaction: interval contains 0, **the parts add up**; above 0, **they help each other**;
+  below 0, **they overlap**;
+- AlignScore, FactCC and ROUGE-L are reported beside it.
+
+**Decision 4, logged before it runs: the prompt control without its opening.** The framing control
+(D-206) re-scores the topic-phrase summaries with their opening removed, against T0 as written.
+`framing.other_frames` (new; empty keeps D-206's behaviour) adds the openings to remove: "The
+article is about", "This article is about", "The article describes", "The article reports on",
+"This article discusses", "This article reports on", besides "The article discusses"; the longest
+match is removed. That removes an opening from 1,210 of the 1,500 summaries (80.7%); the rest are
+scored as written, as in D-207. Everything else is D-207's settings, so its "frame on T0" repeats
+D-207's measurement.
+
+**How it is read, fixed now:** share without the frame = MiniCheck `content` ÷ 0.163, with D-208's
+lines: ≥ 0.75 **mostly an instruction effect**, 0.25–0.75 **partly**, < 0.25 **not**. The paper
+reports D-208's share (0.753) first, as pre-registered, and this one beside it.
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `weight_parts.edit_run` | `20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0` | the p10 edit (D-206) |
+| `weight_parts.parts` | `opening_neurons`, `punctuation`, as in the table | the only two things p10 changed |
+| `weight_parts.variants` | `only_opening_neurons`, `only_punctuation` | with T0 and p10, every combination of the two parts |
+| part checkpoints | `<edit folder>/parts/<variant>/`, never overwritten | outside the repository, like every edit (D-053) |
+| `framing.other_frames` | the six openings above; default empty | the topic-phrase summaries' openings; empty leaves D-207 as it ran |
+| `lead_control.interactions` | new; default empty | the 2 × 2 interaction needs four arms per article |
+
+**Known limits:** the part evaluations carry T6's run name (`t6_weight_edit_…`); which checkpoint a
+run served is in its manifest (path and SHA-256) and in `src/run_matrix.csv`. The interaction is
+read on MiniCheck's 0–1 scale, where effects near the ceiling cannot add fully. Removing an
+opening leaves a noun phrase, which D-207 found does not distort its result (+0.040 and +0.041 in
+the two directions).
+
+**Source:** run ids above and in `src/run_matrix.csv`; D-053, D-115, D-200, D-206, D-207, D-208
+**Approved:** Sameer, 2026-11-15 (the parts breakdown, and removing the prompt's opening)
+**Config:** `src/configs/weightedit/parts_p10_xsum.yaml`;
+`src/configs/analysis/framing_topic_phrase_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —

@@ -202,7 +202,11 @@ class FramingControl:
             for row in csv.DictReader(handle):
                 text = row["output"]
                 if arm == EDITED:
-                    swapped = remove_frame(text, framing.frame, framing.joiner)
+                    swapped = None
+                    for frame in framing.removed_frames:
+                        swapped = remove_frame(text, frame, framing.joiner)
+                        if swapped is not None:
+                            break
                 else:
                     swapped = add_frame(text, framing)
                 texts = {AS_WRITTEN: text} | ({SWAPPED: swapped} if swapped is not None else {})
