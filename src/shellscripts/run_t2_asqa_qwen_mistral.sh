@@ -12,13 +12,14 @@
 set -euo pipefail
 
 owner="${1:?usage: $0 <owner>}"
-[[ "$owner" =~ ^[A-Za-z0-9_.-]+$ ]] || { echo "owner must be a plain name, got: $owner" >&2; exit 1; }
+[[ "$owner" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo "owner must be a plain name, got: $owner" >&2; exit 1; }
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 session="t2asqa"
 
 cd "$repo"
 git diff --quiet HEAD || { echo "tracked files modified; the runs would be dirty" >&2; exit 1; }
-if pgrep -f "vllm|run_benchmark" >/dev/null; then
+# Skip tmux servers: a finished sweep's session still carries run_benchmark in its command line.
+if pgrep -af "vllm|run_benchmark" | grep -vqE '^[0-9]+ tmux '; then
     echo "a vLLM server or run is already up on this machine" >&2
     exit 1
 fi
