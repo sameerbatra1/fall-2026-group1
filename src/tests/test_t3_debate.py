@@ -17,6 +17,7 @@ from factagent_bench.agents.debater import XSUM_DEBATE
 from factagent_bench.agents.generator import XSUM_ONE_SENTENCE
 from factagent_bench.agents.judge import XSUM_JUDGE, XSUM_JUDGE_PAIRWISE
 from factagent_bench.benchmarks import BenchmarkCell, BenchmarkError, BenchmarkRunner
+from factagent_bench.benchmarks.debate_rounds import DebateRounds, read_debates, round_summary
 from factagent_bench.benchmarks.judge_selection import JudgeSelection, selection_scores
 from factagent_bench.config import (
     AgentConfig,
@@ -119,7 +120,7 @@ class TestDebater:
 
     def test_a_dataset_without_a_debate_template_is_refused(self):
         with pytest.raises(AgentError, match="no debate prompt templates"):
-            DebaterA(AgentConfig(dataset="tier1_cnndm", seed=0), ScriptedClient([]))
+            DebaterA(AgentConfig(dataset="no_such_dataset", seed=0), ScriptedClient([]))
 
     def test_peer_text_with_braces_is_inserted_verbatim(self):
         assert "{weird} text" in XSUM_DEBATE.render("{weird} text")
@@ -504,3 +505,82 @@ class TestJudgeSelection:
         assert summary["judges"]["llama"]["rated_faithful_rate"] == 1.0
         rows = (path / "metrics.csv").read_text().splitlines()
         assert len(rows) == 1 + 2 * 2
+
+
+# --- debate rounds ------------------------------------------------------------------------------
+
+
+def _item(run, example, role, round_index, score, chosen=False, how="comparison"):
+    return {
+        "source_run_id": run,
+        "example_id": example,
+        "role": role,
+        "round_index": round_index,
+        "chosen": chosen,
+        "decided_by": how,
+        "scores": {"m": score},
+        "recorded": {"m": score},
+    }
+
+
+class TestDebateRounds:
+    def test_summary_compares_rounds_and_the_judge_pick_with_the_better_final(self):
+        items = [
+            _item("r", "x", "debater_a", 0, 0.9),
+            _item("r", "x", "debater_b", 0, 0.7),
+            _item("r", "x", "debater_a", 1, 0.6, chosen=True),
+            _item("r", "x", "debater_b", 1, 0.8),
+            _item("r", "y", "debater_a", 0, 0.5),
+            _item("r", "y", "debater_b", 0, 0.5),
+            _item("r", "y", "debater_a", 1, 0.4, how="verdict"),
+            _item("r", "y", "debater_b", 1, 0.6, chosen=True, how="verdict"),
+        ]
+        out = round_summary(items, ["m"], n_rounds=2)
+        m = out["rounds"]["m"]
+        assert m["by_round"]["debater_a"] == pytest.approx([0.7, 0.5])
+        assert m["by_round"]["debater_b"] == pytest.approx([0.6, 0.7])
+        assert m["chosen"] == pytest.approx(0.6)
+        assert m["better_final"] == pytest.approx(0.7)
+        assert m["worse_final"] == pytest.approx(0.5)
+        assert m["judge_picked_better_rate"] == {"all": 0.5, "comparison": 0.0, "verdict": 1.0}
+        assert m["chosen_max_abs_diff"] == 0.0
+        assert out["decided_by"] == {"comparison": 1, "verdict": 1}
+
+    def test_scores_every_round_of_a_run_without_serving_a_model(self, stubs, monkeypatch):
+        source = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        debates = read_debates(source / "trace.jsonl")
+        assert set(debates["a"].summaries) == {
+            (role, r) for role in ("debater_a", "debater_b") for r in range(3)
+        }
+        RecordingServer.events = []
+        cfg = load_config(source / "config.resolved.yaml")
+        path = DebateRounds(cfg, stubs, ["stub_metric"]).run([source])
+        assert RecordingServer.events == []
+        summary = json.loads((path / "summary.json").read_text())
+        assert summary["status"] == "success"
+        stub = summary["rounds"]["stub_chars"]
+        assert stub["by_round"] == {"debater_a": [8.0] * 3, "debater_b": [7.0] * 3}
+        assert stub["chosen_max_abs_diff"] == 0.0
+        rows = (path / "metrics.csv").read_text().splitlines()
+        assert len(rows) == 1 + 6
+        assert path.name.endswith("_t3_debate_rounds_stub_task_seed0")
+
+    def test_a_run_that_is_not_t3_is_refused(self, stubs, tmp_path):
+        source = BenchmarkRunner(_cfg(), stubs).run(CELL)
+        cfg = load_config(source / "config.resolved.yaml")
+        other = dataclasses.replace(cfg, topology=TopologyConfig(name="t0_single_agent"))
+        with pytest.raises(ConfigError, match="not a t3_debate run"):
+            DebateRounds(cfg, stubs, ["stub_metric"]).run([_rewrite(source, other, tmp_path)])
+
+
+def _rewrite(source, cfg, tmp_path):
+    """A copy of ``source`` whose resolved config is ``cfg``."""
+    import shutil
+
+    import yaml
+    from factagent_bench.config import to_dict
+
+    copy = tmp_path / "copy" / source.name
+    shutil.copytree(source, copy)
+    (copy / "config.resolved.yaml").write_text(yaml.safe_dump(to_dict(cfg), sort_keys=False))
+    return copy

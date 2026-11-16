@@ -679,6 +679,22 @@ class TestShippedTrainingConfig:
         # One pass: no question is used twice (D-058, D-139).
         assert t.max_steps * t.gradient_accumulation_steps <= len(cfg.data.sample_ids)
 
+    def test_correctness_pilot_changes_only_the_weights_and_steps(self):
+        base = load_config(CONFIGS / "rl" / "grpo_asqa.yaml", ["run.owner=sameer"])
+        pilot = load_config(CONFIGS / "rl" / "grpo_asqa_correctness.yaml", ["run.owner=sameer"])
+        assert pilot.name == "grpo_asqa_correctness"
+        assert pilot.reward.weights == (2.0, 1.0, 1.0)
+        assert pilot.training.max_steps == 100
+        # D-179: step 100 must see the same questions, in the same order, as the 1:1:1 run.
+        assert pilot.training.lr_scheduler_type == "constant"
+        same = dataclasses.replace(
+            pilot,
+            name=base.name,
+            reward=base.reward,
+            training=dataclasses.replace(pilot.training, max_steps=base.training.max_steps),
+        )
+        assert same == base
+
 
 class PairScoreStub(AlignScore):
     """AlignScore's judge path without the model: records every pair it would score."""

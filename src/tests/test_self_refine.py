@@ -167,7 +167,7 @@ class TestSelfFeedback:
 
     def test_dataset_without_a_template_is_refused_at_construction(self):
         with pytest.raises(AgentError, match="no SelfFeedback prompt template"):
-            SelfFeedback(_cfg(dataset="tier1_cnndm"), ScriptedClient([]))
+            SelfFeedback(_cfg(dataset="tier2_asqa_train"), ScriptedClient([]))
 
     def test_template_version_is_reported(self):
         assert dict(SelfFeedback(_cfg(), ScriptedClient([])).prompt_templates) == {
@@ -255,7 +255,7 @@ class TestGeneratorRefine:
             Generator(_cfg(), ScriptedClient(["s"])).act(_state(history))
 
     def test_refine_on_a_dataset_without_a_refine_template_is_refused(self):
-        generator = Generator(_cfg(dataset="tier1_cnndm"), ScriptedClient(["s"]))
+        generator = Generator(_cfg(dataset="tier2_asqa_train"), ScriptedClient(["s"]))
         with pytest.raises(AgentError, match="no refine prompt template"):
             generator.act(_state([_summary("y0"), _feedback("fb0")]))
 

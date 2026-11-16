@@ -1,0 +1,18 @@
+{
+  "run_id": "20261107_144601_grpo_asqa_correctness_llama-3.1-8b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-07T14:46:02.165028+00:00",
+  "ended_at": "2026-11-08T05:52:17.845177+00:00",
+  "wall_clock_s": 54375.68,
+  "records_written": 100,
+  "peak_vram_gib": 19.59,
+  "error": null,
+  "steps_completed": 100,
+  "train_runtime_s": 54346.946,
+  "training_gpu_hours": 15.0964,
+  "adapter_path": "/home/ubuntu/.cache/factagent_bench/adapters/20261107_144601_grpo_asqa_correctness_llama-3.1-8b-instruct_seed0/final",
+  "final_reward": 2.1398437842726707,
+  "final_kl": 0.03330439334968105
+}

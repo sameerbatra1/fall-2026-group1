@@ -1,0 +1,18 @@
+{
+  "run_id": "20261109_180816_grpo_xsum_llama-3.2-1b-instruct_seed1",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 1,
+  "started_at": "2026-11-09T18:08:16.293181+00:00",
+  "ended_at": "2026-11-10T06:36:42.599929+00:00",
+  "wall_clock_s": 44906.307,
+  "records_written": 625,
+  "peak_vram_gib": 9.17,
+  "error": null,
+  "steps_completed": 625,
+  "train_runtime_s": 44872.755,
+  "training_gpu_hours": 12.4647,
+  "adapter_path": "/home/ubuntu/.cache/factagent_bench/adapters/20261109_180816_grpo_xsum_llama-3.2-1b-instruct_seed1/final",
+  "final_reward": 0.7784901317209005,
+  "final_kl": 0.038897340185940266
+}

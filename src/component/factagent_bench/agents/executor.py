@@ -1,8 +1,8 @@
 """The Executor role of T4: writes the summary from the Planner's element extraction with SumCoT's
 integration prompt (Wang et al. 2023, §4.1), and rewrites it from the Verifier's report in the
 layout of CoVe's final verified response (Dhuliawala et al. 2023, App. A). On ASQA it answers
-the question from the plan under ALCE's citation rules (D-206), and on SAMSum it summarizes the
-dialogue with no length set, as T0 does (D-207)."""
+the question from the plan under ALCE's citation rules (D-220), and on SAMSum it summarizes the
+dialogue with no length set, as T0 does (D-221)."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ class ExecutePromptTemplate(VersionedTemplate):
         revise: The line before ``integrate`` in a revision, asking for the report's facts to
             be fixed.
         reply: Appended after ``integrate`` on the same line, asking for the summary alone,
-            since the reply is checked and scored as it stands (D-203).
+            since the reply is checked and scored as it stands (D-217).
     """
 
     plan: PlanPromptTemplate
@@ -109,7 +109,7 @@ class QAExecutePromptTemplate(ExecutePromptTemplate):
 #: Wang et al. 2023 (arXiv 2305.13412), §4.1 Stage 2, footnote 5: the XSum request, verbatim,
 #: after the article, the questions and their answers. ``revise`` is ours: CoVe's final step is
 #: few-shot and its demonstrations are not published, so a zero-shot revision needs the request.
-#: ``reply`` is ours too (D-203, v2): without it Llama-3.1-8B sent back the plan's lists or a note
+#: ``reply`` is ours too (D-217, v2): without it Llama-3.1-8B sent back the plan's lists or a note
 #: on its edits in 53 of 98 smoke-run calls; T1 and T3 end their requests the same way.
 XSUM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     name="xsum_sumcot_execute",
@@ -132,7 +132,7 @@ CNNDM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     reply=XSUM_SUMCOT_EXECUTE.reply,
 )
 
-#: D-207: SumCoT's Stage 2 request with T0's object, "the dialogue snippet" (D-043), and, like
+#: D-221: SumCoT's Stage 2 request with T0's object, "the dialogue snippet" (D-043), and, like
 #: T0, no length: SAMSum is the one summarization set where no topology asks for one. ``revise``
 #: says "dialogue" for "article"; ``reply`` as for XSum.
 SAMSUM_SUMCOT_EXECUTE = ExecutePromptTemplate(
@@ -144,7 +144,7 @@ SAMSUM_SUMCOT_EXECUTE = ExecutePromptTemplate(
     reply=XSUM_SUMCOT_EXECUTE.reply,
 )
 
-#: D-206: SumCoT's "Let's integrate the above information and", then T1's restatement of T0's ALCE
+#: D-220: SumCoT's "Let's integrate the above information and", then T1's restatement of T0's ALCE
 #: instruction (D-150, item 3): its shortened first sentence, turned into the request, and ALCE's
 #: four citation sentences word for word (D-118), so T4's answers are held to T0's task and
 #: citation rules. ``revise`` and ``reply`` as for XSum, with "answer" and "search results" for
