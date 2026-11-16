@@ -5643,3 +5643,92 @@ human-labelled check of its own; a sample of its reasons is read after the first
 **Approved:** Sameer, 2026-11-02
 **Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
 **Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
+
+### D-208 · 2026-11-16 · T4 results on ASQA: nine runs; T4 gains on Llama, loses MiniCheck on Qwen and Mistral, at 3.5–7× T0's tokens
+
+*Numbering:* continues T4's block after D-207. D-200 to D-208 are also used on the unpushed T6
+branch (`weight-space-editing`); T6 is renumbered, not T4.
+
+**Runs:** nine, D-206's design unchanged (prompts, config, data), from commit `71a0765` on
+`t4-review-fixes`, `dirty: false`, on `ip-10-0-2-81`. Every run succeeded with 500 records and no
+blank output; 36.56 h wall clock in total.
+
+| Backbone | Seed 0 | Seed 1 | Seed 2 |
+| --- | --- | --- | --- |
+| Qwen2.5-7B | `20261114_220930_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed0` | `20261115_103400_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed1` | `20261115_223217_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed2` |
+| Llama-3.1-8B | `20261115_001115_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed0` | `20261115_123227_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed1` | `20261116_003201_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed2` |
+| Mistral-7B | `20261115_045908_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | `20261115_171215_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | `20261116_052559_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed2` |
+
+**Results:** means over seeds 0–2 from each run's `summary.json`. T0 is D-130's nine runs, T1 is
+D-153's nine runs (run_ids in those entries). Single means only; the paired bootstrap intervals
+are not computed here.
+
+| Backbone | MiniCheck T4 | T0 | T1 | Exact match T4 | T0 | Citation recall T4 | Citation precision T4 | Tokens per run T4 | T0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5-7B | 0.787 | 0.822 | 0.826 | 0.372 | 0.358 | 0.615 | 0.544 | 5.08M | 1.45M |
+| Llama-3.1-8B | 0.787 | 0.768 | 0.803 | 0.429 | 0.388 | 0.582 | 0.551 | 9.31M | 1.41M |
+| Mistral-7B | 0.707 | 0.731 | 0.700 | 0.380 | 0.389 | 0.451 | 0.422 | 10.57M | 1.58M |
+
+**Verifier:** answers passed, of 500, by seed: Qwen 285, 291, 300; Llama 236, 224, 226;
+Mistral 131, 161, 150. The rest reached the 4-revision budget unverified (D-102). Most passes come
+in round 0 (Qwen 214–236, Llama 72–97, Mistral 68–83 of 500). Outputs cut at the 300-token cap:
+none for Qwen, at most 0.2% for Llama, 1.8–2.2% for Mistral.
+
+**What the runs show:**
+- Llama: T4 is above T0 on MiniCheck (+0.019) and exact match (+0.041), below T1 on MiniCheck.
+- Qwen: T4 is below T0 and T1 on MiniCheck (−0.035 against T0); exact match is +0.014 over T0.
+- Mistral: T4 is below T0 on MiniCheck (−0.024) and exact match (−0.009), level with T1 on
+  MiniCheck.
+- T4 costs 3.5× (Qwen), 6.6× (Llama) and 6.7× (Mistral) T0's tokens per run.
+- No output is the Planner's interpretations in place of an answer (0 or 1 per run by heading
+  match), unlike SAMSum (D-209).
+
+**Source:** the nine runs' `summary.json` and `trace.jsonl`; D-102, D-130, D-153, D-206
+**Approved:** Sameer, 2026-11-16
+**Config:** `src/configs/data/tier2_asqa.yaml`, `src/configs/topology/t4_pev.yaml`, unchanged;
+rows `t4_asqa_*` in `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-209 · 2026-11-14 · T4 on SAMSum: Llama's revisions often return the Planner's notes instead of a summary; the nine runs stand and this is reported as a finding
+
+**Finding:** on SAMSum, when the Verifier fails a draft, the Executor's revision is often the
+Planner's notes ("**Important entities:** … **Important dates:** … **Result of these events:**")
+rather than a summary. The first drafts are almost all summaries. These notes never pass the
+Verifier, so the example reaches the 4-revision budget (D-102) and the last notes are the scored
+output. The nine runs are clean (`dirty: false`, commit `b22b826`).
+
+Drafts whose text has the plan's headings ("important entities", "important dates" or "result of
+these events", any letter case), by draft round (0 = first draft), from each run's `trace.jsonl`.
+This is a text match on the headings, not a hand check. "Final" counts outputs; in every case the
+Verifier passed none of these drafts and the output is the budget's last revision.
+
+| Run | Round 0 | 1 | 2 | 3 | 4 | Final (of 500) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `20261112_211054_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed0` | 1 | 4 | 7 | 7 | 7 | 7 |
+| `20261112_231046_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed1` | 0 | 4 | 1 | 3 | 2 | 2 |
+| `20261113_011025_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed2` | 0 | 7 | 8 | 9 | 9 | 9 |
+| `20261113_030817_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed0` | 1 | 93 | 133 | 172 | 191 | 191 |
+| `20261113_070201_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed1` | 0 | 112 | 164 | 187 | 205 | 205 |
+| `20261113_110122_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed2` | 0 | 85 | 144 | 174 | 185 | 185 |
+| `20261113_145517_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed0` | 8 | 17 | 24 | 41 | 37 | 37 |
+| `20261113_185501_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed1` | 5 | 15 | 27 | 35 | 26 | 26 |
+| `20261113_224828_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed2` | 4 | 23 | 33 | 40 | 52 | 52 |
+
+**Decision:** the nine SAMSum runs stand as T4's SAMSum result. The notes outputs are part of
+what T4 produces and are scored as they are; nothing is filtered or re-run. Results on SAMSum
+report the count of final notes outputs per run beside MiniCheck, as D-193 did for T1's outputs that
+copy worked-example text.
+
+**Reason:** the runs are clean and the code ran as written; this is how T4's revision step behaves
+on dialogue for these backbones. Changing the revision prompt would be a new design, needing a
+smoke run and all nine runs again.
+
+**Not yet verified:** why the revisions take this form. One reading, not tested: the revision
+prompt (D-200, D-207) shows the dialogue, the questions, the notes, the earlier summary and the
+failed facts together, and the model returns the notes. D-207's planned SAMSum smoke run is not
+recorded.
+
+**Source:** the nine runs' `trace.jsonl`, counted 2026-11-14; D-102, D-193, D-200, D-207
+**Approved:** Sameer, 2026-11-16
+**Config:** `src/configs/data/tier1_samsum.yaml`, `src/configs/topology/t4_pev.yaml`, unchanged
+**Supersedes:** —
