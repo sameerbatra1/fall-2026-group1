@@ -43,6 +43,13 @@ jobs:
           cache: pip
           cache-dependency-path: requirements.txt
 
+      - name: Create the project's virtual environment
+        # T6's sandboxed kernel refuses to start outside a virtual environment
+        # (weightedit/sandbox.py); every later step's python and pip run from it.
+        run: |
+          python -m venv .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
       - name: Install pinned test dependencies
         run: |
           pins=$(grep -E '^(torch|numpy|datasets|PyYAML|rouge-score|nltk|pytest|transformers|trl|peft|accelerate|anthropic\[bedrock\]|botocore)==' requirements.txt)
