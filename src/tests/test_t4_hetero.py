@@ -76,15 +76,22 @@ class TestTopology:
         with pytest.raises(TopologyError, match="role_backbones"):
             HeterogeneousPlannerExecutorVerifier(TopologyConfig(name="t4_pev_hetero", max_rounds=2))
 
-    def test_planner_and_executor_on_one_backbone_are_refused(self):
-        roles = ("planner=qwen", "executor=qwen", "verifier=mistral")
+    @pytest.mark.parametrize(
+        "roles",
+        [
+            ("planner=qwen", "executor=qwen", "verifier=mistral"),
+            ("planner=mistral", "executor=qwen", "verifier=qwen"),
+            ("planner=qwen", "executor=mistral", "verifier=qwen"),
+        ],
+    )
+    def test_two_roles_on_one_backbone_are_refused(self, roles):
         cfg = TopologyConfig(name="t4_pev_hetero", max_rounds=2, role_backbones=roles)
-        with pytest.raises(TopologyError, match="different backbones"):
+        with pytest.raises(TopologyError, match="different backbone"):
             HeterogeneousPlannerExecutorVerifier(cfg)
 
 
 class TestConfigs:
-    def test_topology_yaml_is_t4s_loop_and_serving_with_roles_left_to_selection(self):
+    def test_topology_yaml_is_t4s_loop_and_serving_with_three_different_models(self):
         cfg = load_config(
             CONFIGS / "data" / "tier1_xsum.yaml",
             ["run.owner=sameer"],
@@ -97,7 +104,11 @@ class TestConfigs:
         )
         assert cfg.topology.name == "t4_pev_hetero"
         assert cfg.topology.max_rounds == t4.topology.max_rounds
-        assert cfg.topology.role_backbones == ()
+        assert cfg.topology.backbone_by_role() == {
+            "planner": "mistral-7b-instruct-v0.3",
+            "executor": "qwen2.5-7b-instruct",
+            "verifier": "llama-3.1-8b-instruct",
+        }
         assert cfg.serving == t4.serving
 
     def test_roles_can_be_set_on_the_command_line(self):
@@ -418,6 +429,14 @@ class TestRankPairs:
             _pair_run(tmp_path, "llama", "qwen", [0.5], 1, **changes),
         ]
         with pytest.raises(ConfigError, match=match):
+            rank_pairs(runs, BOOTSTRAP)
+
+    def test_a_pair_on_the_verifiers_backbone_is_refused(self, tmp_path):
+        runs = [
+            _pair_run(tmp_path, "qwen", "llama", [0.9], 1),
+            _pair_run(tmp_path, "qwen", "mistral", [0.5], 1),
+        ]
+        with pytest.raises(ConfigError, match="leave out the Verifier's backbone"):
             rank_pairs(runs, BOOTSTRAP)
 
     def test_runs_on_different_articles_are_refused(self, tmp_path):

@@ -127,7 +127,7 @@ class PlannerExecutorVerifier(StagedTopology):
 
 @TOPOLOGIES.register("t4_pev_hetero")
 class HeterogeneousPlannerExecutorVerifier(PlannerExecutorVerifier):
-    """T4 with its roles on different backbones, as one fixed assignment (D-224).
+    """T4 with each role on its own backbone, as one fixed assignment (D-224, D-225).
 
     The loop, prompts and budget are T4's; only the backbones differ. The runner serves the
     roles one backbone at a time, stage by stage (D-174), and names the run by the Executor's
@@ -136,11 +136,11 @@ class HeterogeneousPlannerExecutorVerifier(PlannerExecutorVerifier):
 
     Args:
         cfg: Must set ``max_rounds`` and ``role_backbones``
-            (``src/configs/topology/t4_pev_hetero.yaml``, D-224).
+            (``src/configs/topology/t4_pev_hetero.yaml``, D-224, D-225).
 
     Raises:
-        TopologyError: If ``max_rounds`` or ``role_backbones`` is unset, or the Planner and the
-            Executor share a backbone: D-224's assignment always mixes them.
+        TopologyError: If ``max_rounds`` or ``role_backbones`` is unset, or two roles share a
+            backbone: the three roles always run on three different models (D-225).
     """
 
     def __init__(self, cfg: TopologyConfig) -> None:
@@ -148,10 +148,10 @@ class HeterogeneousPlannerExecutorVerifier(PlannerExecutorVerifier):
         backbones = cfg.backbone_by_role()
         if not backbones:
             raise TopologyError(f"topology {self._name!r} needs topology.role_backbones (D-224)")
-        if backbones.get(_PLANNER) == backbones.get(_EXECUTOR):
+        if len(set(backbones.values())) != len(backbones):
             raise TopologyError(
-                f"topology {self._name!r} needs the {_PLANNER} and the {_EXECUTOR} on different "
-                f"backbones (D-224); for one backbone use t4_pev"
+                f"topology {self._name!r} needs every role on a different backbone (D-225), got "
+                f"{backbones}; for one backbone use t4_pev"
             )
 
 

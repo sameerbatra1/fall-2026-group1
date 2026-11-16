@@ -1,4 +1,5 @@
 """Choose heterogeneous T4's backbone for each role on held-out data, before any run (D-224).
+The three roles always run on three different models (D-225).
 
 Three commands, each writing one ``results/<run_id>/``:
 
@@ -10,9 +11,10 @@ faithful when T4's NLI check passes every fact (D-214, D-218). Items whose artic
 ``pair`` (step 2): one T4 run of a Planner and Executor pair with step 1's Verifier, on the
 frozen XSum validation sample (``tier1_xsum_dev.yaml``), through the benchmark runner exactly as
 an evaluation run, but named ``t4_pev_hetero_tier1_xsum_dev_<executor>``. One pair per call, so
-the six pairs can be split across machines.
+pairs can be split across machines. The topology refuses two roles on one backbone (D-225).
 
-``rank`` (step 2): reads the six pair runs and ranks them by mean MiniCheck.
+``rank`` (step 2): ranks the pair runs by mean MiniCheck. It refuses a pair that uses the
+Verifier's backbone, so with three backbones two pairs are candidates (D-225).
 
 Both choices follow one rule: the highest score wins, unless the 95% paired bootstrap interval
 of the difference between the top two includes 0; then the one with fewer total tokens wins.
@@ -382,6 +384,9 @@ def _read_pair(run_dir: Path) -> dict[str, Any]:
 def rank_pairs(run_dirs: Sequence[Path], bootstrap: PairedBootstrap) -> dict[str, Any]:
     """Step 2's ranking: every pair run's mean MiniCheck, and the pair D-224's rule chooses.
 
+    Candidates are the pairs that leave out the Verifier's backbone, so the three roles run on
+    three different models (D-225).
+
     Args:
         run_dirs: The pair runs, one per Planner and Executor pair.
         bootstrap: The resampling of articles for the tie rule (D-115's settings).
@@ -392,7 +397,8 @@ def rank_pairs(run_dirs: Sequence[Path], bootstrap: PairedBootstrap) -> dict[str
 
     Raises:
         ConfigError: If a run is unfit (see ``_read_pair``) or dirty, the runs differ in
-            Verifier, seed or articles, or a pair appears twice.
+            Verifier, seed or articles, a pair uses the Verifier's backbone, or a pair appears
+            twice.
     """
     runs = [_read_pair(Path(path)) for path in run_dirs]
     if not runs:
@@ -402,6 +408,9 @@ def rank_pairs(run_dirs: Sequence[Path], bootstrap: PairedBootstrap) -> dict[str
         raise ConfigError(f"dirty runs cannot be used: {dirty}")
     if len({run["roles"][_VERIFIER] for run in runs}) != 1:
         raise ConfigError("the pair runs must share one Verifier (D-224 step 1)")
+    shared = [run["run_id"] for run in runs if len(set(run["roles"].values())) != len(run["roles"])]
+    if shared:
+        raise ConfigError(f"pairs must leave out the Verifier's backbone (D-225): {shared}")
     if len({run["seed"] for run in runs}) != 1:
         raise ConfigError("the pair runs must share one seed")
     if len({frozenset(run["scores"]) for run in runs}) != 1:

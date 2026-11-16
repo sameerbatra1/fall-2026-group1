@@ -1,0 +1,74 @@
+{
+  "run_id": "20261116_230643_t4_pair_selection_tier1_xsum_dev_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-16T23:06:43.521758+00:00",
+  "ended_at": "2026-11-16T23:06:44.909035+00:00",
+  "wall_clock_s": 1.387,
+  "records_written": 6,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "pairs": {
+    "qwen2.5-7b-instruct+llama-3.1-8b-instruct": {
+      "run_id": "20261116_210207_t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct_seed0",
+      "planner": "qwen2.5-7b-instruct",
+      "executor": "llama-3.1-8b-instruct",
+      "mean_minicheck": 0.7098983941040933,
+      "total_tokens": 607051
+    },
+    "llama-3.1-8b-instruct+qwen2.5-7b-instruct": {
+      "run_id": "20261116_210255_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0",
+      "planner": "llama-3.1-8b-instruct",
+      "executor": "qwen2.5-7b-instruct",
+      "mean_minicheck": 0.6282558505889029,
+      "total_tokens": 719165
+    },
+    "llama-3.1-8b-instruct+mistral-7b-instruct-v0.3": {
+      "run_id": "20261116_210459_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0",
+      "planner": "llama-3.1-8b-instruct",
+      "executor": "mistral-7b-instruct-v0.3",
+      "mean_minicheck": 0.6217365602677067,
+      "total_tokens": 1158211
+    },
+    "mistral-7b-instruct-v0.3+qwen2.5-7b-instruct": {
+      "run_id": "20261116_213022_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0",
+      "planner": "mistral-7b-instruct-v0.3",
+      "executor": "qwen2.5-7b-instruct",
+      "mean_minicheck": 0.672417122805491,
+      "total_tokens": 667406
+    },
+    "qwen2.5-7b-instruct+mistral-7b-instruct-v0.3": {
+      "run_id": "20261116_215710_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0",
+      "planner": "qwen2.5-7b-instruct",
+      "executor": "mistral-7b-instruct-v0.3",
+      "mean_minicheck": 0.6141236506939555,
+      "total_tokens": 1102843
+    },
+    "mistral-7b-instruct-v0.3+llama-3.1-8b-instruct": {
+      "run_id": "20261116_221417_t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct_seed0",
+      "planner": "mistral-7b-instruct-v0.3",
+      "executor": "llama-3.1-8b-instruct",
+      "mean_minicheck": 0.749014863986522,
+      "total_tokens": 580880
+    }
+  },
+  "verifier": "llama-3.1-8b-instruct",
+  "n_articles": 100,
+  "ranking": [
+    "mistral-7b-instruct-v0.3+llama-3.1-8b-instruct",
+    "qwen2.5-7b-instruct+llama-3.1-8b-instruct",
+    "mistral-7b-instruct-v0.3+qwen2.5-7b-instruct",
+    "llama-3.1-8b-instruct+qwen2.5-7b-instruct",
+    "llama-3.1-8b-instruct+mistral-7b-instruct-v0.3",
+    "qwen2.5-7b-instruct+mistral-7b-instruct-v0.3"
+  ],
+  "top_two_difference": {
+    "estimate": 0.039116469882428645,
+    "low": -0.04102856600284576,
+    "high": 0.11984144349861887
+  },
+  "tied": true,
+  "chosen": "mistral-7b-instruct-v0.3+llama-3.1-8b-instruct",
+  "chosen_by": "fewer_tokens"
+}
