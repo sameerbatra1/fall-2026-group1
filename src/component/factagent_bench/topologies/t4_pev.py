@@ -16,7 +16,7 @@ from ..registry import TOPOLOGIES
 from ..types import AgentState, Example, Message, SupportsAct, TokenCost, TopologyResult
 from .base import Stage, StagedTopology, SupportsStop, TopologyError
 
-__all__ = ["PASS_ROLE", "PlannerExecutorVerifier"]
+__all__ = ["PASS_ROLE", "HeterogeneousPlannerExecutorVerifier", "PlannerExecutorVerifier"]
 
 #: Role of the zero-cost trace entry that records the Verifier passing a draft; no model call
 #: produced it. Every later stage reads it to skip the example.
@@ -123,6 +123,36 @@ class PlannerExecutorVerifier(StagedTopology):
         if not converged and drafts[-1].round_index != self._max_rounds:
             raise TopologyError(f"topology {self._name!r}: the loop has not finished")
         return self._assemble_from_latencies(drafts[-1], tuple(trace), len(drafts), converged)
+
+
+@TOPOLOGIES.register("t4_pev_hetero")
+class HeterogeneousPlannerExecutorVerifier(PlannerExecutorVerifier):
+    """T4 with its roles on different backbones, as one fixed assignment (D-224).
+
+    The loop, prompts and budget are T4's; only the backbones differ. The runner serves the
+    roles one backbone at a time, stage by stage (D-174), and names the run by the Executor's
+    backbone. Registered under its own name so heterogeneous runs are never mixed up with the
+    homogeneous ``t4_pev`` runs.
+
+    Args:
+        cfg: Must set ``max_rounds`` and ``role_backbones``
+            (``src/configs/topology/t4_pev_hetero.yaml``, D-224).
+
+    Raises:
+        TopologyError: If ``max_rounds`` or ``role_backbones`` is unset, or the Planner and the
+            Executor share a backbone: D-224's assignment always mixes them.
+    """
+
+    def __init__(self, cfg: TopologyConfig) -> None:
+        super().__init__(cfg)
+        backbones = cfg.backbone_by_role()
+        if not backbones:
+            raise TopologyError(f"topology {self._name!r} needs topology.role_backbones (D-224)")
+        if backbones.get(_PLANNER) == backbones.get(_EXECUTOR):
+            raise TopologyError(
+                f"topology {self._name!r} needs the {_PLANNER} and the {_EXECUTOR} on different "
+                f"backbones (D-224); for one backbone use t4_pev"
+            )
 
 
 def _passed(trace: Sequence[Message]) -> bool:

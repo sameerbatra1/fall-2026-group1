@@ -8113,3 +8113,62 @@ recorded.
 **Approved:** Sameer, 2026-11-16
 **Config:** `src/configs/data/tier1_samsum.yaml`, `src/configs/topology/t4_pev.yaml`, unchanged
 **Supersedes:** —
+
+### D-224 · 2026-11-16 · Heterogeneous T4: one role-to-backbone assignment, chosen on held-out data before any run, then run on all four datasets
+
+*Answers D-214's "Not decided here" item on heterogeneous T4.*
+
+**Decision:** T4 also runs heterogeneous, as one fixed assignment of backbones to the Planner,
+the Executor and the Verifier. The assignment is chosen in two steps on data that is not in any
+of the 500-item evaluation samples, before any heterogeneous run on them, by the rules below. It
+is chosen once, on XSum data, and used on XSum, CNN/DM, SAMSum and ASQA, as T3's judge was chosen
+on AggreFact-XSum and used on every dataset (D-177, D-196, D-197). Prompts, loop, budget,
+decoding, serving and data per dataset stay as D-214 to D-221. The homogeneous runs stand; the
+heterogeneous runs are compared with them (H3, at the same three roles and the same budget).
+
+**Step 1 · Verifier.** Each backbone fills the Verifier on every AggreFact-XSum item (LLM-AggreFact
+test file, as pinned in `base.yaml`): it splits the item's summary into facts with
+`factscore_atomic_facts@v1`, and the item is predicted faithful when T4's NLI check passes every
+fact (D-214's rule, D-218's windows at 0.8). Score: balanced accuracy against the human labels,
+as D-177. Items whose article is one of the 500 XSum evaluation articles are left out: at least 16
+of AggreFact-XSum's 481 articles are (exact text match after whitespace normalisation, 2026-11-16).
+The backbone with the highest score is the Verifier.
+
+**Step 2 · Planner and Executor.** With step 1's Verifier, the six pairs with Planner ≠ Executor
+each run T4 once (seed 0) on 100 XSum articles from the validation split. The pair with the
+highest mean MiniCheck (the headline metric) is chosen. Pairs with Planner = Executor are not
+candidates, so the chosen assignment always mixes backbones.
+
+**Ties, both steps:** when the 95% paired bootstrap interval of the difference between the top
+two includes 0, the one with fewer total tokens is chosen.
+
+| Parameter | Proposed | Reason |
+| --- | --- | --- |
+| Where the assignment is chosen | XSum only, once | same as T3's judge (D-177); a per-dataset choice was estimated at about a day more |
+| Verifier data | AggreFact-XSum, minus items on evaluation articles | human-labelled; the same set and score as D-177 |
+| Planner and Executor data | 100 XSum validation articles, 3 strata by whitespace words, at least 20 words, `sample_seed` 123, frozen with `datasets.freeze` | the evaluation sample's settings (D-002, D-006) on a split no topology is evaluated on and T5 does not train on (T5 trains on `train`). Checked 2026-11-16: no validation article matches one of the 500 test articles; validation and test share no IDs |
+| Candidates in step 2 | 6 pairs, Planner ≠ Executor | a pair with one backbone would make T4 homogeneous again |
+| Selection seed | 0, one run per pair | selection, not a reported result |
+| Score | Verifier: balanced accuracy; pair: mean MiniCheck | D-177's measure; the headline metric |
+| Ties | paired bootstrap 95% interval includes 0 → fewer tokens | the approved aggregation method; T3's two best judges differed by 0.4 points (D-177) |
+| Final runs | the chosen assignment on all four datasets, seeds 0–2: 12 runs | AGENTS.md §3; same samples as every topology |
+| Serving | one backbone on the GPU at a time, stage by stage (D-174), vLLM at 0.75 (D-216) | the runner's staged mode, as T3; the NLI model shares the GPU as in D-216 |
+| Run name | registered as `t4_pev_hetero`, named by the Executor's backbone | keeps heterogeneous runs apart from the homogeneous `t4_pev` runs |
+
+**Expected time, not measured:** step 1 about 1 h per backbone; step 2 about 1 h per pair; the 12
+final runs about 45 h in total, from the homogeneous T4 times plus about 10 model loads per run.
+Spread over three instances.
+
+**Known limitations:**
+- The heterogeneous assignment had a selection step on held-out data; the homogeneous runs did not.
+- The Verifier's model only splits facts; the NLI model decides. A small difference from the
+  homogeneous runs is expected and is a result for H3.
+- An assignment chosen on XSum may not be the best on the other datasets.
+
+**Source:** D-002, D-006, D-174, D-177, D-196, D-197, D-214 to D-221; LLM-AggreFact (pinned in
+`base.yaml`); the overlap checks above
+**Approved:** Sameer, 2026-11-16
+**Config:** `src/configs/topology/t4_pev_hetero.yaml` (`role_backbones` set from steps 1 and 2,
+after this entry's results are logged), `src/configs/data/tier1_xsum_dev.yaml` and its frozen
+sample; selection by `src/select_t4_roles.py` (`verifier`, `pair`, `rank`)
+**Supersedes:** — (answers D-214's "Not decided here" item on heterogeneous T4)

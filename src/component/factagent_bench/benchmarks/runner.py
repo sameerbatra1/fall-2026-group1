@@ -105,14 +105,20 @@ class BenchmarkRunner:
     Args:
         cfg: The resolved experiment config, including ``data``.
         repo_root: Repository root; registry, ``.env`` and ``results/`` resolve against it.
+        data_label: Name of the data in the run's name, in place of the cell's task, for data
+            other than the task's evaluation sample (D-224's validation articles), so such a run
+            cannot pass for an evaluation run. None names the run by the task.
     """
 
     #: Server lifecycle for generation. Tests substitute one that launches nothing.
     server_class: ClassVar[type[VLLMServer]] = VLLMServer
 
-    def __init__(self, cfg: ExperimentConfig, repo_root: Path) -> None:
+    def __init__(
+        self, cfg: ExperimentConfig, repo_root: Path, data_label: str | None = None
+    ) -> None:
         self._cfg = cfg
         self._repo_root = repo_root
+        self._data_label = data_label
 
     def run(self, cell: BenchmarkCell) -> Path:
         """Generate, score and record one cell.
@@ -184,9 +190,8 @@ class BenchmarkRunner:
             }
         # A prompt control carries its template in the name, so it cannot pass for T0 (D-208).
         variant = f"_{topology_cfg.prompt_template}" if topology_cfg.prompt_template else ""
-        named = dataclasses.replace(
-            cfg, name=f"{cell.topology}{variant}_{cell.task}_{cell.backbone}"
-        )
+        data = self._data_label or cell.task
+        named = dataclasses.replace(cfg, name=f"{cell.topology}{variant}_{data}_{cell.backbone}")
         with RunDirectory(named, self._repo_root, manifest_extra=manifest) as run:
             if role_backbones:
                 results = self._generate_staged(
