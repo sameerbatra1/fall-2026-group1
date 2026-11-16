@@ -8172,3 +8172,71 @@ Spread over three instances.
 after this entry's results are logged), `src/configs/data/tier1_xsum_dev.yaml` and its frozen
 sample; selection by `src/select_t4_roles.py` (`verifier`, `pair`, `rank`)
 **Supersedes:** — (answers D-214's "Not decided here" item on heterogeneous T4)
+
+### D-225 · 2026-11-17 · Heterogeneous T4 runs three different models: Planner Mistral-7B, Executor Qwen2.5-7B, Verifier Llama-3.1-8B; step 2's candidates narrowed to pairs that leave out the Verifier's backbone
+
+*Results of D-224's two steps, and one change to its step 2, made after step 2's runs were seen.*
+
+**Step 1 · Verifier**, on AggreFact-XSum: 538 items, after leaving out 20 whose article is one of
+the 500 XSum evaluation articles. Each backbone split every summary into facts, and T4's NLI check
+decided each item.
+
+| Backbone | Balanced accuracy (%) | Rated faithful | Total tokens |
+| --- | --- | --- | --- |
+| Qwen2.5-7B | 61.73 | 19.1% | 559,344 |
+| Llama-3.1-8B | 60.66 | 16.9% | 556,930 |
+| Mistral-7B | 60.14 | 14.9% | 608,368 |
+
+Qwen minus Llama: 1.07 points, 95% paired bootstrap interval [−1.69, 3.82]. The interval
+includes 0, so the two are tied, and Llama, with fewer tokens, is the Verifier. The token gap is
+small: 2,414 tokens, 0.4%. The three Verifiers are within 1.6 points of each other.
+
+**Step 2 · Planner and Executor**, with Llama as the Verifier, on the 100 frozen XSum validation
+articles, seed 0, one run per pair. All six pairs D-224 named were run:
+
+| Planner → Executor | Mean MiniCheck | Total tokens | Candidate under this entry | Run |
+| --- | --- | --- | --- | --- |
+| Mistral → Llama | 0.749 | 580,880 | no: Executor = Verifier | `20261116_221417_t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct_seed0` |
+| Qwen → Llama | 0.710 | 607,051 | no: Executor = Verifier | `20261116_210207_t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct_seed0` |
+| **Mistral → Qwen** | **0.672** | **667,406** | **yes** | `20261116_213022_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0` |
+| Llama → Qwen | 0.628 | 719,165 | no: Planner = Verifier | `20261116_210255_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0` |
+| Llama → Mistral | 0.622 | 1,158,211 | no: Planner = Verifier | `20261116_210459_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0` |
+| Qwen → Mistral | 0.614 | 1,102,843 | yes | `20261116_215710_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0` |
+
+**The change to D-224:** D-224 excluded only pairs with Planner = Executor, so D-224's ranking
+(`20261116_230643_t4_pair_selection_tier1_xsum_dev_seed0`) chose Mistral → Llama, which puts the
+Executor and the Verifier on one model: Llama would check its own drafts. Heterogeneous T4 is meant
+to run the three roles on three different models, so step 2's candidates are now the pairs that
+leave out the Verifier's backbone: Mistral → Qwen and Qwen → Mistral. This was decided after step
+2's six runs were seen; no new run was needed.
+
+Between the two: Mistral → Qwen minus Qwen → Mistral is 0.058, interval [−0.019, 0.135]. Tied;
+Mistral → Qwen has fewer tokens (and the higher score), so it is chosen.
+
+**Decision:** heterogeneous T4 runs with Planner Mistral-7B, Executor Qwen2.5-7B and Verifier
+Llama-3.1-8B, set in `t4_pev_hetero.yaml`. The topology refuses two roles on one backbone, and the
+ranking refuses a pair on the Verifier's backbone. It runs on XSum, CNN/DM, SAMSum and ASQA,
+seeds 0–2: 12 runs, named by the Executor (`t4_pev_hetero_<task>_qwen2.5-7b-instruct`).
+
+**Serving:** as T3 (D-174). The runner serves one backbone at a time, stage by stage: Planner,
+Executor, then Verifier and Executor in turn for each of the 4 rounds, 10 model loads per run. Only
+one model is on the GPU at once; the Verifier's NLI model stays on it throughout, as in homogeneous
+T4, with vLLM at 0.75 (D-216). The selection runs already ran this way on these machines.
+
+**Reason:** three roles on three models is what heterogeneous T4 is for; within that, D-224's
+rule as logged.
+
+**Known limitations:**
+- The candidate set was narrowed after step 2's results were seen. The narrowed rule leaves out the
+  two highest-scoring pairs: the chosen assignment scored 0.077 below Mistral → Llama on the
+  validation articles.
+- Both steps were close: step 1's three Verifiers are within 1.6 points, and both step 2 rankings
+  are tied on the interval. A different seed or sample could pick differently.
+- One seed per pair, 100 articles, XSum only (D-224).
+
+**Source:** `20261116_192032_t4_verifier_selection_aggrefact_xsum_seed0` (step 1); the six pair
+runs above; `20261116_230643_t4_pair_selection_tier1_xsum_dev_seed0` (D-224's ranking, six pairs);
+`20261116_231707_t4_pair_selection_tier1_xsum_dev_seed0` (this entry's ranking, two pairs); none dirty; D-174, D-177, D-214, D-216, D-224
+**Approved:** Sameer, 2026-11-17
+**Config:** `src/configs/topology/t4_pev_hetero.yaml` (`role_backbones`)
+**Supersedes:** D-224's step 2 candidate set ("six pairs with Planner ≠ Executor"), in part
