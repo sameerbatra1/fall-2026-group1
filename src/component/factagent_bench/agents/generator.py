@@ -28,6 +28,7 @@ from .self_refine_prompts import (
 __all__ = [
     "ASQA_ALCE_VANILLA",
     "ASQA_ALCE_ZERO_SHOT",
+    "ASQA_CRITIQUE_REVISE",
     "ASQA_SELF_REFINE",
     "CNNDM_CRITIQUE_REVISE",
     "CNNDM_THREE_SENTENCES",
@@ -45,6 +46,7 @@ __all__ = [
     "Generator",
     "InitialPromptMixin",
     "PromptTemplate",
+    "QACritiqueRevisePromptTemplate",
     "QASelfRefinePromptTemplate",
     "QASourceMixin",
     "RAGTRUTH_RELEASED_PROMPT",
@@ -292,7 +294,7 @@ class CritiqueRevisePromptTemplate:
         version: Version string recorded in the run manifest.
         instruction: The line sent before the article, the prior summary, and the critique.
         source_noun: What the source text is called in the prompt, as its block label. Taken
-            word for word from the dataset's T0 prompt (D-179).
+            word for word from the dataset's T0 prompt (D-069).
     """
 
     name: str
@@ -324,6 +326,38 @@ class CritiqueRevisePromptTemplate:
         return f"{self.name}@{self.version}"
 
 
+@dataclass(frozen=True, slots=True)
+class QACritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
+    """T2's revision turn for grounded QA (D-071), in T1's ASQA layout (D-150).
+
+    ``Question:`` and the passages in ALCE's format take the place of the article block, and the
+    prior output is labelled ``Answer``.
+    """
+
+    def render(self, example: Example, previous_output: str, critique: str) -> str:
+        """The full user message for one critique-revise call.
+
+        Args:
+            example: The item under work: its ``question``, and its passages as ``source``.
+            previous_output: The Generator's own most recent answer, before this critique.
+            critique: The Critic's message about ``previous_output``.
+
+        Returns:
+            The instruction, the question and passages, the prior answer, and the critique.
+
+        Raises:
+            AgentError: If the example has no question.
+        """
+        if example.question is None:
+            raise AgentError(f"{self.label} needs a question; example {example.id!r} has none")
+        return (
+            f"{self.instruction}\n\n"
+            f"Question: {example.question}\n\n{example.source}\n\n"
+            f"Answer:\n{previous_output}\n\n"
+            f"Critique:\n{critique}"
+        )
+
+
 #: D-043: same one-sentence length as D-016/D-042, zero-shot, task-only wording.
 XSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     name="xsum_critique_revise",
@@ -346,7 +380,7 @@ CNNDM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     ),
 )
 
-#: D-179: same layout as XSUM_CRITIQUE_REVISE, with D-043's source noun and, as D-043 sets no
+#: D-069: same layout as XSUM_CRITIQUE_REVISE, with D-043's source noun and, as D-043 sets no
 #: length, no sentence count.
 SAMSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     name="samsum_critique_revise",
@@ -359,12 +393,30 @@ SAMSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     source_noun="dialogue snippet",
 )
 
+#: D-071: XSUM_CRITIQUE_REVISE's frame with T0's ALCE nouns; in place of T0's sentence count it
+#: restates T0's ALCE style and citation sentences (D-118), as T1's ASQA refine does (D-150).
+ASQA_CRITIQUE_REVISE = QACritiqueRevisePromptTemplate(
+    name="asqa_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the answer below to fix the problems raised in the critique, using only the "
+        "search results as evidence. Write an accurate, engaging, and concise answer in an "
+        "unbiased and journalistic tone. Always cite for any factual claim. When citing several "
+        "search results, use [1][2][3]. Cite at least one document and at most three documents "
+        "in each sentence. If multiple documents support the sentence, only cite a minimum "
+        "sufficient subset of the documents. If the critique found no problems, repeat the "
+        "answer unchanged. Reply with only the corrected answer."
+    ),
+    source_noun="search results",
+)
+
 #: Dataset name -> the Generator's T2 critique-revise template. Mirrors TEMPLATES' per-dataset
 #: sentence counts; a dataset without an entry cannot be critique-revised for.
 CRITIQUE_REVISE_TEMPLATES: dict[str, CritiqueRevisePromptTemplate] = {
     "tier1_xsum": XSUM_CRITIQUE_REVISE,
     "tier1_cnndm": CNNDM_CRITIQUE_REVISE,
     "tier1_samsum": SAMSUM_CRITIQUE_REVISE,
+    "tier2_asqa": ASQA_CRITIQUE_REVISE,
 }
 
 
@@ -396,6 +448,13 @@ class Generator(Agent):
     SYSTEM_PROMPT = (
         "You are a summarization assistant. Follow the instruction exactly and reply with only "
         "the requested summary."
+    )
+
+    #: D-071: ``SYSTEM_PROMPT`` with "answer" for "summary", for an example with a question
+    #: (ASQA). Only T2 sends a persona line, so no other topology's prompt changes.
+    QA_SYSTEM_PROMPT = (
+        "You are a question-answering assistant. Follow the instruction exactly and reply with "
+        "only the requested answer."
     )
 
     def __init__(self, cfg: AgentConfig, client: ChatClient) -> None:
@@ -461,7 +520,10 @@ class Generator(Agent):
                 f"the Generator does not answer a history ending in {state.history[-1].role!r}"
             )
         if state.include_role_preface:
-            prompt = f"{self.SYSTEM_PROMPT}\n\n{prompt}"
+            preface = (
+                self.SYSTEM_PROMPT if state.example.question is None else self.QA_SYSTEM_PROMPT
+            )
+            prompt = f"{preface}\n\n{prompt}"
         if turns:
             completion = self._client.complete(prompt, seed=self._seed, turns=turns)
         else:

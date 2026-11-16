@@ -6389,7 +6389,7 @@ before the commit (dirty tree) and stopped at once.
 **Source:** the eight runs in `src/run_matrix.csv` (rows `t5c_*`); D-115, D-130, D-142, D-154, D-179
 **Approved:** Sameer, 2026-11-08
 **Config:** none
-### D-179 · 2026-11-06 · T2 on SAMSum: the XSum Critic and revision wording with T0's source noun, "dialogue snippet", and no sentence count
+### D-069 · 2026-11-06 · T2 on SAMSum: the XSum Critic and revision wording with T0's source noun, "dialogue snippet", and no sentence count
 
 **Decision:** T2 runs on Tier 1 SAMSum with two new templates, built from the XSum ones by the
 rule the existing per-dataset prompts already follow. T2's own sentences stay word for word; the
@@ -6441,11 +6441,11 @@ a weaker signal than on XSum. The paper reports this with the SAMSum results.
 (`agents/generator.py`); `data/tier1_samsum.yaml`, `topology/t2_critique_revise.yaml`
 **Supersedes:** —
 
-### D-185 · 2026-11-14 · T2's NLI check on the GPU in batches of 8, with vLLM at a 0.75 memory share
+### D-070 · 2026-11-14 · T2's NLI check on the GPU in batches of 8, with vLLM at a 0.75 memory share
 
-**Decision:** the Critic's NLI tool (`NLIFactCheckTool`, D-043) runs on the GPU beside vLLM
-instead of on CPU, and every T2 Tier 1 run is redone under it. Values follow T4's (D-181, branch
-`T4Scripts`), measured on the same A10G; T2 keeps its own code and T4's is untouched.
+**Decision:** the Critic's NLI tool (`NLIFactCheckTool`) runs on the GPU beside vLLM
+instead of on CPU, and every T2 Tier 1 run is redone under it. Values follow T4's (D-181 on branch
+`T4Scripts`, not yet on main), measured on the same A10G; T2 keeps its own code and T4's is untouched.
 
 | Change | Value | Reason |
 | --- | --- | --- |
@@ -6484,8 +6484,62 @@ moved to `.dump/t2_cpu-nli_tier1_xsum-cnndm-samsum_upto-86cbef5_archived-2026-11
 sweep:** vLLM starts at 0.75 with the NLI model loaded; no out-of-memory error on the longest
 CNN/DM article; the NLI time per critique on the A10G.
 
-**Source:** D-043, D-102, D-112, D-181, D-183; `agents/critic.py`; the archived runs above
+**Source:** D-102, D-112; T4's D-181 and D-183 (branch `T4Scripts`); `agents/critic.py`; the archived runs above
 **Approved:** Kartik, 2026-11-14
 **Config:** `src/configs/topology/t2_critique_revise.yaml` (`serving.gpu_memory_utilization`);
 `NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/tools.py`
 **Supersedes:** the Critic's CPU placement (comment in `agents/critic.py`, 2026-10-05; no entry)
+
+### D-071 · 2026-11-16 · T2 on ASQA: T2's Tier 1 prompts with T0's ALCE nouns, T1's ASQA citation scope, and the passages split per passage for the NLI check
+
+**Decision:** T2 runs on ASQA with the templates below. Each follows from how T2's Tier 1 prompts
+relate to T0's and T1's, carried to ASQA the way T1's ASQA prompts (D-150) carry T1's Tier 1
+prompts.
+
+| Relation on Tier 1 | T1 | T2 | Carried to T2 on ASQA |
+| --- | --- | --- | --- |
+| Source noun | "article"; SAMSum "dialogue" (D-191) | T0's noun word for word (D-069) | "search results", T0's ALCE noun (D-118), as T1 uses |
+| Output noun | "summary" | "summary" | "answer", as T1 uses |
+| Checking prompt | a fixed frame; nouns change | a fixed frame; nouns change | T2's frame; T1's ASQA scope added: a sentence that cites no search result or cites ones that do not support it |
+| Rewriting prompt | restates T0's length as its own sentence | folds T0's length into "corrected one-sentence summary" | restates T0's ALCE style and citation sentences, placed as T1 places them (D-150), since a length cannot be folded in |
+| Worked examples | 3 (few-shot) | none | none |
+| First draft | T0's prompt unchanged | T0's prompt unchanged | T0's `asqa_alce_vanilla@v1`, 2 worked examples drawn from the run seed |
+| Layout | `Question:` + passages, `Answer` (D-150) | source block, `Summary:`, `Critique:` | `Question:` + passages (no label, as T0 and T1), `Answer:`, `Critique:` |
+
+| Template | Instruction |
+| --- | --- |
+| `asqa_critique@v1` (`CRITIQUE_TEMPLATES["tier2_asqa"]`) | List the factual problems in the answer below, using only the search results as evidence, including any sentence that cites no search result or cites search results that do not support it. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `asqa_critique_revise@v1` (`CRITIQUE_REVISE_TEMPLATES["tier2_asqa"]`) | Rewrite the answer below to fix the problems raised in the critique, using only the search results as evidence. Write an accurate, engaging, and concise answer in an unbiased and journalistic tone. Always cite for any factual claim. When citing several search results, use [1][2][3]. Cite at least one document and at most three documents in each sentence. If multiple documents support the sentence, only cite a minimum sufficient subset of the documents. If the critique found no problems, repeat the answer unchanged. Reply with only the corrected answer. |
+
+The fact-checker's line reads "flagged these answer sentences as not clearly supported by the
+search results". The Generator's persona line, which only T2 sends, becomes "You are a
+question-answering assistant. Follow the instruction exactly and reply with only the requested
+answer." for an example with a question; summaries keep the summarization line, so no Tier 1
+prompt changes. The Critic's persona, the stop phrase and prefix rule, `max_rounds: 4`, and the
+GPU NLI settings (D-070) are unchanged.
+
+**NLI check on ASQA:** the premises are the sentences of each passage's text, split passage by
+passage (`NLIFactCheckTool.check_sentences`), without the `Document [n](Title: …)` header, so no
+premise spans two passages. GTR passages are 100-word chunks that often end mid-sentence; joined,
+a passage's last words would run into the next passage's first sentence. The claims are the
+answer's sentences with ALCE's citation markers removed (`remove_citations`, D-126), the same
+cleaning the non-citation metrics use. Tier 1 is unchanged: `find_weak_claims` splits the article
+and calls `check_sentences`.
+
+**Reason:** a T2 result on ASQA stays attributable to T2's loop only if T2's prompts differ from
+T0's and T1's on ASQA as they do on Tier 1. Without ALCE's citation sentences, a revision could
+drop citations and the citation metrics would measure the prompt, not the loop. The citation
+clause in the critique gives the Critic the same scope T1's feedback has on ASQA (D-150); without
+it, T2's Critic would be blind to the one error type ASQA scores separately.
+
+**Not verified:** a short pilot on the run machine before the nine runs: the Critic's replies
+open with the stop phrase when nothing is wrong, revisions keep citations, and the time per
+question.
+
+**Source:** D-069, D-070, D-118, D-126, D-150, D-191; the T2 Tier 1 templates in
+`agents/critic.py` and `agents/generator.py`
+**Approved:** Kartik, 2026-11-15 (relation and wording)
+**Config:** `CRITIQUE_TEMPLATES` (`agents/critic.py`), `CRITIQUE_REVISE_TEMPLATES` and
+`Generator.QA_SYSTEM_PROMPT` (`agents/generator.py`); `data/tier2_asqa.yaml`,
+`topology/t2_critique_revise.yaml`
+**Supersedes:** —

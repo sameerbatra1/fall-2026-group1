@@ -33,7 +33,7 @@ logger = get_logger(__name__)
 NLI_MODEL = "microsoft/deberta-large-mnli"
 NLI_REVISION = "7296194b9009373def4f7c5dad292651e4b5cf4e"
 MAX_INPUT_TOKENS = 512
-#: D-185: premises per forward pass. 8 pairs at the 512-token cap peak at 2.84 GiB with the model's
+#: D-070: premises per forward pass. 8 pairs at the 512-token cap peak at 2.84 GiB with the model's
 #: weights (A10G, D-181), inside what vLLM leaves free at a 0.75 memory share.
 NLI_BATCH_SIZE = 8
 
@@ -104,7 +104,7 @@ class NLIFactCheckTool:
             not given: this tool loads alongside the backbone during generation, not during the
             separate scoring phase, so it makes its own device choice rather than reading
             ``MetricsConfig``.
-        batch_size: Article sentences scored per forward pass (D-185). Padding is per batch and
+        batch_size: Article sentences scored per forward pass (D-070). Padding is per batch and
             masked, so the result matches one whole-article pass up to float rounding. Safe
             range: >= 1.
 
@@ -144,7 +144,22 @@ class NLIFactCheckTool:
         """
         import nltk
 
-        article_sentences = nltk.tokenize.sent_tokenize(article)
+        return self.check_sentences(nltk.tokenize.sent_tokenize(article), draft)
+
+    def check_sentences(self, article_sentences: list[str], draft: str) -> list[WeakClaim]:
+        """:meth:`find_weak_claims` with the source already split into sentences (D-071).
+
+        ASQA's Critic passes the sentences of each passage, so no sentence spans two passages.
+
+        Args:
+            article_sentences: The source sentences each draft sentence is scored against.
+            draft: The output to check, sentence by sentence.
+
+        Returns:
+            As :meth:`find_weak_claims`.
+        """
+        import nltk
+
         draft_sentences = nltk.tokenize.sent_tokenize(draft)
         if not article_sentences or not draft_sentences:
             return []

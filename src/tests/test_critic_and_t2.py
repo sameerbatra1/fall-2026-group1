@@ -26,7 +26,7 @@ from factagent_bench.config import AgentConfig, TopologyConfig, load_config
 from factagent_bench.registry import AGENTS, TOPOLOGIES
 from factagent_bench.serving import BackboneSpec
 from factagent_bench.topologies import CritiqueRevise, CritiqueReviseNoNLI, TopologyError
-from factagent_bench.types import AgentState, TokenCost, TopologyResult
+from factagent_bench.types import AgentState, Example, Message, TokenCost, TopologyResult
 from test_agents_topologies import CannedClient, _example, _generator, _message
 from test_self_refine import ScriptedClient
 
@@ -449,7 +449,7 @@ def test_topology_config_file_names_its_topology_and_sets_four_rounds(name):
 
 
 def test_t2_with_the_tool_serves_at_a_075_memory_share_and_no_nli_at_the_default():
-    """D-185: the Critic's NLI model shares the GPU with vLLM only when it is loaded."""
+    """D-070: the Critic's NLI model shares the GPU with vLLM only when it is loaded."""
 
     def share(name):
         cfg = load_config(
@@ -470,23 +470,24 @@ def test_critic_and_t2_are_registered():
     assert TOPOLOGIES.get("t2_critique_revise_no_nli") is CritiqueReviseNoNLI
 
 
-def test_critique_revise_templates_cover_xsum_cnndm_and_samsum():
-    assert set(CRITIQUE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm", "tier1_samsum"}
-    assert set(CRITIQUE_REVISE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm", "tier1_samsum"}
+def test_critique_revise_templates_cover_tier1_and_asqa():
+    datasets = {"tier1_xsum", "tier1_cnndm", "tier1_samsum", "tier2_asqa"}
+    assert set(CRITIQUE_TEMPLATES) == datasets
+    assert set(CRITIQUE_REVISE_TEMPLATES) == datasets
     assert "three-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_cnndm"].instruction
     assert "one-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_xsum"].instruction
-    # D-179: SAMSum's T0 prompt (D-043) sets no length, so its revision sets none either.
+    # D-069: SAMSum's T0 prompt (D-043) sets no length, so its revision sets none either.
     assert "sentence" not in CRITIQUE_REVISE_TEMPLATES["tier1_samsum"].instruction
 
 
 def test_news_templates_still_name_the_article():
-    """D-179's source noun defaults to the article, so the XSum and CNN/DM prompts are unchanged."""
+    """D-069's source noun defaults to the article, so the XSum and CNN/DM prompts are unchanged."""
     for dataset in ("tier1_xsum", "tier1_cnndm"):
         assert CRITIQUE_TEMPLATES[dataset].source_noun == "article"
         assert CRITIQUE_REVISE_TEMPLATES[dataset].source_noun == "article"
 
 
-def test_samsum_revision_prompt_is_the_d179_wording_with_the_dialogue_snippet():
+def test_samsum_revision_prompt_is_the_d069_wording_with_the_dialogue_snippet():
     client = CannedClient()
     dialogue = "Amanda: I baked cookies. Do you want some?\nJerry: Sure!"
     generator = Generator(AgentConfig(dataset="tier1_samsum", seed=0), client)
@@ -581,7 +582,7 @@ def _tool_with_fakes(article_sentences, logits, batch_size):
 
 
 class TestNLIToolBatching:
-    """D-185: the forward pass is split into batches; the probabilities are unchanged."""
+    """D-070: the forward pass is split into batches; the probabilities are unchanged."""
 
     ARTICLE = ["One.", "Two.", "Three.", "Four.", "Five."]
     LOGITS = [[0.1, 2.0, 0.3], [0.5, 0.2, 3.0], [2.5, 0.1, 0.1], [0.0, 1.0, 1.0], [1.0, 1.0, 0.0]]
@@ -612,3 +613,154 @@ class TestNLIToolBatching:
         monkeypatch.setattr(NLIFactCheckTool, "__init__", record)
         Critic(AgentConfig(dataset="tier1_xsum", seed=0), CannedClient())
         assert built == {"device": None, "batch_size": 8}
+
+
+ASQA_PASSAGES = (
+    "Document [1](Title: Cup): Spain won the 2010 final. It was played in Johannesburg\n"
+    "Document [2](Title: Team): Iker Casillas captained Spain."
+)
+
+
+def _asqa_example(question="Who won the 2010 World Cup?"):
+    return Example(
+        id="FAKE_EXAMPLE_asqa1",
+        tier=2,
+        task="grounded_qa",
+        source=ASQA_PASSAGES,
+        evidence=ASQA_PASSAGES,
+        reference="A human answer.",
+        question=question,
+    )
+
+
+class FakeSentenceTool(FakeTool):
+    """Records the premise sentences and draft the QA Critic passes to ``check_sentences``."""
+
+    def check_sentences(self, article_sentences, draft):
+        self.calls.append((tuple(article_sentences), draft))
+        return self.weak_claims
+
+
+class TestT2OnASQA:
+    """D-071: T2's Tier 1 prompts with T0's ALCE nouns, T1's ASQA scope, and its layout."""
+
+    ANSWER = "Spain won in 2010 [1]. Casillas was captain [2][3]."
+
+    def test_critic_prompt_has_the_question_passages_answer_and_flags(self):
+        client = CannedClient()
+        tool = FakeSentenceTool([WeakClaim("Casillas was captain.", "NEUTRAL", 0.2)])
+        critic = Critic(AgentConfig(dataset="tier2_asqa", seed=0), client, tool=tool)
+        critic.act(
+            AgentState(
+                example=_asqa_example(),
+                history=(_draft_message(self.ANSWER),),
+                round_index=0,
+            )
+        )
+        assert client.calls[0][0] == (
+            f"{Critic.SYSTEM_PROMPT}\n\n"
+            "List the factual problems in the answer below, using only the search results as "
+            "evidence, including any sentence that cites no search result or cites search "
+            "results that do not support it. Be brief and specific. If there are none, reply "
+            "with exactly: No factual problems found.\n\n"
+            f"Question: Who won the 2010 World Cup?\n\n{ASQA_PASSAGES}\n\n"
+            f"Answer:\n{self.ANSWER}\n\n"
+            "An automatic fact-checker flagged these answer sentences as not clearly supported "
+            'by the search results:\n- "Casillas was captain." (neutral)'
+        )
+
+    def test_nli_checks_uncited_sentences_against_each_passage_without_headers(self):
+        tool = FakeSentenceTool()
+        critic = Critic(AgentConfig(dataset="tier2_asqa", seed=0), CannedClient(), tool=tool)
+        critic.act(
+            AgentState(
+                example=_asqa_example(), history=(_draft_message(self.ANSWER),), round_index=0
+            )
+        )
+        premises, draft = tool.calls[0]
+        assert premises == (
+            "Spain won the 2010 final.",
+            "It was played in Johannesburg",
+            "Iker Casillas captained Spain.",
+        )
+        assert draft == "Spain won in 2010. Casillas was captain."
+
+    def test_tier1_critic_still_hands_the_tool_the_whole_article(self):
+        tool = FakeSentenceTool()
+        _critic(CannedClient(), tool=tool).act(
+            AgentState(example=_example(), history=(_draft_message(),), round_index=0)
+        )
+        assert tool.calls == [(_example().source, _draft_message().content)]
+
+    def test_revision_prompt_restates_alce_and_carries_the_critique(self):
+        client = CannedClient()
+        generator = Generator(AgentConfig(dataset="tier2_asqa", seed=0), client)
+        history = (
+            _draft_message(self.ANSWER),
+            Message(
+                role="critic",
+                content="- [3] does not exist.",
+                round_index=0,
+                token_cost=TokenCost(90, 9),
+                latency_s=0.3,
+            ),
+        )
+        generator.act(AgentState(example=_asqa_example(), history=history, round_index=1))
+        assert client.calls[0][0] == (
+            f"{Generator.QA_SYSTEM_PROMPT}\n\n"
+            "Rewrite the answer below to fix the problems raised in the critique, using only the "
+            "search results as evidence. Write an accurate, engaging, and concise answer in an "
+            "unbiased and journalistic tone. Always cite for any factual claim. When citing "
+            "several search results, use [1][2][3]. Cite at least one document and at most "
+            "three documents in each sentence. If multiple documents support the sentence, only "
+            "cite a minimum sufficient subset of the documents. If the critique found no "
+            "problems, repeat the answer unchanged. Reply with only the corrected answer.\n\n"
+            f"Question: Who won the 2010 World Cup?\n\n{ASQA_PASSAGES}\n\n"
+            f"Answer:\n{self.ANSWER}\n\n"
+            "Critique:\n- [3] does not exist."
+        )
+        assert client.turns[0] == ()
+
+    def test_first_draft_is_t0s_alce_prompt_with_its_examples_and_the_qa_persona(self):
+        client = CannedClient()
+        generator = Generator(AgentConfig(dataset="tier2_asqa", seed=0), client)
+        generator.act(AgentState(example=_asqa_example(), history=(), round_index=0))
+        prompt = client.calls[0][0]
+        assert prompt.startswith(f"{Generator.QA_SYSTEM_PROMPT}\n\nInstruction: Write an accurate")
+        assert len(client.turns[0]) == 2
+
+    def test_summaries_keep_the_summarization_persona(self):
+        client = CannedClient()
+        Generator(AgentConfig(dataset="tier1_xsum", seed=0), client).act(
+            AgentState(example=_example(), history=(), round_index=0)
+        )
+        assert client.calls[0][0].startswith(Generator.SYSTEM_PROMPT)
+
+    def test_a_question_is_required(self):
+        from factagent_bench.agents import AgentError
+
+        with pytest.raises(AgentError, match="needs a question"):
+            critic = Critic(
+                AgentConfig(dataset="tier2_asqa", seed=0), CannedClient(), tool=FakeSentenceTool()
+            )
+            critic.act(
+                AgentState(
+                    example=_asqa_example(question=None),
+                    history=(_draft_message(),),
+                    round_index=0,
+                )
+            )
+
+    def test_templates_are_reported(self):
+        critic = Critic(AgentConfig(dataset="tier2_asqa", seed=0), CannedClient(), tool=FakeTool())
+        generator = Generator(AgentConfig(dataset="tier2_asqa", seed=0), CannedClient())
+        assert dict(critic.prompt_templates) == {"asqa_critique": "asqa_critique@v1"}
+        assert generator.prompt_templates["asqa_critique_revise"] == "asqa_critique_revise@v1"
+
+
+def test_find_weak_claims_is_check_sentences_on_the_articles_sentences():
+    article = "One. Two. Three. Four. Five."
+    tool = _tool_with_fakes(TestNLIToolBatching.ARTICLE, TestNLIToolBatching.LOGITS, batch_size=2)
+    via_article = tool.find_weak_claims(article, "A claim. Another claim.")
+    via_sentences = tool.check_sentences(TestNLIToolBatching.ARTICLE, "A claim. Another claim.")
+    assert via_article == via_sentences
