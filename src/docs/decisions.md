@@ -5061,6 +5061,40 @@ the debate and this judge together.
 **Config:** `src/configs/topology/t3_debate.yaml` (`role_backbones`)
 **Supersedes:** —
 
+### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
+
+**Finding:** the 20-article smoke test (run
+`20261102_223909_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0`, success, `dirty: false`,
+commit `ee7866b`) worked end to end: 160 model calls, all `stop`, no blank output, about 2.8 min
+per model load. But the judge's Yes/No answers separated the two final summaries in only 7 of 20
+articles; 11 were No/No and 2 Yes/Yes, so a coin flip chose 13 of 20 (65%) outputs. Llama, the
+judge (D-177), rated 20% of AggreFact-XSum summaries faithful, so ties are expected to dominate
+at full scale too, and T3's output would mostly be a random pick between the debaters.
+
+**Decision:** on a tie (both Yes, both No, or an unreadable Yes/No reply beside a No), the judge
+is asked once more, with both final summaries: `xsum_judge_pairwise@v1`, "Which summary below is
+more faithful to the article, with fewer facts that the article does not support? Reply with A
+or B on the first line, then one sentence saying why." The two are shown in an order drawn from
+the run seed and article ID, against position bias. The reason is kept in the trace. Only if the
+reply names neither summary does the seeded coin flip decide.
+
+The debate itself is unchanged: round 0 + 2 debate rounds, no extra round on a tie. A re-debate
+on No/No would turn the judge into a critic (T2's role), make the cost per article variable, and
+has no precedent in Du et al. 2024 or ChatEval.
+
+**Recorded per run:** `summary.json` counts `decided_by_verdict`, `decided_by_comparison`,
+`decided_by_coin_flip` and `converged`. Each output's `judge_decision` message in `trace.jsonl`
+gives the verdicts and `decided_by`; the comparison reply, with its reason, is the judge message
+just before it.
+
+**Not validated:** AggreFact-XSum labels single summaries, so the comparison prompt has no
+human-labelled check of its own; a sample of its reasons is read after the first full run.
+
+**Source:** the smoke run above; D-174, D-177
+**Approved:** Sameer, 2026-11-02
+**Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
+**Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
+
 ### D-200 · 2026-11-06 · T4 design: homogeneous Planner-Executor-Verifier, with a SumCoT plan and a FActScore fact check by NLI
 
 **Decision:** T4 runs three roles on the cell's backbone, homogeneous, on XSum and CNN/DM. The
@@ -5118,7 +5152,7 @@ triggers a bounded revision loop.
 **Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1, footnote 5, App. D); Min et al. 2023 (arXiv
 2305.14251: App. Table 13); Dhuliawala et al. 2023 (CoVe, App. A); `docs/proposal.md` (T4, Weeks
 9–10); D-007, D-012, D-037, D-045, D-102, D-110, D-118, D-174; commits `eee324c`, `c5fee88`
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** `src/configs/topology/t4_pev.yaml` (`topology.max_rounds`); prompts in
 `src/component/factagent_bench/agents/planner.py`, `executor.py`, `verifier.py`; NLI model in
 `src/component/factagent_bench/agents/tools.py`
@@ -5174,7 +5208,7 @@ entry once measured.
 
 **Source:** the timing script and its output, 2026-11-05 (scratchpad, not kept); the two T0 runs
 above; D-200
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** none
 **Supersedes:** —
 
@@ -5217,7 +5251,7 @@ are unchanged.
 
 **Source:** D-043, D-112, D-200, D-201; the Critic's device comment in
 `src/component/factagent_bench/agents/critic.py`
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** `src/configs/topology/t4_pev.yaml` (`serving.gpu_memory_utilization`);
 `NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/verifier.py`
 **Supersedes:** D-200 only for where the NLI check runs (D-200 left it undecided); D-201's reading
@@ -5283,7 +5317,7 @@ rerun:**
 
 **Source:** the smoke runs `20261106_041420` (Llama XSum) and `20261106_042701` (Llama CNN/DM);
 the replay script and its output (scratchpad, not kept); D-102, D-174, D-200
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** `XSUM_SUMCOT_EXECUTE`, `CNNDM_SUMCOT_EXECUTE` in
 `src/component/factagent_bench/agents/executor.py`
 **Supersedes:** D-200's "Executor, first draft" and "Executor, revision" rows, for the last line
@@ -5373,7 +5407,7 @@ the mean of the three seeds' means:
 **Source:** the smoke runs `20261106_031348`, `20261106_032451` (Mistral), `20261106_041420`,
 `20261106_042701` (Llama); the rescore and validation scripts and their output (scratchpad, not
 kept); D-045, D-200, D-202, D-203
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** `WINDOW_SIZES`, `WINDOW_MIN_ENTAILMENT` in
 `src/component/factagent_bench/agents/verifier.py`
 **Supersedes:** D-200's "Verifier, fact check" row for T4, for facts no single sentence entails
@@ -5479,7 +5513,7 @@ partly reflect cut plans; a T4 result that is better is not explained by them.
 **Source:** the eighteen runs above (`trace.jsonl` `finish_reason`, `metrics.csv` `converged`,
 `source_words` and `output`, `summary.json` `wall_clock_s`); the T0 CNN/DM runs `20260930_*`;
 `src/shellscripts/run_t4_cnndm.sh`; D-012, D-200, D-201, D-202, D-203
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** `sampling.max_tokens` (D-012), unchanged
 **Supersedes:** — (answers D-200's "Not yet verified" item on the 256-token cap, for XSum and
 CNN/DM)
@@ -5549,7 +5583,7 @@ in `results/` and not cited):
 Table 13); Dhuliawala et al. 2023 (CoVe, App. A); Stelmakh et al. 2022 (ASQA); Gao et al. 2023
 (ALCE, `prompts/asqa_default.json`, `eval.py`); D-007, D-117 to D-122, D-126, D-150, D-200 to
 D-205
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** `src/configs/data/tier2_asqa.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
 prompts in `agents/planner.py` (`ASQA_PLAN`), `agents/executor.py` (`ASQA_EXECUTE`) and
 `agents/verifier.py` (`ANSWER_REPORT`, `PASSAGE_DATASETS`); `src/shellscripts/run_t4_asqa.sh`
@@ -5603,46 +5637,12 @@ premises and windows, not a CNN/DM article's hundreds. Not yet measured on SAMSu
 **Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1); Min et al. 2023 (arXiv 2305.14251: App.
 Table 13); Dhuliawala et al. 2023 (CoVe, App. A); D-007, D-012, D-042, D-043, D-200 to D-206; turn
 and sentence counts measured on the frozen sample, 2026-11-12
-**Approved:** — (pending team review)
+**Approved:** Sameer, 2026-11-16 (review of #109)
 **Config:** `src/configs/data/tier1_samsum.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
 prompts in `agents/planner.py` (`SAMSUM_SUMCOT_PLAN`), `agents/executor.py`
 (`SAMSUM_SUMCOT_EXECUTE`) and `agents/verifier.py` (`DIALOGUE_REPORT`, `TURN_DATASETS`,
 `dialogue_turns`); `src/shellscripts/run_t4_samsum.sh`
 **Supersedes:** —
-
-### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
-
-**Finding:** the 20-article smoke test (run
-`20261102_223909_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0`, success, `dirty: false`,
-commit `ee7866b`) worked end to end: 160 model calls, all `stop`, no blank output, about 2.8 min
-per model load. But the judge's Yes/No answers separated the two final summaries in only 7 of 20
-articles; 11 were No/No and 2 Yes/Yes, so a coin flip chose 13 of 20 (65%) outputs. Llama, the
-judge (D-177), rated 20% of AggreFact-XSum summaries faithful, so ties are expected to dominate
-at full scale too, and T3's output would mostly be a random pick between the debaters.
-
-**Decision:** on a tie (both Yes, both No, or an unreadable Yes/No reply beside a No), the judge
-is asked once more, with both final summaries: `xsum_judge_pairwise@v1`, "Which summary below is
-more faithful to the article, with fewer facts that the article does not support? Reply with A
-or B on the first line, then one sentence saying why." The two are shown in an order drawn from
-the run seed and article ID, against position bias. The reason is kept in the trace. Only if the
-reply names neither summary does the seeded coin flip decide.
-
-The debate itself is unchanged: round 0 + 2 debate rounds, no extra round on a tie. A re-debate
-on No/No would turn the judge into a critic (T2's role), make the cost per article variable, and
-has no precedent in Du et al. 2024 or ChatEval.
-
-**Recorded per run:** `summary.json` counts `decided_by_verdict`, `decided_by_comparison`,
-`decided_by_coin_flip` and `converged`. Each output's `judge_decision` message in `trace.jsonl`
-gives the verdicts and `decided_by`; the comparison reply, with its reason, is the judge message
-just before it.
-
-**Not validated:** AggreFact-XSum labels single summaries, so the comparison prompt has no
-human-labelled check of its own; a sample of its reasons is read after the first full run.
-
-**Source:** the smoke run above; D-174, D-177
-**Approved:** Sameer, 2026-11-02
-**Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
-**Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
 
 ### D-208 · 2026-11-16 · T4 results on ASQA: nine runs; T4 gains on Llama, loses MiniCheck on Qwen and Mistral, at 3.5–7× T0's tokens
 
