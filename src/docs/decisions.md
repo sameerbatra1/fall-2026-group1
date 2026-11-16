@@ -7470,3 +7470,646 @@ and finds the same pattern for T5, which Opus never touched.
 **Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
 `src/configs/analysis/claim_check_t6_xsum.yaml`; `src/run_matrix.csv`
 **Supersedes:** — (qualifies the "Reported as" of D-210)
+
+---
+
+### D-214 · 2026-11-06 · T4 design: homogeneous Planner-Executor-Verifier, with a SumCoT plan and a FActScore fact check by NLI
+
+*Numbering:* first D-179, then D-200 on `T4Scripts`; renumbered D-214 when `main` was merged
+in (2026-11-16), since `main`'s D-200 to D-212 are T6's. T4's block is D-214 to D-223.
+
+**Decision:** T4 runs three roles on the cell's backbone, homogeneous, on XSum and CNN/DM. The
+Planner writes a plan once; the Executor drafts from it; the Verifier checks the draft fact by
+fact against the article, and the Executor revises from the Verifier's report until a draft
+passes or the round budget ends. This is the proposal's T4 (Week 9): the Planner outlines the
+source, the Executor drafts per the plan, the Verifier checks each claim with the NLI tool and
+triggers a bounded revision loop.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Planner prompt | `xsum_sumcot_plan@v1`, `cnndm_sumcot_plan@v1`: the article, a blank line, SumCoT's four guiding questions (entities, dates, events, result) on one line, then "Please answer the above questions:" | Wang et al. 2023, §4.1 Stage 1 and App. D, verbatim. SumCoT asks the same questions of CNN/DM and XSum; the two names keep each manifest's label per dataset. The blank line after the article is ours; the paper does not state its separators |
+| Executor, first draft | `xsum_sumcot_execute@v1`: article, questions, the plan, then "Let's integrate the above information and summarize the article in one sentence:". `cnndm_sumcot_execute@v1` asks for "three sentences" | SumCoT Stage 2 (§4.1, footnote 5), verbatim for XSum. CNN/DM takes D-037's sentence count, so T4's CNN/DM outputs are asked for the same length as every other topology's |
+| Executor, revision | the first-draft prompt with `Context: <latest draft>` and the Verifier's report inserted before the request, and "Correct the summary so that every fact in it is supported by the article." before SumCoT's request | the layout is CoVe's final verified-response step (Dhuliawala et al. 2023, App. A): the draft as `Context:`, the verification results as coming "From another source". The correction line is ours: CoVe's final step is few-shot and its demonstrations are not published, so a zero-shot revision needs the request stated |
+| Verifier, fact split | each draft sentence (NLTK `sent_tokenize`) sent with `factscore_atomic_facts@v1`: "Please breakdown the following sentence into independent facts:" and FActScore's eight demonstrations, verbatim (including "a engineer"), sent as earlier chat turns. The reply's `- ` lines are the facts; a reply with none leaves the sentence itself as its one fact | Min et al. 2023, App. Table 13. FActScore splits a generation sentence by sentence. FActScore sent the demonstrations as one completion prompt; chat turns are this project's layout for worked examples (D-110, D-118) |
+| Verifier, fact check | each fact against every article sentence with `microsoft/deberta-large-mnli` (revision `7296194b9009373def4f7c5dad292651e4b5cf4e`, fp32, pairs truncated to 512 tokens on the article side). A fact is supported when its best-entailing article sentence's top label is entailment; otherwise it is reported with that label (contradiction or neutral) | the proposal's "reusing the Phase 3 NLI tool": the same tool and rule as T2's Critic, applied to facts instead of sentences. T2's tool has no entry of its own; this entry records it for T4 |
+| Report and stop | the Verifier writes the report itself: "Every fact in the summary is supported by the article:" and the facts when all pass; otherwise "From another source, these facts in the summary are not supported by the article:" and the failing facts with their labels. The loop stops on the first line of a passing report. A draft with no sentences fails | no model output is parsed to decide the stop, so the stop cannot be misread. An empty draft has nothing supported, so it does not pass vacuously |
+| Round budget | `max_rounds: 4`: at most 4 revisions, so at most 5 drafts and 4 checks; the last revision is not checked | the same budget as T1 and T2 (D-102) |
+| Personas | none; every role sends its paper's prompt as given | as T3 (D-174), so T4 measures the pipeline, not role-play |
+| Running order | staged, one role over every article at a time (`StagedTopology`, D-174); after a pass every later stage skips that article. With one backbone, the runner runs it article by article; the output is the same either way | lets a later heterogeneous T4 serve roles on different backbones one at a time, with no change to the topology |
+| Decoding and seeds | D-007, unchanged; every call uses the run seed; `sampling.max_tokens` 256 for every call (D-012) | as every topology |
+
+**Recorded per run:**
+- `n_rounds`: drafts written, 1 to 5. `converged`: the Verifier passed a draft.
+- `summary.json` adds `verified` (outputs whose draft passed) and `verified_by_round` (passes in
+  checks 0–3).
+- Token cost sums every call: the plan, every draft, and every fact-split call.
+- An example's wall-clock time is the sum of its call latencies, including the NLI check's time;
+  loading the NLI model is not counted.
+- A passing check adds a zero-cost `verifier_pass` message to `trace.jsonl`.
+
+**Known limitations:**
+- `n_messages` in `metrics.csv` is not a count of model calls: one Verifier message covers one
+  fact-split call per draft sentence, and a pass adds the `verifier_pass` message.
+- T4 revises against a sentence-level NLI check, the kind of check SummaC makes when scoring
+  (`tals/albert-xlarge-vitaminc-mnli`). A SummaC gain may partly be T4 fitting a similar signal,
+  so T4 is read on the primary metrics, AlignScore and MiniCheck (D-045). T3 kept NLI out of its
+  method for this reason (D-174).
+
+**Not yet verified:**
+- How often an opening line ("Here is a summary of the article in three sentences:", "The article
+  discusses…") becomes a fact that fails the check. 304 of 500 seed-0 Llama T0 CNN/DM outputs
+  (`20260930_223824`) open with such a line; whether the SumCoT prompt draws as many is unknown.
+- Whether 256 tokens cuts off Planner answers on long CNN/DM articles.
+- Whether every backbone marks its facts with `- `. Any other marking leaves the whole sentence as
+  one fact, a coarser check with no error.
+- To be checked by a smoke run of about 20 articles per dataset before the full runs.
+
+**Not decided here:**
+- Where the NLI check runs: on CPU it is too slow for CNN/DM (D-215); a GPU setting gets its own
+  entry.
+- Heterogeneous T4 (proposal Week 10: Executor/Verifier contrast with the Planner held fixed).
+- T4 on ASQA: the roles have prompts for XSum and CNN/DM only. *Answered by D-220.*
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1, footnote 5, App. D); Min et al. 2023 (arXiv
+2305.14251: App. Table 13); Dhuliawala et al. 2023 (CoVe, App. A); `docs/proposal.md` (T4, Weeks
+9–10); D-007, D-012, D-037, D-045, D-102, D-110, D-118, D-174; commits `eee324c`, `c5fee88`
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/topology/t4_pev.yaml` (`topology.max_rounds`); prompts in
+`src/component/factagent_bench/agents/planner.py`, `executor.py`, `verifier.py`; NLI model in
+`src/component/factagent_bench/agents/tools.py`
+**Supersedes:** —
+
+### D-215 · 2026-11-06 · T4's NLI check on CPU: about 10 s per fact on XSum and 29 s on CNN/DM, too slow for CNN/DM
+
+**Finding:** T4's NLI check (`NLIFactCheckTool.check_claims`, on CPU as the Verifier builds it,
+commit `c5fee88`) was timed on 8 XSum and 8 CNN/DM articles, drawn with `random.seed(0)` from the
+frozen evaluation samples. The claims were the sentences of seed-0 Mistral-7B T0 summaries (runs
+`20260914_012709` for XSum, `20260930_171441` for CNN/DM). Machine: the project instance (AMD EPYC
+7R32, 4 vCPUs, 2 cores), PyTorch on 2 threads, 2026-11-05.
+
+| | XSum | CNN/DM |
+| --- | --- | --- |
+| Article length, mean sentences (range) | 20 (4–35) | 48 (17–88) |
+| Time per claim, mean (range) | **10.5 s** (1.6–24.4 s) | **28.7 s** (6.3–49.6 s) |
+| One summary checked sentence by sentence, mean (longest) | 25.3 s (48.7 s) | 135.7 s (346.9 s) |
+
+Time grows with article length: each claim is scored against every article sentence.
+
+**Projected cost per run** (500 articles, one backbone, one seed; the NLI check only, model calls
+not included). T4 checks facts, not sentences. FActScore's eight demonstrations average 6.5 facts
+per sentence (52 facts over 8 sentences, D-214), assumed here until a T4 run measures it:
+
+| | Facts per check | Time per check | Every draft passes at the first check | Every article uses all 4 checks |
+| --- | --- | --- | --- | --- |
+| XSum (1 sentence) | ~6.5 | ~1.1 min | ~9.5 h | ~38 h |
+| CNN/DM (3 sentences) | ~20 | ~9.3 min | ~3.2 days | ~13 days |
+
+Each dataset needs 9 runs (3 backbones × 3 seeds).
+
+**Reading:** on CPU, T4 on CNN/DM is not practical; XSum is slow but possible. The check has to
+run faster before the full T4 runs, for example on the GPU beside vLLM; that change gets its own
+entry once measured.
+
+**Caveats:**
+- 8 articles per dataset; the figures are rough.
+- Atomic facts are shorter than the sentences timed; the time per claim is set mostly by the
+  number of article sentences, so it is expected to change little.
+- More CPU threads would help somewhat, not by the factor needed for CNN/DM.
+
+**Checked 2026-11-10 against the eighteen full T4 runs (D-219), with the check on the GPU (D-216):**
+- Facts per sentence: passing reports list 6.0–7.9 facts per draft sentence on XSum and 4.8–6.6
+  on CNN/DM (by backbone), close to the 6.5 assumed above. Only a passing report lists every fact,
+  so these are for drafts that passed.
+- Time: a first check that passes takes a median 0.29–0.40 s per fact (by dataset and backbone),
+  the fact-split model calls included, against 10.5 s (XSum) and 28.7 s (CNN/DM) per claim on
+  CPU. A failing fact also gets D-218's window check, so a failing check costs more per fact than
+  this. A whole run, model calls and scoring included, takes 1.8–3.6 h on XSum and 3.1–5.1 h on
+  CNN/DM, against the NLI-only CPU projections above of 9.5–38 h and 3.2–13 days.
+- The reading that CNN/DM is impractical holds for the CPU only.
+
+**Source:** the timing script and its output, 2026-11-05 (scratchpad, not kept); the two T0 runs
+above; D-214
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** none
+**Supersedes:** —
+
+### D-216 · 2026-11-06 · T4's NLI check on the GPU in batches, with each fact's result kept per example
+
+**Decision:** three changes to T4's Verifier only, to make the full T4 runs practical (D-215).
+T2's Critic and the shared tool in `tools.py` are unchanged.
+
+| Change | Value | Reason |
+| --- | --- | --- |
+| Device | the Verifier builds `BatchedNLIFactCheckTool` with the device auto-detected: CUDA when there is one, beside vLLM | on CPU a CNN/DM run needs about 3 to 13 days of NLI time (D-215) |
+| vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t4_pev.yaml` (16.55 of 22.06 GiB) | with the NLI model on the GPU first, 20.03 GiB is left free (the Critic's measurement on the A10G, 2026-10-05, in `critic.py`), less than vLLM's default asks for. 0.85 (18.75 GiB) ran out of memory in the smoke run: vLLM held 20.05 GiB, above its share, leaving 16 MiB, and the NLI pass failed on the first XSum article. 0.75 ran both smoke datasets with no memory error. A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112), so T4 stays comparable with T0–T3. T5 keeps its own 0.85 (D-112) |
+| Batching | each fact is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`), and the probabilities are joined before the best sentence is picked | at a 0.75 memory share the smoke runs (Mistral-7B and Llama-3.1-8B, 20 XSum and 20 CNN/DM articles) left at least 2.4 GiB of the GPU free, NLI model included. 8 pairs at the 512-token cap peak at 2.84 GiB, weights included (measured on the A10G, 2026-11-06). A whole CNN/DM article (up to 88 sentences at up to 512 tokens) in one pass would exceed the room left; 8 does not. Padding is per batch and masked, so the result matches one pass up to float rounding |
+| Precision | fp32, unchanged | fp16 would be faster but can flip borderline labels; not needed unless fp32 is still too slow |
+| Fact cache | the Verifier keeps each (example, fact) result and sends only facts not yet checked for that example to the NLI model | a fact's result depends only on the fact and the article, so a fact a revision keeps word for word gets the result a recheck would give |
+| Repeated facts | a fact repeated within one draft is checked and listed once, first-seen order | FActScore's split can give the same fact for two sentences; the report lists it once |
+
+**Effect on results:** none intended. Every pass or fail should match the CPU check, apart from
+float rounding on borderline facts. A cached fact adds no NLI time to the report's latency, so
+`wall_clock_s` counts only the checks actually run. The model calls (plan, drafts, fact splits)
+are unchanged.
+
+**Not yet verified (smoke run, ~20 articles per dataset, before the full runs):**
+- vLLM starts at 0.75 with the NLI model loaded, and the batched pass does not run out of memory
+  on the longest CNN/DM article.
+- The time per fact on the A10G, to replace D-215's CPU figures.
+- How many facts the cache saves per revision.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-219), in place of the smoke run:**
+- Memory: answered. All eighteen runs finished with status `success` at the 0.75 share, the NLI
+  model on the GPU and batches of 8. The CNN/DM runs cover all 500 articles of the frozen sample,
+  its longest article included.
+- Time per fact: partly answered. A first check that passes takes a median 0.29–0.40 s per fact,
+  the fact-split calls included (D-215's check). The trace records the split calls and the NLI
+  check as one latency, so the NLI share alone is not known.
+- Cache saving: still open. A failing report lists only the failing facts, so the facts of each
+  draft cannot be rebuilt from the trace; it needs a count logged by the Verifier.
+- The condition in **Supersedes** is met: the GPU timing is confirmed, so D-215's reading that
+  CNN/DM is impractical no longer applies.
+
+**Source:** D-043, D-112, D-214, D-215; the Critic's device comment in
+`src/component/factagent_bench/agents/critic.py`
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/topology/t4_pev.yaml` (`serving.gpu_memory_utilization`);
+`NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/verifier.py`
+**Supersedes:** D-214 only for where the NLI check runs (D-214 left it undecided); D-215's reading
+that CNN/DM is impractical, once the smoke run confirms the GPU timing
+
+### D-217 · 2026-11-06 · T4's Executor asks for the summary alone: "Reply with only the summary." after SumCoT's request
+
+**Decision:** both Executor templates end with "Reply with only the summary." after SumCoT's
+Stage 2 request, on the same line, in first drafts and revisions:
+`xsum_sumcot_execute@v2`, `cnndm_sumcot_execute@v2`. Nothing else in either prompt changes.
+T1 (D-102's `xsum_self_check_revise@v2`) and T3 (`xsum_debate@v1`, D-174) end their requests
+the same way, for the same reason: the reply is checked and scored as it stands.
+
+**Finding behind it (v1, the smoke runs at the 0.75 share, seed 0, 20 articles per dataset):**
+Llama-3.1-8B's Executor often sent back something other than a summary: the Planner's numbered
+lists ("**Important entities:** 1. US 2. Russia …"), or the summary followed by a note on its
+edits ("I have corrected the summary to reflect the information in the article …"). It grew with
+the revision rounds, so it reached the scored output: on XSum, plan-like drafts went from 1 of 20
+in the first draft to 6 of 19 in the last revision. The 6 XSum outputs that were plan-like
+scored AlignScore 0.58 and MiniCheck 0.47, against 0.99 and 0.77 for the 6 clean ones, and they
+are the drafts that hit the 256-token cap. T4's Llama XSum AlignScore was 0.80 on the 20 articles,
+against 0.97 for T0 (`20260914_033225`) on the same articles. Mistral-7B's outputs were clean.
+
+**Placement test:** every Executor call of the two Llama smoke runs (98 XSum, 92 CNN/DM) was
+replayed with the same seed, plan, previous draft and Verifier report, under three prompts.
+A failure is a reply with the plan's lists or markdown, a note on its edits, an opening line
+("Here is…"), or a line break.
+
+| Prompt | XSum failures | CNN/DM failures | Hit the 256-token cap | Mean words, XSum / CNN/DM |
+| --- | --- | --- | --- | --- |
+| v1 as run (the trace) | 52 / 98 | 39 / 92 | 20 (smoke trace) | 66 / 106 |
+| v1, replayed | 53 / 98 | 39 / 92 | 18 | 67 / 106 |
+| the line before SumCoT's request | 1 / 98 | 0 / 92 | 1 | 40 / 79 |
+| **the line after it (chosen)** | **0 / 98** | **0 / 92** | **0** | **39 / 81** |
+
+The v1 replay reproduces the trace, so the comparison is fair. With the line after the request,
+all 98 XSum replies are one sentence (T0 Llama XSum averages 38.9 words), and 77 of 92 CNN/DM
+replies are three sentences (13 are two; T0 Llama CNN/DM averages 99.6 words). A read of four
+replies against their v1 versions found the same content without the lists and notes.
+
+**Effect on results:** T4 runs with v1 templates are not comparable with v2 runs; the four smoke
+runs (all v1, scratchpad only) are not cited. Only Llama-3.1-8B was replayed; Mistral-7B was
+already clean under v1, and Qwen2.5-7B has had no T4 smoke run.
+
+**Not yet verified:**
+- The metrics and the Verifier's pass rate under v2: needs a 20-article smoke rerun.
+- Whether replies are shorter than T0's on CNN/DM (81 vs 99.6 words) for a reason that matters
+  to the metrics.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-219), all with v2, in place of the smoke
+rerun:**
+- Metrics and pass rate under v2: answered; the figures are in D-218's answer below. Llama's
+  failure is gone. Under this entry's failure check (lists or markdown, a note on edits, an
+  opening "Here is…", a line break; a pattern match, not a read), 0 of 4,207 XSum and 0 of 4,135
+  CNN/DM Llama Executor replies fail, and no final output does. Llama's XSum AlignScore is 0.898
+  over the 1,500 outputs, against 0.876 for T0 (`20260914_033225` and its two later seeds); the
+  smoke run had 0.80 against 0.97 on 20 articles.
+- Qwen2.5-7B, never replayed: 0 of 4,714 XSum and 0 of 4,527 CNN/DM Executor replies fail.
+  Mistral-7B: 7 of 5,565 XSum and 30 of 5,044 CNN/DM replies fail, with 0 and 5 of 1,500 final
+  outputs.
+- Shorter CNN/DM replies: still open. Full-run means are 67.5 (Qwen), 84.0 (Llama) and 73.5
+  (Mistral) words, against 79.8, 99.5 and 104.6 for T0 (D-219).
+
+**Source:** the smoke runs `20261106_041420` (Llama XSum) and `20261106_042701` (Llama CNN/DM);
+the replay script and its output (scratchpad, not kept); D-102, D-174, D-214
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `XSUM_SUMCOT_EXECUTE`, `CNNDM_SUMCOT_EXECUTE` in
+`src/component/factagent_bench/agents/executor.py`
+**Supersedes:** D-214's "Executor, first draft" and "Executor, revision" rows, for the last line
+of the prompt only
+
+### D-218 · 2026-11-06 · T4's Verifier also checks a fact against runs of 2 and 3 consecutive article sentences, at a 0.8 entailment cutoff
+
+**Decision:** a fact that no single article sentence entails, under D-214's rule, is checked again
+against every run of 2 and every run of 3 consecutive article sentences, each run joined by a
+space (`WINDOW_SIZES = (2, 3)`). It is cleared if one run's entailment probability is at least
+0.8 (`WINDOW_MIN_ENTAILMENT`). A fact that stays weak is reported with its single-sentence label,
+as before. Same model, truncation and batching as D-216. Only `BatchedNLIFactCheckTool` changes,
+and only T4 uses it; T2's Critic builds `NLIFactCheckTool`, which keeps the single-sentence rule.
+
+**Why:** news articles name someone once and then refer back ("The Premier League champions…",
+"he", "the club"). A fact that joins the two can't be entailed by either sentence alone. In the
+four smoke runs (Mistral-7B and Llama-3.1-8B, 20 XSum and 20 CNN/DM articles, seed 0), only 9 of
+80 articles ever passed; 80% of flagged facts were neutral, not contradicted. The Executor spent
+its rounds rewriting supported facts. Example: "Manchester City was fined £50 million" scored 0.03
+against single sentences and 1.00 against the 2-sentence run that names the club and the fine.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Run lengths | 2 and 3 sentences | in a rescore of the 1,402 flagged facts with no cutoff (top label entailment), 2-sentence runs cleared 43% and 2 + 3 cleared 56% |
+| Cutoff | P(entailment) ≥ 0.8 for a run, stricter than the single-sentence rule | of 24 randomly drawn facts cleared by 2-sentence runs with no cutoff, 16 were clear false alarms, 5 correct but loose, 2 questionable and 1 a real error ("rescheduled" for "cancelled"). The 3 doubtful ones scored 0.50–0.65; every one above 0.80 was supported |
+| Order | runs are scored only for facts no single sentence entails | facts that pass today cost no extra time and keep the same result |
+| Report label | the best single sentence's label and probability | the Executor's feedback for a fact that stays weak is unchanged |
+
+**Check of the implementation on the smoke traces** (the repo's `BatchedNLIFactCheckTool` on
+every flagged fact, on the A10G with no vLLM running, 2026-11-06):
+
+| Run | Flagged facts | Cleared at 0.8 | First drafts passing, before → after | Extra NLI time per 20-article run |
+| --- | --- | --- | --- | --- |
+| XSum Mistral | 330 | 191 | 0 → 7 | 27 s |
+| CNN/DM Mistral | 421 | 179 | 1 → 2 | 98 s |
+| XSum Llama | 334 | 108 | 0 → 5 | 27 s |
+| CNN/DM Llama | 317 | 130 | 1 → 3 | 74 s |
+| **Total** | **1,402** | **608 (43%)** | **2 → 17 of 80** | |
+
+- With the runs switched off (`window_sizes=()`), the tool re-flags all 1,402 facts: the
+  single-sentence rule is unchanged.
+- Articles that would pass in some round go from 9 to about 35 of 80. Only the first-draft count
+  is exact: later drafts would differ, since the Executor would get different reports.
+- A read of 32 randomly drawn facts cleared at 0.8 found 28 supported and 4 loose (for example
+  "The upcoming fixtures include Hull (away) on May 24, 2015", where the article gives no year);
+  none contradicted the article.
+- The extra time is the worst case, with every round still run. Fewer rounds should save more
+  than the runs cost.
+
+**Effect on results:** T4 runs before and after this change are not comparable; the four smoke
+runs are not cited. T4's check is now looser than T2's for the same fact, so a T4–T2 difference
+in pass rate is partly the rule. T4 is read on AlignScore and MiniCheck (D-045), not on its own
+pass rate.
+
+**Known limitations:**
+- A run can support a fact that the summary got by mixing up two nearby sentences. The cutoff
+  limits this; it does not remove it.
+- The cutoff rests on 24 + 32 read samples from one seed.
+- A 3-sentence run is more often cut at the 512-token cap on long CNN/DM sentences; the cut is on
+  the article side, as for single sentences.
+
+**Not yet verified:**
+- Pass rate, round count, run time and metrics with D-217 and D-218 together: needs a 20-article
+  smoke rerun.
+- Qwen2.5-7B: no T4 smoke run yet.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-219), with D-217 and this entry together,
+in place of the smoke rerun.** Pooled over seeds 0–2 (1,500 articles per row); the metrics are
+the mean of the three seeds' means:
+
+| Dataset | Backbone | Passed at some check | Passed at the first check | Mean drafts | Wall-clock per run | AlignScore | MiniCheck |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| XSum | Qwen2.5-7B | 56.9% | 29.9% | 3.14 | 1.80–1.82 h | 0.869 | 0.646 |
+| XSum | Llama-3.1-8B | 71.5% | 28.2% | 2.80 | 1.93–1.96 h | 0.898 | 0.755 |
+| XSum | Mistral-7B-v0.3 | 42.2% | 19.9% | 3.71 | 3.37–3.62 h | 0.857 | 0.632 |
+| CNN/DM | Qwen2.5-7B | 65.9% | 25.5% | 3.02 | 3.08–3.21 h | 0.804 | 0.779 |
+| CNN/DM | Llama-3.1-8B | 77.2% | 23.8% | 2.76 | 3.94–4.04 h | 0.836 | 0.832 |
+| CNN/DM | Mistral-7B-v0.3 | 54.7% | 23.7% | 3.36 | 5.03–5.12 h | 0.841 | 0.809 |
+
+- The smoke-trace rescore above projected 17 of 80 first drafts passing (21%) and about 35 of 80
+  (44%) passing in some round, for Mistral and Llama. The full runs give 20–28% at the first
+  check and 42–77% at some check for those two backbones.
+- Qwen2.5-7B: answered by the six Qwen runs in the table.
+- As stated above, T4 is read on AlignScore and MiniCheck, not on its own pass rate; this table
+  does not compare T4 with other topologies.
+
+**Source:** the smoke runs `20261106_031348`, `20261106_032451` (Mistral), `20261106_041420`,
+`20261106_042701` (Llama); the rescore and validation scripts and their output (scratchpad, not
+kept); D-045, D-214, D-216, D-217
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `WINDOW_SIZES`, `WINDOW_MIN_ENTAILMENT` in
+`src/component/factagent_bench/agents/verifier.py`
+**Supersedes:** D-214's "Verifier, fact check" row for T4, for facts no single sentence entails
+
+### D-219 · 2026-11-07 (CNN/DM added 2026-11-10) · T4 on XSum and CNN/DM: the Planner's plan is cut at the 256-token cap on 82% of XSum and 91% of CNN/DM articles; the eighteen runs stand, with the cut as a known limitation
+
+**Decision:** the nine T4 XSum runs and the nine T4 CNN/DM runs (3 backbones × seeds 0–2 each)
+are kept as T4's Tier 1 results with D-012's 256-token cap unchanged. The Planner's answer to
+SumCoT's four questions stops at the cap (`finish_reason: length`) in 3,697 of 4,500 XSum articles
+and 4,075 of 4,500 CNN/DM articles, and the Executor drafts from that cut plan. This is recorded
+as a known limitation, not fixed by a rerun. All eighteen runs have status `success`, 500 rows, no
+blank outputs and `git.dirty: false` on branch `T4Scripts`. The XSum runs are from commit
+`d2ba6ef`; the CNN/DM runs are from `d58a698`, which differs from `d2ba6ef` only by the XSum
+results, this file and `run_t4_xsum.sh`, so both sets ran the same code.
+
+| Run ID | Backbone | Seed | Plans cut at the cap | Wall-clock |
+| --- | --- | --- | --- | --- |
+| `20261106_154216_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | 434 / 500 | 1.82 h |
+| `20261106_173140_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | 420 / 500 | 1.80 h |
+| `20261106_191953_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | 433 / 500 | 1.82 h |
+| `20261106_210937_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | 402 / 500 | 1.96 h |
+| `20261106_230727_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | 407 / 500 | 1.93 h |
+| `20261107_010405_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | 399 / 500 | 1.96 h |
+| `20261107_030205_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | 408 / 500 | 3.62 h |
+| `20261107_064003_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | 399 / 500 | 3.37 h |
+| `20261107_100243_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | 395 / 500 | 3.57 h |
+| `20261107_151145_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | 468 / 500 | 3.21 h |
+| `20261107_182438_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | 471 / 500 | 3.08 h |
+| `20261107_213004_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | 463 / 500 | 3.12 h |
+| `20261108_003735_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | 483 / 500 | 4.02 h |
+| `20261108_043919_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | 479 / 500 | 3.94 h |
+| `20261108_083611_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | 476 / 500 | 4.04 h |
+| `20261108_123914_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | 405 / 500 | 5.12 h |
+| `20261108_174640_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | 414 / 500 | 5.03 h |
+| `20261108_224912_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | 416 / 500 | 5.09 h |
+
+Total 21.9 h for XSum, 36.7 h for CNN/DM. `run_t4_cnndm.sh` estimated 65–105 GPU-hours for
+CNN/DM; the sweep took about half of the low end.
+
+**Calls cut at the cap, summed over the three seeds:**
+
+| Dataset | Backbone | Planner | Verifier (fact split) | Executor | Final outputs cut (`length_cap_rate`) |
+| --- | --- | --- | --- | --- | --- |
+| XSum | Qwen | 1,287 / 1,500 (85.8%) | 1 | 0 | 0.0% in every seed |
+| XSum | Llama | 1,208 / 1,500 (80.5%) | 13 | 1 | 0.0% in every seed |
+| XSum | Mistral | 1,202 / 1,500 (80.1%) | 112 | 6 | 0.2% / 0.0% / 0.0% |
+| CNN/DM | Qwen | 1,402 / 1,500 (93.5%) | 0 | 0 | 0.0% in every seed |
+| CNN/DM | Llama | 1,438 / 1,500 (95.9%) | 2 | 0 | 0.0% in every seed |
+| CNN/DM | Mistral | 1,235 / 1,500 (82.3%) | 40 | 3 | 0.0% in every seed |
+
+The Verifier column counts Verifier messages with at least one fact-split call cut; one message
+covers one call per draft sentence (D-214). Mean Planner completion is 246–252 tokens on every
+XSum run and 247–255 on every CNN/DM run: an uncut plan is the exception. As expected when only
+the XSum runs were in, the cap cuts more CNN/DM plans than XSum plans, for every backbone.
+
+**Reason for keeping the runs:**
+- The cap is D-012's, the same for every call of every topology. Raising it for the Planner alone
+  would make T4 the one topology with a different decoding budget, and T4's token cost (H4) would
+  rise with it.
+- The summary itself is not cut: the Executor and the final outputs almost never reach the cap, so
+  the outputs scored by AlignScore and MiniCheck are complete.
+- A rerun with a larger Planner cap costs about 22 GPU-hours for XSum and about 37 for CNN/DM.
+
+**What the cut does and does not show:**
+- XSum: articles whose plan is cut pass the Verifier less often (pooled over the three seeds: Qwen
+  55.8% cut vs 63.8% uncut; Llama 69.9% vs 78.4%; Mistral 38.9% vs 55.7%), and their AlignScore is
+  lower.
+- CNN/DM: the gap does not appear. Articles whose plan is cut pass slightly more often (Qwen 66.2%
+  cut vs 61.2% uncut; Llama 77.3% vs 74.2%; Mistral 55.5% vs 50.9%), and the direction is not the
+  same in every seed. AlignScore is about the same for Qwen (0.804 vs 0.811) and Mistral (0.840 vs
+  0.845) and lower for Llama (0.832 vs 0.918). The uncut groups are small: 98 (Qwen), 62 (Llama)
+  and 265 (Mistral) articles over three seeds.
+- On both datasets the two groups are not comparable: cut plans come from longer articles (median
+  source words, XSum 341 vs 141; CNN/DM 611–649 vs 286–425 across backbones). The runs cannot
+  separate the effect of the cut from the effect of article length, and this entry claims neither.
+
+**Effect on results:** T4's Tier 1 results measure SumCoT with a plan limited to 256 tokens, not
+SumCoT as published (Wang et al. 2023 state no limit). A T4 result that is worse than T0 or T2 may
+partly reflect cut plans; a T4 result that is better is not explained by them.
+
+**Known limitations:**
+- Most plans end mid-sentence. The Executor's prompt does not say the plan is cut.
+- A cut plan often stops before SumCoT's fourth question (the result), which XSum's one-sentence
+  summary often turns on: in seed 0, only 42% (Qwen), 42% (Llama) and 34% (Mistral) of cut XSum
+  plans contain the word "result" at all; on CNN/DM, 37%, 32% and 37%. This is a keyword count,
+  not a read of the plans.
+
+**Other open items answered by the CNN/DM runs:**
+- D-214, opening lines: few outputs open with a line such as "Here is…" or "The article…" (8 of
+  1,500 for Qwen, 7 for Llama, 33 for Mistral; a prefix match, not a read), against 304 of 500
+  for seed-0 Llama T0 (`20260930_223824`).
+- D-216, memory: every CNN/DM run finished with no out-of-memory error at the 0.75 share and a
+  batch of 8, so the batched check fits the long CNN/DM articles.
+- D-216, time: the full CNN/DM runs take 3.1–5.1 h each on the A10G, against D-215's CPU
+  projection of days. The NLI time per fact was not measured separately.
+
+**Not yet verified:**
+- Whether a larger Planner cap changes AlignScore or MiniCheck: needs a rerun, not planned.
+- D-217's question, whether T4's shorter CNN/DM outputs matter to the metrics: mean output is
+  67.5 words (Qwen), 84.0 (Llama) and 73.5 (Mistral), against 79.8, 99.5 and 104.6 for T0
+  (seeds 0–2, runs `20260930_*`; Llama from `20260930_223824` on).
+
+**Source:** the eighteen runs above (`trace.jsonl` `finish_reason`, `metrics.csv` `converged`,
+`source_words` and `output`, `summary.json` `wall_clock_s`); the T0 CNN/DM runs `20260930_*`;
+`src/shellscripts/run_t4_cnndm.sh`; D-012, D-214, D-215, D-216, D-217
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `sampling.max_tokens` (D-012), unchanged
+**Supersedes:** — (answers D-214's "Not yet verified" item on the 256-token cap, for XSum and
+CNN/DM)
+
+### D-220 · 2026-11-10 · T4 on ASQA: a plan of the question's interpretations, an answer under ALCE's citation rules, and facts checked passage by passage with the markers removed
+
+*Numbering:* T4's entries are D-214 to D-223. They were first D-179 to D-184, then D-200 to
+D-209 on `T4Scripts`; both ranges collided with `main` (D-200 to D-212 are T6's), so they were
+renumbered when `main` was merged in, 2026-11-16. This entry continues T4's block.
+
+**Decision:** T4 runs on ASQA (Tier 2) with the same three roles, loop, budget, decoding and
+serving as on XSum and CNN/DM (D-214 to D-218), and new prompts for the Planner and the Executor.
+The Verifier keeps FActScore's prompt and the NLI rule. Every change is keyed by dataset, so the
+XSum and CNN/DM prompts and checks are unchanged.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Source layout | `Question: <question>`, a blank line, then the five passages in ALCE's format (D-117), for the Planner and the Executor | the layout of T0's `asqa_alce_vanilla` user message (D-118) without its instruction, and of T1's ASQA prompts (D-150, item 4), so every topology shows ASQA the same way |
+| Planner, `asqa_plan@v1` | the source, a blank line, "What are the different interpretations of this question? Which search results answer each interpretation, and what answer does each give?" on one line, then SumCoT's "Please answer the above questions:" | SumCoT's questions (entities, dates, events, result) are written for news. ASQA's questions are ambiguous, and a good answer covers each interpretation (Stelmakh et al. 2022), so the plan lists the interpretations and the passages that answer them, as SumCoT's plan lists an article's elements. The questions are ours; SumCoT has no QA variant. SumCoT's layout and answer cue are kept |
+| Executor, first draft, `asqa_execute@v1` | the source, the plan questions and the plan, then "Let's integrate the above information and write an accurate, engaging, and concise answer to the question in an unbiased and journalistic tone, using only the search results." followed by ALCE's four citation sentences word for word ("Always cite for any factual claim. …"), then "Reply with only the answer." | SumCoT's Stage 2 opening, then T1's restatement of T0's ALCE instruction (D-150, item 3) turned into the request, so T4's answers are held to the same task and citation rules as T0's and T1's. The metrics need citations: D-120's citation quality reads the `[n]` markers |
+| Executor, revision | as D-214, with "Correct the answer so that every fact in it is supported by the search results." | D-214's wording with "answer" for "summary" and "search results" for "article" |
+| Worked examples | none | ALCE's examples answer without a plan, so they do not show the Executor's input; T4 on XSum and CNN/DM is zero-shot too. T0 and T1 send two ALCE examples (D-118), so T4's answers may cite less consistently; this is measured by the smoke run and the citation metric, not assumed |
+| Verifier, fact split | each answer sentence (NLTK `sent_tokenize`) with its citation markers removed by D-126's rule (ALCE's `remove_citations`); a sentence left empty is dropped; then `factscore_atomic_facts@v1`, unchanged | the markers name passages; they are not facts, and FActScore's demonstrations have none |
+| Verifier, premises | one premise text per passage, `Title: <title>`, a newline, then the passage text: the form the citation metric gives its judge (`metrics/citation.py`, from ALCE's `eval.py`). Every sentence of every passage is a premise; D-218's 2- and 3-sentence windows run inside one passage and never join the end of one passage to the start of the next (`BatchedNLIFactCheckTool.check_claims_in`) | the five passages are separate 100-word Wikipedia chunks that often start and end mid-sentence; joined into one text, NLTK would merge one passage's last fragment with the next one's first |
+| Verifier, what is checked | every fact against all five passages, not only the ones its sentence cites | FActScore checks against the whole knowledge source; T1's ASQA feedback checks the cited passages (D-150, item 1), so T4 does not check citations. Citation quality is left to D-120's metric |
+| Report | "Every fact in the answer is supported by the search results:" or "From another source, these facts in the answer are not supported by the search results:", then the facts as in D-214 | D-214's sentences with ASQA's words; the stop still reads only the first line the Verifier writes |
+| Decoding | D-119's ASQA cap, `sampling.max_tokens` 300, for every call, from `tier2_asqa.yaml`; seeds and sampling as D-007 | as T0 and T1 on ASQA |
+| Serving | `t4_pev.yaml` unchanged: the NLI model on the GPU, vLLM at 0.75 (D-216) | ASQA's five passages (median 527 words) are shorter than a CNN/DM article (604), which ran at 0.75 with no memory error (D-219) |
+| Data, metrics | D-122's frozen 500-question sample and D-120's suite, unchanged (`tier2_asqa.yaml`) | as T0 and T1 |
+
+**Recorded per run:** as D-214: `n_rounds`, `converged`, `verified`, `verified_by_round`, and every
+call's tokens and latency.
+
+**Expected time:** about 27 GPU-hours for nine runs (22–37 h): Qwen ~2.3 h, Llama ~2.6 h, Mistral
+~4.1 h per seed. This is the eighteen XSum and CNN/DM runs (D-219) scaled by ASQA's answer length
+(1.8 sentences on T0, against 1.0 on XSum and 3.0 on CNN/DM), since the Verifier's time follows
+the number of draft sentences. Not yet measured on ASQA.
+
+**Known limitations:**
+- The Planner's questions and the Executor's request are ours; neither paper evaluated QA.
+- The Verifier does not check that a fact is supported by the passage its sentence cites, so a
+  revision can keep or introduce a wrong citation while every fact passes. T4's ASQA citation
+  scores are read with this in mind.
+- Facts are checked against passages that may be irrelevant to the question (ALCE's instruction
+  says some may be); a fact supported by an off-topic passage passes.
+- As on XSum and CNN/DM, the plan can be cut at the token cap (D-219); ASQA's cap is 300.
+
+**Smoke run, 2026-11-10** (`20261110_030309_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed0`,
+Qwen2.5-7B, seed 0, six questions, two from each stratum, run from an uncommitted tree; not kept
+in `results/` and not cited):
+- Status `success`, no blank outputs, no final output cut at the cap; every answer cites passages
+  as `[n]`, so the zero-shot request is followed for citation format on these six.
+- Three of six passed the Verifier, all after one revision; none passed its first draft. The
+  revisions removed unsupported details (e.g. "through a series of executive actions") rather
+  than rewording them, so answers get shorter, as D-150 expected of T1 (`str_em` may fall).
+- One answer said the winner "cannot be determined" from the passages. Claims about the passages
+  ("none of the documents mention …") are never entailed by them, so such an answer cannot pass
+  and uses the whole budget; this is a known limitation, not fixed here.
+- The Planner's plan stopped at the 300-token cap on 5 of 6 questions, as on XSum and CNN/DM (D-219).
+- Generation took 99 s for six questions (about 17 s each, about 2.3 h for 500 on Qwen),
+  in line with the estimate above; vLLM startup took 170 s and scoring 98 s.
+
+**Not yet verified:**
+- Citation quality and `str_em` against T0 and T1 at scale: to be read from the full runs.
+- The time estimate for Llama and Mistral: to be checked against the first full runs.
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1); Min et al. 2023 (arXiv 2305.14251: App.
+Table 13); Dhuliawala et al. 2023 (CoVe, App. A); Stelmakh et al. 2022 (ASQA); Gao et al. 2023
+(ALCE, `prompts/asqa_default.json`, `eval.py`); D-007, D-117 to D-122, D-126, D-150, D-214 to
+D-219
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/data/tier2_asqa.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
+prompts in `agents/planner.py` (`ASQA_PLAN`), `agents/executor.py` (`ASQA_EXECUTE`) and
+`agents/verifier.py` (`ANSWER_REPORT`, `PASSAGE_DATASETS`); `src/shellscripts/run_t4_asqa.sh`
+**Supersedes:** — (answers D-214's "Not decided here" item on ASQA)
+
+### D-221 · 2026-11-12 · T4 on SAMSum: SumCoT's questions asked of the dialogue, a summary with no length set, and facts checked turn by turn
+
+*Numbering:* continues T4's block after D-220.
+
+**Decision:** T4 runs on SAMSum (Tier 1) with the same three roles, loop, budget, decoding and
+serving as on XSum and CNN/DM (D-214 to D-218). The Planner and the Executor get SAMSum templates,
+and the Verifier checks facts against the dialogue's turns instead of NLTK sentences. Every change
+is keyed by dataset, so the XSum, CNN/DM and ASQA prompts and checks are unchanged.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Source layout | the dialogue as the dataset gives it, one `Speaker: message` turn per line, for the Planner and the Executor | as T0 sends it (D-043) and as T4 sends an article |
+| Planner, `samsum_sumcot_plan@v1` | SumCoT's four questions and answer cue word for word, as `xsum_sumcot_plan` and `cnndm_sumcot_plan` | SumCoT did not evaluate dialogue; keeping its questions unchanged ("this document") keeps T4's plan step the same on every summarization set. A dialogue often has no dates; the Planner can say so |
+| Executor, first draft, `samsum_sumcot_execute@v1` | the source, the plan questions and the plan, then "Let's integrate the above information and summarize the dialogue snippet: Reply with only the summary." | SumCoT's Stage 2 opening with T0's object, "the dialogue snippet" (D-043), and, like T0, no length: D-043 sets none for SAMSum. "Reply with only the summary." as D-217 |
+| Executor, revision | as D-214, with "Correct the summary so that every fact in it is supported by the dialogue." | D-214's wording with "dialogue" for "article" |
+| Verifier, fact split | each summary sentence (NLTK `sent_tokenize`), then `factscore_atomic_facts@v1`, unchanged | summaries are prose, as on XSum and CNN/DM |
+| Verifier, premises | each non-blank line of the dialogue, stripped: one turn, speaker included, per premise (`dialogue_turns`). D-218's 2- and 3-unit windows join consecutive turns (`BatchedNLIFactCheckTool.check_claims_on`); same 0.8 cutoff | NLTK's sentence split does not fit dialogue. On the frozen 500-dialogue sample it gives 9.4 "sentences" per dialogue against 11.7 turns: a turn with no closing stop ("Maya: Bring home the clothes that are hanging outside") is merged into the next speaker's turn, and a turn's later sentences lose their speaker, so "Boris will ask Brian" could not be checked against who said it. Every one of the 5,868 turns in the sample has a `Speaker:` prefix |
+| Report | "Every fact in the summary is supported by the dialogue:" or "From another source, these facts in the summary are not supported by the dialogue:", then the facts as in D-214 | D-214's sentences with "dialogue" for "article"; the stop still reads only the first line the Verifier writes |
+| Decoding | D-012's cap, `sampling.max_tokens` 256, for every call; seeds and sampling as D-007 | as T0 on SAMSum (D-043) |
+| Serving | `t4_pev.yaml` unchanged: the NLI model on the GPU, vLLM at 0.75 (D-216) | SAMSum dialogues (about 12 turns, about 32 premises and windows) are far shorter than a CNN/DM article, which ran at 0.75 with no memory error (D-219) |
+| Data, metrics | D-042's frozen 500-dialogue sample and the Tier 1 suite, unchanged (`tier1_samsum.yaml`) | as T0 and T5 on SAMSum |
+
+**Recorded per run:** as D-214: `n_rounds`, `converged`, `verified`, `verified_by_round`, and every
+call's tokens and latency.
+
+**Expected time:** about 26–33 GPU-hours for nine runs: Qwen ~2.2–2.8 h, Llama ~2.8–3.6 h, Mistral
+~3.6–4.6 h per seed. This is the nine CNN/DM runs (D-219: 3.1, 4.0 and 5.1 h per seed) scaled
+down. T0's SAMSum outputs are about 80% as long as its CNN/DM outputs (completion tokens), so the
+Verifier splits a similar number of draft sentences, and each fact is checked against about 32
+premises and windows, not a CNN/DM article's hundreds. Not yet measured on SAMSum.
+
+**Known limitations:**
+- The Planner's questions are SumCoT's news questions; neither SumCoT nor CoVe evaluated dialogue.
+- The NLI model (D-043) was not validated on dialogue premises; D-115's note that MiniCheck's
+  dialogue coverage is still to be checked applies to the Verifier's check too. A fact that paraphrases
+  chat language ("Boris will get Brian to do it" from "I'll tell Brian to take care of that") may
+  be judged neutral and cost a revision.
+- With no length set, drafts may run longer than the references (D-043's trade-off), and each
+  extra sentence adds Verifier calls.
+- As on the other datasets, the plan can be cut at the token cap (D-219).
+
+**Not yet verified:**
+- A smoke run on SAMSum: to be run before the nine seeds, and its results added here.
+- The time estimate: to be checked against the first full run.
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1); Min et al. 2023 (arXiv 2305.14251: App.
+Table 13); Dhuliawala et al. 2023 (CoVe, App. A); D-007, D-012, D-042, D-043, D-214 to D-220; turn
+and sentence counts measured on the frozen sample, 2026-11-12
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/data/tier1_samsum.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
+prompts in `agents/planner.py` (`SAMSUM_SUMCOT_PLAN`), `agents/executor.py`
+(`SAMSUM_SUMCOT_EXECUTE`) and `agents/verifier.py` (`DIALOGUE_REPORT`, `TURN_DATASETS`,
+`dialogue_turns`); `src/shellscripts/run_t4_samsum.sh`
+**Supersedes:** —
+
+### D-222 · 2026-11-16 · T4 results on ASQA: nine runs; T4 gains on Llama, loses MiniCheck on Qwen and Mistral, at 3.5–7× T0's tokens
+
+*Numbering:* continues T4's block after D-221.
+
+**Runs:** nine, D-220's design unchanged (prompts, config, data), from commit `71a0765` on
+`t4-review-fixes`, `dirty: false`, on `ip-10-0-2-81`. Every run succeeded with 500 records and no
+blank output; 36.56 h wall clock in total.
+
+| Backbone | Seed 0 | Seed 1 | Seed 2 |
+| --- | --- | --- | --- |
+| Qwen2.5-7B | `20261114_220930_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed0` | `20261115_103400_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed1` | `20261115_223217_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed2` |
+| Llama-3.1-8B | `20261115_001115_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed0` | `20261115_123227_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed1` | `20261116_003201_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed2` |
+| Mistral-7B | `20261115_045908_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | `20261115_171215_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | `20261116_052559_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed2` |
+
+**Results:** means over seeds 0–2 from each run's `summary.json`. T0 is D-130's nine runs, T1 is
+D-153's nine runs (run_ids in those entries). Single means only; the paired bootstrap intervals
+are not computed here.
+
+| Backbone | MiniCheck T4 | T0 | T1 | Exact match T4 | T0 | Citation recall T4 | Citation precision T4 | Tokens per run T4 | T0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5-7B | 0.787 | 0.822 | 0.826 | 0.372 | 0.358 | 0.615 | 0.544 | 5.08M | 1.45M |
+| Llama-3.1-8B | 0.787 | 0.768 | 0.803 | 0.429 | 0.388 | 0.582 | 0.551 | 9.31M | 1.41M |
+| Mistral-7B | 0.707 | 0.731 | 0.700 | 0.380 | 0.389 | 0.451 | 0.422 | 10.57M | 1.58M |
+
+**Verifier:** answers passed, of 500, by seed: Qwen 285, 291, 300; Llama 236, 224, 226;
+Mistral 131, 161, 150. The rest reached the 4-revision budget unverified (D-102). Most passes come
+in round 0 (Qwen 214–236, Llama 72–97, Mistral 68–83 of 500). Outputs cut at the 300-token cap:
+none for Qwen, at most 0.2% for Llama, 1.8–2.2% for Mistral.
+
+**What the runs show:**
+- Llama: T4 is above T0 on MiniCheck (+0.019) and exact match (+0.041), below T1 on MiniCheck.
+- Qwen: T4 is below T0 and T1 on MiniCheck (−0.035 against T0); exact match is +0.014 over T0.
+- Mistral: T4 is below T0 on MiniCheck (−0.024) and exact match (−0.009), level with T1 on
+  MiniCheck.
+- T4 costs 3.5× (Qwen), 6.6× (Llama) and 6.7× (Mistral) T0's tokens per run.
+- No output is the Planner's interpretations in place of an answer (0 or 1 per run by heading
+  match), unlike SAMSum (D-223).
+
+**Source:** the nine runs' `summary.json` and `trace.jsonl`; D-102, D-130, D-153, D-220
+**Approved:** Sameer, 2026-11-16
+**Config:** `src/configs/data/tier2_asqa.yaml`, `src/configs/topology/t4_pev.yaml`, unchanged;
+rows `t4_asqa_*` in `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-223 · 2026-11-14 · T4 on SAMSum: Llama's revisions often return the Planner's notes instead of a summary; the nine runs stand and this is reported as a finding
+
+**Finding:** on SAMSum, when the Verifier fails a draft, the Executor's revision is often the
+Planner's notes ("**Important entities:** … **Important dates:** … **Result of these events:**")
+rather than a summary. The first drafts are almost all summaries. These notes never pass the
+Verifier, so the example reaches the 4-revision budget (D-102) and the last notes are the scored
+output. The nine runs are clean (`dirty: false`, commit `b22b826`).
+
+Drafts whose text has the plan's headings ("important entities", "important dates" or "result of
+these events", any letter case), by draft round (0 = first draft), from each run's `trace.jsonl`.
+This is a text match on the headings, not a hand check. "Final" counts outputs; in every case the
+Verifier passed none of these drafts and the output is the budget's last revision.
+
+| Run | Round 0 | 1 | 2 | 3 | 4 | Final (of 500) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `20261112_211054_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed0` | 1 | 4 | 7 | 7 | 7 | 7 |
+| `20261112_231046_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed1` | 0 | 4 | 1 | 3 | 2 | 2 |
+| `20261113_011025_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed2` | 0 | 7 | 8 | 9 | 9 | 9 |
+| `20261113_030817_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed0` | 1 | 93 | 133 | 172 | 191 | 191 |
+| `20261113_070201_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed1` | 0 | 112 | 164 | 187 | 205 | 205 |
+| `20261113_110122_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed2` | 0 | 85 | 144 | 174 | 185 | 185 |
+| `20261113_145517_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed0` | 8 | 17 | 24 | 41 | 37 | 37 |
+| `20261113_185501_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed1` | 5 | 15 | 27 | 35 | 26 | 26 |
+| `20261113_224828_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed2` | 4 | 23 | 33 | 40 | 52 | 52 |
+
+**Decision:** the nine SAMSum runs stand as T4's SAMSum result. The notes outputs are part of
+what T4 produces and are scored as they are; nothing is filtered or re-run. Results on SAMSum
+report the count of final notes outputs per run beside MiniCheck, as D-193 did for T1's outputs that
+copy worked-example text.
+
+**Reason:** the runs are clean and the code ran as written; this is how T4's revision step behaves
+on dialogue for these backbones. Changing the revision prompt would be a new design, needing a
+smoke run and all nine runs again.
+
+**Not yet verified:** why the revisions take this form. One reading, not tested: the revision
+prompt (D-214, D-221) shows the dialogue, the questions, the notes, the earlier summary and the
+failed facts together, and the model returns the notes. D-221's planned SAMSum smoke run is not
+recorded.
+
+**Source:** the nine runs' `trace.jsonl`, counted 2026-11-14; D-102, D-193, D-214, D-221
+**Approved:** Sameer, 2026-11-16
+**Config:** `src/configs/data/tier1_samsum.yaml`, `src/configs/topology/t4_pev.yaml`, unchanged
+**Supersedes:** —
