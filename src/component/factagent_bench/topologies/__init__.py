@@ -1,4 +1,4 @@
-"""Topologies T0 to T5; import implementations so their registry entries are available."""
+"""Topologies T0 to T6; import implementations so their registry entries are available."""
 
 from .base import Stage, StagedTopology, SupportsStop, Topology, TopologyError
 from .t0_single_agent import SingleAgent
@@ -7,6 +7,7 @@ from .t2_critique_revise import CritiqueRevise, CritiqueReviseNoNLI
 from .t3_debate import Debate
 from .t4_pev import PlannerExecutorVerifier
 from .t5_rl_agent import RLAgent
+from .t6_weight_edit import WeightEditAgent
 
 __all__ = [
     "CritiqueRevise",
@@ -21,4 +22,5 @@ __all__ = [
     "SupportsStop",
     "Topology",
     "TopologyError",
+    "WeightEditAgent",
 ]

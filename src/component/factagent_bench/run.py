@@ -372,6 +372,19 @@ class TraceWriter:
             self._handle.flush()
             self._since_flush = 0
 
+    def write_line(self, record: Mapping[str, Any]) -> None:
+        """Append one JSON line that is not a topology message, such as one turn of a T6 editor's
+        conversation (D-200).
+
+        Args:
+            record: A JSON-serializable mapping.
+        """
+        self._handle.write(json.dumps(dict(record), ensure_ascii=False, default=str) + "\n")
+        self._since_flush += 1
+        if self._since_flush >= self._flush_every:
+            self._handle.flush()
+            self._since_flush = 0
+
     def close(self) -> None:
         """Flush and close the file."""
         if not self._handle.closed:
@@ -521,6 +534,19 @@ class RunDirectory:
         if clash:
             raise ValueError(f"add_summary may not replace built-in summary keys: {clash}")
         self._summary_extra.update(fields)
+
+    def record_trace(self, record: Mapping[str, Any]) -> None:
+        """Append one record to ``trace.jsonl`` that is not a topology result's message.
+
+        Args:
+            record: A JSON-serializable mapping; it is written as given.
+
+        Raises:
+            RuntimeError: Outside the context manager.
+        """
+        if self._traces is None:
+            raise RuntimeError("RunDirectory must be entered before writing traces")
+        self._traces.write_line(record)
 
     def record_result(self, result: TopologyResult, *, example_id: str, **extra: Any) -> None:
         """Write one topology result to ``metrics.csv``, and its full trace to ``trace.jsonl``.

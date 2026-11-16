@@ -1,0 +1,34 @@
+# Claim-by-claim check of T6 (D-211): claims and unsupported claims per summary, each system against
+# T0, paired by article. Reads the labelling run only; nothing is labelled or scored.
+#
+#   python3 src/score_claim_check.py --config src/configs/analysis/claim_check_t6_xsum.yaml \
+#       --set run.owner=sameer
+#
+# The labelling run was made on the ground-truth branch (ground-truth-labels, commit eabcd8a) with
+# src/configs/metrics/xsum_claim_check_t6.yaml; it lives in that checkout's results/.
+defaults: [../base]
+name: claim_check_t6_xsum
+
+claim_check:
+  check_dir: /home/ubuntu/fall-2026-group1/results/20261115_053512_xsum_claim_check_t6_seed0
+  systems:
+    # T0 on Llama-3.2-1B, XSum, seed 0 (D-199).
+    - name: t0
+      system: t0_single_agent
+      run: 20261108_213906_t0_single_agent_tier1_xsum_llama-3.2-1b-instruct_seed0
+    # T6 10-pass edit 20261112_203935, evaluation seed 0 (D-206).
+    - name: t6_p10
+      system: t6_weight_edit
+      run: 20261113_020610_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed0
+    # T0 with the topic-phrase instruction, seed 0 (D-208).
+    - name: t0_topic_phrase
+      system: t0_single_agent+xsum_topic_phrase
+      run: 20261114_184729_t0_single_agent_xsum_topic_phrase_tier1_xsum_llama-3.2-1b-instruct_seed0
+    # T5, training seed 0 adapter, evaluation seed 0 (D-195, D-199).
+    - name: t5
+      system: t5_rl_agent
+      run: 20261109_102233_t5_rl_agent_tier1_xsum_llama-3.2-1b-instruct_seed0
+  # D-211's reading compares every system with T0.
+  baseline: t0
+  # Opus 5 first: D-211 reads its labels; Sonnet 4.5's are reported beside.
+  labelers: [claude_opus_5, claude_sonnet_4_5]

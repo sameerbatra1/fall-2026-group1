@@ -54,6 +54,10 @@ def render_sample_yaml(cfg: DataConfig, sample_ids: tuple[str, ...], drawn_on: s
         if cfg.hf_filename is not None
         else ""
     )
+    source_files = "".join(
+        f"# source_file:      {entry.name} {entry.url} sha256 {entry.sha256}\n"
+        for entry in cfg.source_files or ()
+    )
     strata = f"# strata:           {cfg.strata}\n" if cfg.strata is not None else ""
     header = (
         "# Frozen evaluation sample -- evidence, not a parameter (D-002, D-006).\n"
@@ -68,6 +72,7 @@ def render_sample_yaml(cfg: DataConfig, sample_ids: tuple[str, ...], drawn_on: s
         f"# hf_revision:      {cfg.hf_revision}\n"
         f"# hf_config:        {cfg.hf_config}\n"
         f"{pinned_file}"
+        f"{source_files}"
         f"# split:            {cfg.split}\n"
         f"# dedupe_sources:   {cfg.dedupe_sources}\n"
         f"# exclude sources:  {cfg.exclude_sources_from_split}\n"

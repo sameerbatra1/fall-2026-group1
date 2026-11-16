@@ -1,0 +1,16 @@
+{
+  "run_id": "20261109_172643_grpo_xsum_llama-3.2-1b-instruct_seed1",
+  "status": "failed",
+  "owner": "sameer",
+  "seed": 1,
+  "started_at": "2026-11-09T17:26:43.448195+00:00",
+  "ended_at": "2026-11-09T17:26:51.807719+00:00",
+  "wall_clock_s": 8.36,
+  "records_written": 0,
+  "peak_vram_gib": 1.34,
+  "error": {
+    "type": "OSError",
+    "message": "meta-llama/Llama-3.2-1B-Instruct does not appear to have a file named pytorch_model.bin or model.safetensors.",
+    "traceback": "Traceback (most recent call last):\n  File \"/home/ubuntu/fall-2026-group1-t5more/src/component/factagent_bench/rl/trainer.py\", line 463, in run\n    self._train(run, backbone, dataset, args, peft_config, output_dir)\n    ~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/ubuntu/fall-2026-group1-t5more/src/component/factagent_bench/rl/trainer.py\", line 476, in _train\n    model, tokenizer = self._load_model(backbone)\n                       ~~~~~~~~~~~~~~~~^^^^^^^^^^\n  File \"/home/ubuntu/fall-2026-group1-t5more/src/component/factagent_bench/rl/trainer.py\", line 562, in _load_model\n    return load_training_model(backbone, self._cfg.training)\n  File \"/home/ubuntu/fall-2026-group1-t5more/src/component/factagent_bench/serving/training_model.py\", line 57, in load_training_model\n    model = AutoModelForCausalLM.from_pretrained(\n        backbone.hf_path,\n    ...<3 lines>...\n        device_map={\"\": torch.cuda.current_device()},\n    )\n  File \"/home/ubuntu/fall-2026-group1/.venv/lib/python3.14/site-packages/transformers/models/auto/auto_factory.py\", line 402, in from_pretrained\n    return model_class.from_pretrained(\n           ~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        pretrained_model_name_or_path, *model_args, config=config, **hub_kwargs, **kwargs\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/ubuntu/fall-2026-group1/.venv/lib/python3.14/site-packages/transformers/modeling_utils.py\", line 4218, in from_pretrained\n    checkpoint_files, sharded_metadata = _get_resolved_checkpoint_files(\n                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^\n        pretrained_model_name_or_path=pretrained_model_name_or_path,\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    ...<7 lines>...\n        tqdm_class=tqdm_class,\n        ^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/ubuntu/fall-2026-group1/.venv/lib/python3.14/site-packages/transformers/modeling_utils.py\", line 746, in _get_resolved_checkpoint_files\n    raise OSError(\n    ...<2 lines>...\n    )\nOSError: meta-llama/Llama-3.2-1B-Instruct does not appear to have a file named pytorch_model.bin or model.safetensors.\n"
+  }
+}

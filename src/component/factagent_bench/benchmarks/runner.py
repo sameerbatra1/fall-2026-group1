@@ -50,6 +50,7 @@ from ..serving import (
 )
 from ..topologies import StagedTopology, TopologyError
 from ..types import Example, Message, TopologyResult
+from ..weightedit.edits import WEIGHTS_FILE, sha256_file
 
 __all__ = ["BenchmarkCell", "BenchmarkError", "BenchmarkRunner", "main"]
 
@@ -145,8 +146,11 @@ class BenchmarkRunner:
             topology_cfg = TopologyConfig(name=cell.topology)
         topology = TOPOLOGIES.build(cell.topology, topology_cfg)
         lora_adapter = self._lora_adapter(topology_cfg, backbone.name)
+        weight_edit = self._weight_edit(topology_cfg, backbone.name)
         role_backbones = self._role_backbones(topology, topology_cfg, cell, registry)
-        agent_cfg = AgentConfig(dataset=cfg.data.name, seed=cfg.run.seed)
+        agent_cfg = AgentConfig(
+            dataset=cfg.data.name, seed=cfg.run.seed, prompt_template=topology_cfg.prompt_template
+        )
         if role_backbones:
             clients = {
                 spec.name: get_client(cfg.serving, cfg.sampling, spec)
@@ -172,12 +176,17 @@ class BenchmarkRunner:
             "metric_keys": [key for cls in metric_classes for key in cls.KEYS],
             "n_examples": len(examples),
             "lora_adapter": lora_adapter,
+            "weight_edit": weight_edit,
         }
         if role_backbones:
             manifest["role_backbones"] = {
                 role: dataclasses.asdict(spec) for role, spec in role_backbones.items()
             }
-        named = dataclasses.replace(cfg, name=f"{cell.topology}_{cell.task}_{cell.backbone}")
+        # A prompt control carries its template in the name, so it cannot pass for T0 (D-208).
+        variant = f"_{topology_cfg.prompt_template}" if topology_cfg.prompt_template else ""
+        named = dataclasses.replace(
+            cfg, name=f"{cell.topology}{variant}_{cell.task}_{cell.backbone}"
+        )
         with RunDirectory(named, self._repo_root, manifest_extra=manifest) as run:
             if role_backbones:
                 results = self._generate_staged(
@@ -336,6 +345,34 @@ class BenchmarkRunner:
         if not weights.is_file():
             raise BenchmarkError(f"no LoRA adapter weights at {weights}")
         return {"path": path, "sha256": hashlib.sha256(weights.read_bytes()).hexdigest()}
+
+    def _weight_edit(self, topology_cfg: TopologyConfig, backbone: str) -> dict[str, str] | None:
+        """The edited checkpoint served for this cell, with the hash of its weights (D-200).
+
+        Args:
+            topology_cfg: Says whether the topology must be served from an edited checkpoint.
+            backbone: Name from ``model_registry.csv``.
+
+        Returns:
+            The checkpoint directory and the SHA-256 of its weights file, or None when the
+            backbone is served from its pinned repository.
+
+        Raises:
+            BenchmarkError: If the topology requires an edited checkpoint and config names none,
+                or the named directory has no weights file.
+        """
+        path = self._cfg.serving.weights_for(backbone)
+        if path is None:
+            if topology_cfg.requires_weight_edit:
+                raise BenchmarkError(
+                    f"topology {topology_cfg.name!r} requires an edited checkpoint for "
+                    f"{backbone!r}; add it to serving.weight_edits"
+                )
+            return None
+        weights = Path(path).expanduser() / WEIGHTS_FILE
+        if not weights.is_file():
+            raise BenchmarkError(f"no edited weights at {weights}")
+        return {"path": path, "sha256": sha256_file(weights)}
 
     def _score(
         self, results: list[TopologyResult], examples: list[Example]

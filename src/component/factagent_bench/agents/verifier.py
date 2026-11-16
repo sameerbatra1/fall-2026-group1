@@ -1,10 +1,10 @@
 """The Verifier role of T4: breaks the latest draft into atomic facts with FActScore's prompt (Min
 et al. 2023) and checks every fact against the article with the shared NLI tool (D-043), run on
-the GPU in batches of article sentences (D-202), and against runs of consecutive sentences for a
-fact no single sentence entails (D-204). On ASQA it checks the answer's facts, citation markers
-removed, against the five search results, one passage at a time (D-206). On SAMSum it checks
+the GPU in batches of article sentences (D-216), and against runs of consecutive sentences for a
+fact no single sentence entails (D-218). On ASQA it checks the answer's facts, citation markers
+removed, against the five search results, one passage at a time (D-220). On SAMSum it checks
 the summary's facts against the dialogue turn by turn, one ``Speaker: message`` line each
-(D-207)."""
+(D-221)."""
 
 from __future__ import annotations
 
@@ -50,17 +50,17 @@ __all__ = [
     "passage_premises",
 ]
 
-#: D-202: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
+#: D-216: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
 #: the smoke runs left at least 2.4 GiB of the GPU free; 8 pairs at the 512-token cap peak at
 #: 2.84 GiB, model weights included. A whole CNN/DM article (up to 88 sentences) in one pass
 #: would not fit.
 NLI_BATCH_SIZE = 8
 
-#: D-204: runs of consecutive article sentences a fact is also checked against when no single
+#: D-218: runs of consecutive article sentences a fact is also checked against when no single
 #: sentence entails it, so a fact that joins a name in one sentence to what is said of it in the
 #: next ("Manchester City" ... "The Premier League champions were fined £50million") can pass.
 WINDOW_SIZES = (2, 3)
-#: D-204: the entailment probability a window needs to clear a fact. Stricter than the
+#: D-218: the entailment probability a window needs to clear a fact. Stricter than the
 #: single-sentence rule (top label entailment): in the smoke-run rescore, every window match that
 #: was questionable or wrong scored 0.50-0.65, and every one above 0.80 was supported.
 WINDOW_MIN_ENTAILMENT = 0.8
@@ -89,9 +89,9 @@ class ReportWording:
     failed_header: str
 
 
-#: The summarization wording (D-200), unchanged.
+#: The summarization wording (D-214), unchanged.
 SUMMARY_REPORT = ReportWording(PASSED_HEADER, FAILED_HEADER)
-#: D-206: the same sentences with "answer" for "summary" and "search results" for "article", the
+#: D-220: the same sentences with "answer" for "summary" and "search results" for "article", the
 #: words the Executor's ASQA request uses.
 ANSWER_REPORT = ReportWording(
     passed_header="Every fact in the answer is supported by the search results:",
@@ -99,7 +99,7 @@ ANSWER_REPORT = ReportWording(
         "From another source, these facts in the answer are not supported by the search results:"
     ),
 )
-#: D-207: the summarization sentences with "dialogue" for "article", the word the Executor's
+#: D-221: the summarization sentences with "dialogue" for "article", the word the Executor's
 #: SAMSum revision request uses.
 DIALOGUE_REPORT = ReportWording(
     passed_header="Every fact in the summary is supported by the dialogue:",
@@ -114,11 +114,11 @@ REPORT_WORDING: dict[str, ReportWording] = {
     "tier1_samsum": DIALOGUE_REPORT,
     "tier2_asqa": ANSWER_REPORT,
 }
-#: D-206: datasets whose evidence is passages in ALCE's format and whose outputs cite them as
+#: D-220: datasets whose evidence is passages in ALCE's format and whose outputs cite them as
 #: ``[1][2]``. Their facts are split with the markers removed and checked passage by passage.
 PASSAGE_DATASETS: frozenset[str] = frozenset({"tier2_asqa"})
-#: D-207: datasets whose source is a dialogue, one ``Speaker: message`` turn per line. Each turn,
-#: speaker included, is one premise, and D-204's windows join consecutive turns: NLTK's sentence
+#: D-221: datasets whose source is a dialogue, one ``Speaker: message`` turn per line. Each turn,
+#: speaker included, is one premise, and D-218's windows join consecutive turns: NLTK's sentence
 #: split merges a turn with no closing stop into the next speaker's turn and drops the speaker
 #: from a turn's later sentences.
 TURN_DATASETS: frozenset[str] = frozenset({"tier1_samsum"})
@@ -274,7 +274,7 @@ def passage_premises(evidence: str) -> list[str]:
     """ALCE-format passages as the NLI premises: ``Title: <title>``, a newline, then the text.
 
     The form the citation metric gives its judge (``metrics/citation.py``, ALCE's
-    ``eval.py``), one string per passage, in retrieval order (D-206).
+    ``eval.py``), one string per passage, in retrieval order (D-220).
 
     Raises:
         ValueError: If ``evidence`` is not passages in ALCE's format.
@@ -283,7 +283,7 @@ def passage_premises(evidence: str) -> list[str]:
 
 
 def dialogue_turns(dialogue: str) -> list[str]:
-    """A dialogue's turns as the NLI premises: each non-blank line, stripped, in order (D-207).
+    """A dialogue's turns as the NLI premises: each non-blank line, stripped, in order (D-221).
 
     SAMSum gives one ``Speaker: message`` turn per line (``datasets/samsum.py``), so each premise
     keeps the speaker its message belongs to.
@@ -292,7 +292,7 @@ def dialogue_turns(dialogue: str) -> list[str]:
 
 
 class BatchedNLIFactCheckTool(NLIFactCheckTool):
-    """The shared NLI tool, batched on the GPU (D-202), with a window check for T4 (D-204).
+    """The shared NLI tool, batched on the GPU (D-216), with a window check for T4 (D-218).
 
     A claim is first checked as ``NLIFactCheckTool.check_claims`` does: the same model, rule and
     truncation, against every article sentence. Only the forward pass is split, so a long article
@@ -356,7 +356,7 @@ class BatchedNLIFactCheckTool(NLIFactCheckTool):
 
     def check_claims_in(self, documents: Sequence[str], claims: list[str]) -> list[WeakClaim]:
         """``check_claims`` over several documents: every sentence of each is a premise, and a
-        window never joins the end of one document to the start of the next (D-206).
+        window never joins the end of one document to the start of the next (D-220).
 
         Args:
             documents: The source documents, e.g. one per passage.
@@ -371,7 +371,7 @@ class BatchedNLIFactCheckTool(NLIFactCheckTool):
 
     def check_claims_on(self, units: Sequence[Sequence[str]], claims: list[str]) -> list[WeakClaim]:
         """``check_claims_in`` on premises already split: each inner sequence is one document's
-        units, every unit is a premise, and windows run only within one document (D-207).
+        units, every unit is a premise, and windows run only within one document (D-221).
 
         Args:
             units: Per document, its premise units in order, e.g. a dialogue's turns.
@@ -444,23 +444,23 @@ class Verifier(Agent):
     with no such line leaves the sentence itself as its one fact; a draft with no sentences
     fails. A fact repeated in the draft is kept once, in first-seen order. The NLI tool then
     checks every fact against every article sentence (D-043's rule), and a fact none entails
-    against runs of 2 and 3 consecutive sentences (D-204), and the Verifier writes the report:
+    against runs of 2 and 3 consecutive sentences (D-218), and the Verifier writes the report:
     under ``PASSED_HEADER`` when every fact is entailed or cleared, otherwise under
     ``FAILED_HEADER`` with the facts that are not and their NLI labels. No prompt carries a
     persona line; ``state.include_role_preface`` is not read.
 
     A fact's NLI result depends only on the fact and the article, so the Verifier keeps each
     result per example and checks only facts it has not seen for that example: a revision that
-    keeps a fact word for word does not pay for it again (D-202). The cache lives as long as the
+    keeps a fact word for word does not pay for it again (D-216). The cache lives as long as the
     Verifier, so it serves a staged run, where every example's check runs before any revision.
 
     The message's cost is the sum over the sentence calls, and its latency adds the NLI check's
     time to theirs, so a staged run's wall-clock time counts the check (``StagedTopology``).
     Facts answered from the cache add no check time.
 
-    On a dataset in ``PASSAGE_DATASETS`` (ASQA, D-206), each draft sentence's citation markers
+    On a dataset in ``PASSAGE_DATASETS`` (ASQA, D-220), each draft sentence's citation markers
     are removed before it is split, and the facts are checked against the passages one at a
-    time with ``check_claims_in``. On a dataset in ``TURN_DATASETS`` (SAMSum, D-207), facts are
+    time with ``check_claims_in``. On a dataset in ``TURN_DATASETS`` (SAMSum, D-221), facts are
     checked against the dialogue's turns, and windows of consecutive turns, with
     ``check_claims_on``. The report's wording follows the dataset (``REPORT_WORDING``).
 
@@ -468,7 +468,7 @@ class Verifier(Agent):
         cfg: Selects the template and report wording by dataset and supplies the request seed.
         client: The serving client.
         tool: The NLI fact-check tool. When not given, a ``BatchedNLIFactCheckTool`` on the GPU
-            when there is one (D-202); tests inject a fake.
+            when there is one (D-216); tests inject a fake.
 
     Raises:
         AgentError: If the dataset has no fact-splitting template or report wording.
@@ -558,8 +558,8 @@ class Verifier(Agent):
 
         Only facts not yet checked for this example go to the tool; the rest come from the cache.
         With none new, the tool is not called and the check takes no time. Summaries are checked
-        against the article; ASQA answers against each passage of the evidence (D-206); SAMSum
-        summaries against the dialogue's turns (D-207).
+        against the article; ASQA answers against each passage of the evidence (D-220); SAMSum
+        summaries against the dialogue's turns (D-221).
         """
         example_id = example.id
         new = [fact for fact in facts if (example_id, fact) not in self._checked]
@@ -591,7 +591,7 @@ def _uncited(sentences: list[str]) -> list[str]:
     """Draft sentences with ALCE's citation markers removed (D-126's rule), empty ones dropped.
 
     The markers say which passage a sentence cites; they are not facts, so the split never sees
-    them (D-206). Imported here: ``metrics`` imports ``agents``.
+    them (D-220). Imported here: ``metrics`` imports ``agents``.
     """
     from ..metrics.citation_markers import remove_citations
 

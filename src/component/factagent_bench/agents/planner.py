@@ -1,8 +1,8 @@
 """The Planner role of T4: answers SumCoT's guiding questions about the article -- its entities,
 dates, events and their result -- as the plan the Executor writes from (Wang et al. 2023, §4.1).
 On ASQA it answers questions about the question's interpretations and the search results that
-answer each, in SumCoT's layout (D-206). On SAMSum it asks SumCoT's questions of the dialogue
-(D-207)."""
+answer each, in SumCoT's layout (D-220). On SAMSum it asks SumCoT's questions of the dialogue
+(D-221)."""
 
 from __future__ import annotations
 
@@ -106,7 +106,7 @@ CNNDM_SUMCOT_PLAN = PlanPromptTemplate(
     answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
 )
 
-#: D-207: the same questions and cue again, asked of a SAMSum dialogue in place of an article, as
+#: D-221: the same questions and cue again, asked of a SAMSum dialogue in place of an article, as
 #: T0 sends the dialogue on its own (D-043). SumCoT did not evaluate dialogue; its questions are
 #: kept word for word ("this document") so T4's plan step is the same on every summarization set.
 SAMSUM_SUMCOT_PLAN = PlanPromptTemplate(
@@ -116,7 +116,7 @@ SAMSUM_SUMCOT_PLAN = PlanPromptTemplate(
     answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
 )
 
-#: D-206: SumCoT's layout and answer cue, with questions written for ASQA: its questions are
+#: D-220: SumCoT's layout and answer cue, with questions written for ASQA: its questions are
 #: ambiguous, and a good answer gives the answer to each interpretation (Stelmakh et al. 2022), so
 #: the plan lists the interpretations and the search results that answer each, as SumCoT's plan
 #: lists an article's elements. The questions are ours; SumCoT has no QA variant.

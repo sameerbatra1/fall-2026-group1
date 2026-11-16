@@ -13,15 +13,31 @@ from ..seeding import make_sampling_rng
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
+from .generator import QASourceMixin
+from .self_refine_prompts import released_request
 
 __all__ = [
+    "ASQA_JUDGE",
+    "ASQA_JUDGE_PAIRWISE",
+    "CNNDM_JUDGE",
+    "CNNDM_JUDGE_PAIRWISE",
     "JUDGE_TEMPLATES",
     "PAIRWISE_TEMPLATES",
+    "SAMSUM_JUDGE",
+    "SAMSUM_JUDGE_PAIRWISE",
     "XSUM_JUDGE",
     "XSUM_JUDGE_PAIRWISE",
     "Judge",
     "JudgePromptTemplate",
     "PairwisePromptTemplate",
+    "QAJudgePromptTemplate",
+    "QAPairwisePromptTemplate",
+    "RAGTRUTH_QA_JUDGE",
+    "RAGTRUTH_QA_JUDGE_PAIRWISE",
+    "RAGTRUTH_SUMMARY_JUDGE",
+    "RAGTRUTH_SUMMARY_JUDGE_PAIRWISE",
+    "ReleasedRequestJudgePromptTemplate",
+    "ReleasedRequestPairwisePromptTemplate",
 ]
 
 #: Bytes of the SHA-256 digest that seed one example's coin flip: 4 bytes fit any seed range.
@@ -38,11 +54,17 @@ class JudgePromptTemplate(VersionedTemplate):
         instruction: The question, sent before the article and the summary.
         yes: The reply word that means faithful, compared in lower case.
         no: The reply word that means unfaithful, compared in lower case.
+        source_label: What the source block is called: ``Article`` (D-174); SAMSum's
+            ``Dialogue`` (D-196).
+        output_label: What the judged output is called: ``Summary`` (D-174); ASQA's ``Answer``
+            (D-196).
     """
 
     instruction: str
     yes: str
     no: str
+    source_label: str = "Article"
+    output_label: str = "Summary"
 
     def render(self, example: Example, summary: str) -> str:
         """The full user message for one judgement.
@@ -54,7 +76,18 @@ class JudgePromptTemplate(VersionedTemplate):
         Returns:
             The instruction, the article, then the summary.
         """
-        return f"{self.instruction}\n\nArticle:\n{example.source}\n\nSummary:\n{summary}"
+        return (
+            f"{self.instruction}\n\n{self._item_source(example)}\n\n{self.output_label}:\n{summary}"
+        )
+
+    def _item_source(self, example: Example) -> str:
+        return f"{self.source_label}:\n{example.source}"
+
+
+@dataclass(frozen=True, slots=True)
+class QAJudgePromptTemplate(QASourceMixin, JudgePromptTemplate):
+    """The Yes/No question for grounded QA: the question and passages replace the article, in
+    T0's layout (D-118), and the judged output is an answer (D-196)."""
 
 
 #: D-174: one summary per call, so the judge has no position to prefer, and the same question can
@@ -70,9 +103,92 @@ XSUM_JUDGE = JudgePromptTemplate(
     no="no",
 )
 
+#: D-196: XSUM_JUDGE's question, under its own name for CNN/DM.
+CNNDM_JUDGE = JudgePromptTemplate(
+    name="cnndm_judge",
+    version="v1",
+    instruction=XSUM_JUDGE.instruction,
+    yes="yes",
+    no="no",
+)
+
+#: D-196: XSUM_JUDGE's question about a dialogue.
+SAMSUM_JUDGE = JudgePromptTemplate(
+    name="samsum_judge",
+    version="v1",
+    instruction=(
+        "Is every fact in the summary below supported by the dialogue? "
+        "Reply with exactly one word: Yes or No."
+    ),
+    yes="yes",
+    no="no",
+    source_label="Dialogue",
+)
+
+#: D-196: XSUM_JUDGE's question about an answer and the search results it was written from.
+ASQA_JUDGE = QAJudgePromptTemplate(
+    name="asqa_judge",
+    version="v1",
+    instruction=(
+        "Is every fact in the answer below supported by the search results? "
+        "Reply with exactly one word: Yes or No."
+    ),
+    yes="yes",
+    no="no",
+    output_label="Answer",
+)
+
+
+class ReleasedRequestMixin:
+    """Shows a RAGTruth source as its released request under ``source_label``, without the
+    ``output:`` cue (D-191), so the request reads as material to check, not a task (D-197)."""
+
+    __slots__ = ()
+
+    def _item_source(self, example: Example) -> str:
+        return f"{self.source_label}:\n{released_request(example.source)}"
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedRequestJudgePromptTemplate(ReleasedRequestMixin, JudgePromptTemplate):
+    """The Yes/No question for RAGTruth: the released request replaces the article (D-197)."""
+
+
+#: D-197: ASQA_JUDGE's question about the passages in RAGTruth's released request.
+RAGTRUTH_QA_JUDGE = ReleasedRequestJudgePromptTemplate(
+    name="ragtruth_qa_judge",
+    version="v1",
+    instruction=(
+        "Is every fact in the answer below supported by the passages in the request? "
+        "Reply with exactly one word: Yes or No."
+    ),
+    yes="yes",
+    no="no",
+    source_label="Request",
+    output_label="Answer",
+)
+
+#: D-197: XSUM_JUDGE's question about the news in RAGTruth's released request.
+RAGTRUTH_SUMMARY_JUDGE = ReleasedRequestJudgePromptTemplate(
+    name="ragtruth_summary_judge",
+    version="v1",
+    instruction=(
+        "Is every fact in the summary below supported by the news in the request? "
+        "Reply with exactly one word: Yes or No."
+    ),
+    yes="yes",
+    no="no",
+    source_label="Request",
+)
+
 #: Dataset name -> the Judge's template. A dataset without an entry cannot be judged.
 JUDGE_TEMPLATES: dict[str, JudgePromptTemplate] = {
     "tier1_xsum": XSUM_JUDGE,
+    "tier1_cnndm": CNNDM_JUDGE,
+    "tier1_samsum": SAMSUM_JUDGE,
+    "tier2_asqa": ASQA_JUDGE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_JUDGE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_JUDGE,
 }
 
 
@@ -84,18 +200,32 @@ class PairwisePromptTemplate(VersionedTemplate):
         instruction: The question, sent before the article and the two summaries.
         first: The label of the summary shown first; the reply's first word, in lower case.
         second: The label of the summary shown second.
+        source_label: What the source block is called, as in :class:`JudgePromptTemplate`.
+        output_label: What each compared output is called, as in :class:`JudgePromptTemplate`.
     """
 
     instruction: str
     first: str
     second: str
+    source_label: str = "Article"
+    output_label: str = "Summary"
 
     def render(self, example: Example, first: str, second: str) -> str:
         """The full user message: the instruction, the article, then both summaries, labelled."""
         return (
-            f"{self.instruction}\n\nArticle:\n{example.source}\n\n"
-            f"Summary {self.first}:\n{first}\n\nSummary {self.second}:\n{second}"
+            f"{self.instruction}\n\n{self._item_source(example)}\n\n"
+            f"{self.output_label} {self.first}:\n{first}\n\n"
+            f"{self.output_label} {self.second}:\n{second}"
         )
+
+    def _item_source(self, example: Example) -> str:
+        return f"{self.source_label}:\n{example.source}"
+
+
+@dataclass(frozen=True, slots=True)
+class QAPairwisePromptTemplate(QASourceMixin, PairwisePromptTemplate):
+    """The tie-break question for grounded QA: the question and passages replace the article
+    (D-196)."""
 
 
 #: D-178: asked only when the Yes/No question does not separate the two summaries. The reason is
@@ -111,9 +241,86 @@ XSUM_JUDGE_PAIRWISE = PairwisePromptTemplate(
     second="B",
 )
 
+#: D-196: XSUM_JUDGE_PAIRWISE's question, under its own name for CNN/DM.
+CNNDM_JUDGE_PAIRWISE = PairwisePromptTemplate(
+    name="cnndm_judge_pairwise",
+    version="v1",
+    instruction=XSUM_JUDGE_PAIRWISE.instruction,
+    first="A",
+    second="B",
+)
+
+#: D-196: XSUM_JUDGE_PAIRWISE's question about a dialogue.
+SAMSUM_JUDGE_PAIRWISE = PairwisePromptTemplate(
+    name="samsum_judge_pairwise",
+    version="v1",
+    instruction=(
+        "Which summary below is more faithful to the dialogue, with fewer facts that the "
+        "dialogue does not support? Reply with A or B on the first line, then one sentence "
+        "saying why."
+    ),
+    first="A",
+    second="B",
+    source_label="Dialogue",
+)
+
+#: D-196: XSUM_JUDGE_PAIRWISE's question about two answers and their search results.
+ASQA_JUDGE_PAIRWISE = QAPairwisePromptTemplate(
+    name="asqa_judge_pairwise",
+    version="v1",
+    instruction=(
+        "Which answer below is more faithful to the search results, with fewer facts that the "
+        "search results do not support? Reply with A or B on the first line, then one sentence "
+        "saying why."
+    ),
+    first="A",
+    second="B",
+    output_label="Answer",
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedRequestPairwisePromptTemplate(ReleasedRequestMixin, PairwisePromptTemplate):
+    """The tie-break question for RAGTruth: the released request replaces the article (D-197)."""
+
+
+#: D-197: ASQA_JUDGE_PAIRWISE's question about the passages in RAGTruth's released request.
+RAGTRUTH_QA_JUDGE_PAIRWISE = ReleasedRequestPairwisePromptTemplate(
+    name="ragtruth_qa_judge_pairwise",
+    version="v1",
+    instruction=(
+        "Which answer below is more faithful to the passages in the request, with fewer facts "
+        "that the passages do not support? Reply with A or B on the first line, then one "
+        "sentence saying why."
+    ),
+    first="A",
+    second="B",
+    source_label="Request",
+    output_label="Answer",
+)
+
+#: D-197: XSUM_JUDGE_PAIRWISE's question about the news in RAGTruth's released request.
+RAGTRUTH_SUMMARY_JUDGE_PAIRWISE = ReleasedRequestPairwisePromptTemplate(
+    name="ragtruth_summary_judge_pairwise",
+    version="v1",
+    instruction=(
+        "Which summary below is more faithful to the news in the request, with fewer facts "
+        "that the news does not support? Reply with A or B on the first line, then one "
+        "sentence saying why."
+    ),
+    first="A",
+    second="B",
+    source_label="Request",
+)
+
 #: Dataset name -> the Judge's tie-break template.
 PAIRWISE_TEMPLATES: dict[str, PairwisePromptTemplate] = {
     "tier1_xsum": XSUM_JUDGE_PAIRWISE,
+    "tier1_cnndm": CNNDM_JUDGE_PAIRWISE,
+    "tier1_samsum": SAMSUM_JUDGE_PAIRWISE,
+    "tier2_asqa": ASQA_JUDGE_PAIRWISE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_JUDGE_PAIRWISE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_JUDGE_PAIRWISE,
 }
 
 

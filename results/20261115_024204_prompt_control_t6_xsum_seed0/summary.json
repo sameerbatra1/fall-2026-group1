@@ -1,0 +1,206 @@
+{
+  "run_id": "20261115_024204_prompt_control_t6_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-15T02:42:04.291365+00:00",
+  "ended_at": "2026-11-15T02:42:06.355933+00:00",
+  "wall_clock_s": 2.065,
+  "records_written": 1500,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "means": {
+    "t0": {
+      "minicheck": 0.5668018785857907,
+      "alignscore": 0.7347297973629707,
+      "summac_zs": -0.3403541711171468,
+      "summac_conv": 0.2335147313376268,
+      "factcc": 0.2568744662700447,
+      "rouge_l_precision": 0.13799214551121586,
+      "rouge_l_recall": 0.24408836816730078,
+      "rouge_l_f1": 0.17313524605516278,
+      "bertscore_precision": 0.8677272107998529,
+      "bertscore_recall": 0.890876730799675,
+      "bertscore_f1": 0.8790334353049597
+    },
+    "t0_topic_phrase": {
+      "minicheck": 0.6894868440601146,
+      "alignscore": 0.8396035433402479,
+      "summac_zs": -0.401007568359375,
+      "summac_conv": 0.2485473971863588,
+      "factcc": 0.37393760259245873,
+      "rouge_l_precision": 0.16835046935715556,
+      "rouge_l_recall": 0.2119984671812174,
+      "rouge_l_f1": 0.1805772536090423,
+      "bertscore_precision": 0.8796590320269266,
+      "bertscore_recall": 0.8827033369938532,
+      "bertscore_f1": 0.8810271763801575
+    },
+    "t6_p10": {
+      "minicheck": 0.7686117352425638,
+      "alignscore": 0.8115721357420552,
+      "summac_zs": -0.26603779207865397,
+      "summac_conv": 0.264163065691789,
+      "factcc": 0.3755523764552251,
+      "rouge_l_precision": 0.1618163144882996,
+      "rouge_l_recall": 0.20554490718318252,
+      "rouge_l_f1": 0.17556509945825569,
+      "bertscore_precision": 0.8776624898115793,
+      "bertscore_recall": 0.8841532333294551,
+      "bertscore_f1": 0.8807550959587097
+    }
+  },
+  "comparisons": {
+    "t0_topic_phrase_minus_t0": {
+      "minicheck": {
+        "estimate": 0.12268496547432411,
+        "low": 0.09615038866393992,
+        "high": 0.1485823988729363,
+        "articles": 500
+      },
+      "alignscore": {
+        "estimate": 0.10487374597727708,
+        "low": 0.08094765267265516,
+        "high": 0.12944304374785862,
+        "articles": 500
+      },
+      "summac_zs": {
+        "estimate": -0.06065339724222819,
+        "low": -0.08319517173767091,
+        "high": -0.03785282317797344,
+        "articles": 500
+      },
+      "summac_conv": {
+        "estimate": 0.015032665848731995,
+        "low": 0.01051074944337209,
+        "high": 0.019630616907030343,
+        "articles": 500
+      },
+      "factcc": {
+        "estimate": 0.11706313632241412,
+        "low": 0.08693272376779246,
+        "high": 0.14697779208727282,
+        "articles": 500
+      },
+      "rouge_l_precision": {
+        "estimate": 0.030358323845939707,
+        "low": 0.02574546277305913,
+        "high": 0.0350842356734398,
+        "articles": 500
+      },
+      "rouge_l_recall": {
+        "estimate": -0.03208990098608338,
+        "low": -0.03823386837038693,
+        "high": -0.02602177762359037,
+        "articles": 500
+      },
+      "rouge_l_f1": {
+        "estimate": 0.007442007553879525,
+        "low": 0.002875861049412996,
+        "high": 0.012017697050113045,
+        "articles": 500
+      },
+      "bertscore_precision": {
+        "estimate": 0.011931821227073673,
+        "low": 0.01070024143755436,
+        "high": 0.013152555093169215,
+        "articles": 500
+      },
+      "bertscore_recall": {
+        "estimate": -0.008173393805821738,
+        "low": -0.009237046264608703,
+        "high": -0.007109281225999196,
+        "articles": 500
+      },
+      "bertscore_f1": {
+        "estimate": 0.0019937410751978573,
+        "low": 0.00099426332215468,
+        "high": 0.0029833930035432187,
+        "articles": 500
+      }
+    },
+    "t6_p10_minus_t0_topic_phrase": {
+      "minicheck": {
+        "estimate": 0.07912489118244911,
+        "low": 0.054477725567937736,
+        "high": 0.10421456439321705,
+        "articles": 500
+      },
+      "alignscore": {
+        "estimate": -0.02803140759819265,
+        "low": -0.048954489479476365,
+        "high": -0.008138989658504346,
+        "articles": 500
+      },
+      "summac_zs": {
+        "estimate": 0.13496977628072102,
+        "low": 0.11017047669940526,
+        "high": 0.16020597315364415,
+        "articles": 500
+      },
+      "summac_conv": {
+        "estimate": 0.015615668505430218,
+        "low": 0.009896406602859495,
+        "high": 0.02156463475227355,
+        "articles": 500
+      },
+      "factcc": {
+        "estimate": 0.0016147738627663166,
+        "low": -0.029840833316312897,
+        "high": 0.033513273677795455,
+        "articles": 500
+      },
+      "rouge_l_precision": {
+        "estimate": -0.006534154868855947,
+        "low": -0.011290106946673406,
+        "high": -0.0019066381277012252,
+        "articles": 500
+      },
+      "rouge_l_recall": {
+        "estimate": -0.006453559998034883,
+        "low": -0.011453793341777853,
+        "high": -0.0013953361753339917,
+        "articles": 500
+      },
+      "rouge_l_f1": {
+        "estimate": -0.005012154150786627,
+        "low": -0.009251381997915718,
+        "high": -0.000850194386601324,
+        "articles": 500
+      },
+      "bertscore_precision": {
+        "estimate": -0.0019965422153472917,
+        "low": -0.0033060010244449008,
+        "high": -0.0006895004967848484,
+        "articles": 500
+      },
+      "bertscore_recall": {
+        "estimate": 0.001449896335601806,
+        "low": 0.000453794687986371,
+        "high": 0.002453762857119242,
+        "articles": 500
+      },
+      "bertscore_f1": {
+        "estimate": -0.00027208042144775724,
+        "low": -0.0012790267348289544,
+        "high": 0.0007305667618910448,
+        "articles": 500
+      }
+    }
+  },
+  "counts": {
+    "t0": {
+      "runs": 3,
+      "articles": 500
+    },
+    "t0_topic_phrase": {
+      "runs": 3,
+      "articles": 500
+    },
+    "t6_p10": {
+      "runs": 3,
+      "articles": 500
+    },
+    "lead1_without_sentence": 0
+  }
+}
