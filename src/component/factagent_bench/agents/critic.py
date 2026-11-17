@@ -15,12 +15,22 @@ from .tools import NLIFactCheckTool
 
 __all__ = [
     "CRITIQUE_TEMPLATES",
+    "NO_PROBLEMS_PHRASE",
     "XSUM_CRITIQUE",
     "CNNDM_CRITIQUE",
+    "SAMSUM_CRITIQUE",
     "Critic",
     "CriticNoNLI",
     "CritiquePromptTemplate",
 ]
+
+#: The reply the critique prompt asks for when the draft has no factual problems. T2 stops on it
+#: (``Critic.is_stop``), so the prompt and the stop check read this one constant.
+NO_PROBLEMS_PHRASE = "No factual problems found"
+
+#: Characters ``Critic.is_stop`` skips before looking for the phrase: whitespace and the markdown
+#: marks a model may open a reply with ("- ", "* ", "**", "# ", "> ", backticks).
+_STOP_LEADING_MARKS = " \t\r\n-*+#>_`"
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,11 +41,14 @@ class CritiquePromptTemplate:
         name: Stable template name.
         version: Version string recorded in the run manifest.
         instruction: The line sent before the article, the draft, and any flagged sentences.
+        source_noun: What the source text is called in the prompt: its block label and the
+            fact-checker's line. Taken word for word from the dataset's T0 prompt (D-227).
     """
 
     name: str
     version: str
     instruction: str
+    source_noun: str = "article"
 
     def render(self, example: Example, draft: str, flagged: str) -> str:
         """The full user message for one critique call.
@@ -48,11 +61,14 @@ class CritiquePromptTemplate:
         Returns:
             The instruction, the article, the draft, and the tool's findings if any.
         """
-        body = f"{self.instruction}\n\nArticle:\n{example.source}\n\nSummary:\n{draft}"
+        body = (
+            f"{self.instruction}\n\n{self.source_noun.capitalize()}:\n{example.source}\n\n"
+            f"Summary:\n{draft}"
+        )
         if flagged:
             body += (
                 "\n\nAn automatic fact-checker flagged these summary sentences as not clearly "
-                f"supported by the article:\n{flagged}"
+                f"supported by the {self.source_noun}:\n{flagged}"
             )
         return body
 
@@ -68,7 +84,7 @@ XSUM_CRITIQUE = CritiquePromptTemplate(
     version="v1",
     instruction=(
         "List the factual problems in the summary below, using only the article as evidence. "
-        "Be brief and specific. If there are none, reply with exactly: No factual problems found."
+        f"Be brief and specific. If there are none, reply with exactly: {NO_PROBLEMS_PHRASE}."
     ),
 )
 
@@ -78,14 +94,28 @@ CNNDM_CRITIQUE = CritiquePromptTemplate(
     version="v1",
     instruction=(
         "List the factual problems in the summary below, using only the article as evidence. "
-        "Be brief and specific. If there are none, reply with exactly: No factual problems found."
+        f"Be brief and specific. If there are none, reply with exactly: {NO_PROBLEMS_PHRASE}."
     ),
+)
+
+#: D-227: XSUM_CRITIQUE's wording with D-043's source noun, "dialogue snippet", in every place
+#: the article is named.
+SAMSUM_CRITIQUE = CritiquePromptTemplate(
+    name="samsum_critique",
+    version="v1",
+    instruction=(
+        "List the factual problems in the summary below, using only the dialogue snippet as "
+        "evidence. Be brief and specific. If there are none, reply with exactly: "
+        f"{NO_PROBLEMS_PHRASE}."
+    ),
+    source_noun="dialogue snippet",
 )
 
 #: Dataset name -> the Critic's template. A dataset without an entry cannot be critiqued for.
 CRITIQUE_TEMPLATES: dict[str, CritiquePromptTemplate] = {
     "tier1_xsum": XSUM_CRITIQUE,
     "tier1_cnndm": CNNDM_CRITIQUE,
+    "tier1_samsum": SAMSUM_CRITIQUE,
 }
 
 
@@ -139,17 +169,35 @@ class Critic(Agent):
         A subclass overrides this to return ``None`` and critique from the article and draft
         alone, with no deterministic checker's findings spliced in (D-049).
         """
-        # D-047: forced to CPU, not auto-detected. Measured on the real A10G (2026-10-05): the
-        # tool loading onto CUDA before vLLM starts left only 20.03/22.06 GiB free, under vLLM's
-        # own 0.92 utilization target (20.3 GiB) -- vLLM refused to start. CPU avoids the two
-        # models competing for the same GPU memory at all; the cost is latency on the critique
-        # step, not correctness.
-        return NLIFactCheckTool(device="cpu")
+        # D-228: on the GPU beside vLLM, batched. It was forced to CPU after vLLM refused to start
+        # with this model on the GPU (A10G, 2026-10-05: 20.03/22.06 GiB left, under vLLM's 0.92
+        # target); on CPU, NLI was 75-95% of a run's time. t2_critique_revise.yaml now lowers
+        # vLLM's memory share to 0.75 so both fit.
+        return NLIFactCheckTool()
 
     @property
     def prompt_templates(self) -> Mapping[str, str]:
         """The one template this role sends."""
         return {self._template.name: self._template.label}
+
+    def is_stop(self, message: Message) -> bool:
+        """Whether a critique says the draft has no factual problems, ending T2's loop.
+
+        True when the text, after leading whitespace and markdown list or emphasis marks, starts
+        with ``NO_PROBLEMS_PHRASE`` in any letter case; whatever follows the phrase is ignored.
+        Mistral-7B-Instruct-v0.3 often opens with the phrase and then explains why, which an
+        exact-match check counted as a critique. Any other opening -- a blank reply, a listed
+        problem, or the phrase inside a sentence ("There are no factual problems found") -- is
+        a critique to revise from, not a stop. No model output is post-processed beyond this.
+
+        Args:
+            message: A message this role produced.
+
+        Returns:
+            True if the critiqued draft is final.
+        """
+        text = message.content.lstrip(_STOP_LEADING_MARKS)
+        return text.casefold().startswith(NO_PROBLEMS_PHRASE.casefold())
 
     def act(self, state: AgentState) -> Message:
         """Critique the most recent Generator draft in ``state.history``.

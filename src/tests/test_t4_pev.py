@@ -533,6 +533,8 @@ def _fake_tool():
     )
     tool._model = _FakeNLI()
     tool._entailment, tool._contradiction = 2, 0
+    # One forward pass over the whole article: the reference the batched checks are held to.
+    tool._batch_size = 10**6
     return tool
 
 
