@@ -8361,3 +8361,138 @@ the compared runs below; D-115, D-196, D-197, D-214 to D-225
   - T0 Qwen: `20261023_144555_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0`, `20261023_153956_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed1`, `20261023_163758_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed2`
   - T0 Llama: `20261026_132201_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0`, `20261026_134546_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1`, `20261026_140655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2`
   - T0 Mistral: `20261023_150629_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed0`, `20261023_160249_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed1`, `20261023_165920_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed2`
+
+### D-227 · 2026-11-06 · T2 on SAMSum: the XSum Critic and revision wording with T0's source noun, "dialogue snippet", and no sentence count
+
+**Decision:** T2 runs on Tier 1 SAMSum with two new templates, built from the XSum ones by the
+rule the existing per-dataset prompts already follow. T2's own sentences stay word for word; the
+source noun and the task format are taken from the dataset's T0 prompt (D-043, "Generate a summary
+of the following dialogue snippet:").
+
+| Template | Instruction |
+| --- | --- |
+| `samsum_critique@v1` (`CRITIQUE_TEMPLATES["tier1_samsum"]`) | List the factual problems in the summary below, using only the dialogue snippet as evidence. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `samsum_critique_revise@v1` (`CRITIQUE_REVISE_TEMPLATES["tier1_samsum"]`) | Rewrite the summary below to fix the problems raised in the critique, using only the dialogue snippet as evidence. If the critique found no problems, repeat the summary unchanged. Reply with only the corrected summary. |
+
+The source block is labelled `Dialogue snippet:` instead of `Article:`, and the Critic's line
+about the fact-checker's findings says "not clearly supported by the dialogue snippet". Both
+template classes gain a `source_noun` field for this, defaulting to `"article"`, so every XSum and
+CNN/DM prompt is byte-identical to before. The stop phrase and the prefix stop rule are unchanged.
+The persona lines, the NLI tool and its CPU placement, and `max_rounds: 4` are T2's as on XSum.
+
+**Reason:**
+- *The pattern in the existing prompts.* CNN/DM's Critic is XSum's word for word, and its revision
+  differs only in restating T0's sentence count ("three-sentence" for D-037's "three sentences").
+  ASQA's T1 templates (D-150) keep T1's sentences and take "search results" from T0's ALCE
+  instruction. SAMSum follows the same rule: T0 names the source "dialogue snippet" and sets no
+  length, so the revision restates no sentence count. Adding one would change SAMSum's task
+  between T0 and T2, and a T2 gain would no longer be attributable to the loop.
+- *"Dialogue snippet", not "dialogue".* Word for word from D-043, as D-150 kept ALCE's "search
+  results".
+- *The label and the fact-checker's line change too.* A prompt that calls the dialogue an article
+  in two of three places contradicts its own instruction.
+
+**Expected cost:** larger per critique than on XSum. On the frozen samples, SAMSum dialogues split
+into 9.4 sentences on average against XSum's 19.6, but T0's SAMSum summaries have 3.5 to 4.5
+sentences against XSum's 1.0 (Qwen, Llama) and 2.25 (Mistral). The NLI tool scores every summary
+sentence against every source sentence, so a critique scores about 2.2× (Qwen), 2.0× (Llama) and
+1.0× (Mistral) as many pairs as on XSum. Counted with NLTK's `sent_tokenize`, as the tool
+splits text, on the seed-0 T0 runs:
+
+| Dataset | Qwen2.5-7B | Llama-3.1-8B | Mistral-7B |
+| --- | --- | --- | --- |
+| XSum | `20260913_180527_t0_single_agent_tier1_xsum_qwen2.5-7b-instruct_seed0` | `20260914_033225_t0_single_agent_tier1_xsum_llama-3.1-8b-instruct_seed0` | `20260914_012709_t0_single_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed0` |
+| SAMSum | `20260930_201627_t0_single_agent_tier1_samsum_qwen2.5-7b-instruct_seed0` | `20260930_161914_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed0` | `20260930_203516_t0_single_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed0` |
+
+**Known limit:** on SAMSum the NLI tool's premises are chat
+turns, such as "Amanda: I baked cookies.", and summaries are in the third person, so its flags are
+a weaker signal than on XSum. The paper reports this with the SAMSum results.
+
+**Source:** D-037; D-043; D-105; D-150; `agents/critic.py`, `agents/generator.py`
+**Approved:** Kartik, 2026-11-06
+**Config:** `CRITIQUE_TEMPLATES` (`agents/critic.py`) and `CRITIQUE_REVISE_TEMPLATES`
+(`agents/generator.py`); `data/tier1_samsum.yaml`, `topology/t2_critique_revise.yaml`
+**Supersedes:** —
+
+### D-228 · 2026-11-14 · T2's NLI check on the GPU in batches of 8, with vLLM at a 0.75 memory share
+
+**Decision:** the Critic's NLI tool (`NLIFactCheckTool`, D-043) runs on the GPU beside vLLM
+instead of on CPU, and every T2 Tier 1 run is redone under it. Values follow T4's (D-216),
+measured on the same A10G; T2 keeps its own code and T4's is untouched.
+
+| Change | Value | Reason |
+| --- | --- | --- |
+| Device | auto-detected: CUDA when there is one (`Critic._build_tool`) | on CPU, NLI was 75–95% of each run's time (table below); a CNN/DM Mistral run took about 39 h |
+| vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t2_critique_revise.yaml` (16.55 of 22.06 GiB) | with the NLI model loaded first, 20.03 GiB is left (A10G, 2026-10-05), under vLLM's default target, and vLLM refused to start; this is why the Critic was on CPU. T4 ran 20 XSum and 20 CNN/DM articles at 0.75 with no memory error (D-216). A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112) |
+| Batching | each summary sentence is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`, `agents/tools.py`) | 8 pairs at the 512-token cap peak at 2.84 GiB with the weights (D-216); a whole CNN/DM article in one pass would not fit. Padding is per batch and masked, so the probabilities match one pass up to float rounding |
+| Precision | fp32, unchanged | as D-216 |
+| T4's window check (D-218) | not used | T2's check stays D-043's: each summary sentence against single article sentences |
+
+The no-NLI variant (`t2_critique_revise_no_nli`) loads no NLI model and keeps vLLM's default
+share.
+
+**Time on CPU, per seed** (the archived runs below; model-call time is the sum of the messages'
+`latency_s`, NLI time the rest of `wall_clock_s`):
+
+| Run (dataset, backbone) | Total | Model calls | NLI | NLI per critique |
+| --- | --- | --- | --- | --- |
+| XSum, Qwen2.5-7B | 1.2 h | 0.2 h | 1.0 h | 7.0 s |
+| XSum, Llama-3.1-8B | 4.9 h | 1.2 h | 3.8 h | 7.5 s |
+| XSum, Mistral-7B | 8.9 h | 1.7 h | 7.2 h | 14.5 s |
+| CNN/DM, Qwen2.5-7B | 7.7 h | 0.3 h | 7.4 h | 51 s |
+| CNN/DM, Mistral-7B | 38.9 h | 2.5 h | 36.4 h | 66 s |
+
+Means over seeds 0–2.
+
+**Effect on results:** none intended. The generated text and the NLI flags should match the CPU
+runs, apart from float rounding on borderline sentences, which can change a flag and so a
+critique. All 27 Tier 1 runs (3 datasets × 3 backbones × seeds 0–2) are redone so every T2
+result shares one setup.
+
+**Earlier runs:** every earlier T2 CPU-NLI run (23 folders: 7 CNN/DM, 9 XSum, 7 SAMSum; two of
+them empty) is left out of `main`. They remain in the branch history at commit `baf2bc0`, with a
+README listing each run's code SHA and stop rule.
+
+**To check in the smoke run (about 20 XSum and 20 CNN/DM articles, Mistral-7B) before the
+sweep:** vLLM starts at 0.75 with the NLI model loaded; no out-of-memory error on the longest
+CNN/DM article; the NLI time per critique on the A10G.
+
+**Source:** D-043, D-102, D-112, D-216, D-218; `agents/critic.py`; the archived runs above
+**Approved:** Kartik, 2026-11-14
+**Config:** `src/configs/topology/t2_critique_revise.yaml` (`serving.gpu_memory_utilization`);
+`NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/tools.py`
+**Supersedes:** the Critic's CPU placement (comment in `agents/critic.py`, 2026-10-05; no entry)
+
+### D-229 · 2026-11-17 · T2's stop rule: the Critic's reply starts with the no-problems phrase, after leading whitespace and markdown marks
+
+*Records a rule already in the code since commit `e5897f8` (Kartik, 2026-11-02), used by all 27
+T2 runs of D-228. It answers the review on #78: with an exact-match stop, Mistral-7B almost never
+stopped (converged 14/10/10 of 500 on XSum).*
+
+**Decision:** `Critic.is_stop` is true when the critique, after leading whitespace and the
+markdown marks `- * + # > _` and backticks, starts with "No factual problems found"
+(`NO_PROBLEMS_PHRASE`) in any letter case. Whatever follows the phrase is ignored. Any other
+opening, a blank reply, a listed problem, or the phrase inside a sentence, is a critique to revise
+from. The critique prompt and `max_rounds: 4` are unchanged.
+
+**Reason:** Mistral-7B often opens with the phrase and then explains why, which an exact match
+counted as a critique, so its loop ran all 4 rounds on almost every item. A prefix match reads
+the reply as the prompt asks for it; no output is post-processed beyond this.
+
+**Converged outputs** (the Critic passed a draft before the budget ended), of 500, seeds 0/1/2,
+in the 27 runs of D-228:
+
+| Dataset | Qwen2.5-7B | Llama-3.1-8B | Mistral-7B |
+| --- | --- | --- | --- |
+| XSum | 499 / 498 / 499 | 101 / 122 / 124 | 115 / 119 / 129 |
+| CNN/DM | 498 / 498 / 495 | 329 / 328 / 326 | 100 / 107 / 105 |
+| SAMSum | 489 / 485 / 484 | 291 / 314 / 335 | 86 / 103 / 99 |
+
+**Known limitation:** a reply that opens with the phrase and then lists a problem anyway counts
+as a stop.
+
+**Source:** commit `e5897f8`; `Critic.is_stop` and `_STOP_LEADING_MARKS` in `agents/critic.py`;
+the 27 runs' `metrics.csv` (`converged`), counted 2026-11-17; review on #78; D-102, D-228
+**Approved:** Sameer, 2026-11-17
+**Config:** none (`agents/critic.py`)
+**Supersedes:** the exact-match stop rule of the first T2 loop runs (no entry)

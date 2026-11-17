@@ -7,17 +7,30 @@ suite gate behind ``@pytest.mark.gpu`` rather than requiring in the default CPU 
 
 from __future__ import annotations
 
+from pathlib import Path
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
+import yaml
 from factagent_bench.agents import CRITIQUE_TEMPLATES, Critic, CriticNoNLI, Generator
+from factagent_bench.agents.critic import CNNDM_CRITIQUE, NO_PROBLEMS_PHRASE, XSUM_CRITIQUE
 from factagent_bench.agents.generator import CRITIQUE_REVISE_TEMPLATES
-from factagent_bench.agents.tools import WeakClaim, classify_claim, rank_entailment
-from factagent_bench.config import AgentConfig, TopologyConfig
+from factagent_bench.agents.tools import (
+    NLIFactCheckTool,
+    WeakClaim,
+    classify_claim,
+    rank_entailment,
+)
+from factagent_bench.config import AgentConfig, TopologyConfig, load_config
 from factagent_bench.registry import AGENTS, TOPOLOGIES
 from factagent_bench.serving import BackboneSpec
 from factagent_bench.topologies import CritiqueRevise, CritiqueReviseNoNLI, TopologyError
 from factagent_bench.types import AgentState, TokenCost, TopologyResult
-from test_agents_topologies import CannedClient, _example, _generator
+from test_agents_topologies import CannedClient, _example, _generator, _message
+from test_self_refine import ScriptedClient
+
+CONFIGS = Path(__file__).resolve().parents[1] / "configs"
 
 BACKBONE = BackboneSpec(
     name="fake-backbone",
@@ -79,6 +92,35 @@ class TestCritic:
             "Summary:\n"
             "A flawed one-sentence summary."
         )
+
+    def test_samsum_prompt_names_the_dialogue_snippet_everywhere_the_article_is_named(self):
+        client = CannedClient()
+        tool = FakeTool(
+            weak_claims=[
+                WeakClaim(
+                    sentence="Amanda baked a cake.", label="NEUTRAL", best_entailment_prob=0.2
+                )
+            ]
+        )
+        dialogue = "Amanda: I baked cookies. Do you want some?\nJerry: Sure!"
+        _critic(client, tool=tool, dataset="tier1_samsum").act(
+            AgentState(
+                example=_example(source=dialogue), history=(_draft_message(),), round_index=1
+            )
+        )
+        prompt, _, _ = client.calls[0]
+        assert prompt == (
+            f"{Critic.SYSTEM_PROMPT}\n\n"
+            "List the factual problems in the summary below, using only the dialogue snippet as "
+            "evidence. Be brief and specific. If there are none, reply with exactly: No "
+            "factual problems found.\n\n"
+            f"Dialogue snippet:\n{dialogue}\n\n"
+            "Summary:\n"
+            "A flawed one-sentence summary.\n\n"
+            "An automatic fact-checker flagged these summary sentences as not clearly supported "
+            'by the dialogue snippet:\n- "Amanda baked a cake." (neutral)'
+        )
+        assert "article" not in prompt.casefold()
 
     def test_tool_findings_are_spliced_into_the_prompt_when_present(self):
         client = CannedClient()
@@ -205,49 +247,160 @@ class TestCriticNoNLI:
         assert CriticNoNLI is not Critic
 
 
-class TestCritiqueRevise:
-    def test_three_calls_draft_critique_revision(self):
-        client = CannedClient()
-        tool = FakeTool()
-        generator = _generator(client)
-        critic = _critic(client, tool=tool)
-        topology = CritiqueRevise(TopologyConfig(name="t2_critique_revise"))
-        result = topology.run(_example(), {"generator": generator, "critic": critic})
-        assert isinstance(result, TopologyResult)
-        assert len(client.calls) == 3
-        assert [m.role for m in result.trace] == ["generator", "critic", "generator"]
-        assert [m.round_index for m in result.trace] == [0, 1, 2]
-        assert result.token_cost == TokenCost(360, 54)
-        assert result.n_rounds == 3 and result.converged is True
-        assert result.output == "A one-sentence summary."
+STOP = f"{NO_PROBLEMS_PHRASE}."
 
-    def test_critic_receives_the_draft_and_generator_receives_the_critique(self):
-        client = CannedClient(text="the model's fixed reply")
-        tool = FakeTool()
-        generator = _generator(client)
-        critic = _critic(client, tool=tool)
-        CritiqueRevise(TopologyConfig(name="t2_critique_revise")).run(
-            _example(), {"generator": generator, "critic": critic}
+
+def _t2(name="t2_critique_revise", max_rounds=4):
+    cls = CritiqueRevise if name == "t2_critique_revise" else CritiqueReviseNoNLI
+    return cls(TopologyConfig(name=name, max_rounds=max_rounds))
+
+
+def _never_stopping_replies(max_rounds):
+    """Draft, then a critique with a problem and a revision for every round of the budget."""
+    replies = ["d0"]
+    for n in range(max_rounds):
+        replies += [f"c{n}: the date is wrong.", f"d{n + 1}"]
+    return replies
+
+
+class TestCriticIsStop:
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "No factual problems found",
+            "No factual problems found.",
+            "  no factual problems found.\n",
+            "NO FACTUAL PROBLEMS FOUND .",
+            "No factual problems found..",
+            "No factual problems found. The summary is accurate and supported by the article.",
+            "No factual problems found.\n\n1. The article states the date.",
+            "No factual problems found. However, the article does not state the year.",
+            "**No factual problems found**",
+            "- No factual problems found.",
+            "> `No factual problems found`",
+        ],
+    )
+    def test_a_reply_opening_with_the_no_problems_phrase_is_a_stop(self, text):
+        assert _critic(CannedClient()).is_stop(_message("critic", text))
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "",
+            "- The article says Bern, not Zürich.",
+            "There are no factual problems found",
+            "There is no factual problem found in the summary.",
+            "The summary is accurate; no factual problems found.",
+            "Factual problems found: the date is wrong.",
+            "1. No factual problems found.",
+            "No factual problem found.",
+        ],
+    )
+    def test_anything_else_is_a_critique(self, text):
+        assert not _critic(CannedClient()).is_stop(_message("critic", text))
+
+    def test_the_prompt_asks_for_exactly_the_stop_phrase(self):
+        assert f"reply with exactly: {NO_PROBLEMS_PHRASE}." in XSUM_CRITIQUE.instruction
+        assert f"reply with exactly: {NO_PROBLEMS_PHRASE}." in CNNDM_CRITIQUE.instruction
+
+    def test_no_nli_critic_uses_the_same_rule(self):
+        critic = _critic_no_nli(CannedClient())
+        assert critic.is_stop(_message("critic", STOP))
+        assert not critic.is_stop(_message("critic", "- wrong date"))
+
+
+class TestCritiqueRevise:
+    def test_draft_without_problems_is_the_output_after_one_critique(self):
+        client = ScriptedClient(["the draft", STOP])
+        result = _t2().run(_example(), {"generator": _generator(client), "critic": _critic(client)})
+        assert isinstance(result, TopologyResult)
+        assert len(client.calls) == 2
+        assert [m.role for m in result.trace] == ["generator", "critic"]
+        assert [m.round_index for m in result.trace] == [0, 0]
+        assert result.output == "the draft"
+        assert result.n_rounds == 1 and result.converged is True
+        assert result.token_cost == TokenCost(300, 3)
+
+    def test_revises_until_the_critic_finds_no_problems(self):
+        client = ScriptedClient(["d0", "c0: the date is wrong.", "d1", STOP])
+        result = _t2().run(_example(), {"generator": _generator(client), "critic": _critic(client)})
+        assert len(client.calls) == 4
+        assert [m.role for m in result.trace] == ["generator", "critic", "generator", "critic"]
+        assert [m.round_index for m in result.trace] == [0, 0, 1, 1]
+        assert result.output == "d1"
+        assert result.n_rounds == 2 and result.converged is True
+        assert result.token_cost == TokenCost(1000, 10)
+
+    def test_budget_cap_takes_the_last_revision_without_critiquing_it(self):
+        client = ScriptedClient(_never_stopping_replies(4))
+        result = _t2(max_rounds=4).run(
+            _example(), {"generator": _generator(client), "critic": _critic(client)}
         )
-        # Round 1 (critic) is asked about round 0's draft.
-        assert tool.calls == [
-            ("The council voted to close the {old} library in Zürich.", "the model's fixed reply")
-        ]
-        # Round 2 (generator revise) is told about the critique.
-        revise_prompt, _, _ = client.calls[2]
-        assert "Critique:\nthe model's fixed reply" in revise_prompt
+        assert len(client.calls) == 2 * 4 + 1
+        assert [m.role for m in result.trace] == ["generator", "critic"] * 4 + ["generator"]
+        assert [m.round_index for m in result.trace] == [0, 0, 1, 1, 2, 2, 3, 3, 4]
+        assert result.output == "d4"
+        assert result.n_rounds == 5 and result.converged is False
+
+    @pytest.mark.parametrize("max_rounds", [1, 2, 3])
+    def test_the_budget_comes_from_config(self, max_rounds):
+        client = ScriptedClient(_never_stopping_replies(max_rounds))
+        result = _t2(max_rounds=max_rounds).run(
+            _example(), {"generator": _generator(client), "critic": _critic(client)}
+        )
+        assert len(client.calls) == 2 * max_rounds + 1
+        assert result.output == f"d{max_rounds}"
+        assert result.n_rounds == max_rounds + 1 and result.converged is False
+
+    def test_the_phrase_followed_by_an_explanation_stops_the_loop(self):
+        explained = "No factual problems found. The summary is supported by the article."
+        client = ScriptedClient(["d0", explained])
+        result = _t2().run(_example(), {"generator": _generator(client), "critic": _critic(client)})
+        assert len(client.calls) == 2
+        assert result.output == "d0" and result.n_rounds == 1 and result.converged is True
+
+    def test_the_phrase_inside_a_sentence_is_revised_from(self):
+        near_miss = "There are no factual problems found in the summary."
+        client = ScriptedClient(["d0", near_miss, "d1", STOP])
+        result = _t2().run(_example(), {"generator": _generator(client), "critic": _critic(client)})
+        assert result.output == "d1" and result.n_rounds == 2
+
+    def test_each_call_sees_the_latest_summary_and_critique(self):
+        client = ScriptedClient(["d0", "c0", "d1", "c1", "d2", STOP])
+        tool = FakeTool()
+        _t2().run(
+            _example(), {"generator": _generator(client), "critic": _critic(client, tool=tool)}
+        )
+        article = "The council voted to close the {old} library in Zürich."
+        assert tool.calls == [(article, "d0"), (article, "d1"), (article, "d2")]
+        second_revise_prompt, _ = client.calls[4]
+        assert "Summary:\nd1\n\nCritique:\nc1" in second_revise_prompt
+        assert "d0" not in second_revise_prompt and "c0" not in second_revise_prompt
+
+    def test_output_finish_reason_is_the_output_summarys(self):
+        client = ScriptedClient(["d0", "c0", "d1", STOP], ["stop", "stop", "length", "stop"])
+        result = _t2().run(_example(), {"generator": _generator(client), "critic": _critic(client)})
+        assert result.finish_reason == "length"
+
+    def test_max_rounds_is_required(self):
+        with pytest.raises(TopologyError, match="max_rounds"):
+            CritiqueRevise(TopologyConfig(name="t2_critique_revise"))
+
+    def test_critic_without_a_stop_signal_is_refused(self):
+        class NoStop:
+            def act(self, state):
+                raise AssertionError("never called")
+
+        with pytest.raises(TopologyError, match="is_stop"):
+            _t2().run(_example(), {"generator": _generator(CannedClient()), "critic": NoStop()})
 
     def test_missing_generator_is_an_error(self):
         with pytest.raises(TopologyError, match="generator"):
-            CritiqueRevise(TopologyConfig(name="t2_critique_revise")).run(
-                _example(), {"critic": _critic(CannedClient())}
-            )
+            _t2().run(_example(), {"critic": _critic(CannedClient())})
 
     def test_missing_critic_is_an_error(self):
         with pytest.raises(TopologyError, match="critic"):
-            CritiqueRevise(TopologyConfig(name="t2_critique_revise")).run(
-                _example(), {"generator": _generator(CannedClient())}
-            )
+            _t2().run(_example(), {"generator": _generator(CannedClient())})
 
 
 class TestCritiqueReviseNoNLI:
@@ -255,41 +408,59 @@ class TestCritiqueReviseNoNLI:
     gets built is identical to TestCritiqueRevise -- this class exists to confirm the swap
     actually works end to end, not to re-test CritiqueRevise's own logic."""
 
-    def test_three_calls_draft_critique_revision(self):
-        client = CannedClient()
-        generator = _generator(client)
-        critic = _critic_no_nli(client)
-        topology = CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli"))
-        result = topology.run(_example(), {"generator": generator, "critic_no_nli": critic})
-        assert isinstance(result, TopologyResult)
-        assert len(client.calls) == 3
-        # Message.role stays "critic" even though the registry/dict key is "critic_no_nli".
-        assert [m.role for m in result.trace] == ["generator", "critic", "generator"]
-        assert [m.round_index for m in result.trace] == [0, 1, 2]
-        assert result.token_cost == TokenCost(360, 54)
-        assert result.n_rounds == 3 and result.converged is True
-
-    def test_critique_call_never_carries_tool_findings(self):
-        client = CannedClient()
-        generator = _generator(client)
-        critic = _critic_no_nli(client)
-        CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli")).run(
-            _example(), {"generator": generator, "critic_no_nli": critic}
+    def test_same_loop_with_the_no_tool_critic(self):
+        client = ScriptedClient(["d0", "c0", "d1", STOP])
+        result = _t2("t2_critique_revise_no_nli").run(
+            _example(), {"generator": _generator(client), "critic_no_nli": _critic_no_nli(client)}
         )
-        critique_prompt, _, _ = client.calls[1]
-        assert "automatic fact-checker" not in critique_prompt
+        assert len(client.calls) == 4
+        # Message.role stays "critic" even though the registry/dict key is "critic_no_nli".
+        assert [m.role for m in result.trace] == ["generator", "critic", "generator", "critic"]
+        assert result.output == "d1" and result.converged is True
+
+    def test_critique_calls_never_carry_tool_findings(self):
+        client = ScriptedClient(_never_stopping_replies(2))
+        _t2("t2_critique_revise_no_nli", max_rounds=2).run(
+            _example(), {"generator": _generator(client), "critic_no_nli": _critic_no_nli(client)}
+        )
+        for critique_prompt, _ in (client.calls[1], client.calls[3]):
+            assert "automatic fact-checker" not in critique_prompt
 
     def test_missing_generator_is_an_error(self):
         with pytest.raises(TopologyError, match="generator"):
-            CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli")).run(
+            _t2("t2_critique_revise_no_nli").run(
                 _example(), {"critic_no_nli": _critic_no_nli(CannedClient())}
             )
 
     def test_missing_critic_no_nli_is_an_error(self):
         with pytest.raises(TopologyError, match="critic_no_nli"):
-            CritiqueReviseNoNLI(TopologyConfig(name="t2_critique_revise_no_nli")).run(
+            _t2("t2_critique_revise_no_nli").run(
                 _example(), {"generator": _generator(CannedClient())}
             )
+
+
+@pytest.mark.parametrize("name", ["t2_critique_revise", "t2_critique_revise_no_nli"])
+def test_topology_config_file_names_its_topology_and_sets_four_rounds(name):
+    data = yaml.safe_load((CONFIGS / "topology" / f"{name}.yaml").read_text())
+    cfg = TopologyConfig(**data["topology"])
+    assert cfg.name == name
+    assert cfg.max_rounds == 4
+    assert isinstance(TOPOLOGIES.build(name, cfg), CritiqueRevise)
+
+
+def test_t2_with_the_tool_serves_at_a_075_memory_share_and_no_nli_at_the_default():
+    """D-228: the Critic's NLI model shares the GPU with vLLM only when it is loaded."""
+
+    def share(name):
+        cfg = load_config(
+            CONFIGS / "data" / "tier1_xsum.yaml",
+            ["run.owner=kartik"],
+            extra_paths=[CONFIGS / "topology" / f"{name}.yaml"],
+        )
+        return cfg.serving.gpu_memory_utilization
+
+    assert share("t2_critique_revise") == 0.75
+    assert share("t2_critique_revise_no_nli") is None
 
 
 def test_critic_and_t2_are_registered():
@@ -299,11 +470,45 @@ def test_critic_and_t2_are_registered():
     assert TOPOLOGIES.get("t2_critique_revise_no_nli") is CritiqueReviseNoNLI
 
 
-def test_critique_revise_templates_cover_xsum_and_cnndm():
-    assert set(CRITIQUE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm"}
-    assert set(CRITIQUE_REVISE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm"}
+def test_critique_revise_templates_cover_xsum_cnndm_and_samsum():
+    assert set(CRITIQUE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm", "tier1_samsum"}
+    assert set(CRITIQUE_REVISE_TEMPLATES) == {"tier1_xsum", "tier1_cnndm", "tier1_samsum"}
     assert "three-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_cnndm"].instruction
     assert "one-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_xsum"].instruction
+    # D-227: SAMSum's T0 prompt (D-043) sets no length, so its revision sets none either.
+    assert "sentence" not in CRITIQUE_REVISE_TEMPLATES["tier1_samsum"].instruction
+
+
+def test_news_templates_still_name_the_article():
+    """D-227's source noun defaults to the article, so the XSum and CNN/DM prompts are unchanged."""
+    for dataset in ("tier1_xsum", "tier1_cnndm"):
+        assert CRITIQUE_TEMPLATES[dataset].source_noun == "article"
+        assert CRITIQUE_REVISE_TEMPLATES[dataset].source_noun == "article"
+
+
+def test_samsum_revision_prompt_is_the_d179_wording_with_the_dialogue_snippet():
+    client = CannedClient()
+    dialogue = "Amanda: I baked cookies. Do you want some?\nJerry: Sure!"
+    generator = Generator(AgentConfig(dataset="tier1_samsum", seed=0), client)
+    generator.act(
+        AgentState(
+            example=_example(source=dialogue),
+            history=(
+                _message("generator", "Amanda baked a cake."),
+                _message("critic", "- Amanda baked cookies, not a cake."),
+            ),
+            round_index=1,
+        )
+    )
+    prompt, _, _ = client.calls[0]
+    assert prompt.endswith(
+        "Rewrite the summary below to fix the problems raised in the critique, using only the "
+        "dialogue snippet as evidence. If the critique found no problems, repeat the summary "
+        "unchanged. Reply with only the corrected summary.\n\n"
+        f"Dialogue snippet:\n{dialogue}\n\n"
+        "Summary:\nAmanda baked a cake.\n\n"
+        "Critique:\n- Amanda baked cookies, not a cake."
+    )
 
 
 class TestNLIToolLogic:
@@ -336,3 +541,74 @@ class TestNLIToolLogic:
         assert claim == WeakClaim(
             sentence="unrelated claim", label="NEUTRAL", best_entailment_prob=0.1
         )
+
+
+class _FakeTokenizer:
+    """Encodes each premise as one token id (its index in ``vocab``), padded per batch."""
+
+    def __init__(self, vocab):
+        self.vocab = vocab
+        self.batches: list[int] = []
+
+    def __call__(self, premises, hypotheses, **kwargs):
+        import torch
+
+        self.batches.append(len(premises))
+        return {"input_ids": torch.tensor([[self.vocab.index(p)] for p in premises])}
+
+
+class _FakeNLIModel:
+    """Logits fixed per premise, so a premise scores the same in any batch."""
+
+    def __init__(self, logits):
+        self.logits = logits
+
+    def __call__(self, input_ids):
+        import torch
+
+        return SimpleNamespace(logits=torch.tensor(self.logits)[input_ids[:, 0]])
+
+
+def _tool_with_fakes(article_sentences, logits, batch_size):
+    """An NLIFactCheckTool with no real model loaded: the constructor is skipped."""
+    tool = object.__new__(NLIFactCheckTool)
+    tool._device = "cpu"
+    tool._batch_size = batch_size
+    tool._tokenizer = _FakeTokenizer(article_sentences)
+    tool._model = _FakeNLIModel(logits)
+    tool._entailment, tool._contradiction = 2, 0
+    return tool
+
+
+class TestNLIToolBatching:
+    """D-228: the forward pass is split into batches; the probabilities are unchanged."""
+
+    ARTICLE = ["One.", "Two.", "Three.", "Four.", "Five."]
+    LOGITS = [[0.1, 2.0, 0.3], [0.5, 0.2, 3.0], [2.5, 0.1, 0.1], [0.0, 1.0, 1.0], [1.0, 1.0, 0.0]]
+
+    @pytest.mark.parametrize("batch_size", [1, 2, 3, 5, 8])
+    def test_any_batch_size_gives_the_one_pass_probabilities(self, batch_size):
+        whole = _tool_with_fakes(self.ARTICLE, self.LOGITS, batch_size=len(self.ARTICLE))
+        batched = _tool_with_fakes(self.ARTICLE, self.LOGITS, batch_size=batch_size)
+        expected = whole._sentence_probs(self.ARTICLE, "claim")
+        np.testing.assert_allclose(batched._sentence_probs(self.ARTICLE, "claim"), expected)
+        assert expected.shape == (5, 3)
+
+    def test_premises_are_sent_at_most_batch_size_at_a_time(self):
+        tool = _tool_with_fakes(self.ARTICLE, self.LOGITS, batch_size=2)
+        tool._sentence_probs(self.ARTICLE, "claim")
+        assert tool._tokenizer.batches == [2, 2, 1]
+
+    def test_batch_size_below_one_is_refused_before_any_model_loads(self):
+        with pytest.raises(ValueError, match="batch size must be >= 1"):
+            NLIFactCheckTool(device="cpu", batch_size=0)
+
+    def test_the_critic_no_longer_forces_the_cpu(self, monkeypatch):
+        built = {}
+
+        def record(self, device=None, batch_size=8):
+            built.update(device=device, batch_size=batch_size)
+
+        monkeypatch.setattr(NLIFactCheckTool, "__init__", record)
+        Critic(AgentConfig(dataset="tier1_xsum", seed=0), CannedClient())
+        assert built == {"device": None, "batch_size": 8}
