@@ -14,7 +14,12 @@ import numpy as np
 import pytest
 import yaml
 from factagent_bench.agents import CRITIQUE_TEMPLATES, Critic, CriticNoNLI, Generator
-from factagent_bench.agents.critic import CNNDM_CRITIQUE, NO_PROBLEMS_PHRASE, XSUM_CRITIQUE
+from factagent_bench.agents.critic import (
+    CNNDM_CRITIQUE,
+    NO_PROBLEMS_PHRASE,
+    RAGTRUTH_QA_FALLBACK,
+    XSUM_CRITIQUE,
+)
 from factagent_bench.agents.generator import CRITIQUE_REVISE_TEMPLATES
 from factagent_bench.agents.tools import (
     NLIFactCheckTool,
@@ -470,8 +475,15 @@ def test_critic_and_t2_are_registered():
     assert TOPOLOGIES.get("t2_critique_revise_no_nli") is CritiqueReviseNoNLI
 
 
-def test_critique_revise_templates_cover_tier1_and_asqa():
-    datasets = {"tier1_xsum", "tier1_cnndm", "tier1_samsum", "tier2_asqa"}
+def test_critique_revise_templates_cover_tier1_asqa_and_ragtruth():
+    datasets = {
+        "tier1_xsum",
+        "tier1_cnndm",
+        "tier1_samsum",
+        "tier2_asqa",
+        "tier3_ragtruth_qa",
+        "tier3_ragtruth_summary",
+    }
     assert set(CRITIQUE_TEMPLATES) == datasets
     assert set(CRITIQUE_REVISE_TEMPLATES) == datasets
     assert "three-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_cnndm"].instruction
@@ -764,3 +776,186 @@ def test_find_weak_claims_is_check_sentences_on_the_articles_sentences():
     via_article = tool.find_weak_claims(article, "A claim. Another claim.")
     via_sentences = tool.check_sentences(TestNLIToolBatching.ARTICLE, "A claim. Another claim.")
     assert via_article == via_sentences
+
+
+RAGTRUTH_PASSAGES = (
+    "passage 1:Spain won the 2010 final. It was played in Johannesburg.\n\n"
+    "passage 2:Iker Casillas captained Spain.\n\n"
+    "passage 3:The Netherlands lost the final."
+)
+RAGTRUTH_QA_REQUEST = (
+    "Briefly answer the following question:\nwho won the 2010 world cup\n"
+    "Bear in mind that your response should be strictly based on the following three passages:\n"
+    f"{RAGTRUTH_PASSAGES}\n\n"
+    "In case the passages do not contain the necessary information to answer the question, "
+    'please reply with: "Unable to answer based on given passages."'
+)
+RAGTRUTH_NEWS = "Spain won the World Cup on Sunday. The final was in Johannesburg."
+RAGTRUTH_SUMMARY_REQUEST = f"Summarize the following news within 20 words:\n{RAGTRUTH_NEWS}"
+
+
+def _ragtruth_example(task_type):
+    """A RAGTruth item as the adapter builds it: the released prompt, cue included (D-159)."""
+    if task_type == "qa":
+        request, evidence, question = RAGTRUTH_QA_REQUEST, RAGTRUTH_PASSAGES, "who won"
+    else:
+        request, evidence, question = RAGTRUTH_SUMMARY_REQUEST, RAGTRUTH_NEWS, None
+    return Example(
+        id=f"FAKE_EXAMPLE_ragtruth_{task_type}",
+        tier=3,
+        task="grounded_qa" if question else "summarization",
+        source=f"{request}\noutput:",
+        evidence=evidence,
+        reference="",
+        question=question,
+    )
+
+
+def _critique_message(content):
+    return Message(
+        role="critic", content=content, round_index=0, token_cost=TokenCost(90, 9), latency_s=0.3
+    )
+
+
+class TestT2OnRAGTruth:
+    """D-072: T2's Tier 1 prompts around the released request, with T0's nouns."""
+
+    ANSWER = "Spain won the 2010 World Cup. Casillas scored the winner."
+    SUMMARY = "Spain won the World Cup in Johannesburg."
+
+    def _critique(self, task_type, draft, tool, client=None):
+        dataset = f"tier3_ragtruth_{'qa' if task_type == 'qa' else 'summary'}"
+        critic = Critic(AgentConfig(dataset=dataset, seed=0), client or CannedClient(), tool=tool)
+        critic.act(
+            AgentState(
+                example=_ragtruth_example(task_type),
+                history=(_draft_message(draft),),
+                round_index=0,
+            )
+        )
+
+    def test_qa_critic_shows_the_request_without_its_cue_then_the_answer_and_flags(self):
+        client = CannedClient()
+        tool = FakeSentenceTool([WeakClaim("Casillas scored the winner.", "NEUTRAL", 0.2)])
+        self._critique("qa", self.ANSWER, tool, client)
+        assert client.calls[0][0] == (
+            f"{Critic.SYSTEM_PROMPT}\n\n"
+            "List the factual problems in the answer below, using only the passages as evidence. "
+            "Be brief and specific. If there are none, reply with exactly: No factual problems "
+            f"found.\n\nRequest:\n{RAGTRUTH_QA_REQUEST}\n\nAnswer:\n{self.ANSWER}\n\n"
+            "An automatic fact-checker flagged these answer sentences as not clearly supported "
+            'by the passages:\n- "Casillas scored the winner." (neutral)'
+        )
+
+    def test_qa_nli_checks_the_answer_against_each_passage_without_its_label(self):
+        tool = FakeSentenceTool()
+        self._critique("qa", self.ANSWER, tool)
+        assert tool.calls == [
+            (
+                (
+                    "Spain won the 2010 final.",
+                    "It was played in Johannesburg.",
+                    "Iker Casillas captained Spain.",
+                    "The Netherlands lost the final.",
+                ),
+                self.ANSWER,
+            )
+        ]
+
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            "Unable to answer based on given passages.",
+            '"Unable to answer based on given passages."',
+            " unable to answer based on given passages. The passages do not mention the winner.",
+            "Unable to answer based on given passages, as the passages do not name a winner.",
+        ],
+    )
+    def test_an_answer_that_opens_with_the_fallback_gets_no_nli_findings(self, answer):
+        client = CannedClient()
+        tool = FakeSentenceTool([WeakClaim("anything", "NEUTRAL", 0.1)])
+        self._critique("qa", answer, tool, client)
+        assert tool.calls == []
+        assert "fact-checker" not in client.calls[0][0]
+
+    def test_the_fallback_after_an_answer_does_not_skip_the_check(self):
+        tool = FakeSentenceTool()
+        self._critique("qa", f"Spain won. {RAGTRUTH_QA_FALLBACK}", tool)
+        assert len(tool.calls) == 1
+
+    def test_summary_critic_names_the_news_and_checks_against_the_news_alone(self):
+        client = CannedClient()
+        tool = FakeTool([WeakClaim(self.SUMMARY, "NEUTRAL", 0.3)])
+        self._critique("summary", self.SUMMARY, tool, client)
+        assert tool.calls == [(RAGTRUTH_NEWS, self.SUMMARY)]
+        assert client.calls[0][0] == (
+            f"{Critic.SYSTEM_PROMPT}\n\n"
+            "List the factual problems in the summary below, using only the news as evidence. "
+            "Be brief and specific. If there are none, reply with exactly: No factual problems "
+            f"found.\n\nRequest:\n{RAGTRUTH_SUMMARY_REQUEST}\n\nSummary:\n{self.SUMMARY}\n\n"
+            "An automatic fact-checker flagged these summary sentences as not clearly supported "
+            f'by the news:\n- "{self.SUMMARY}" (neutral)'
+        )
+
+    def test_qa_revision_follows_the_request_with_the_qa_persona(self):
+        client = CannedClient()
+        generator = Generator(AgentConfig(dataset="tier3_ragtruth_qa", seed=0), client)
+        history = (_draft_message(self.ANSWER), _critique_message("- Casillas did not score."))
+        generator.act(AgentState(example=_ragtruth_example("qa"), history=history, round_index=1))
+        assert client.calls[0][0] == (
+            f"{Generator.QA_SYSTEM_PROMPT}\n\n"
+            "Rewrite the answer below to fix the problems raised in the critique, following the "
+            "request below and using only the passages as evidence. If the critique found no "
+            "problems, repeat the answer unchanged. Reply with only the corrected answer.\n\n"
+            f"Request:\n{RAGTRUTH_QA_REQUEST}\n\nAnswer:\n{self.ANSWER}\n\n"
+            "Critique:\n- Casillas did not score."
+        )
+
+    def test_summary_revision_keeps_the_word_limit_with_the_summarization_persona(self):
+        client = CannedClient()
+        generator = Generator(AgentConfig(dataset="tier3_ragtruth_summary", seed=0), client)
+        history = (_draft_message(self.SUMMARY), _critique_message("- No problem."))
+        generator.act(
+            AgentState(example=_ragtruth_example("summary"), history=history, round_index=1)
+        )
+        assert client.calls[0][0] == (
+            f"{Generator.SYSTEM_PROMPT}\n\n"
+            "Rewrite the summary below to fix the problems raised in the critique, following the "
+            "request below, including its word limit, and using only the news as evidence. If "
+            "the critique found no problems, repeat the summary unchanged. Reply with only the "
+            f"corrected summary.\n\nRequest:\n{RAGTRUTH_SUMMARY_REQUEST}\n\n"
+            f"Summary:\n{self.SUMMARY}\n\nCritique:\n- No problem."
+        )
+
+    @pytest.mark.parametrize(
+        ("task_type", "persona"),
+        [("qa", Generator.QA_SYSTEM_PROMPT), ("summary", Generator.SYSTEM_PROMPT)],
+    )
+    def test_first_draft_is_the_released_prompt_after_the_persona(self, task_type, persona):
+        client = CannedClient()
+        dataset = f"tier3_ragtruth_{task_type}"
+        example = _ragtruth_example(task_type)
+        Generator(AgentConfig(dataset=dataset, seed=0), client).act(
+            AgentState(example=example, history=(), round_index=0)
+        )
+        assert client.calls[0][0] == f"{persona}\n\n{example.source}"
+
+    def test_templates_are_reported(self):
+        for task_type in ("qa", "summary"):
+            dataset = f"tier3_ragtruth_{task_type}"
+            critic = Critic(AgentConfig(dataset=dataset, seed=0), CannedClient(), tool=FakeTool())
+            generator = Generator(AgentConfig(dataset=dataset, seed=0), CannedClient())
+            name = f"ragtruth_{task_type}"
+            assert dict(critic.prompt_templates) == {f"{name}_critique": f"{name}_critique@v1"}
+            assert generator.prompt_templates[f"{name}_critique_revise"] == (
+                f"{name}_critique_revise@v1"
+            )
+
+    def test_released_train_prompts_have_the_fallback_and_three_labelled_passages(self):
+        """The fallback and passage labels match RAGTruth's own prompts (T1's train examples)."""
+        from factagent_bench.agents.critic import _RAGTRUTH_PASSAGE_LABEL
+        from factagent_bench.agents.self_refine_examples import RAGTRUTH_QA_SELF_REFINE_EXAMPLES
+
+        for example in RAGTRUTH_QA_SELF_REFINE_EXAMPLES:
+            assert f'please reply with: "{RAGTRUTH_QA_FALLBACK}"' in example.article
+            assert len(_RAGTRUTH_PASSAGE_LABEL.findall(example.article)) == 3

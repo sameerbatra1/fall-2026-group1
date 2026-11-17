@@ -6543,3 +6543,72 @@ question.
 `Generator.QA_SYSTEM_PROMPT` (`agents/generator.py`); `data/tier2_asqa.yaml`,
 `topology/t2_critique_revise.yaml`
 **Supersedes:** —
+
+### D-072 · 2026-11-17 · T2 on RAGTruth QA and Summary: T2's Tier 1 prompts around the released request, T0's nouns, and no NLI findings on a declined answer
+
+**Decision:** T2 runs on RAGTruth QA and Summary with the templates below, carried from T2's Tier 1
+prompts by the same relation D-071 uses, with T1's RAGTruth layout (D-191) in place of the
+`Article:` block.
+
+| Relation on Tier 1 | T1 on RAGTruth (D-191) | Carried to T2 on RAGTruth |
+| --- | --- | --- |
+| Source noun | "the passages"; Summary "the article" | T0's noun word for word (D-069): "passages"; Summary "news" (the request reads "Summarize the following news") |
+| Output noun | "answer"; "summary" | the same |
+| Checking prompt | D-104's frame; QA nouns only | T2's frame; nouns only. RAGTruth has no citations, so ASQA's citation scope (D-071) has nothing to apply to |
+| Rewriting prompt | "following the request below" (Summary: "…, including its word limit") | the same clause in place of T0's sentence count |
+| Source block | the released request without its `output:` cue, unlabelled | the same text under a `Request:` label, so the request's own instruction ("Briefly answer the following question") reads as quoted material, not as the Critic's task |
+| First draft | the released prompt, verbatim (D-159) | the same, after T2's persona line: the QA line (D-071) for QA, the summarization line for Summary |
+
+| Template | Instruction |
+| --- | --- |
+| `ragtruth_qa_critique@v1` | List the factual problems in the answer below, using only the passages as evidence. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `ragtruth_summary_critique@v1` | List the factual problems in the summary below, using only the news as evidence. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `ragtruth_qa_critique_revise@v1` | Rewrite the answer below to fix the problems raised in the critique, following the request below and using only the passages as evidence. If the critique found no problems, repeat the answer unchanged. Reply with only the corrected answer. |
+| `ragtruth_summary_critique_revise@v1` | Rewrite the summary below to fix the problems raised in the critique, following the request below, including its word limit, and using only the news as evidence. If the critique found no problems, repeat the summary unchanged. Reply with only the corrected summary. |
+
+Layout: instruction, `Request:` and the request, `Answer:` or `Summary:` and the draft, then the
+fact-checker's lines (Critic) or `Critique:` and the critique (revision). The Critic's persona, the
+stop phrase and prefix rule, `max_rounds: 4`, the GPU NLI settings (D-070), the 512-token cap
+(D-161) and Tier 3's metrics are unchanged.
+
+**NLI check on RAGTruth:**
+- *Premises are the evidence, never the request.* `source` is the whole released prompt (D-159);
+  scoring against it would let the request's instruction lines count as support. The premises are
+  the sentences of `evidence` (D-160): the news for Summary; for QA, each passage's sentences, the
+  passage split off at its `passage n:` label so no premise spans two passages (as D-071). All 989
+  QA sources have exactly three labelled passages, separated by blank lines (checked 2026-11-17 on
+  `source_info.jsonl` at `c103204`).
+- *A declined answer gets no findings.* Every QA request (989 of 989) tells the model to reply
+  "Unable to answer based on given passages." when the passages cannot answer. An answer that opens
+  with that sentence, after whitespace and quotes and ended by any punctuation, is not handed to
+  the NLI tool. NLI cannot entail
+  the sentence or the reason a model adds after it ("The passages do not mention …"), which is
+  about the passages, not the world. Flagging it would tell the model its refusal is unsupported
+  and push it to answer from outside the passages: the hallucination RAGTruth measures. The Critic
+  still judges the answer against the request, which states the fallback rule. Declining is
+  common in T0 (seed 0): the sentence appears in 66 of 150 Llama answers (`20261031_160937`), 23
+  Qwen (`20261031_190450`) and 10 Mistral (`20261031_214837`). 96 of the 99 open with it (74 alone,
+  the rest with a reason, two after a comma) and would skip the check; the 3 Mistral answers that
+  answer first and add the sentence later are checked as usual.
+
+**Launcher:** `src/shellscripts/run_t2_sweep.sh <owner> <task>...` replaces `run_t2_asqa.sh`: the
+same guards and seed-major order, with the tasks as arguments and an optional `BACKBONES` to split a
+sweep across machines by backbone (as ASQA was, 2026-11-16).
+
+**Reason:** as D-071: a T2 result on RAGTruth stays attributable to T2's loop only if T2's prompts
+differ from T0's and T1's there as they do on Tier 1. The request carries T0's constraints (brevity,
+the word limit, the fallback) in RAGTruth's own words, as T1 restates it (D-191).
+
+**Not verified:** a pilot on the run machine (Qwen, seed 0, QA then Summary): the Critic opens with
+the stop phrase when nothing is wrong, declined answers stay declined, Summary revisions keep the
+word limit, and the time per run (estimated 0.2–0.56 h, about 6.8 h for all 18).
+
+**Source:** D-069, D-070, D-071, D-159, D-160, D-161, D-191; RAGTruth `source_info.jsonl` at
+`c103204` (checked 2026-11-17); T0 RAGTruth QA runs `20261031_160937`, `20261031_190450`,
+`20261031_214837`
+**Approved:** Kartik, 2026-11-17 (design delegated: "you have full control over this one")
+**Config:** `CRITIQUE_TEMPLATES` and `RAGTRUTH_QA_FALLBACK` (`agents/critic.py`),
+`CRITIQUE_REVISE_TEMPLATES` (`agents/generator.py`); `data/tier3_ragtruth_qa.yaml`,
+`data/tier3_ragtruth_summary.yaml`, `topology/t2_critique_revise.yaml`;
+`src/shellscripts/run_t2_sweep.sh`
+**Supersedes:** `src/shellscripts/run_t2_asqa.sh` (launcher only; D-071's prompts are unchanged)
