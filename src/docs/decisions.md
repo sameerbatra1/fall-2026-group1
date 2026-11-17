@@ -8496,3 +8496,61 @@ the 27 runs' `metrics.csv` (`converged`), counted 2026-11-17; review on #78; D-1
 **Approved:** Sameer, 2026-11-17
 **Config:** none (`agents/critic.py`)
 **Supersedes:** the exact-match stop rule of the first T2 loop runs (no entry)
+
+### D-230 · 2026-11-17 · T4 on RAGTruth QA and Summary, homogeneous and heterogeneous: the roles see the released request; facts are checked against the news or each passage; a QA answer that opens with the fallback sentence passes unchecked
+
+*Extends T4 (D-214, D-220, D-221) and heterogeneous T4 (D-224, D-225) to the two Tier 3 sets, as
+D-191 did for T1 and D-197 for T3.*
+
+**Runs:** the frozen 150-item samples (D-158), seeds 0–2, `max_rounds: 4` (D-102), vLLM at 0.75
+(D-216). Tier 3 is evaluation only; nothing is trained on it.
+
+| Topology | Backbones | Runs |
+| --- | --- | --- |
+| T4 homogeneous (`t4_pev`) | Qwen2.5-7B, Mistral-7B, Llama-3.1-8B | 3 × 2 sets × 3 seeds = 18 |
+| T4 heterogeneous (`t4_pev_hetero`) | Planner Mistral, Executor Qwen, Verifier Llama (D-225) | 2 sets × 3 seeds = 6 |
+
+The heterogeneous roles are D-225's, not chosen again, as T3 kept its XSum judge on RAGTruth
+(D-197).
+
+**Prompts:** RAGTruth's source is its released prompt (D-159). Every role is shown that request
+without its `output:` cue (`released_request`, D-191) in place of the article, which keeps the
+word limit (Summary) and the passages-only rule and fallback sentence (QA). Everything else is
+T4's layout.
+
+| Role | RAGTruth Summary | RAGTruth QA |
+| --- | --- | --- |
+| Planner | SumCoT's four questions and cue, unchanged (`ragtruth_summary_sumcot_plan@v1`) | "Which passages answer this question, and what answer does each give?" and SumCoT's cue (`ragtruth_qa_plan@v1`): ASQA's question (D-220) without its interpretations part, since MS MARCO's questions are not built to be ambiguous |
+| Executor | "Let's integrate the above information and summarize the news, following the request above, including its word limit: Reply with only the summary." Revision: "Correct the summary so that every fact in it is supported by the news." (`ragtruth_summary_sumcot_execute@v1`) | "Let's integrate the above information and answer the question, following the request above: Reply with only the answer." Revision: "Correct the answer so that every fact in it is supported by the passages." (`ragtruth_qa_execute@v1`) |
+| Verifier | FActScore's split, unchanged; facts checked against the news (`evidence`, D-160), never the request's instructions; report says "news" | FActScore's split, unchanged; facts checked against each of the three passages separately, markers removed, so a window (D-218) never joins two passages, as ASQA (D-220); report says "passages" |
+
+**QA refusals:** a draft that opens with RAGTruth's fallback sentence, "Unable to answer based on
+given passages.", passes without a check and ends the loop. The comparison is the refusal
+metric's (D-169): lower-cased, punctuation removed, whole words. Without this, NLI fails the
+sentence (it is not a claim about the passages) and the Executor is told to answer a question the
+request lets it decline. "Opens with", not "is exactly": T0's refusals on the 150 items (seeds
+0/1/2) are exact for Qwen (23/24/22) and mostly for Llama (51/54/47 exact, 15/13/13 with an
+explanation after), and never for Mistral (0 exact, 7/7/8 with an explanation after). An answer
+that only mentions the sentence later is checked as usual.
+
+**Metrics:** each set's suite unchanged: MiniCheck (headline, D-169) and AlignScore on both,
+refusal counts on QA, SummaC and FactCC on Summary, and the leak checks of D-191.
+
+**First:** a smoke run of 10 items per set on homogeneous Llama and on the heterogeneous roles,
+to check outputs and GPU memory. **Comparisons** after the runs, in a results entry: heterogeneous
+T4 against T3, homogeneous T4 and T0; homogeneous T4 against T0 and T1 per backbone; paired
+bootstrap on MiniCheck as D-226.
+
+**Known limitations:**
+- The heterogeneous roles were chosen on XSum summaries, not on RAGTruth or on QA.
+- The QA plan question is ours; SumCoT has no QA variant (as D-220).
+- A refusal is never checked: a wrong refusal on an answerable question passes.
+
+**Source:** T0 refusal counts from the traces of the nine `t0_single_agent_tier3_ragtruth_qa`
+runs, counted 2026-11-17; D-102, D-158, D-159, D-160, D-169, D-191, D-197, D-214, D-216, D-218,
+D-220, D-224, D-225, D-226
+**Approved:** Sameer, 2026-11-17
+**Config:** `src/configs/topology/t4_pev.yaml`, `t4_pev_hetero.yaml` and
+`src/configs/data/tier3_ragtruth_{qa,summary}.yaml`, all unchanged; prompts in
+`agents/planner.py`, `agents/executor.py`, `agents/verifier.py`
+**Supersedes:** —

@@ -2,7 +2,7 @@
 dates, events and their result -- as the plan the Executor writes from (Wang et al. 2023, §4.1).
 On ASQA it answers questions about the question's interpretations and the search results that
 answer each, in SumCoT's layout (D-220). On SAMSum it asks SumCoT's questions of the dialogue
-(D-221)."""
+(D-221). On RAGTruth it is shown the released request in place of the article (D-230)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from ..registry import AGENTS
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
+from .self_refine_prompts import released_request
 
 __all__ = [
     "ASQA_PLAN",
@@ -24,6 +25,9 @@ __all__ = [
     "Planner",
     "SAMSUM_SUMCOT_PLAN",
     "QAPlanPromptTemplate",
+    "RAGTRUTH_QA_PLAN",
+    "RAGTRUTH_SUMMARY_PLAN",
+    "ReleasedRequestPlanPromptTemplate",
     "qa_source",
 ]
 
@@ -83,6 +87,21 @@ class QAPlanPromptTemplate(PlanPromptTemplate):
         return f"{qa_source(example, self.label)}\n\n{self.questions}\n{self.answer_cue}"
 
 
+@dataclass(frozen=True, slots=True)
+class ReleasedRequestPlanPromptTemplate(PlanPromptTemplate):
+    """The plan request for RAGTruth: the released request, without its ``output:`` cue, replaces
+    the article (D-230), as T1 and T3 show it (D-191, D-197). The request holds the task, the word
+    limit or question, the news or passages, and for QA the fallback sentence."""
+
+    def render(self, example: Example) -> str:
+        """The released request, a blank line, the questions, then the cue on its own line.
+
+        Raises:
+            AgentError: If the source is not a released prompt ending with the cue.
+        """
+        return f"{released_request(example.source)}\n\n{self.questions}\n{self.answer_cue}"
+
+
 #: Wang et al. 2023 (arXiv 2305.13412), §4.1 Stage 1 and App. D: the four guiding questions for
 #: Entity, Date, Event and Result, and the answer cue, verbatim. The paper's examples put the
 #: article first; the blank line after it is ours, the paper does not state its separators.
@@ -130,12 +149,32 @@ ASQA_PLAN = QAPlanPromptTemplate(
     answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
 )
 
+#: D-230: SumCoT's questions and cue word for word, asked of the news in the released request.
+RAGTRUTH_SUMMARY_PLAN = ReleasedRequestPlanPromptTemplate(
+    name="ragtruth_summary_sumcot_plan",
+    version="v1",
+    questions=XSUM_SUMCOT_PLAN.questions,
+    answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
+)
+
+#: D-230: ASQA's second question (D-220) with "passages" for "search results", and SumCoT's cue.
+#: Its question about interpretations is left out: MS MARCO's questions are not built to be
+#: ambiguous. The question is ours; SumCoT has no QA variant.
+RAGTRUTH_QA_PLAN = ReleasedRequestPlanPromptTemplate(
+    name="ragtruth_qa_plan",
+    version="v1",
+    questions="Which passages answer this question, and what answer does each give?",
+    answer_cue=XSUM_SUMCOT_PLAN.answer_cue,
+)
+
 #: Dataset name -> the Planner's template. A dataset without an entry cannot be planned for.
 PLAN_TEMPLATES: dict[str, PlanPromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_PLAN,
     "tier1_cnndm": CNNDM_SUMCOT_PLAN,
     "tier1_samsum": SAMSUM_SUMCOT_PLAN,
     "tier2_asqa": ASQA_PLAN,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_PLAN,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_PLAN,
 }
 
 

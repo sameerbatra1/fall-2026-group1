@@ -4,10 +4,12 @@ the GPU in batches of article sentences (D-216), and against runs of consecutive
 fact no single sentence entails (D-218). On ASQA it checks the answer's facts, citation markers
 removed, against the five search results, one passage at a time (D-220). On SAMSum it checks
 the summary's facts against the dialogue turn by turn, one ``Speaker: message`` line each
-(D-221)."""
+(D-221). On RAGTruth it checks against the news, or the three passages one at a time, and passes
+a QA answer that opens with RAGTruth's fallback sentence unchecked (D-230)."""
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
@@ -37,6 +39,11 @@ __all__ = [
     "NLI_BATCH_SIZE",
     "PASSAGE_DATASETS",
     "PASSED_HEADER",
+    "RAGTRUTH_PASSAGE_DATASETS",
+    "RAGTRUTH_QA_FALLBACK",
+    "REFUSAL_FALLBACKS",
+    "REFUSED_HEADER",
+    "RELEASED_REQUEST_DATASETS",
     "REPORT_WORDING",
     "SUMMARY_REPORT",
     "TURN_DATASETS",
@@ -48,6 +55,7 @@ __all__ = [
     "Verifier",
     "dialogue_turns",
     "passage_premises",
+    "ragtruth_passages",
 ]
 
 #: D-216: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
@@ -107,12 +115,28 @@ DIALOGUE_REPORT = ReportWording(
         "From another source, these facts in the summary are not supported by the dialogue:"
     ),
 )
+#: D-230: the summarization sentences with "news" for "article", the word the Executor's RAGTruth
+#: Summary revision request uses.
+NEWS_REPORT = ReportWording(
+    passed_header="Every fact in the summary is supported by the news:",
+    failed_header="From another source, these facts in the summary are not supported by the news:",
+)
+#: D-230: the ASQA sentences with "passages" for "search results", the word the Executor's
+#: RAGTruth QA revision request uses.
+PASSAGES_REPORT = ReportWording(
+    passed_header="Every fact in the answer is supported by the passages:",
+    failed_header=(
+        "From another source, these facts in the answer are not supported by the passages:"
+    ),
+)
 #: Dataset name -> its report wording.
 REPORT_WORDING: dict[str, ReportWording] = {
     "tier1_xsum": SUMMARY_REPORT,
     "tier1_cnndm": SUMMARY_REPORT,
     "tier1_samsum": DIALOGUE_REPORT,
     "tier2_asqa": ANSWER_REPORT,
+    "tier3_ragtruth_qa": PASSAGES_REPORT,
+    "tier3_ragtruth_summary": NEWS_REPORT,
 }
 #: D-220: datasets whose evidence is passages in ALCE's format and whose outputs cite them as
 #: ``[1][2]``. Their facts are split with the markers removed and checked passage by passage.
@@ -122,6 +146,26 @@ PASSAGE_DATASETS: frozenset[str] = frozenset({"tier2_asqa"})
 #: split merges a turn with no closing stop into the next speaker's turn and drops the speaker
 #: from a turn's later sentences.
 TURN_DATASETS: frozenset[str] = frozenset({"tier1_samsum"})
+#: D-230: RAGTruth sets, whose ``source`` is the whole released prompt (D-159): facts are checked
+#: against the context inside it, ``evidence`` (D-160), never the prompt's own instructions.
+RELEASED_REQUEST_DATASETS: frozenset[str] = frozenset(
+    {"tier3_ragtruth_qa", "tier3_ragtruth_summary"}
+)
+#: D-230: of those, the sets whose evidence is RAGTruth's numbered passages, checked one passage
+#: at a time so a window (D-218) never joins two passages, as on ASQA (D-220).
+RAGTRUTH_PASSAGE_DATASETS: frozenset[str] = frozenset({"tier3_ragtruth_qa"})
+#: RAGTruth's QA fallback sentence, as its released prompt words it (Niu et al. 2024, App. B,
+#: Table 9) and as ``metrics.refusal.fallback`` sets it in ``tier3_ragtruth_qa.yaml``.
+RAGTRUTH_QA_FALLBACK = "Unable to answer based on given passages."
+#: D-230: dataset name -> the fallback sentence whose use passes a draft unchecked. A refusal is
+#: not a claim about the passages, so NLI would fail it and the Executor would be told to answer a
+#: question the request lets it decline. A draft passes when it opens with the sentence, the
+#: refusal metric's rule (D-169): Mistral-7B's T0 refusals all add an explanation after it.
+REFUSAL_FALLBACKS: dict[str, str] = {"tier3_ragtruth_qa": RAGTRUTH_QA_FALLBACK}
+#: First line of the report on a refusal, read by ``Verifier.is_stop``; the draft follows it.
+REFUSED_HEADER = "The answer declines, as the request allows:"
+#: A passage's opening marker in RAGTruth QA's context, ``passage 1:`` to ``passage 3:``.
+_RAGTRUTH_PASSAGE_MARK = re.compile(r"(?:^|\n\n)passage \d+:")
 
 
 @dataclass(frozen=True, slots=True)
@@ -267,6 +311,8 @@ ATOMIC_FACTS_TEMPLATES: dict[str, AtomicFactsPromptTemplate] = {
     "tier1_cnndm": FACTSCORE_ATOMIC_FACTS,
     "tier1_samsum": FACTSCORE_ATOMIC_FACTS,
     "tier2_asqa": FACTSCORE_ATOMIC_FACTS,
+    "tier3_ragtruth_qa": FACTSCORE_ATOMIC_FACTS,
+    "tier3_ragtruth_summary": FACTSCORE_ATOMIC_FACTS,
 }
 
 
@@ -280,6 +326,20 @@ def passage_premises(evidence: str) -> list[str]:
         ValueError: If ``evidence`` is not passages in ALCE's format.
     """
     return [f"Title: {p['title']}\n{p['text']}" for p in parse_passages(evidence)]
+
+
+def ragtruth_passages(evidence: str) -> list[str]:
+    """RAGTruth QA's context as one premise document per passage, markers removed (D-230).
+
+    The context is ``passage 1:<text>``, a blank line, ``passage 2:<text>`` and so on, as the
+    released prompt shows it.
+
+    Raises:
+        ValueError: If ``evidence`` does not open with a passage marker.
+    """
+    if not _RAGTRUTH_PASSAGE_MARK.match(evidence):
+        raise ValueError("RAGTruth QA evidence must open with 'passage 1:'")
+    return [p.strip() for p in _RAGTRUTH_PASSAGE_MARK.split(evidence)[1:] if p.strip()]
 
 
 def dialogue_turns(dialogue: str) -> list[str]:
@@ -490,6 +550,9 @@ class Verifier(Agent):
             ) from None
         self._passages = cfg.dataset in PASSAGE_DATASETS
         self._dialogue = cfg.dataset in TURN_DATASETS
+        self._released = cfg.dataset in RELEASED_REQUEST_DATASETS
+        self._ragtruth_passages = cfg.dataset in RAGTRUTH_PASSAGE_DATASETS
+        self._fallback = REFUSAL_FALLBACKS.get(cfg.dataset)
         self._turns = self._template.turns()
         self._tool = tool if tool is not None else BatchedNLIFactCheckTool()
         #: (example id, fact) -> its weak-claim record, or None if the article entails it.
@@ -507,9 +570,9 @@ class Verifier(Agent):
             message: A report this role wrote.
 
         Returns:
-            True if the report opens with the dataset's pass header.
+            True if the report opens with the dataset's pass header, or passes a refusal.
         """
-        return message.content.startswith(self._wording.passed_header)
+        return message.content.startswith((self._wording.passed_header, REFUSED_HEADER))
 
     def act(self, state: AgentState) -> Message:
         """Split the latest Executor draft into facts and check each against the article.
@@ -529,7 +592,16 @@ class Verifier(Agent):
 
         if not state.history or state.history[-1].role != "executor":
             raise AgentError("the Verifier needs the Executor's draft as the last message")
-        sentences = nltk.tokenize.sent_tokenize(state.history[-1].content)
+        draft = state.history[-1].content
+        if self._refuses(draft):
+            return Message(
+                role=self.ROLE,
+                content=f"{REFUSED_HEADER}\n{draft.strip()}",
+                round_index=state.round_index,
+                token_cost=TokenCost.zero(),
+                latency_s=0.0,
+            )
+        sentences = nltk.tokenize.sent_tokenize(draft)
         if self._passages:
             sentences = _uncited(sentences)
         completions = [
@@ -553,6 +625,17 @@ class Verifier(Agent):
             finish_reason=_finish_reason(completions),
         )
 
+    def _refuses(self, draft: str) -> bool:
+        """Whether the draft opens with the dataset's fallback sentence (D-230), compared as the
+        refusal metric compares it: lower-cased, punctuation removed, whole words."""
+        if self._fallback is None:
+            return False
+        from ..metrics.refusal import normalize_refusal_text
+
+        return f" {normalize_refusal_text(draft)} ".startswith(
+            f" {normalize_refusal_text(self._fallback)} "
+        )
+
     def _check(self, example: Example, facts: list[str]) -> tuple[list[WeakClaim], float]:
         """The weak facts, in ``facts`` order, and the seconds spent on the NLI check.
 
@@ -566,7 +649,11 @@ class Verifier(Agent):
         check_s = 0.0
         if new:
             started = time.perf_counter()
-            if self._passages:
+            if self._ragtruth_passages:
+                found = self._tool.check_claims_in(ragtruth_passages(example.evidence), new)
+            elif self._released:
+                found = self._tool.check_claims(example.evidence, new)
+            elif self._passages:
                 found = self._tool.check_claims_in(passage_premises(example.evidence), new)
             elif self._dialogue:
                 found = self._tool.check_claims_on([dialogue_turns(example.source)], new)
