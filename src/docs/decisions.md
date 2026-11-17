@@ -8240,3 +8240,124 @@ runs above; `20261116_230643_t4_pair_selection_tier1_xsum_dev_seed0` (D-224's ra
 **Approved:** Sameer, 2026-11-17
 **Config:** `src/configs/topology/t4_pev_hetero.yaml` (`role_backbones`)
 **Supersedes:** D-224's step 2 candidate set ("six pairs with Planner ≠ Executor"), in part
+
+### D-226 · 2026-11-17 · Heterogeneous T4 results: above T3 on XSum, SAMSum and ASQA and level on CNN/DM; level with homogeneous T4 on Qwen except XSum (+0.024); below homogeneous T4 on Llama on XSum and CNN/DM
+
+*Results of the 12 runs D-225 set: Planner Mistral-7B, Executor Qwen2.5-7B, Verifier Llama-3.1-8B,
+on XSum, CNN/DM, SAMSum and ASQA, seeds 0–2.*
+
+All 12 runs finished on their 500 items, with no blank output, at commit `df17b61`, none dirty, one
+seed per instance. Each comparison below uses clean runs on the same 500 items, seeds 0–2.
+
+**Method:** the approved aggregation (D-115): MiniCheck per item, averaged over the three seeds;
+the gain is the mean per-item difference, with a 95% percentile bootstrap interval over items
+(10,000 resamples, seed 123). Tokens are total prompt and completion tokens per item, averaged over
+the seeds. Computed 2026-11-17 from each run's `metrics.csv` and `summary.json`.
+
+**Mean MiniCheck** (tokens per item):
+
+| Dataset | T4 hetero | T3 | T4 Qwen | T4 Llama | T4 Mistral | T0 Qwen | T0 Llama | T0 Mistral |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| XSum | 0.671 (6,951) | 0.601 (6,360) | 0.646 (6,839) | 0.755 (6,251) | 0.632 (11,801) | 0.647 (566) | 0.679 (566) | 0.683 (655) |
+| CNN/DM | 0.770 (13,020) | 0.767 (10,663) | 0.779 (12,770) | 0.832 (13,168) | 0.809 (16,608) | 0.793 (1,001) | 0.772 (1,015) | 0.775 (1,112) |
+| SAMSum | 0.614 (13,247) | 0.539 (3,897) | 0.616 (12,915) | 0.535 (23,952) | 0.575 (19,269) | 0.625 (270) | 0.582 (273) | 0.603 (296) |
+| ASQA | 0.782 (12,037) | 0.724 (22,026) | 0.787 (10,163) | 0.787 (18,628) | 0.707 (21,143) | 0.822 (2,905) | 0.768 (2,814) | 0.731 (3,160) |
+
+**T4 hetero minus each**, with the 95% interval (bold: the interval excludes 0):
+
+| Dataset | − T3 | − T4 Qwen | − T4 Llama | − T4 Mistral | − T0 Qwen | − T0 Llama | − T0 Mistral |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| XSum | **+0.070** [+0.045, +0.094] | **+0.024** [+0.005, +0.044] | **−0.084** [−0.105, −0.064] | **+0.038** [+0.016, +0.060] | +0.024 [−0.001, +0.049] | −0.009 [−0.035, +0.017] | −0.012 [−0.035, +0.011] |
+| CNN/DM | +0.003 [−0.011, +0.017] | −0.009 [−0.023, +0.006] | **−0.062** [−0.076, −0.049] | **−0.039** [−0.052, −0.025] | **−0.023** [−0.037, −0.009] | −0.002 [−0.016, +0.012] | −0.005 [−0.020, +0.010] |
+| SAMSum | **+0.075** [+0.060, +0.090] | −0.002 [−0.015, +0.012] | **+0.080** [+0.064, +0.095] | **+0.039** [+0.024, +0.054] | −0.011 [−0.026, +0.005] | **+0.032** [+0.017, +0.048] | +0.011 [−0.003, +0.025] |
+| ASQA | **+0.058** [+0.040, +0.077] | −0.005 [−0.022, +0.012] | −0.005 [−0.022, +0.011] | **+0.075** [+0.061, +0.089] | **−0.040** [−0.057, −0.023] | +0.014 [−0.003, +0.031] | **+0.051** [+0.033, +0.067] |
+
+**What the runs say:**
+- **Against T3**, the other topology on the same three models: higher on XSum, SAMSum and ASQA,
+  level on CNN/DM. On ASQA it uses about half T3's tokens; on SAMSum about 3.4× and on CNN/DM
+  about 1.2×.
+- **Against homogeneous T4 on Qwen**, the same Executor: higher on XSum, level on the other three,
+  at about the same tokens.
+- **Against homogeneous T4 on Llama**, the best homogeneous T4 on XSum and CNN/DM: lower on both,
+  higher on SAMSum, level on ASQA.
+- **Against T0**: no dataset where heterogeneous T4 beats all three backbones' T0. It is below T0
+  Qwen on CNN/DM and ASQA, at 13× and 4× T0 Qwen's tokens.
+
+**Verifier passes** (outputs whose draft passed, of 500, seeds 0/1/2): XSum 290/289/284, CNN/DM
+315/302/333, SAMSum 115/135/131, ASQA 266/282/271. Homogeneous T4 on Qwen: XSum 285/289/280,
+CNN/DM 322/329/337, SAMSum 140/143/150, ASQA 285/291/300.
+
+**SAMSum notes outputs (D-223's count):** drafts with the Planner's headings, by draft round 0–4,
+and final outputs of 500.
+
+| Run | 0 | 1 | 2 | 3 | 4 | Final |
+| --- | --- | --- | --- | --- | --- | --- |
+| `20261117_062413_t4_pev_hetero_tier1_samsum_qwen2.5-7b-instruct_seed0` | 3 | 14 | 20 | 21 | 22 | 22 |
+| `20261117_062650_t4_pev_hetero_tier1_samsum_qwen2.5-7b-instruct_seed1` | 1 | 15 | 25 | 27 | 27 | 27 |
+| `20261117_061715_t4_pev_hetero_tier1_samsum_qwen2.5-7b-instruct_seed2` | 3 | 11 | 16 | 16 | 18 | 18 |
+
+18–27 final notes outputs per run, against 2–9 for homogeneous T4 on Qwen and 185–205 on Llama
+(D-223). As D-223, the outputs are scored as they are and the count is reported beside MiniCheck.
+
+**Decision:** these 12 runs are heterogeneous T4's result on the four datasets. Results report
+them beside T3, homogeneous T4 and T0 as above, with the SAMSum notes count.
+
+**Known limitations:**
+- The assignment was chosen on XSum only, with a candidate set narrowed after step 2 was seen
+  (D-225); on validation it scored 0.077 below the best pair, which reused the Verifier's model.
+- The seeds ran on three instances; seed and machine are not separated.
+- No test of why the Planner's notes appear more often than in homogeneous T4 on Qwen. One
+  reading, not tested: the notes come from Mistral, whose own homogeneous runs had 26–52.
+
+**Source:** the 12 runs:
+`20261116_232453_t4_pev_hetero_tier1_xsum_qwen2.5-7b-instruct_seed0`,
+`20261116_232504_t4_pev_hetero_tier1_xsum_qwen2.5-7b-instruct_seed1`,
+`20261116_232515_t4_pev_hetero_tier1_xsum_qwen2.5-7b-instruct_seed2`,
+`20261117_015834_t4_pev_hetero_tier1_cnndm_qwen2.5-7b-instruct_seed0`,
+`20261117_015928_t4_pev_hetero_tier1_cnndm_qwen2.5-7b-instruct_seed1`,
+`20261117_020138_t4_pev_hetero_tier1_cnndm_qwen2.5-7b-instruct_seed2`,
+`20261117_062413_t4_pev_hetero_tier1_samsum_qwen2.5-7b-instruct_seed0`,
+`20261117_062650_t4_pev_hetero_tier1_samsum_qwen2.5-7b-instruct_seed1`,
+`20261117_061715_t4_pev_hetero_tier1_samsum_qwen2.5-7b-instruct_seed2`,
+`20261117_091648_t4_pev_hetero_tier2_asqa_qwen2.5-7b-instruct_seed0`,
+`20261117_091812_t4_pev_hetero_tier2_asqa_qwen2.5-7b-instruct_seed1`,
+`20261117_090706_t4_pev_hetero_tier2_asqa_qwen2.5-7b-instruct_seed2`;
+the compared runs below; D-115, D-196, D-197, D-214 to D-225
+**Approved:** Sameer, 2026-11-17
+**Config:** `src/configs/topology/t4_pev_hetero.yaml`, unchanged
+**Supersedes:** —
+
+**Compared runs** (seeds 0, 1, 2):
+
+- XSum:
+  - T3: `20261103_002128_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0`, `20261103_014215_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed1`, `20261103_030328_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed2`
+  - T4 Qwen: `20261106_154216_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed0`, `20261106_173140_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed1`, `20261106_191953_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed2`
+  - T4 Llama: `20261106_210937_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed0`, `20261106_230727_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed1`, `20261107_010405_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed2`
+  - T4 Mistral: `20261107_030205_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed0`, `20261107_064003_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed1`, `20261107_100243_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed2`
+  - T0 Qwen: `20260913_180527_t0_single_agent_tier1_xsum_qwen2.5-7b-instruct_seed0`, `20260913_181546_t0_single_agent_tier1_xsum_qwen2.5-7b-instruct_seed1`, `20260913_182607_t0_single_agent_tier1_xsum_qwen2.5-7b-instruct_seed2`
+  - T0 Llama: `20260914_033225_t0_single_agent_tier1_xsum_llama-3.1-8b-instruct_seed0`, `20260914_034653_t0_single_agent_tier1_xsum_llama-3.1-8b-instruct_seed1`, `20260914_040115_t0_single_agent_tier1_xsum_llama-3.1-8b-instruct_seed2`
+  - T0 Mistral: `20260914_012709_t0_single_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed0`, `20260914_014838_t0_single_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed1`, `20260914_020955_t0_single_agent_tier1_xsum_mistral-7b-instruct-v0.3_seed2`
+- CNN/DM:
+  - T3: `20261108_140040_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed0`, `20261108_160358_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed1`, `20261108_180718_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed2`
+  - T4 Qwen: `20261107_151145_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed0`, `20261107_182438_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed1`, `20261107_213004_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed2`
+  - T4 Llama: `20261108_003735_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed0`, `20261108_043919_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed1`, `20261108_083611_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed2`
+  - T4 Mistral: `20261108_123914_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed0`, `20261108_174640_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed1`, `20261108_224912_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed2`
+  - T0 Qwen: `20260930_164611_t0_single_agent_tier1_cnndm_qwen2.5-7b-instruct_seed0`, `20260930_175628_t0_single_agent_tier1_cnndm_qwen2.5-7b-instruct_seed1`, `20260930_190625_t0_single_agent_tier1_cnndm_qwen2.5-7b-instruct_seed2`
+  - T0 Llama: `20260930_223824_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0`, `20260930_230857_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1`, `20260930_233844_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2`
+  - T0 Mistral: `20260930_171441_t0_single_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed0`, `20260930_182547_t0_single_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed1`, `20260930_193530_t0_single_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed2`
+- SAMSum:
+  - T3: `20261108_141721_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed0`, `20261108_154628_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed1`, `20261108_171513_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed2`
+  - T4 Qwen: `20261112_211054_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed0`, `20261112_231046_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed1`, `20261113_011025_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed2`
+  - T4 Llama: `20261113_030817_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed0`, `20261113_070201_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed1`, `20261113_110122_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed2`
+  - T4 Mistral: `20261113_145517_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed0`, `20261113_185501_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed1`, `20261113_224828_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed2`
+  - T0 Qwen: `20260930_201627_t0_single_agent_tier1_samsum_qwen2.5-7b-instruct_seed0`, `20260930_205524_t0_single_agent_tier1_samsum_qwen2.5-7b-instruct_seed1`, `20260930_213709_t0_single_agent_tier1_samsum_qwen2.5-7b-instruct_seed2`
+  - T0 Llama: `20260930_161914_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed0`, `20261001_000802_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed1`, `20261001_002248_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed2`
+  - T0 Mistral: `20260930_203516_t0_single_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed0`, `20260930_211350_t0_single_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed1`, `20260930_215537_t0_single_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed2`
+- ASQA:
+  - T3: `20261108_141641_t3_debate_tier2_asqa_llama-3.1-8b-instruct_seed0`, `20261108_160413_t3_debate_tier2_asqa_llama-3.1-8b-instruct_seed1`, `20261108_175620_t3_debate_tier2_asqa_llama-3.1-8b-instruct_seed2`
+  - T4 Qwen: `20261114_220930_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed0`, `20261115_103400_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed1`, `20261115_223217_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed2`
+  - T4 Llama: `20261115_001115_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed0`, `20261115_123227_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed1`, `20261116_003201_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed2`
+  - T4 Mistral: `20261115_045908_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed0`, `20261115_171215_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed1`, `20261116_052559_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed2`
+  - T0 Qwen: `20261023_144555_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0`, `20261023_153956_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed1`, `20261023_163758_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed2`
+  - T0 Llama: `20261026_132201_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0`, `20261026_134546_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1`, `20261026_140655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2`
+  - T0 Mistral: `20261023_150629_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed0`, `20261023_160249_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed1`, `20261023_165920_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed2`
