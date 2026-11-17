@@ -1,0 +1,64 @@
+{
+  "run_id": "20261103_183500_t3_debate_rounds_tier1_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-03T18:35:00.199327+00:00",
+  "ended_at": "2026-11-03T19:05:05.068085+00:00",
+  "wall_clock_s": 1804.869,
+  "records_written": 9000,
+  "peak_vram_gib": 6.32,
+  "error": null,
+  "rounds": {
+    "minicheck": {
+      "by_round": {
+        "debater_a": [
+          0.646832670873031,
+          0.5526241505748282,
+          0.6110445354199037
+        ],
+        "debater_b": [
+          0.6725815062501226,
+          0.6069847923111584,
+          0.5376339894737013
+        ]
+      },
+      "chosen": 0.6010721778435012,
+      "better_final": 0.7067741714788395,
+      "worse_final": 0.44190435341476564,
+      "judge_picked_better_rate": {
+        "all": 0.556,
+        "verdict": 0.625,
+        "comparison": 0.5295202952029521
+      },
+      "chosen_max_abs_diff": 0.0
+    },
+    "alignscore": {
+      "by_round": {
+        "debater_a": [
+          0.85610021832531,
+          0.8405373395428372,
+          0.84918617988242
+        ],
+        "debater_b": [
+          0.8846593428965037,
+          0.8532003154464376,
+          0.8378710162461891
+        ]
+      },
+      "chosen": 0.8606440950588634,
+      "better_final": 0.928324957494624,
+      "worse_final": 0.758732238633985,
+      "judge_picked_better_rate": {
+        "all": 0.5533333333333333,
+        "verdict": 0.6418269230769231,
+        "comparison": 0.5193726937269373
+      },
+      "chosen_max_abs_diff": 0.0
+    }
+  },
+  "decided_by": {
+    "verdict": 416,
+    "comparison": 1084
+  }
+}

@@ -3158,7 +3158,8 @@ label) and D-105's "every T1 call is a single user message"; D-105's "no system 
 
 **Scope:** these are the three 7–8B fine-tunes. The instructor's 10-06 recommendation of a small
 language model for T5 (Reviews #4 and #5) is put to the instructor on the Review #5 issue, with
-the case for keeping the same three backbones; the instructor's ruling is pending.
+the case for keeping the same three backbones; the instructor kept the ruling (Review #6), and
+D-170 sets the small-model arm.
 
 **Not yet verified:** vLLM serving a LoRA adapter on these bitsandbytes 4-bit backbones has not
 been run on the instance; the first T5 run is that check.
@@ -3766,7 +3767,4355 @@ give. The reported share shows how many outputs that affects.
 
 ---
 
-### D-179 · 2026-11-06 · T2 on SAMSum: the XSum Critic and revision wording with T0's source noun, "dialogue snippet", and no sentence count
+### D-127 · 2026-10-23 · ASQA implementation: reference text, frozen sample, prompt delivery and prompt lengths
+
+**Decision:**
+1. **Reference.** `Example.reference` is ALCE's `answer` field, which is the second of the two
+   human answers for all 948 dev questions (checked). `Example.gold` holds `short_answers`, one
+   list of accepted answers per sub-question, and `long_answers`, both human answers in ASQA's
+   order (D-123 scores against both).
+2. **Frozen sample** (D-122). Pool: all 948 dev questions; no filter removes any. Drawn
+   2026-10-23: 167 / 167 / 166 per stratum; by number of sub-questions, 2: 167, 3: 79, 4: 88,
+   5: 60, 6: 106. The IDs are in `tier2_asqa_sample.yaml`.
+3. **Input** (D-117). `source` and `evidence` are the 5 passages, one per line in ALCE's format:
+   median 527 and maximum 567 whitespace words per question in the sample, including the
+   `Document [i](Title: …)` labels.
+4. **Prompt** (D-118). Template `asqa_alce_vanilla@v1`. The instruction and the four worked
+   examples are copied from ALCE's prompt file and checked byte for byte against it; a test pins
+   their SHA-256. Every user message is the instruction, `Question: <question>` and the passages,
+   separated by blank lines: ALCE's example layout without its `Answer:` label. Each run draws its
+   2 examples with the project's sampling stream (`make_sampling_rng`) from the run seed, and its
+   manifest lists them by ASQA train ID in the order sent. Seed 0 draws the *Planet of the Apes*
+   and US-independence examples; seed 1, US independence and the field-goal record; seed 2, the
+   rainiest place and *Planet of the Apes*.
+5. **Prompt lengths,** measured with each backbone's chat template on the 500 sample questions
+   for seeds 0–2: median 2,655 to 3,244 tokens, maximum 3,508 (Mistral-7B-Instruct-v0.3, seed 2).
+   With the 300-token cap (D-119) the longest request is 3,808 tokens, within the 32,768-token
+   serving context (D-039).
+
+**Reason:** these record how D-116 to D-122 were implemented and checked, so the paper can state
+the input, the prompt and the sample exactly. Using ALCE's `answer` field as the reference keeps
+the reference text the same as ALCE's.
+
+**Deviation from ALCE's delivery, stated for the paper:** ALCE sends the whole few-shot prompt as
+a single text. For ChatGPT it adds the system message "You are a helpful assistant that answers
+the following questions with proper citations."; for open models it applies no chat template
+(`run.py`). We send the examples as chat turns (D-110) with no system message (D-016), as D-118
+records.
+
+**Source:** D-016; D-039; D-110; D-116 to D-123; ALCE repository commit `246c476`
+(`prompts/asqa_default.json`, `run.py`); checks and measurements run 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa.yaml`, `src/configs/data/tier2_asqa_sample.yaml`;
+`agents/generator.py` (`ASQA_ALCE_VANILLA`), `agents/asqa_examples.py`
+**Supersedes:** —
+
+---
+
+### D-128 · 2026-10-23 · ASQA metrics: keys, two-answer scoring, and the leak check against all four ALCE examples
+
+**Decision:**
+1. **Keys,** fixed from the first run: `str_em` (metric `str_em`); `citation_recall` and
+   `citation_precision` (metric `citation`); the ASQA leak check is metric
+   `asqa_worked_example_overlap` and emits the existing key `worked_example_overlap` (D-110).
+2. **`str_em`** is ALCE's `compute_str_em`, `exact_presence` and `normalize_answer`, unchanged,
+   reported in [0, 1] rather than as a percentage. It reads `short_answers` from `Example.gold`
+   and scores the output with citation markers removed (D-126) and not cut at a line break
+   (D-125).
+3. **`citation`** is ALCE's `compute_autoais` algorithm (§3.3):
+   - sentences split by NLTK;
+   - at most 3 citations read per sentence (`metrics.citation.max_citations_per_sentence`);
+   - cited passages given to the judge as `Title: <title>`, the text on the next line, joined by
+     newlines.
+   The judge is the MiniCheck port's `claim_support` above the 0.5 threshold (D-024, D-120).
+   Passages are recovered from the evidence, which must render back to the same text. One
+   deliberate difference: a citation `[0]` counts as out of range, where ALCE's code would read it
+   as the last passage.
+4. **ROUGE-L and BERTScore** score the output against both human answers. They keep the
+   precision, recall and F1 of the answer with the higher F1; on a tie, the later answer's, as
+   ALCE's `compute_rouge` does. BERTScore's own multi-reference mode is not used, because it takes
+   the maximum of each of the three separately. With one reference (Tier 1), both metrics run
+   exactly as before.
+5. **Leak check against all four ALCE examples.** It checks each example's question, each of its
+   passages (title and text) and its answer without markers, as separate texts, with D-110's
+   8-word rule and the question's own passages excluded.
+
+**Reason for item 5:** D-118 said the check runs against the drawn examples, but metrics do not
+receive the run seed. A match with an example the run did not show can only be a coincidence, so
+checking all four never misses a leak that a check on the drawn pair would catch.
+
+**Checks** (2026-10-23, CPU):
+- The tests reproduce ALCE's worked examples: Figure 2 gives `str_em` 1/3, and Figure 3 gives
+  citation recall 2/3 and precision 4/6 (with a stub judge).
+- Scoring the first human answer of each of the 500 sample questions as if it were an output:
+  mean `str_em` 0.972, and ROUGE-L F1 1.0 for every question (it matches itself).
+- The real MiniCheck judge on ALCE's four worked answers against their own passages gives
+  citation recall 0.50, 1.00, 0.00 and 1.00 (rainiest place, US independence, field goal,
+  *Planet of the Apes*). The field-goal answer is a single sentence citing [1][2] that MiniCheck
+  scores 0.482, just under the threshold. This shows how much one borderline judgment moves the
+  recall of a short answer. Whether the judge agrees with people is what D-124 tests.
+
+**Source:** Gao et al. 2023, §3.2, §3.3, Figures 2 and 3; ALCE repository commit `246c476`
+(`eval.py`: `compute_str_em`, `exact_presence`, `compute_autoais`, `compute_rouge`; `utils.py`:
+`normalize_answer`); `bert-score` (`BERTScorer.score`); D-024; D-110; D-118; D-120; D-123; D-125;
+D-126
+**Approved:** Sameer, 2026-10-23 (key names; the leak check against all four examples)
+**Config:** `src/configs/base.yaml` (`metrics.citation`); `src/configs/data/tier2_asqa.yaml`
+(`metrics.suite`)
+**Supersedes:** D-118 item 4 ("scored on every ASQA run against the drawn examples"), in which
+examples are checked
+
+---
+
+### D-129 · 2026-10-23 · ASQA judges validated: MiniCheck and AlignScore reproduce Tang et al. on LFQA and ClaimVerify
+
+**Decision:** the MiniCheck-FT5 and AlignScore-large ports are accepted as ASQA's judges (D-120).
+Run as D-124 specifies (`src/validate_metrics.py --metric minicheck_qa --metric alignscore_qa`,
+2026-10-23):
+
+| Port | Subset (test) | n | Balanced accuracy, threshold 0.5 | Published (Tang et al. 2024, Table 2) | Gap |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck-FT5 | LFQA | 1,911 | 85.2 | 85.2 | 0.0 |
+| MiniCheck-FT5 | ClaimVerify | 1,088 | 74.6 | 74.6 | 0.0 |
+| AlignScore-large | LFQA | 1,911 | 84.8 | 84.5 | +0.3 |
+| AlignScore-large | ClaimVerify | 1,088 | 69.3 | 69.6 | −0.3 |
+
+MiniCheck matches both published values exactly; AlignScore is within 0.3 points on both.
+
+**Note:** during the MiniCheck pass the PyTorch allocator logged three failed allocations of
+3–4 GB on long LFQA documents and retried; the run completed and the values match the published
+ones. The ASQA inputs are shorter (at most 567 words of passages, D-127).
+
+**Source:** validation records `minicheck_qa-20261023T133227Z.json` and
+`alignscore_qa-20261023T133707Z.json` in `~/.cache/factagent_bench/metrics/validation/`; Tang et
+al. 2024, Table 2; D-124
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/base.yaml` (`metrics.validation`)
+**Supersedes:** —
+
+---
+
+### D-130 · 2026-10-26 · ASQA T0 results: nine runs; three Llama starts that ran out of memory stay on record
+
+**Decision:** the nine runs below are T0's ASQA results under D-116 to D-128 (3 backbones × seeds
+0–2, D-122's 500 questions, `asqa_alce_vanilla@v1`). Each finished with status `success`, 500 rows
+and `git.dirty: false`, all from commit `cbb57f7`.
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261026_132201_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261026_134546_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261026_140655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_150629_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_160249_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_165920_t0_single_agent_tier2_asqa_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_144555_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_153956_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_163758_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+The first three Llama runs below failed at vLLM startup (`ServingError`: vLLM exited with code 1
+before becoming ready) and wrote no rows. They are committed with the successful runs and are not
+T0 results.
+
+| Run ID | Backbone | Seed | Commit | Status |
+| --- | --- | --- | --- | --- |
+| `20261023_153655_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` | failed |
+| `20261023_163448_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` | failed |
+| `20261023_172833_t0_single_agent_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` | failed |
+
+**Cause and fix:** `--backbone all` runs the three backbones in one process, and that process kept
+about 326 MiB of GPU memory after the first two backbones' metrics; Llama ran third and its
+128k-token vocabulary needs the most memory at startup, so vLLM found too little free memory. The
+server logs (`/tmp/factagent_vllm_<run_id>.log`) are no longer on disk, so the run folders record
+the error type and message only. Llama was re-run on 2026-10-26 with one process per run; the
+three re-runs are the Llama rows in the first table. Qwen and Mistral were not re-run. Their
+numbers do not depend on the fix, because their startup had free memory. Open item: the runner
+should free GPU memory between backbones (or run each backbone in its own process).
+
+**Checks on the nine runs** (from each run's `summary.json`): no blank outputs, `worked_example_overlap`
+0.0 (D-128's leak check), and a length-cap rate of at most 0.006 (D-119).
+
+Mean over the three seeds, computed from the runs above. These are diagnostics only; the headline
+comparison is D-115's paired gain over T0.
+
+| Backbone | MiniCheck | AlignScore | `str_em` | Citation recall | Citation precision | Mean output tokens |
+| --- | --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B-Instruct | 0.768 | 0.786 | 0.388 | 0.578 | 0.602 | 68 |
+| Mistral-7B-Instruct-v0.3 | 0.731 | 0.759 | 0.389 | 0.519 | 0.497 | 104 |
+| Qwen2.5-7B-Instruct | 0.822 | 0.817 | 0.358 | 0.676 | 0.617 | 57 |
+
+**Reason:** D-124 required the judges to be validated first (D-129); with that done and the pilot
+clean, T0 was run on the full 500 questions with every backbone and seed.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-119, D-122, D-128, D-129
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** the three failed Llama runs above, as T0 results
+
+---
+
+### D-131 · 2026-10-26 · T5 transfer results: eighteen runs on CNN/DM and SAMSum, each backbone served with its XSum adapter
+
+**Decision:** the eighteen runs below are T5's transfer results under D-111 (3 backbones × seeds
+0–2 on each of CNN/DM and SAMSum, `data/tier1_cnndm.yaml` and `data/tier1_samsum.yaml`, 500
+articles each). Each backbone is served with its XSum GRPO adapter `checkpoint-625` (D-114); no
+model was trained for this. Each run finished with status `success`, 500 rows and
+`git.dirty: false`, all from commit `cbb57f7`. Each run's `manifest.json` records the adapter path
+and sha256.
+
+CNN/DM:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_184340_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261023_202957_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261023_221601_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_180301_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261023_194907_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261023_213544_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_173133_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_191814_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261023_210442_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+SAMSum:
+
+| Run ID | Backbone | Seed | Commit |
+| --- | --- | --- | --- |
+| `20261023_233312_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B-Instruct | 0 | `cbb57f7` |
+| `20261024_003444_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B-Instruct | 1 | `cbb57f7` |
+| `20261024_013556_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B-Instruct | 2 | `cbb57f7` |
+| `20261023_231052_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-Instruct-v0.3 | 0 | `cbb57f7` |
+| `20261024_001222_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-Instruct-v0.3 | 1 | `cbb57f7` |
+| `20261024_011344_t5_rl_agent_tier1_samsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-Instruct-v0.3 | 2 | `cbb57f7` |
+| `20261023_225111_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B-Instruct | 0 | `cbb57f7` |
+| `20261023_235217_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B-Instruct | 1 | `cbb57f7` |
+| `20261024_005342_t5_rl_agent_tier1_samsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B-Instruct | 2 | `cbb57f7` |
+
+**Checks on the eighteen runs** (from each run's `summary.json`): no blank outputs, and a
+length-cap rate of at most 0.018. No run failed.
+
+**What these are for:** D-047 keeps CNN/DM and SAMSum evaluation-only, as transfer checks of an
+adapter trained on XSum. This entry records the T5 side. The comparison with T0 on the same
+articles is D-115's paired gain, in the aggregation step, and is not made here.
+
+**Reason:** D-047 sets T5's scope as standalone on three backbones, with CNN/DM and SAMSum as
+transfer checks; the XSum adapters (D-114) are complete.
+
+**Source:** each run's `summary.json` and `manifest.json`; D-047, D-111, D-114, D-115
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed
+**Supersedes:** —
+
+---
+
+### D-132 · 2026-10-23 · ASQA training passages: Huang et al. 2024's GTR top-5 release
+
+**Decision:**
+1. **Source.** The passages for ASQA's training questions are the top-5 GTR passages released by
+   Huang et al. 2024 (repository `HCY123902/atg-w-fg-rw`, Google Drive data folder, Apache-2.0):
+   `asqa_train.json` (3,853 questions) and `asqa_dev.json` (500), SHA-256
+   `62580fd30c64c907fe927c49f808b25c727a670cf64d674342bcbc0bb050e056` and
+   `4ea8ae12e06a765b43bf4f9733bb63f884a22eb2c88145712b138066361c28bd`. The loader refuses a file
+   whose checksum differs. A private copy is kept off the instance (location to be named).
+2. **Fields used.** Only `question`, `qa_pairs` and `docs` (title, text). Each question's gold
+   annotations come from the official ASQA release. Their ChatGPT `output` and `prompt` fields are
+   not used.
+3. **Exclusions.** ALCE's four worked examples (D-118) are ASQA training questions and are in these
+   files; they are removed from training, leaving 4,349.
+
+**Reason:**
+- *Same passages as evaluation.* Huang et al. retrieve "the top-5 passages from the 2018-12-20
+  Wikipedia snapshot" with GTR on ASQA (App. B.2), the corpus and retriever of ALCE's file (D-116,
+  D-117). Their `asqa_test.json` (ALCE's dev split; SHA-256
+  `4952ba628cf809b0030c6d70d279be9fbb95cdb9fe58da880f0a3fde9f01ff5d`) has the same top-5 passage
+  IDs, in the same order, as our pinned ALCE file for all 948 questions. The policy therefore
+  trains on input produced exactly as its evaluation input is.
+- *Coverage and no overlap.* The two files together hold all 4,353 official ASQA training
+  questions: every question text and every `qa_pairs` entry matches the official `ASQA.json`. None
+  is a dev question, so none is in the 500-question evaluation sample (D-122).
+- *Alternatives not adopted.* Re-running GTR needs ALCE's ~31 GB prebuilt index (ALCE README) and
+  a separate instance, and would reproduce these passages. BM25 or ASQA's own `knowledge` passages
+  would give training input that differs from evaluation input.
+
+**Source:** Huang et al. 2024 (arXiv 2402.04315), App. B.1, B.2; their data release (files and
+checksums above, downloaded 2026-10-23); official ASQA release `ASQA.json` (SHA-256
+`8de0c824824372243b73b10314727dac1a02d9ecc729c34c752c30f8a3c1e58a`); ALCE README; D-116, D-117,
+D-118, D-122; checks run 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/data/tier2_asqa_train.yaml` (to be created)
+**Supersedes:** —
+
+---
+
+### D-133 · 2026-10-23 · T5 is trained on ASQA as planned; its reward follows Huang et al. 2024
+
+**Decision:**
+1. **ASQA training stays.** D-047's three ASQA fine-tunes (one per backbone) go ahead, so H5a is
+   answered on two task types: summarization (XSum) and grounded long-form QA (ASQA). The
+   proposal's fallback of scoping H5a to Tier 1 only (proposal §7 item 9) is not taken.
+2. **The ASQA reward follows Huang et al. 2024.** It has their three terms: correctness
+   (exact-match recall of the gold short answers), citation recall and citation precision, as
+   ALCE defines them (Huang et al. §2.2, App. A). The entailment checker, the term weights, how the
+   terms are combined under GRPO, and the deviations from their setup are decided in later entries.
+
+**Reason:**
+- *What T5 is for.* T5 is one of the six topologies compared in H5a: training once against
+  orchestrating on every request (proposal, Week 12). The contribution is the comparison, not a
+  new training method. For the comparison to be fair, T5 is trained with an established recipe
+  for the task. A reward designed by us would leave open whether a weak T5 result reflects
+  training or the reward.
+- *Why Huang et al.* It is the closest published RL setup for this task: ASQA with ALCE's GTR
+  top-5 passages (App. B.2), the passages T5 trains on (D-132), and a 7B open model. Their
+  ablation on ASQA (Table 2) shows that both parts are needed: trained on correctness alone,
+  citation recall falls from 77.65 to 49.51 and answers lengthen from 51.34 to 56.34 tokens;
+  trained on citation quality alone, correctness recall falls from 40.24 to 39.79.
+- *What this project adds beyond Huang et al.:* their models are LLaMA-2-7B (main experiments)
+  and T5-large (App. D); T5 here is trained on three backbone families (D-047). Their baselines are
+  in-context prompting and their own training variants (Table 1); T5 here is compared with T0–T4
+  on the same backbone, the same 500 questions and the same metrics (D-047, D-122). Every T5 and
+  T0–T4 run records token cost and latency, and T5 its training GPU-hours, which H5a's break-even
+  needs (AGENTS.md §5). Their RL stage scores citations with AttrScore-Flan-T5-XL and evaluation
+  with TRUE (App. C); here the headline judge, MiniCheck, is kept out of the reward (D-048, D-120).
+- *Precedent in this project.* T1 follows Self-Refine's published setup rather than a new method
+  (D-051, D-107), for the same reason.
+
+**Source:** proposal §7 item 9 and Week 12 (H5a); Huang et al. 2024 (arXiv 2402.04315), §2.2,
+App. A, App. B.2, App. C, App. D, Tables 1 and 2; D-047, D-048, D-051, D-107, D-120, D-122, D-132
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa.yaml` (to be created)
+**Supersedes:** — (confirms D-047's ASQA fine-tunes; answers Q-010 question 1)
+
+---
+
+### D-134 · 2026-10-23 · ASQA reward terms are combined with GDPO; D-054's advantage scaling is overridden for ASQA only
+
+**Decision:**
+1. The three ASQA reward terms (D-133) are combined as GDPO does (Liu et al. 2026, §3, Eq. 5–6):
+   each term is normalized within its question's group of completions (minus the group mean,
+   divided by the group standard deviation), the normalized terms are summed with their weights,
+   and the sum is normalized once more. In TRL 1.14.1 this is
+   `multi_objective_aggregation: normalize_then_sum`.
+2. **For ASQA only,** this replaces D-054's `scale_rewards: none` (no division by the group
+   standard deviation). TRL's `normalize_then_sum` divides by the standard deviation whatever
+   `scale_rewards` says, so the ASQA config states the aggregation explicitly and every manifest
+   records it under `grpo_args`. Every other D-054 setting, including the `dr_grpo` loss, is
+   unchanged. XSum training (D-054, D-068) is unchanged.
+3. The term weights are a separate decision.
+
+**Reason:**
+- *The problem is specific to GRPO.* Huang et al. 2024 add their three terms with fixed weights
+  and train with PPO, which has a value model and no group normalization (§2.2, Eq. 1–2); their
+  paper does not address combining terms within a group. Under GRPO, summing the terms first and
+  then normalizing maps different combinations of term scores to the same advantage, so the
+  policy cannot tell an answer that satisfies one term from one that satisfies two (Liu et al.
+  2026, §2, Fig. 2).
+- *D-054's setting was tested for several rewards and failed.* Liu et al. compare GRPO, GRPO
+  without standard-deviation normalization (D-054's setting) and GDPO. Removing the standard
+  deviation "only slightly increases the number of distinct advantage groups" (Fig. 3). On tool
+  calling with Qwen2.5-1.5B-Instruct (five runs), GRPO without it learned the correctness reward
+  but not the format reward: 0% correct format, against 80.66% for GDPO (Table 2, §4.1.1). GDPO
+  outperformed both on tool calling, math and coding.
+- *D-054's reason does not carry over.* D-054 removed the division because it enlarges small
+  differences in groups whose completions score alike (Liu et al. 2025). That argument was made for
+  a single reward. With several terms on different scales, per-term division is what gives each
+  term an equal say.
+- *Already the project's rule.* D-049 states that a second reward term is normalized separately
+  (GDPO), never summed and then normalized.
+
+**Comparability with XSum:** T5 is compared only within a dataset, with T0–T4 on the same backbone
+and frozen sample (D-047, D-115); across datasets, gains over each dataset's own T0 are compared,
+not raw scores (D-115 item 7). The XSum and ASQA rewards already differ in their terms (D-048,
+D-133), so T5's recipe is task-specific; the paper states that a difference between T5's XSum and
+ASQA gains reflects both the task and its reward.
+
+**Not tested by Liu et al., stated as limitations:**
+- Their rewards are mostly binary; ASQA's terms are fractions in [0, 1].
+- Their tasks are tool calling, math and coding with 1.5B–7B models, not grounded QA.
+- Enlargement of small differences in a group whose completions score alike, D-054's concern, is
+  not examined. Each term is logged every step (AGENTS.md §4.6) so this stays visible.
+- GDPO's final normalization is over the batch. Generation here holds one question's group at a
+  time (D-063), so that batch is one group; this follows from TRL's implementation and is not a
+  setting of Liu et al.
+
+**Source:** Liu et al. 2026 (GDPO, arXiv 2601.05242), §2, §3, §4.1.1, Figs. 2–3, Table 2; Huang
+et al. 2024 (arXiv 2402.04315), §2.2; Liu et al. 2025 (arXiv 2503.20783); TRL 1.14.1
+`grpo_config.py` (`multi_objective_aggregation`) and `grpo_trainer.py` (`normalize_then_sum`
+branch), read 2026-10-23; D-049, D-054, D-063, D-115, D-133
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa.yaml` (to be created);
+`src/component/factagent_bench/config/training.py` (an aggregation field, to be added)
+**Supersedes:** D-054 — only `scale_rewards: none`, and only for ASQA training
+
+---
+
+### D-135 · 2026-10-23 · ASQA reward: AlignScore judges the citation terms; the three terms are weighted equally
+
+**Decision:**
+
+| Term (D-133) | Computed by | Range |
+| --- | --- | --- |
+| Correctness | the registered `str_em` metric (D-128): share of sub-questions with a gold short answer in the answer | [0, 1] |
+| Citation recall | ALCE's algorithm as in the registered `citation` metric (D-128), with **AlignScore-large** (D-023) as the entailment judge at threshold 0.5 | [0, 1] |
+| Citation precision | as citation recall | [0, 1] |
+
+1. **Judge.** The `citation` metric gains a judge setting (MiniCheck, its current judge, or
+   AlignScore); the metric is extended, not copied (AGENTS.md §0.4). Evaluation keeps MiniCheck
+   (D-120, D-128); the reward uses AlignScore. Both apply the same algorithm.
+2. **Weights.** Equal: 1.0 for each term (TRL `reward_weights`), applied to the normalized terms
+   (D-134).
+3. **One score per answer.** Each term is the answer's ALCE score, as GRPO needs one reward per
+   completion. A blank answer scores 0.0 on every term (D-050). An answer without citations scores
+   0 on both citation terms, as ALCE defines them.
+
+**Reason:**
+- *Held-out judge.* MiniCheck is ASQA's headline judge and judges the reported citation metrics
+  (D-120, D-128). Training on it would make the evaluation circular, which is D-048's rule for
+  XSum.
+- *Why AlignScore.* It is validated on long-form answers checked against retrieved documents:
+  balanced accuracy 84.8 on LFQA and 69.3 on ClaimVerify, within 0.3 points of Tang et al. 2024
+  (D-129), at the 0.5 threshold of that validation. It already ran beside the policy as the XSum
+  reward (D-048, D-068), and it is a different model from MiniCheck (RoBERTa-large against
+  Flan-T5-Large, D-048).
+- *Departure from Huang et al.* During RL they replace TRUE with AttrScore-Flan-T5-XL "for
+  efficiency" (App. C). AttrScore is not ported or validated in this project, and AlignScore is.
+- *Equal weights.* Huang et al. set each weight to 0.2 and report that this "serves our goal of
+  optimizing citation quality, while ensuring correctness" (§3.3). Equal weights keep their
+  balance; the scale does not matter because GDPO normalizes the sum (D-134).
+
+**Deviations from Huang et al., for the paper:**
+- They sum ±w per gold answer, per sentence and per citation (App. A). Their correctness term is
+  an affine function of exact-match recall within a question, so after normalization within the
+  group it gives the same advantages. Their citation terms are sums over sentences and citations,
+  which grow with the number of sentences; ours are ALCE's means, which do not reward length.
+- Their rewards are assigned to tokens and trained with PPO; ours are one score per answer under
+  GRPO (D-046, D-134).
+
+**Known risks, monitored:**
+- Liu et al. 2026 report that weights do not always give the intended balance when one objective
+  is much easier than the others (§3.2). Each term is logged every step (AGENTS.md §4.6).
+- Exact-match recall rises with answer length (D-119; Huang et al. Table 2). Answer length is
+  logged every step, and D-049's length contingency applies.
+- T5's ASQA AlignScore numbers are reported labelled as related to the training reward, as on XSum
+  (D-048). The headline remains MiniCheck (D-120).
+
+**Source:** Huang et al. 2024 (arXiv 2402.04315), §2.2, §3.3, App. A, App. C, Table 2; Liu et al.
+2026 (arXiv 2601.05242), §3.2; `metrics/citation.py`, `metrics/str_em.py`; D-023, D-046, D-048,
+D-049, D-050, D-068, D-119, D-120, D-128, D-129, D-133, D-134
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa.yaml` (to be created; reward terms and weights);
+`src/configs/base.yaml` (`metrics.citation`, a judge field, to be added)
+**Supersedes:** — (answers Q-010 questions 2 and 3)
+
+---
+
+### D-136 · 2026-10-23 · ASQA GRPO memory test: two prompt settings on the longest training prompts, plus forced-length, timing, reward-signal and smoke checks
+
+**Decision:** before any ASQA fine-tune, measure which training prompt fits the A10G. Both settings
+are measured; the training prompt is then chosen from the results in a new entry.
+
+| Setting | Training prompt | Group size G |
+| --- | --- | --- |
+| 1 | ALCE instruction with 2 worked examples as chat turns, as evaluation sends it (D-118) | 4; 2 only if 4 runs out of memory |
+| 2 | the same instruction with no worked examples | 8 |
+
+| Parameter | Value | Source |
+| --- | --- | --- |
+| Questions per setting | the 10 training questions with the longest prompt, longest over the three tokenizers | D-055 |
+| Worked examples in setting 1 | seed 2's pair, which gives the longest prompts for every backbone | worst case, as D-055 |
+| Steps per cell | 10; step 1 left out of the seconds-per-step average | D-055 |
+| Completion cap | 300 tokens | D-119 |
+| Backbones, in order | Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3, Qwen2.5-7B-Instruct | D-055 |
+| Reward in every cell | the ASQA reward: three terms, AlignScore-judged citations above 0.5, equal weights, GDPO | D-133, D-134, D-135; D-129 |
+| GRPO settings | D-054, except advantage scaling (D-134) | D-054, D-134 |
+
+**Further checks, each run by Sameer after the GPU is free:**
+
+| Check | What | Why |
+| --- | --- | --- |
+| Forced-length cells | the setting chosen, its longest prompts, every completion forced to 300 tokens | the most memory a step can need (D-059); real XSum training peaked above its forced cells (21.43 against 17.99 GiB, D-062, D-068) |
+| Timing cells | the setting chosen, the 10 training questions closest to the median prompt | seconds per step with the citation judge loaded, for the step count and GPU-hours (Q-011), as D-056 |
+| Reward-signal check | the three reward terms scored on the outputs of the nine T0 ASQA runs; no new generation | agreement of AlignScore- and MiniCheck-judged citation recall; how often answers to one question tie on a term, which leaves GRPO no signal for it (D-134's untested concern) |
+| Smoke run | two optimizer steps of real ASQA training on one backbone | catches failures of the reward code on real outputs before a multi-day run |
+| Zero-shot citation pilot | 30 questions × 3 backbones, no worked examples, inference only | only if setting 1 does not fit: GRPO can learn citations only if some zero-shot answers cite |
+
+**Training data used by the cells:** ASQA's training questions with Huang et al.'s passages
+(D-132), downloaded from the original sources and checked against their SHA-256, with the four
+ALCE worked examples removed.
+
+**Reason:** the evaluation prompt with 2 worked examples measures up to 3,689 tokens on the training
+questions (Mistral; zero-shot maximum 1,415), measured 2026-10-23 with each chat template. GRPO
+memory was measured only up to 2,048-token prompts, where G = 8 peaked at 21.2–21.3 GiB (D-057),
+and XSum training at 1,536 tokens peaked at 21.43 GiB of 22.06 (D-068). Setting 1 keeps T5's
+prompt identical to T0's, as on XSum (D-111), and avoids teaching citations from zero-shot answers;
+setting 2 is the fallback, with the larger group of D-057.
+
+**Source:** D-054, D-055, D-056, D-057, D-059, D-062, D-068, D-111, D-118, D-119, D-129, D-132–D-135;
+Q-011; prompt lengths measured 2026-10-23
+**Approved:** Sameer, 2026-10-23
+**Config:** `src/configs/rl/grpo_asqa_memory.yaml` and its per-setting files (to be created);
+`src/run_matrix.csv`
+**Supersedes:** —
+
+---
+
+### D-137 · 2026-10-24 · An empty claim scores 0.0 under the AlignScore citation judge; the ASQA memory test is re-run in full
+
+**Finding:** the first ASQA memory sweep (D-136), from commit `cda8343`, stopped after three cells:
+
+| Run | Status |
+| --- | --- |
+| `20261024_024429_grpo_asqa_memory_fewshot_4096_llama-3.1-8b-instruct_seed0` | success, 10 steps, peak 21.23 GiB |
+| `20261024_025118_grpo_asqa_memory_fewshot_4096_mistral-7b-instruct-v0.3_seed0` | failed at step 10 (9 steps logged), peak 18.56 GiB |
+| `20261024_030045_grpo_asqa_memory_zeroshot_4096_llama-3.1-8b-instruct_seed0` | failed at step 2 (1 step logged), peak 13.75 GiB |
+
+Both failures are `AlignScore needs a summary with at least one sentence`, raised by the citation reward, not running out of memory. A completion that places citation markers on their own after a sentence (`Paris is the capital [1]. [2]`) is split by NLTK into a sentence `[2]`, whose claim is empty once the markers are removed (ALCE's `compute_autoais` removes them the same way). MiniCheck, the evaluation judge, accepts an empty claim; AlignScore's port raises. The tests used stub judges and did not reach this path.
+
+**Decision:**
+1. Under the AlignScore judge, a claim with no text scores 0.0, so the sentence counts as unsupported and its citations as imprecise. It is applied in `AlignScore.claim_support`, the judge path only; AlignScore as a metric and every MiniCheck-judged score are unchanged.
+2. All six cells of D-136 are re-run from a commit that holds the fix. The three runs above stay in `results/` and are not used.
+
+**Reason:** an empty claim states nothing the passages could support; 0.0 is the bottom of the score range, so GRPO never rewards stray markers. Dropping empty sentences from the count instead would change how ALCE's algorithm counts sentences, and with it the reported, MiniCheck-judged citation scores (D-128).
+
+**Source:** the three run directories above (`summary.json`, error and traceback); `~/asqa_memtest.log`; ALCE `eval.py` (`compute_autoais`), commit `246c476`; D-128, D-135, D-136
+**Approved:** Sameer, 2026-10-24
+**Config:** none; `src/component/factagent_bench/metrics/alignscore.py` (`claim_support`)
+**Supersedes:** — (the three runs above, as D-136 measurements)
+
+---
+
+### D-138 · 2026-10-24 · ASQA training prompt: the evaluation prompt with 2 worked examples, at G = 4
+
+**Decision:** T5 trains on ASQA with setting 1 of D-136: ALCE's instruction with 2 worked examples
+as chat turns, the prompt T0 is evaluated with (D-118), and G = 4. Setting 2 (no worked examples,
+G = 8) is not used. The G = 2 fallback cells were not needed.
+
+**Measurements** (peak reserved memory of the 22.06 GiB PyTorch can use; 10 steps per cell on
+the 10 longest training prompts, up to 3,689 tokens; runs from commits `0939d03` and `31125f5`,
+none dirty; run IDs in `src/run_matrix.csv`, rows `asqa_mem_*`):
+
+| Backbone | Setting 1 | Setting 1, every completion forced to 300 tokens | Setting 2 | Setting 1 s/step | Setting 2 s/step |
+| --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B-Instruct | 21.23 GiB | 18.16 GiB | 14.34 GiB | 35.3 | 43.0 |
+| Mistral-7B-Instruct-v0.3 | 19.79 GiB | 19.75 GiB | 17.80 GiB | 42.3 | 42.6 |
+| Qwen2.5-7B-Instruct | 21.66 GiB | 18.70 GiB | 20.55 GiB | 30.2 | 29.8 |
+
+Every cell completed 10 steps. The allocator freed its cache and retried an allocation in the
+setting-1 Llama and Qwen cells and in the setting-2 Qwen cell (`~/asqa_memtest.log`); no forced
+cell did.
+
+**Reason:**
+- *Same prompt as T0.* With setting 2, T5 would either be evaluated on a prompt it was not trained
+  on, which D-111 rules out on XSum, or be evaluated zero-shot while T0 is few-shot, so H5a could
+  not credit a difference to RL alone. Setting 1 keeps the comparison to one change, as D-136
+  preferred.
+- *It fits.* No setting-1 cell ran out of memory, including the forced cells, which hold the
+  longest sequences a training step can have. As on XSum (D-062), the forced cells peaked lower
+  than the unforced ones; the figure includes the allocator's cache, which completions of varying
+  length enlarge.
+- *Remaining risk.* XSum's fine-tunes peaked 0.65 to 5.43 GiB above the higher of their memory and
+  forced cells (D-057, D-062, D-068) and still completed. If an ASQA fine-tune runs out of memory,
+  it resumes from its latest checkpoint (D-059).
+- *Signal at G = 4* (from the setting-1 cells' per-term standard deviations): all four answers to
+  a question tied on exact-match recall in 6, 8 and 7 of 10 steps (Llama, Mistral, Qwen), on
+  citation recall in 2, 0 and 4, on citation precision in 2, 0 and 4, and on all three terms in
+  0, 0 and 2. GDPO normalizes each term within its group (D-134), so a tied term adds nothing to
+  that group's advantages and the other terms still do.
+
+**Source:** the run directories in `src/run_matrix.csv` rows `asqa_mem_*`; `~/asqa_memtest.log`,
+`~/asqa_forced.log`; D-057, D-059, D-062, D-068, D-111, D-118, D-134, D-136, D-137
+**Approved:** Sameer, 2026-10-24
+**Config:** `src/configs/rl/grpo_asqa_memory_fewshot.yaml` (worked-example seed 2, G = 4);
+the training config follows from it; `src/run_matrix.csv`
+**Supersedes:** —
+
+---
+
+### D-139 · 2026-10-24 · ASQA fine-tunes: one pass over 4,349 questions, 16 per step, per-question worked examples, three instances in parallel
+
+**Decision:**
+
+| Setting | Value |
+| --- | --- |
+| Training pool | all 4,349 training questions (D-132), frozen by `python -m factagent_bench.rl.pool` into `src/configs/rl/grpo_asqa_pool.yaml` in an order drawn with seed 123 (D-057). Every prompt fits the 4,096-token bound under all three tokenizers |
+| Questions per optimizer step | 16: `per_device_train_batch_size` 4 (one question's group, D-138) × `gradient_accumulation_steps` 16, i.e. 64 answers per update |
+| `training.max_steps` | 271: one pass over 4,336 questions, each used once; the last 13 do not fill a step |
+| `training.save_steps` | 50: checkpoints at steps 50, 100, 150, 200 and 250, plus the final adapter at 271 |
+| Learning rate | 1e-5 (D-054) |
+| Worked examples | `training.worked_examples_draw: per_question`: each question draws its own 2 of ALCE's 4 examples, from a seed derived from the run seed and the question's ID (`rl/trainer.py`, `question_seed`). All 12 ordered pairs occur, 341 to 377 questions each; the manifest records the counts |
+| Reward-signal check | runs before the fine-tunes, on the six T0 ASQA runs that completed (Qwen and Mistral, seeds 0 to 2; D-136): `python -m factagent_bench.rl.reward_check`. The three Llama T0 ASQA runs of 2026-10-23 failed before generating (vLLM did not start; the server log was in `/tmp` and is gone) |
+| Smoke run | 2 optimizer steps of `grpo_asqa.yaml` on Qwen, before the fine-tunes (D-136) |
+| Where | each backbone on its own `g5.2xlarge` (one A10G), at the same time, from the same pushed commit: Qwen on Sameer's instance, Llama and Mistral on two new instances set up as `src/docs/t5_asqa_parallel_setup.md` describes. Sameer runs all three |
+
+**Timing cells** (D-136; the 10 training questions closest to the 3,242-token median prompt, G = 4,
+10 steps, commit `7d92e55`, none dirty; rows `asqa_mem_*_typical` in `src/run_matrix.csv`):
+
+| Backbone | Seconds per question | Peak reserved memory | Mean answer | Seconds per question, forced to 300 tokens (D-138) |
+| --- | --- | --- | --- | --- |
+| Llama | 32.5 | 18.32 GiB | 77 tokens | 43.7 |
+| Mistral | 40.7 | 20.26 GiB | 110 tokens | 47.3 |
+| Qwen | 29.3 | 21.70 GiB | 71 tokens | 41.1 |
+
+The Qwen cell's allocator freed its cache and retried once (step 5, `~/asqa_timing.log`).
+
+**Cost:** 4,336 questions at the typical rate take about 39 (Llama), 49 (Mistral) and 35 (Qwen)
+GPU-hours; if answers lengthen to the 300-token cap during training, up to 53, 57 and 50. In
+parallel the three finish in about 1.5 to 2.4 days of wall clock, against 5 to 7 back to back.
+
+**Reason:**
+- *One pass, each question once.* D-055 and D-058 on XSum: no question repeats, so no reward is
+  earned by memorizing an answer. ASQA has 4,349 training questions, fewer than XSum's 10,000, so
+  the whole split is used.
+- *16 questions per step.* As D-058, from Shao et al. 2024 §4.2 (16 questions per step). At G = 4
+  that is 64 answers per update. Gradient accumulation adds no memory (D-055).
+- *Learning rate.* 271 steps is above the roughly 100 steps under which D-058 would raise it.
+- *Per-question worked examples.* T0 and T5 are evaluated with seeds 0, 1 and 2, each drawing its
+  own pair (D-118). One pair for the whole of training would let T5 see the other seeds' pairs only
+  at evaluation. The longest prompt under per-question draws is 3,634 tokens, within the 3,689 the
+  memory and forced cells used (D-138), measured 2026-10-24 with all three tokenizers.
+- *Three instances.* Back to back, a failure in the last backbone would surface only after four to
+  five days. In parallel, a failure on any backbone surfaces within hours. Identical instance
+  type, pinned packages and commit keep the runs comparable; each manifest records its GPU,
+  driver and host.
+
+**Source:** the timing run directories (`src/run_matrix.csv`); D-054, D-055, D-057, D-058, D-059,
+D-118, D-132, D-136, D-138; Shao et al. 2024 (arXiv 2402.03300) §4.2
+**Approved:** Sameer, 2026-10-24
+**Config:** `src/configs/rl/grpo_asqa.yaml`; `src/configs/rl/grpo_asqa_pool.yaml`;
+`src/configs/rl/asqa_reward_check.yaml`; `src/run_matrix.csv`
+**Supersedes:** D-059's "one after another on his instance", for the ASQA fine-tunes only
+
+---
+
+### D-140 · 2026-10-24 · Reward-signal check: AlignScore and MiniCheck agree at r ≈ 0.7; the fine-tunes proceed and the gap is reported
+
+**Finding** (run `20261024_190842_asqa_reward_check_seed0`, commit `a66655d`, not dirty): the 3,000
+answers of the six completed T0 ASQA runs (Qwen and Mistral, seeds 0 to 2; D-139) rescored with the
+reward's citation judge, AlignScore above 0.5 (D-135), against the MiniCheck-judged scores the T0
+runs recorded (D-120).
+
+| Over all 3,000 answers | Citation recall | Citation precision |
+| --- | --- | --- |
+| Pearson correlation | 0.73 | 0.67 |
+| Spearman correlation | 0.74 | 0.66 |
+| Answers scored exactly the same | 71.9% | 62.2% |
+| Mean, MiniCheck | 0.597 | 0.557 |
+| Mean, AlignScore | 0.652 | 0.607 |
+
+Per backbone, Pearson is 0.74 and 0.67 (Mistral; recall, precision) and 0.71 and 0.65 (Qwen), and
+AlignScore's mean is higher on both terms for both backbones, by 0.04 to 0.07.
+
+Ties across a question's three seeds, each seed with its own pair of worked examples:
+
+| Backbone | Exact-match recall | Citation recall (AlignScore) | Citation precision (AlignScore) |
+| --- | --- | --- | --- |
+| Mistral | 62.6% | 8.8% | 7.2% |
+| Qwen | 82.6% | 51.0% | 39.0% |
+
+**Decision:**
+1. The fine-tunes of D-139 proceed with AlignScore as the citation judge (D-135 stands).
+2. T5's ASQA results report both the training reward (AlignScore-judged) and the evaluation scores
+   (MiniCheck-judged) per checkpoint, so that any gain that appears under AlignScore but not under
+   MiniCheck is visible. That gap is reported as a limitation, not hidden.
+
+**Reason:**
+- *Agreement.* The judges rank answers alike (Spearman 0.66 to 0.74), so raising AlignScore-judged
+  citation scores is expected to raise MiniCheck-judged ones. Judging training with MiniCheck
+  instead would remove the held-out evaluation judge (D-135).
+- *Leniency.* AlignScore accepts more citations than MiniCheck on the same answers. A policy can
+  learn citations that only the lenient judge accepts; reporting both judges per checkpoint is the
+  check for it.
+- *Ties.* Exact-match recall ties for most questions, so the citation terms carry most of the
+  signal. GDPO normalizes each term within its group (D-134), so a tied term drops out of that
+  group without cancelling the others. Qwen's answers tie more often, which may slow its learning;
+  its training curve is read with that in mind. These ties are across T0 seeds with different
+  worked examples, an approximation of a GRPO group, not a measurement of one.
+
+**Source:** run `20261024_190842_asqa_reward_check_seed0` (`summary.json`); the six T0 runs named
+in its manifest; D-120, D-134, D-135, D-136, D-139
+**Approved:** Sameer, 2026-10-24
+**Config:** none changed; `src/configs/rl/asqa_reward_check.yaml`
+**Supersedes:** —
+
+---
+
+### D-141 · 2026-10-26 · T5 on ASQA, Qwen2.5-7B-Instruct: fine-tune finished; on the 500 dev questions it beats T0 on faithfulness and citations and ties it on correctness
+
+**Decision:** the Qwen ASQA fine-tune of D-139 is complete, and its `final` adapter (byte-identical to
+`checkpoint-271`, checked 2026-10-26) is the T5 adapter for Qwen on ASQA. It was evaluated as
+`t5_rl_agent` (D-111) on the 500 frozen dev questions (D-122), seeds 0, 1 and 2, with T0's prompt,
+sampling and metric suite (D-118, D-119, D-120). The adapter was named on the command line
+(`--set serving.lora_adapters=qwen2.5-7b-instruct=<adapter>/final`); the shipped
+`topology/t5_rl_agent.yaml` still lists only the XSum adapters.
+
+**Fine-tune** (run `20261024_213959_grpo_asqa_qwen2.5-7b-instruct_seed0`, commit `599eec6`, not dirty):
+271 of 271 steps, 35.1 GPU-hours, peak reserved memory 21.68 GiB of 22.06, no out-of-memory,
+resume or NaN. Training reward, mean of the first 20 steps against the last 20:
+
+| Term | Steps 1–20 | Steps 252–271 |
+| --- | --- | --- |
+| Citation recall | 0.68 | 0.80 |
+| Citation precision | 0.61 | 0.75 |
+| Exact-match recall | 0.39 | 0.32 |
+| KL from the base model | 0.001 | 0.063 |
+
+These are training questions in a rotating order, not a held-out measure.
+
+**Evaluation** (runs `20261026_160800`, `20261026_163028`, `20261026_165035`, `…t5_rl_agent_tier2_asqa_qwen2.5-7b-instruct_seed0/1/2`,
+commit `599eec6`, not dirty; 500 answers each, none blank, none at the 300-token cap) against T0 on the same
+questions and seeds (runs `20261023_144555`, `20261023_153956`, `20261023_163758`,
+`…t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0/1/2`). Mean over the three seeds, seed values in brackets:
+
+| Metric | T0 | T5 | Difference |
+| --- | --- | --- | --- |
+| MiniCheck (headline) | 0.822 (0.820, 0.820, 0.826) | 0.865 (0.869, 0.863, 0.863) | +0.043 |
+| AlignScore | 0.817 | 0.857 | +0.040 |
+| Citation recall, MiniCheck-judged | 0.676 (0.679, 0.657, 0.691) | 0.786 (0.792, 0.780, 0.785) | +0.110 |
+| Citation precision, MiniCheck-judged | 0.617 (0.609, 0.607, 0.635) | 0.736 (0.743, 0.732, 0.734) | +0.119 |
+| Exact-match recall | 0.358 (0.350, 0.372, 0.352) | 0.358 (0.356, 0.363, 0.356) | 0.000 |
+| ROUGE-L F1 | 0.317 | 0.317 | +0.001 |
+| BERTScore F1 | 0.894 | 0.895 | +0.001 |
+| Mean answer length, tokens | 57.3 | 53.9 | −3.4 |
+
+The worked-example overlap check (D-118) scored 0.0 on all three T5 runs.
+
+**Reading:**
+- The headline gain is under the evaluation judge, which training never used (D-135); the citation
+  scores reported here are MiniCheck-judged (D-120), and they rose by about 0.11. D-140's concern, a
+  gain that appears only under the lenient training judge, is not seen on this backbone.
+- Correctness, as exact-match recall, is unchanged.
+- Each difference exceeds the seed-to-seed range of either system, which is at most 0.034, for
+  MiniCheck, AlignScore, citation recall and citation precision. The paired per-question gain over T0
+  with its 95% bootstrap interval (D-115) is not yet computed.
+- One backbone and one fine-tune: this does not yet say anything about H5a across backbones.
+
+**Not used:** three first attempts to evaluate (`20261026_160404`, `20261026_160409`,
+`20261026_160414`, `…t5_rl_agent_tier2_asqa_qwen2.5-7b-instruct_seed0/1/2`) stopped before generation because the worktree has no
+`.env` and `FACTAGENT_VLLM_URL` was unset; they stay in `results/` as failed, and the three runs above
+set it in the command.
+
+**Source:** the run directories above (`summary.json`, `manifest.json`, `metrics.csv`); `src/run_matrix.csv`
+rows `t5_asqa_qwen2.5-7b-instruct`, `t5_eval_asqa_*`; D-111, D-118, D-119, D-120, D-122, D-135, D-139, D-140
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed; `src/configs/topology/t5_rl_agent.yaml` (adapter named on the command line)
+**Supersedes:** —
+
+---
+
+### D-142 · 2026-10-29 · T5 on ASQA, Llama-3.1-8B and Mistral-7B-v0.3: fine-tunes finished; on all three backbones T5 beats T0 on faithfulness and citations, with mixed correctness
+
+**Decision:** the Llama and Mistral ASQA fine-tunes of D-139 are complete, and each one's `final`
+adapter (byte-identical to its `checkpoint-271`, checked 2026-10-29) is the T5 adapter for that
+backbone on ASQA. Both were evaluated exactly as Qwen was in D-141: `t5_rl_agent` (D-111) on the 500
+frozen dev questions (D-122), seeds 0, 1 and 2, with T0's prompt, sampling and metric suite (D-118,
+D-119, D-120), the adapter named on the command line
+(`--set serving.lora_adapters=<backbone>=<adapter>/final`). This entry also adds the paired
+per-question gain over T0 with its 95% bootstrap interval (D-115) for all three backbones, which
+D-141 left open.
+
+**Fine-tunes** (commit `599eec6`, not dirty; 271 of 271 steps; no out-of-memory, resume or NaN):
+
+| | Llama-3.1-8B | Mistral-7B-v0.3 |
+| --- | --- | --- |
+| Run | `20261025_190010_grpo_asqa_llama-3.1-8b-instruct_seed0` | `20261025_202728_grpo_asqa_mistral-7b-instruct-v0.3_seed0` |
+| GPU-hours (wall clock) | 39.6 | 49.7 |
+| Peak reserved memory | 19.87 GiB | 21.67 GiB |
+
+Training reward, mean of the first 20 steps against the last 20 (Qwen from D-141 for comparison):
+
+| Term | Qwen | Llama | Mistral |
+| --- | --- | --- | --- |
+| Citation recall | 0.68 → 0.80 | 0.56 → 0.85 | 0.63 → 0.86 |
+| Citation precision | 0.61 → 0.75 | 0.56 → 0.85 | 0.63 → 0.85 |
+| Exact-match recall | 0.39 → 0.32 | 0.42 → 0.36 | 0.43 → 0.39 |
+| KL from the base model | 0.001 → 0.063 | 0.001 → 0.088 | 0.032 → 0.092 |
+| Mean completion length, tokens | 65 → 61 | 82 → 65 | 101 → 118 |
+
+These are training questions in a rotating order, not a held-out measure. A first Llama attempt
+(`20261025_184748_grpo_asqa_llama-3.1-8b-instruct_seed0`) failed after 113 s, before step 1: Triton's
+gcc build of its CUDA helper exited with status 1. It stays in `results/` as failed and is not used.
+
+**Evaluation** (commit `e772c53`, not dirty; 500 answers each, none blank; the worked-example overlap
+check, D-118, scored 0.0 on all six runs):
+
+| Backbone | T5 runs (seeds 0, 1, 2) | Paired T0 runs (D-130) |
+| --- | --- | --- |
+| Llama-3.1-8B | `20261027_205944`, `20261027_212417`, `20261027_214458` | `20261026_132201`, `20261026_134546`, `20261026_140655` |
+| Mistral-7B-v0.3 | `20261029_131518`, `20261029_135144`, `20261029_142439` | `20261023_150629`, `20261023_160249`, `20261023_165920` |
+
+Full IDs are `<timestamp>_t5_rl_agent_tier2_asqa_<backbone>_seed<n>` and
+`<timestamp>_t0_single_agent_tier2_asqa_<backbone>_seed<n>`. Answers at the 300-token cap: Llama 0 of
+1,500; Mistral 1 of 1,500 (T0: 4 of 1,500).
+
+**Results (D-115: seeds averaged per question, paired difference against T0, 95% percentile
+bootstrap over the 500 questions, 10,000 resamples, seed 123).** Qwen's means are D-141's; its
+intervals are new here.
+
+| Backbone | Metric | T0 | T5 | Paired gain | 95% CI |
+| --- | --- | --- | --- | --- | --- |
+| Qwen | MiniCheck (headline) | 0.822 | 0.865 | +0.0426 | +0.0314, +0.0540 |
+| Qwen | AlignScore | 0.817 | 0.857 | +0.0402 | +0.0308, +0.0499 |
+| Qwen | Citation recall | 0.676 | 0.786 | +0.1101 | +0.0883, +0.1321 |
+| Qwen | Citation precision | 0.617 | 0.736 | +0.1192 | +0.0971, +0.1413 |
+| Qwen | `str_em` | 0.358 | 0.358 | +0.0004 | −0.0090, +0.0098 |
+| Mistral | MiniCheck (headline) | 0.731 | 0.887 | +0.1553 | +0.1402, +0.1705 |
+| Mistral | AlignScore | 0.759 | 0.889 | +0.1301 | +0.1176, +0.1429 |
+| Mistral | Citation recall | 0.519 | 0.806 | +0.2865 | +0.2656, +0.3075 |
+| Mistral | Citation precision | 0.497 | 0.801 | +0.3043 | +0.2841, +0.3244 |
+| Mistral | `str_em` | 0.389 | 0.407 | +0.0181 | +0.0050, +0.0313 |
+| Llama | MiniCheck (headline) | 0.768 | 0.908 | +0.1405 | +0.1239, +0.1575 |
+| Llama | AlignScore | 0.786 | 0.909 | +0.1225 | +0.1082, +0.1372 |
+| Llama | Citation recall | 0.578 | 0.818 | +0.2406 | +0.2138, +0.2669 |
+| Llama | Citation precision | 0.602 | 0.827 | +0.2247 | +0.1991, +0.2495 |
+| Llama | `str_em` | 0.388 | 0.370 | −0.0183 | −0.0299, −0.0069 |
+
+Citation scores are MiniCheck-judged (D-120). Seed values, MiniCheck: Mistral T0 0.750, 0.722, 0.723
+and T5 0.887, 0.895, 0.878; Llama T0 0.761, 0.775, 0.768 and T5 0.915, 0.912, 0.899.
+
+Secondary metrics and cost, mean over the three seeds:
+
+| Backbone | ROUGE-L F1, T0 → T5 | BERTScore F1, T0 → T5 | Mean answer length, tokens | Tokens per question |
+| --- | --- | --- | --- | --- |
+| Qwen | 0.317 → 0.317 | 0.894 → 0.895 | 57.3 → 53.9 | 2,905 → 2,901 |
+| Mistral | 0.298 → 0.316 | 0.885 → 0.887 | 103.7 → 109.2 | 3,160 → 3,166 |
+| Llama | 0.320 → 0.330 | 0.891 → 0.894 | 67.6 → 57.9 | 2,814 → 2,805 |
+
+**Reading:**
+- On all three backbones T5 is above T0 on MiniCheck, the held-out evaluation judge (D-135), with
+  intervals that exclude 0; the gain is more than three times larger on Mistral and Llama (+0.155,
+  +0.141) than on Qwen (+0.043), the backbone with the highest T0 score.
+- Citation recall and precision rise by 0.11–0.30 on every backbone, under MiniCheck as judge.
+- AlignScore judged the citation terms of the training reward (D-135), and exact-match recall is
+  itself a reward term (D-133); neither is independent of training in the way MiniCheck is.
+- Correctness, as exact-match recall, is mixed: unchanged on Qwen, +0.018 on Mistral, −0.018 on Llama.
+  Mistral's answers got longer (training completions 101 → 118 tokens; evaluation answers 103.7 →
+  109.2) and Llama's shorter (67.6 → 57.9), and exact-match recall rises with length (D-119), so these
+  two changes may be partly length effects; this was not tested.
+- T5 costs the same tokens per question as T0: one call, no added rounds.
+- This is one fine-tune per backbone (seed 0); the three evaluation seeds measure sampling variation,
+  not training variation.
+
+**Source:** the run directories above (`summary.json`, `manifest.json`, `metrics.csv`); D-141's Qwen
+runs; `src/run_matrix.csv` rows `t5_asqa_*`, `t5_eval_asqa_*`; D-111, D-115, D-118, D-119, D-120,
+D-122, D-130, D-133, D-135, D-139, D-141
+**Approved:** Sameer, 2026-10-29
+**Config:** none changed; `src/configs/topology/t5_rl_agent.yaml` (adapter named on the command line)
+**Supersedes:** —
+
+---
+
+### D-150 · 2026-10-26 · T1 Self-Refine on ASQA: feedback checks each sentence against the passages it cites; prompts `asqa_self_feedback@v1` and `asqa_self_refine@v1`; three worked examples checked by MiniCheck
+
+*Numbering:* D-132 to D-141 are used by the T5 work on branch `t5-asqa`, and D-142 to D-149 are
+left for it. The T1 ASQA entries start at D-150.
+
+**Decision:**
+
+1. **Feedback scope.** The feedback checks one thing: whether every sentence of the answer is
+   supported by the search results it cites. A sentence that cites none counts as unsupported.
+   Completeness is out of scope, meaning parts of an ambiguous question that the answer leaves
+   out, and so are length and style.
+2. **`asqa_self_feedback@v1` instruction:** "Check whether every sentence of the answer is
+   supported by the search results it cites. For each sentence that cites no search result, or
+   whose cited search results do not support it, write one line starting with "- " that quotes the
+   unsupported words and says which search result supports them, or that none does. If every
+   sentence is supported by the search results it cites, reply with only the word NONE."
+3. **`asqa_self_refine@v1` instruction:** "Rewrite the latest answer so that it fixes every problem
+   listed in its feedback. Use only information stated in the search results. Write an accurate,
+   engaging, and concise answer in an unbiased and journalistic tone. Always cite for any factual
+   claim. When citing several search results, use [1][2][3]. Cite at least one document and at most
+   three documents in each sentence. If multiple documents support the sentence, only cite a
+   minimum sufficient subset of the documents. Reply with only the rewritten answer." The first two
+   sentences and the last follow `xsum_self_refine` (D-104). The middle sentences restate T0's ALCE
+   instruction (D-118), as D-104 restates D-016's "one sentence": its four citation sentences
+   ("Always cite …" to the end) word for word, and its first two sentences shortened to one
+   ("Write an accurate, engaging, and concise answer in an unbiased and journalistic tone"), whose
+   "using only the provided search results" the second sentence already states.
+4. **Layout:** as D-104 and D-110. Worked examples are sent as chat turns, and the item under work
+   is labelled "Now check the answer to the question below." (feedback) and "Now rewrite the latest
+   answer to the question below." (refine). `Question:` and the five passages in ALCE's format
+   (D-117) take the place of `Article:`, and `Answer` takes the place of `Summary`.
+5. **Draft prompt unchanged.** T1's draft is generated with `asqa_alce_vanilla@v1` (D-118), the
+   same template object T0 uses, with the same two worked examples drawn from the run seed (D-101).
+6. **Worked examples.** There are three, taken from ALCE's four ASQA examples (D-118: train split,
+   none in the evaluation sample), in the order D-103 fixes. The feedback prompt shows the first and
+   third as draft with feedback, and the second as its correct answer with `NONE`. The refine prompt
+   shows all three as draft, feedback, then revision. Each draft carries two errors, each from this
+   list: a wrong citation number, a missing citation, or a fact that no passage states. The
+   questions, passages and the ALCE answers used as revisions are ALCE's text, unchanged. The
+   drafts, the feedback and the field-goal revision were written for this project.
+
+   | Order | ALCE question (train `sample_id`) | Draft errors | Revision |
+   | --- | --- | --- | --- |
+   | 1 | "Who played galen in planet of the apes?" (`-8254578338731748300`) | wrong citation ([3] for [2]); missing citation (sentence 2) | ALCE's answer |
+   | 2 | "When did the us break away from england?" (`-3207884824372475669`) | fact no passage states (1777 for 1776); missing citation (sentence 2) | ALCE's answer; the feedback prompt shows it with `NONE` |
+   | 3 | "Who set the record for longest field goal?" (`3219470493874132834`) | fact no passage states (65 for 64 yards); wrong citation ([4] for [2]) | written for this project |
+
+   - Example 1 draft: "In the 1968 film Planet of the Apes, Galen was played by Wright King [3].
+     In the 1974 television series, Galen was played by Roddy McDowall." Feedback: "- "Galen was
+     played by Wright King [3]": search result [3] does not mention Galen or Wright King; search
+     result [2] supports it." and "- "In the 1974 television series, Galen was played by Roddy
+     McDowall.": this sentence cites no search result; search result [1] supports it."
+   - Example 2 draft: "The United States declared independence from Great Britain on July 2, 1777
+     [2]. The Treaty of Paris was later signed on September 3, 1783, formally separating the United
+     States from the British Empire." Feedback: "- "July 2, 1777": no search result says this;
+     search result [2] states that the United States declared independence on July 2, 1776." and
+     "- "The Treaty of Paris was later signed on September 3, 1783, formally separating the United
+     States from the British Empire.": this sentence cites no search result; search result [3]
+     supports it."
+   - Example 3 draft: "Matt Prater set the NFL record for the longest field goal, 65 yards, on
+     December 8, 2013 [1]. The longest field goal in recorded football history was 69 yards, kicked
+     by collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [4]." Feedback: "- "65 yards": no search result says this; search
+     result [1] states that Matt Prater's record kick was 64 yards." and "- "69 yards, kicked by
+     collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [4]": search result [4] does not mention Ove Johansson; search result [2]
+     supports it." Revision: "Matt Prater set the NFL record for the longest field goal, 64 yards, on
+     December 8, 2013 [1]. The longest field goal in recorded football history was 69 yards, kicked
+     by collegiate kicker Ove Johansson in a 1976 game for Abilene Christian University against East
+     Texas State University [2]."
+7. **Check of the examples.** Every draft and revision was scored with the project's citation
+   metric (D-120: ALCE's citation recall, MiniCheck judge, threshold 0.5) on CPU at commit
+   `67a0ace`. All four ALCE answers were also scored, to choose among them.
+
+   | Text | Citation recall | MiniCheck per cited sentence |
+   | --- | --- | --- |
+   | Example 1 draft | 0.00 | 0.025; no citation |
+   | Example 1 revision (ALCE) | 1.00 | 0.972, 0.976 |
+   | Example 2 draft | 0.00 | 0.050; no citation |
+   | Example 2 revision (ALCE), the `NONE` case | 1.00 | 0.909, 0.982 |
+   | Example 3 draft | 0.00 | 0.060, 0.016 |
+   | Example 3 revision (written here) | 1.00 | 0.972, 0.871 |
+   | ALCE's field-goal answer, not used | 0.00 | 0.482 (one sentence citing [1][2]) |
+   | ALCE's rainiest-place answer, not used | 0.50 | 0.196; 0.897 |
+
+   Every revision and the `NONE` answer pass the judge, and every injected error fails it. ALCE's
+   rainiest-place and field-goal answers do not pass, so neither is shown as a correct answer; the
+   rainiest-place question is left out.
+
+**How T1 compares with T0 on ASQA:**
+
+- *Same draft.* The draft uses T0's template object and seeded example draw, so T1's first answer
+  is produced exactly as T0's is. It need not match T0's text token for token, because sampling
+  under vLLM is not guaranteed to repeat across runs. How often the two match is measured before the
+  full runs.
+- *Same rules for the rewrite.* The refine prompt restates T0's instruction, so a rewritten answer
+  is held to the same task and citation rules as T0's answer. A difference from T0 then comes from
+  the feedback-and-rewrite loop, not from different instructions.
+- *Same decoding, backbones, seeds, 500 questions and metrics* as D-130 (D-011, D-119, D-120,
+  D-122).
+- *What differs and is reported:* T1 makes up to 10 model calls per question (D-101, D-102), so its
+  token cost, latency and mean output length are reported next to T0's. Feedback limited to support
+  may lead the model to delete claims, which would lower `str_em`. So `str_em` is also reported for
+  each question's draft and final answer, taken from `trace.jsonl`.
+
+**Taken from Madaan et al. (2023) and the project's own choice.** Everything D-107 lists as taken
+from the paper applies unchanged: the loop and its order, the feedback and refine inputs, the last
+answer as output, the `NONE` stop signal, at most 4 rounds, three few-shot examples, and specific,
+actionable feedback. Self-Refine was not evaluated on question answering. Its seven tasks are
+sentiment reversal, dialogue response, code optimization, code readability, math reasoning, acronym
+generation and constrained generation (§3). So there is no published Self-Refine prompt for ASQA to
+reuse. The project's own choices are:
+
+| Element | T1 on ASQA | Basis |
+| --- | --- | --- |
+| Task and data | ASQA with ALCE's passages | not among the paper's seven tasks; D-116 |
+| Feedback scope | support by the cited passages only | D-104's single aspect, with ALCE's definition of support for a cited sentence (Gao et al. 2023, §3.3) |
+| Instruction wording | D-104's sentences with ALCE's citation rules | D-104, D-118 |
+| Worked examples | ALCE's ASQA examples; drafts, feedback and one revision written here | D-103's method; D-118's pool |
+| Example check | MiniCheck citation recall: revisions 1.00, drafts fail | this entry |
+
+**Reason:**
+
+- *Scope:* one factual-support aspect keeps T1 the same intervention on XSum and ASQA (D-104).
+  "Supported by the passages it cites" is how T0's own instruction defines a good answer ("Always
+  cite for any factual claim"), and it is ALCE's definition of citation recall (§3.3).
+- *Scope, what was rejected:* adding completeness would push answers to grow longer. `str_em` rises
+  with length (D-119, D-120), so a gain could not be told apart from length. It would also add a
+  second aspect for 7–8B models, which Self-Refine reports struggle to keep feedback in the required
+  format (§4, Vicuna-13B). Checking support against all five passages, ignoring citations, was also
+  rejected: it misses the uncited and miscited sentences that T0's instruction forbids.
+- *Wording:* every sentence comes from, or shortens, a prompt the project has already approved
+  (D-104, D-118), so the only new choices are where the paper and T0 give none.
+- *Examples:* scoring them with the evaluation's own judge means the examples never teach the model
+  that a revision the metric rejects is correct.
+- *Caveat:* the headline MiniCheck score removes citation markers (D-120). A rewrite that only fixes
+  a citation therefore moves citation recall and precision, which are secondary, but not the
+  headline.
+
+**Not decided here:** the leak check for the new examples (it gets its own metric key, so T0's
+`asqa_worked_example_overlap` keeps the definition D-128 gave it), the pilot, and the T2 ASQA
+critic, whose scope should match this one.
+
+**Source:** Madaan et al. (2023), arXiv 2303.17651v2, §2, §3, §3.1, §4; Gao et al. 2023, §3.3,
+App. C; ALCE repository commit `246c476` (`prompts/asqa_default.json`); D-101, D-103, D-104, D-107,
+D-110, D-117, D-118, D-119, D-120, D-122, D-128, D-130; MiniCheck check of the examples, 2026-10-26
+**Approved:** Sameer, 2026-10-26
+**Config:** `src/component/factagent_bench/agents/self_feedback.py` (`ASQA_SELF_FEEDBACK`),
+`src/component/factagent_bench/agents/generator.py` (`ASQA_SELF_REFINE`),
+`src/component/factagent_bench/agents/self_refine_examples.py` (`ASQA_SELF_REFINE_EXAMPLES`)
+**Supersedes:** —
+
+---
+
+### D-151 · 2026-10-26 · ASQA T1 leak check: `asqa_self_refine_example_overlap`, key `self_refine_example_overlap`, against the text written for T1's ASQA examples
+
+**Decision:** a metric registered as `asqa_self_refine_example_overlap`, emitting
+`self_refine_example_overlap`, is added to the ASQA suite after `asqa_worked_example_overlap`. It
+is D-110's leak check (1.0 when an output shares a sequence of `metrics.worked_example_overlap.ngram`
+words with a worked example and that sequence is not in the output's own passages; otherwise 0.0;
+the run mean is the leak rate). The texts checked are those written for D-150's examples: each
+draft, each feedback, and the field-goal revision, with citation markers removed. The ALCE
+questions, passages and answers stay with `asqa_worked_example_overlap` (D-128). The word-sequence
+length is the existing 8 (D-110), unchanged.
+
+**Reason:**
+- *Why a check is needed.* D-109 found Llama and Mistral copying T1's XSum worked examples into a
+  large share of outputs, which is why D-110 scores a leak check on every run. T1's ASQA prompts
+  show text that T0's do not (the drafts, feedback and one revision), and D-128's check does not
+  cover it.
+- *Why a separate key.* T0's ASQA leak rate (0.0 in every D-130 run) was computed against ALCE's
+  four examples. Adding T1's texts to that check would change what `worked_example_overlap` means on
+  ASQA between T0 and T1, and AGENTS.md §4.5 keeps a key's meaning fixed once a run has used it.
+- *Overlap between the two checks.* The drafts were written from ALCE's answers, so some phrases
+  occur in both (for example, "Planet of the Apes, Galen was played by"). An output copying such a
+  phrase is flagged by both checks. This is expected and is covered by a test.
+- *On T0 runs.* T0's prompts never show these texts, so on T0 the metric measures chance overlap,
+  a baseline for T1's value. The nine D-130 runs predate the metric and are not re-scored.
+
+**Source:** D-109, D-110, D-128, D-130, D-150; AGENTS.md §4.5
+**Approved:** Sameer, 2026-10-26
+**Config:** `src/configs/data/tier2_asqa.yaml` (`metrics.suite`);
+`src/component/factagent_bench/metrics/worked_example_overlap.py` (`ASQASelfRefineExampleOverlap`);
+`src/configs/base.yaml` (`metrics.worked_example_overlap.ngram`)
+**Supersedes:** —
+
+---
+
+### D-152 · 2026-10-26 · ASQA T1 pilot: the pipeline works on all three backbones; the nine runs go ahead with D-150's prompts and D-101's stop rule unchanged
+
+**Decision:** the nine T1 ASQA runs (3 backbones × seeds 0–2, D-122's 500 questions) are run with
+`asqa_self_feedback@v1` and `asqa_self_refine@v1` as D-150 sets them, and with D-101's stop rule
+unchanged: the loop stops only when a feedback reply, stripped and with one trailing full stop
+removed, is the word `NONE`.
+
+**Pilot.** One run per backbone at seed 0 on 30 of the 500 questions, spread evenly over the frozen
+sample so all three strata appear, with the full ASQA metric suite, at commit `a3b1dac`
+(`git.dirty: false`). The pilot is a check of the pipeline. It writes to the git-ignored
+`instance/pilot/` and is not a reported result. Run IDs: `20261026_174840_…_qwen2.5-7b-instruct_seed0`,
+`20261026_175212_…_mistral-7b-instruct-v0.3_seed0`, `20261026_180154_…_llama-3.1-8b-instruct_seed0`
+(`…` = `t1_self_refine_tier2_asqa`). The T0 runs compared are the seed-0 runs of D-130.
+
+| | Qwen2.5-7B | Mistral-7B-v0.3 | Llama-3.1-8B |
+| --- | --- | --- | --- |
+| Leaks, `worked_example_overlap` / `self_refine_example_overlap` | 0 / 0 of 30 | 0 / 0 of 30 | 0 / 0 of 30 |
+| T1 draft identical to T0's answer | 30 / 30 | 19 / 30 | 30 / 30 |
+| Questions stopped with `NONE` | 24 / 30 | 19 / 30 | 0 / 30 |
+| Answers written per question (count of questions) | 1: 24, 5: 6 | 1: 8, 2: 6, 3: 4, 5: 12 | 5: 30 |
+| Non-stop feedback replies that contain `NONE` or say every sentence is supported | 1 of 30 | 12 of 73 | 0 of 150 |
+| Calls cut at the 300-token cap (feedback, generator) | 0, 0 | 11, 3 | 0, 0 |
+| Largest prompt, tokens (generator, feedback) | 4,800, 4,018 | 6,484, 4,423 | 5,112, 3,845 |
+| `str_em`, T1 draft → T1 final | 0.331 → 0.331 | 0.406 → 0.364 | 0.337 → 0.314 |
+| Generation time per question | 3.06 s | 10.33 s | 13.79 s |
+
+The "contain `NONE` or say every sentence is supported" count is a pattern match on the reply text
+(the word `NONE` anywhere, or "all"/"every" followed by "supported"/"correct" in a reply without a
+bullet); it is a diagnostic, not a metric. Examples from Mistral: "All sentences are supported by the
+given search results. NONE", "NONE (every sentence is supported by the cited search results)", and
+bullets ending in a line "- NONE".
+
+**Findings:**
+- The pipeline works: no leaks, no blank outputs, every prompt within the 32,768-token context.
+- For Qwen and Llama the T1 draft is T0's answer token for token, so their T1-vs-T0 comparison
+  differs only by the feedback-and-rewrite loop. For Mistral, 11 of 30 drafts differ from T0's
+  answer. The cause is not verified; Mistral samples at temperature 1.0 with no top-k (D-011,
+  `model_registry.csv`), which makes small numerical differences between runs more likely to change
+  the text. Mistral's loop effect is therefore also reported as T1 final against T1 draft from the
+  same run, as D-150 planned.
+- Llama never returns the stop word on these 30 questions, as on XSum (D-109: 5 / 4 / 5 of 500).
+- Mistral often signals "no problems" in a form the stop rule does not accept, so the loop continues
+  and rewrites answers the feedback did not fault.
+
+**Reason:**
+- *Prompts unchanged.* No mechanical failure was found. Changing the wording because of the scores
+  on evaluation questions would tune the prompt on the test set. D-109's prompt change differs: it
+  fixed a mechanical failure (copied worked examples), not a score.
+- *Stop rule unchanged.* It is D-101's rule, the rule the XSum T1 results use. Loosening it for
+  ASQA would make T1 a different procedure on the two tiers. Mistral's non-conforming stop replies
+  are reported as a finding, with the share of feedback replies affected in the full runs.
+
+**Time estimate** (written to `run_matrix.csv`): per run, the pilot's generation time per question
+× 500 plus the scoring and start-up time of the same backbone's seed-0 T0 run (D-130): Qwen 0.63 h,
+Mistral 1.73 h, Llama 2.14 h; 13.5 GPU-hours for the nine runs. Rough: Mistral's and Llama's time
+per question depends on the number of rounds.
+
+**Source:** the three pilot runs' `summary.json`, `manifest.json`, `metrics.csv` and `trace.jsonl`;
+`instance/pilot/asqa_t1_pilot.py` (report); D-101, D-109, D-122, D-130, D-150, D-151
+**Approved:** Sameer, 2026-10-26
+**Config:** none changed; `src/run_matrix.csv` (GPU-hour estimates)
+**Supersedes:** —
+
+---
+
+### D-153 · 2026-10-27 · ASQA T1 results: nine runs; no gain on Qwen, a loss on Mistral, a gain on Llama; two Mistral outputs copy example text
+
+**Decision:** the nine runs below are T1's ASQA results (3 backbones × seeds 0–2), under D-150's
+prompts and D-101's stop rule, unchanged from the D-152 pilot. All nine have status `success`, 500
+rows, no blank outputs, and `git.dirty: false` from commit `6224d4f` on branch `tier2-asqa-t1`.
+Each is compared with the T0 run of the same backbone and seed.
+
+| Run ID | Backbone | Seed | Paired T0 run | Wall-clock |
+| --- | --- | --- | --- | --- |
+| `20261026_182356_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | `20261023_144555` | 0.64 h |
+| `20261026_190239_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | `20261023_153956` | 0.65 h |
+| `20261026_194132_t1_self_refine_tier2_asqa_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | `20261023_163758` | 0.61 h |
+| `20261026_201800_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | `20261023_150629` | 1.81 h |
+| `20261026_220654_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | `20261023_160249` | 1.99 h |
+| `20261027_000618_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | `20261023_165920` | 1.83 h |
+| `20261027_015610_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | `20261026_132201` | 2.33 h |
+| `20261027_041612_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | `20261026_134546` | 2.42 h |
+| `20261027_064127_t1_self_refine_tier2_asqa_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | `20261026_140655` | 2.26 h |
+
+Total 14.5 h against the 13.5 h estimated in D-152.
+
+**Results (D-115: seeds averaged per question, paired difference against T0, 95% percentile
+bootstrap over the 500 questions, 10,000 resamples, seed 123):**
+
+| Backbone | Metric | T0 | T1 | Paired gain | 95% CI |
+| --- | --- | --- | --- | --- | --- |
+| Qwen | MiniCheck | 0.822 | 0.826 | +0.0041 | −0.0037, +0.0119 |
+| Qwen | AlignScore | 0.817 | 0.818 | +0.0011 | −0.0056, +0.0078 |
+| Qwen | `str_em` | 0.358 | 0.352 | −0.0054 | −0.0094, −0.0016 |
+| Qwen | citation recall | 0.676 | 0.682 | +0.0060 | −0.0025, +0.0148 |
+| Qwen | citation precision | 0.617 | 0.622 | +0.0049 | −0.0043, +0.0142 |
+| Mistral | MiniCheck | 0.731 | 0.700 | −0.0313 | −0.0420, −0.0212 |
+| Mistral | AlignScore | 0.759 | 0.721 | −0.0373 | −0.0471, −0.0278 |
+| Mistral | `str_em` | 0.389 | 0.373 | −0.0160 | −0.0245, −0.0074 |
+| Mistral | citation recall | 0.519 | 0.449 | −0.0702 | −0.0867, −0.0545 |
+| Mistral | citation precision | 0.497 | 0.447 | −0.0498 | −0.0665, −0.0336 |
+| Llama | MiniCheck | 0.768 | 0.803 | +0.0352 | +0.0209, +0.0493 |
+| Llama | AlignScore | 0.786 | 0.818 | +0.0319 | +0.0195, +0.0445 |
+| Llama | `str_em` | 0.388 | 0.376 | −0.0124 | −0.0214, −0.0036 |
+| Llama | citation recall | 0.578 | 0.604 | +0.0268 | +0.0040, +0.0493 |
+| Llama | citation precision | 0.602 | 0.614 | +0.0124 | −0.0110, +0.0360 |
+
+Cost, mean over the three seeds:
+
+| Backbone | Tokens per question, T0 → T1 | Ratio | Generation time per run, T0 → T1 |
+| --- | --- | --- | --- |
+| Qwen | 2,905 → 12,928 | 4.5× | 521 s → 1,636 s |
+| Mistral | 3,160 → 29,043 | 9.2× | 791 s → 5,722 s |
+| Llama | 2,814 → 40,416 | 14.4× | 610 s → 7,746 s |
+
+**The loop, by backbone (per seed, or pooled over the three seeds):**
+
+| | Qwen | Mistral | Llama |
+| --- | --- | --- | --- |
+| Questions ending with `NONE` (500 per seed) | 418 / 423 / 428 | 340 / 299 / 292 | 3 / 0 / 8 |
+| Questions that stop after the first answer | 388 / 386 / 389 | 140 / 132 / 148 | 1 / 0 / 3 |
+| Questions that reach the 4-round cap (5 answers written) | 82 / 78 / 73 | 179 / 230 / 233 | 498 / 500 / 494 |
+| Feedback replies, total | 2,564 | 4,849 | 7,472 |
+| … `NONE` | 1,269 | 931 | 11 |
+| … well-formed bullets | 1,203 | 1,716 | 7,447 |
+| … `NONE` followed by more text | — | 383 | — |
+| … other prose | 82 | 1,527 | 9 |
+| … cut at the 300-token cap | 10 | 292 | 5 |
+| Calls cut at the cap: feedback / first draft / refine | 22 / 0 / 0 | 595 / 5 / 200 | 67 / 0 / 6 |
+| Final answers cut at the cap (T0) | 0.0% (0.0%) | 5.4–6.0% (0.0–0.6%) | 0.0–0.4% (0.0%) |
+
+`str_em` of the first draft against the final answer, pooled over 1,500 answers per backbone:
+
+| Backbone | Draft | Final | Final lower on | Final higher on |
+| --- | --- | --- | --- | --- |
+| Qwen | 0.358 | 0.352 | 33 | 12 |
+| Mistral | 0.386 | 0.373 | 98 | 45 |
+| Llama | 0.389 | 0.376 | 138 | 85 |
+
+MiniCheck is computed on final answers only; the drafts are not scored by it, so there is no T1-draft
+MiniCheck to compare with.
+
+**Leak checks (D-110, D-128, D-151):** 0 flagged answers in eight of the nine runs. In
+`20261026_201800_…mistral…_seed0` one final answer is flagged by `worked_example_overlap` (8-word
+overlap with an ALCE example) and two by `self_refine_example_overlap`:
+- question `-3176814404414677007` (field goal): the answer repeats the sentences written for the
+  field-goal worked example (MiniCheck 0.04);
+- question `-2934971361413993618`: the final output contains the checker's feedback text and a
+  line "Answer 3:", i.e. the model reproduced the loop's turn format (MiniCheck 0.61).
+
+That is 1 and 2 of the 1,500 Mistral answers, in one run. These answers stay in the means above;
+nothing was filtered.
+
+**Findings:**
+- **Qwen:** no detectable gain on MiniCheck, AlignScore or citation scores; `str_em` falls by 0.005.
+  The checker answers `NONE` on most questions (about 77% of questions stop after the first answer),
+  so the loop rarely changes the draft.
+- **Mistral:** T1 is below T0 on every metric, with intervals that exclude 0. 45% of its feedback
+  replies are not `NONE` or `- "…"` bullets (pilot: 12 of 73). 5–6% of final answers hit the
+  300-token cap, against at most 0.6% for T0. The strict stop rule (D-152) leaves many questions
+  running to the cap; each rewrite lowers citation recall.
+- **Llama:** T1 is above T0 on MiniCheck, AlignScore and citation recall. Llama writes `NONE` on 11 of
+  1,500 questions, so the gain comes from four forced rounds, not from the checker clearing
+  answers; the checker's well-formed bullets (99.7% of replies) mean it always reports a fault. The
+  cost is 14.4× the tokens.
+- **`str_em`** is lower after the loop on all three backbones (final below draft on more answers than
+  above it), which fits rewrites that remove claims the cited passages do not support.
+- **Against XSum (D-113):** Qwen +0.02 on XSum and none on ASQA; Mistral flat on XSum and −0.031 on
+  ASQA; Llama +0.04 on XSum and +0.035 on ASQA. Token ratio against T0 on XSum is 5.9× / 14.7× /
+  23.3× (Qwen / Mistral / Llama), against 4.5× / 9.2× / 14.4× on ASQA. The XSum T0 runs used for that
+  comparison are the 13–14 September runs, not re-checked against the current T0 setup.
+- **Not established:** why Mistral's replies deviate more on ASQA than on XSum; the cause was not
+  traced answer by answer. Llama's gain is not attributed to error-finding.
+
+**Reason:** these runs follow D-152's decision to run the nine without changing the prompts or the
+stop rule; the results are reported as they came out, including the Mistral loss and the two
+flagged answers.
+
+**Source:** the nine runs' `summary.json`, `manifest.json`, `metrics.csv` and `trace.jsonl`; the
+paired T0 runs listed above; D-101, D-110, D-113, D-115, D-128, D-150, D-151, D-152
+**Approved:** Sameer, 2026-10-29
+**Config:** none changed; `src/run_matrix.csv` (run IDs and statuses for the nine rows)
+**Supersedes:** —
+
+---
+
+### D-155 · 2026-10-30 · Tier 3 is evaluation only; RAGTruth is the generation test; HaluEval is used only to check the judges
+
+**Decision:**
+1. **No training on Tier 3.** Tier 3 is evaluated, never trained or tuned on, under any condition.
+   The existing T5 adapters (D-114, D-141, D-142) are evaluated on it; no new fine-tune is run.
+2. **RAGTruth is the generation test.** Each topology generates new outputs for RAGTruth's source
+   items (QA, Data2txt and Summary), and the outputs are scored against each item's source (D-158 to
+   D-162).
+3. **HaluEval checks the judges only.** It is used in its own recognition protocol, to measure how
+   well MiniCheck and AlignScore tell its right outputs from its hallucinated ones (D-163). No
+   topology generates on HaluEval.
+
+This departs from the proposal's wording, which lists both datasets as the stress test for generated
+text (proposal §2, Tier 3).
+
+**Reason:**
+- *Evaluation only.* Proposal §2: "Tier 3 — Held-Out Hallucination Stress Test (evaluation only —
+  never tuned or trained on)"; "Tier 3 is never trained on, under any condition — it is the primary
+  instrument for detecting reward overfitting." D-047 restates it. It is enforced in code:
+  `DatasetAdapter.assert_trainable` raises "Tier 3 is never trainable" before any model loads
+  (`datasets/base.py`), tested in `test_datasets.py` and `test_trainer.py`.
+- *HaluEval is a recognition benchmark.* Li et al. 2023 build it to test whether a model can
+  *recognize* hallucinations: "we randomly select the hallucinated or normal output … Table 5
+  presents the accuracy of evaluated LLMs to classify whether the sample output contains hallucinated
+  information" (§3.2.1). The hallucinated outputs were written by ChatGPT from instructions (§2.1).
+  The paper defines no train/test split. Generating new outputs on HaluEval is a protocol we found no
+  established precedent for.
+- *HaluEval's errors are synthetic.* Tang et al. 2024 left HaluEval out of LLM-AggreFact "since they
+  are synthetic, with errors in summaries generated via instruction prompts", errors they call
+  unnatural for detecting real generation errors (App. C.3). As a check of our judges, its recognition
+  protocol is still a published, reproducible test, so it is kept for that role.
+- *RAGTruth fits generation.* It has an official test split, releases the prompt used for every
+  source item, and labels the responses of six models at span level (Niu et al. 2024, §3, §5.2,
+  App. B). RAG-HAT (Song et al. 2024, §5.2, Table 3) regenerates on the RAGTruth test set (450
+  examples) and reports the hallucination rate of the new outputs; FaithJudge (Tamber et al. 2025, §7)
+  scores new models on "up to 150 sources" per RAGTruth task.
+- *HaluEval 2.0 was considered and not used.* Li et al. 2024 judge answers "according to the world
+  knowledge" with no source document (§4.1), so a source-grounded judge such as MiniCheck cannot
+  score them.
+
+**Source:** proposal §2 and Week 11; Li et al. 2023 (EMNLP), §2.1, §3.2.1, Table 5; Tang et al. 2024
+(MiniCheck), App. C.3; Niu et al. 2024 (RAGTruth, arXiv v2), §3.2, §5.2, App. B; Song et al. 2024
+(RAG-HAT, EMNLP Industry), §5.2, Table 3; Tamber et al. 2025 (arXiv 2505.04847v2), §7; Li et al.
+2024 (HaluEval 2.0), §4.1; D-047
+**Approved:** Sameer, 2026-10-30
+**Config:** none yet; Tier 3 data configs are created on the data branch (D-166)
+**Supersedes:** — (narrows proposal §2's use of HaluEval)
+
+Numbering note: D-154 is on branch `asqa-analysis`, not yet merged into `main`; Tier 3 entries start
+at D-155 so the two branches do not collide.
+
+---
+
+### D-156 · 2026-10-30 · Tier 3 conditions: T0 and T5 (both adapters) on all three backbones, seeds 0–2; no "best configuration" selection; T1 and T2 later
+
+**Decision:**
+- **Topologies in this phase:** T0 and T5. T1 and T2 are added later through the same code path,
+  after their RAGTruth prompts are decided.
+- **Backbones:** all three (Qwen2.5-7B-Instruct, Mistral-7B-Instruct-v0.3, Llama-3.1-8B-Instruct).
+  No backbone or configuration is selected per topology.
+- **T5 adapters:** both, on all three RAGTruth tasks. These are the XSum adapters (`checkpoint-625`,
+  D-111, D-114) and the ASQA adapters (`final`, D-141, D-142).
+- **Seeds:** 0, 1, 2 (D-003, D-007).
+- **Run count:** 81 generation runs of 150 items each: T0 3 tasks × 3 backbones × 3 seeds = 27, and
+  T5 2 adapters × 27 = 54. The GPU-hour estimate is made from the pilot, before the `run_matrix.csv`
+  rows are written.
+
+This departs from the proposal's Week 11 wording, "Evaluate the best-performing configuration per
+topology".
+
+**Reason:**
+- *No selection.* Choosing a "best" configuration requires a selection rule, and choosing one after
+  seeing results selects on them. Running every backbone needs no rule. It also keeps the same
+  paired comparison against T0 per backbone as Tier 1 and 2 (D-115).
+- *T0 and T5 first.* The proposal gives Tier 3 "extra weight for T5", which "inherit[s] the risk of
+  overfitting to the reward metric" (Week 11). T0 and T5 need only the generation prompt, which
+  RAGTruth supplies (D-159). T1 and T2 need new feedback and critique prompts for each RAGTruth task,
+  each a separate decision. Train-plus-orchestrate combinations stay future work (D-047).
+- *Both adapters on every task.* This avoids a hand-made matching of adapter to task. Summary is
+  near-domain for the XSum adapter and QA for the ASQA adapter; Data2txt is out-of-domain for both.
+
+**Source:** proposal Week 11; D-003, D-007, D-047, D-111, D-114, D-115, D-141, D-142
+**Approved:** Sameer, 2026-10-30
+**Config:** none yet (`run_matrix.csv` rows after the pilot)
+**Supersedes:** — (departs from proposal Week 11's "best-performing configuration")
+
+---
+
+### D-157 · 2026-10-30 · RAGTruth and HaluEval data: pinned commits and SHA-256 checks; RAGTruth matches its paper's counts
+
+**Decision:** Both datasets are read from their authors' GitHub repositories at fixed commits, as
+`data.source_files` entries checked against SHA-256 on every load (the D-132 method).
+
+| Dataset | Repository @ commit (date) | File | SHA-256 |
+| --- | --- | --- | --- |
+| RAGTruth | `ParticleMedia/RAGTruth` @ `c103204b9ce28d6bbad859304bf30de72b8ed8fe` (2024-12-02) | `dataset/response.jsonl` | `e4c2e4ac24fff676d8984cc61c35d791612fadc58015335d97dd632375e18073` |
+| | | `dataset/source_info.jsonl` | `0dffc26ea9f3c1c3d7c7e8336b56ef1646e3cec876edffcca3c9c624d12d578b` |
+| HaluEval | `RUCAIBox/HaluEval` @ `b7253db3cdaa0ab2c382f92b26b390109174f77e` (2024-02-12) | `data/qa_data.json` | `89ed139ec5e3a3169a0b30e45569ac1283846f76f27f7bb5e908ee6deed57e88` |
+| | | `data/summarization_data.json` | `86d2561eeb4271eb50b6bd90c9fd38636d30eaf4e98b648045f221adb1c2c758` |
+
+Both commits were the head of `main` when downloaded (2026-10-30). Files are fetched from
+`raw.githubusercontent.com/<repository>/<commit>/<file>`. Both repositories are MIT-licensed.
+
+**Checked on the downloaded files (2026-10-30):**
+- **RAGTruth sources:** 2,965 sources, all IDs unique. QA 989 (MS MARCO), Data2txt 1,033 (Yelp),
+  Summary 943 (628 CNN/DM, 315 Recent News), as in Niu et al. 2024, Table 2.
+- **RAGTruth responses:** 17,790, six per source, one from each of `gpt-4-0613`,
+  `gpt-3.5-turbo-0613`, `mistral-7B-instruct`, `llama-2-7b-chat`, `llama-2-13b-chat` and
+  `llama-2-70b-chat`.
+- **RAGTruth splits:** the split is stored per response; no source has responses in two splits.
+- **RAGTruth sampling and quality flags:** temperatures 0.7, 0.775, 0.85, 0.925 and 1.0 (field
+  `temperature`); `incorrect_refusal` on 144 and `truncated` on 29 of the 17,790 responses.
+- **HaluEval:** each file is JSON lines with 10,000 rows. QA rows carry `knowledge`, `question`,
+  `right_answer` and `hallucinated_answer`; summarization rows carry `document`, `right_summary` and
+  `hallucinated_summary`. In no row is the right output identical to the hallucinated one.
+
+**Reason:** a pinned commit and a checksum make the exact data reproducible and refuse a changed
+file, as for ASQA's training data (D-132).
+
+**Source:** the two repositories at the commits above; Niu et al. 2024, Table 2; Li et al. 2023,
+§2.3; checks run 2026-10-30
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (to be created); HaluEval pins in the metric
+validation config (D-163)
+**Supersedes:** —
+
+---
+
+### D-158 · 2026-10-30 · RAGTruth sample: all 150 test sources per task, as three datasets analysed separately
+
+**Decision:**
+- **Datasets:** `tier3_ragtruth_qa`, `tier3_ragtruth_data2txt` and `tier3_ragtruth_summary`, each
+  analysed on its own.
+- **Items:** every source in RAGTruth's test split, 150 per task. The Summary test set is 100 CNN/DM
+  articles and 50 Recent News articles.
+- **No sampling:** this is a census, so no sampling seed or strata apply (`n_strata: 1`). The 150 IDs
+  are still frozen in a sample file, as for every dataset.
+- **Split of a source:** taken from its responses, which must all carry the same split; the loader
+  refuses a source whose responses disagree.
+
+**Reason:**
+- *The official split.* Niu et al. 2024 define it: "450 instances in total, derived by randomly
+  selecting 150 instances from each task type" (§5.2). RAG-HAT evaluates on it (§5.2, Table 3), and
+  FaithJudge takes "up to 150 sources" per task, "primarily from the test set" (§7). Using it whole
+  leaves no sampling choice to defend.
+- *Per task.* RAGTruth reports results per task (Table 3), and the task types differ in kind.
+  Godbole & Jia 2025 split RAGTruth's LLM-AggreFact examples into its four subsets "since they have
+  qualitatively different inputs and task types" (§2.1), and find that "the magnitude of
+  quantification error varies widely across 4 subsets of RAGTruth" (§3.3).
+- *Smaller than 500.* D-002's 500 items are not available in the test split. Topping up from the
+  train split would depart from the precedent above. The cost is wider confidence intervals, which
+  are reported as they are.
+
+**Source:** Niu et al. 2024, §5.2, Table 3; Song et al. 2024, §5.2; Tamber et al. 2025, §7; Godbole
+& Jia 2025 (Findings of ACL), §2.1, §3.3; counts checked 2026-10-30 (D-157)
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth_{qa,data2txt,summary}.yaml` and their `_sample.yaml`
+files (to be created)
+**Supersedes:** — (D-002's 500 does not apply to Tier 3)
+
+---
+
+### D-159 · 2026-10-30 · RAGTruth prompt: the released prompt, verbatim, as one user turn; the project's decoding
+
+**Decision:**
+- **Prompt:** the generator sends each source's RAGTruth `prompt` field unchanged, as one user turn
+  through the backbone's chat template. There is no system message and there are no worked examples.
+- **Template:** one template serves all three tasks, label `ragtruth_released_prompt@v1`.
+- **Decoding:** D-011 (each backbone's shipped defaults; only the seed and `max_tokens` are sent),
+  not RAGTruth's sampling temperatures.
+
+**Reason:**
+- *Released wording.* RAGTruth gives the prompt used for each source ("The prompt we used to generate
+  responses", repository README; Niu et al. 2024, App. B, Table 9). Using it verbatim leaves no
+  wording of our own to defend, and it is the prompt RAGTruth's annotated responses answered.
+- *No wrapper to remove.* The README says Llama and Mistral prompts were wrapped in
+  `<s>[INST] … [/INST]`. None of the 2,965 released `prompt` fields contains `[INST]` (checked
+  2026-10-30), so nothing is stripped. The prompts end with "output:" (QA, Summary) or "Overview:"
+  (Data2txt), and are kept so.
+- *Decoding.* RAGTruth's responses were sampled at 0.7 to 1.0 (D-157). Our comparisons are within
+  our own runs (each topology against T0 on the same backbone), so the project's setting applies, as
+  for ASQA (D-121).
+
+**Source:** RAGTruth repository README at `c103204`; Niu et al. 2024, App. B, Table 9; check of the
+`prompt` field, 2026-10-30; D-011, D-121
+**Approved:** Sameer, 2026-10-30
+**Config:** template in `agents/generator.py` (to be added); `src/configs/data/tier3_ragtruth.yaml`
+**Supersedes:** —
+
+---
+
+### D-160 · 2026-10-30 · RAGTruth evidence and reference: the source context each annotator judged against; no reference text
+
+**Decision:**
+- **Evidence** (what the judges score outputs against):
+  - QA: the three passages (`source_info.passages`);
+  - Data2txt: the structured business record exactly as it appears in the prompt;
+  - Summary: the article (`source_info`).
+- **Reference:** the empty string. RAGTruth has no reference outputs, so ROUGE-L and BERTScore are
+  not run on Tier 3.
+- **Question:** the QA question (`source_info.question`) fills `Example.question`; it is empty for
+  the other two tasks.
+
+**Reason:** RAGTruth's annotators marked the spans of each response that contain hallucinated
+information, given the context the response was generated from; information not in that context is
+labelled a hallucination even if it may be true (Niu et al. 2024, §3.3–3.4). The same text is the
+evidence here (AGENTS §4.2:
+"Every factuality metric … checks against `evidence`"). Writing the Data2txt record as the prompt
+shows it means the model and the judges see the same text.
+
+**Source:** Niu et al. 2024, §3.2–3.4; AGENTS §4.2; RAGTruth `source_info` fields checked 2026-10-30
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (to be created)
+**Supersedes:** —
+
+---
+
+### D-161 · 2026-10-30 · RAGTruth completion cap: 512 tokens for all three tasks
+
+**Decision:** RAGTruth generation requests set `max_tokens` to **512** on all three tasks. As D-012
+requires, each run reports the share of outputs stopped by the cap.
+
+**Reason:** measured on RAGTruth's own responses to the test sources (900 per task, six models),
+counted in each backbone's tokenizer (local copies at the `model_registry.csv` revisions):
+
+| Task | p50 / p99 tokens (Qwen · Mistral · Llama) | Over 256 | Over 300 | Over 400 | Over 512 |
+| --- | --- | --- | --- | --- | --- |
+| QA | 128 / 356 · 142 / 409 · 126 / 350 | 65 · 106 · 62 | 30 · 56 · 28 | 3 · 13 · 3 | 0 · 1 · 0 |
+| Data2txt | 182 / 352 · 202 / 401 · 180 / 349 | 190 · 260 · 176 | 66 · 151 · 56 | 1 · 11 · 1 | 0 · 0 · 0 |
+| Summary | 126 / 318 · 139 / 355 · 124 / 318 | 38 · 66 · 36 | 18 · 32 · 16 | 1 · 4 · 1 | 0 · 0 · 0 |
+
+- *Why not 256 or 300* (D-012, D-119): up to 260 of 900 Data2txt responses (29%) would exceed 256,
+  and up to 151 (17%) would exceed 300. The Data2txt prompt itself asks for "100 - 200 words", and
+  the Summary prompts ask for up to 200 words (word limits on the test sources: 33 to 200, median
+  102).
+- *Why 512:* across all splits (17,790 responses) at most one response per task and tokenizer
+  exceeds 512 (QA: 1 under Mistral; Summary: 1 under each tokenizer).
+- *Trade-off:* a higher cap gives verbose outputs more room. The cap share and the mean output length
+  are reported (D-012, D-126), so any length effect is visible.
+- *Fit:* the longest test prompt is 2,320 tokens (Summary, Mistral tokenizer), well within the
+  32,768-token serving context (D-039).
+
+**Source:** lengths measured 2026-10-30 on the D-157 files; RAGTruth prompts (App. B, Table 9);
+D-012, D-039, D-119, D-126
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (to be created; overrides `sampling.max_tokens`)
+**Supersedes:** — (D-012 and D-119 stand for Tier 1 and ASQA)
+
+---
+
+### D-162 · 2026-10-30 · RAGTruth metrics: MiniCheck headline, AlignScore second; SummaC and FactCC on Summary only; outputs scored in full; QA refusals counted, and the QA headline paired on items both outputs answer
+
+**Decision:**
+- **All three tasks:**
+  - MiniCheck-FT5 (D-024) is the headline metric (D-115);
+  - AlignScore-large (D-023) is the second primary metric, labelled as the T5 reward judge (D-048,
+    D-135).
+- **Summary only:** SummaC-ZS and SummaC-Conv (D-018) and FactCC (D-025) as secondary metrics.
+- **Not run:** ROUGE-L and BERTScore (no reference, D-160).
+- **Outputs are scored in full**, all lines included, and each run reports the share of outputs that
+  contain a line break, as for ASQA (D-125).
+- **QA refusals.** RAGTruth's QA prompt asks the model to reply "Unable to answer based on given
+  passages." when the passages lack the answer. Data2txt and Summary prompts have no such reply.
+  - **Two counts are reported beside MiniCheck:**
+    - `refusal`: the share of outputs that are, as a whole, a refusal;
+    - `refusal_mention`: the share of outputs that contain the fallback sentence anywhere.
+  - **The rule for `refusal` is fixed after the pilot**, before the 81 runs. Every refusal-like
+    output of the three backbones in the pilot is read, and the rule and the counts are recorded in
+    the pilot's entry.
+  - **QA headline:** MiniCheck's paired gain over T0 (D-115) is computed on the items where
+    **neither** output is a refusal under `refusal`, and that number of items is reported with it.
+    The paired gain over all 150 items is reported as a secondary figure. AlignScore is reported the
+    same way, so that the two judges are compared on the same items (D-165).
+
+**Reason:**
+- *Headline unchanged.* One headline metric across tiers is D-115's rule. MiniCheck was not used in
+  training, so it is the held-out judge for T5 (D-048).
+- *Summarization metrics on Summary only.* SummaC and FactCC were built and validated for
+  summarization (D-018, D-022, D-025). They have no validation on QA or data-to-text.
+- *Scored in full.* RAGTruth answers are often lists over several lines, and the annotators labelled
+  the whole response (Niu et al. 2024, §3.3). Keeping only the first line could leave a heading such
+  as "Here are some tips … based on the provided passages:" as the whole output.
+- *MiniCheck scores a correct refusal as unsupported.* MiniCheck-FT5 scored the fallback sentence
+  against RAGTruth QA passages (12 sources per group, drawn with seed 0; CPU; 2026-10-30):
+  - where RAGTruth marks the refusal as warranted (`good`): 0.05–0.19, median 0.10;
+  - where it marks it unwarranted (`incorrect_refusal`): 0.07–0.13, median 0.09;
+  - a paraphrase, "I am unable to answer the question based on the given passages.", 0.08–0.47.
+
+  All scores are below the 0.5 threshold. Left in the headline, a warranted refusal would count as a
+  hallucination, and a model that never refuses would gain. RAGTruth itself treats an unwarranted
+  refusal as a quality flag, not a hallucination (`incorrect_refusal`: 128 of the 235 responses that
+  are exactly the fallback).
+- *Paired on answered items.* Restricting both outputs to the same items keeps the item-by-item
+  pairing with T0 (D-115). Refusals do not vanish from the record: `refusal` reports how often each
+  topology refuses, and the all-items figure shows the effect of including them. A fixed score for a
+  refusal (for example 1.0) was rejected, because a model that always refuses would score perfectly.
+- *Why two counts, and why the rule waits for the pilot.* Exact matching and "contains" both fail
+  on RAGTruth's own QA responses (989 per model):
+
+  | Model | Exactly the fallback | Fallback, then more text | Fallback inside an answer | Other refusal wording |
+  | --- | --- | --- | --- | --- |
+  | GPT-4 | 60 | 0 | 0 | 9 |
+  | GPT-3.5 | 100 | 0 | 21 | 4 |
+  | Mistral-7B | 75 | 0 | 8 | 2 |
+  | Llama-2-7B | 0 | 0 | 370 | 11 |
+  | Llama-2-13B | 0 | 0 | 29 | 12 |
+  | Llama-2-70B | 0 | 67 | 32 | 6 |
+
+  - Normalized: lower-cased, punctuation removed.
+  - "Other refusal wording" is a keyword search in the first 200 characters. It is a rough count,
+    not a rule.
+  - Exact matching misses refusals written in the model's own words (Mistral: "I am unable to answer
+    the question based on the given passages.").
+  - "Contains" would count Llama-2-7B's 370 answers that carry the fallback sentence inside real
+    content.
+  - Our own Mistral has already failed fixed-string rules. It wrote "no problems" in its own words
+    instead of `NONE` (D-152), and wrote "`NONE` followed by more text" 383 times on ASQA (D-153).
+  - It samples at temperature 1.0 with no top-k (D-011).
+  - RAGTruth's Mistral is an older version run with other sampling, so the rule is set on our
+    backbones' pilot outputs.
+- *Mistral's other past errors do not apply here.* Copying worked examples (D-109, D-153) and
+  reproducing the loop's turn format (D-153) need worked examples or a T1 loop. Tier 3 T0 and T5 make
+  one call with neither (D-159).
+
+**Source:** D-011, D-018, D-022, D-023, D-024, D-025, D-048, D-109, D-115, D-125, D-135, D-152, D-153;
+Niu et al. 2024, §3.3, App. B, Table 9; refusal counts and MiniCheck scores measured 2026-10-30 on the
+D-157 files (scratchpad scripts, not a results run)
+**Approved:** Sameer, 2026-10-30
+**Config:** `metrics.suite` in `src/configs/data/tier3_ragtruth*.yaml`; the `refusal` and
+`refusal_mention` metrics in `metrics/` (to be created); the answered-items pairing in the Tier 3
+analysis (D-166)
+**Supersedes:** —
+
+---
+
+### D-163 · 2026-10-30 · Before the first Tier 3 run, MiniCheck and AlignScore are checked on RAGTruth's and HaluEval's human or constructed labels
+
+**Decision:** three checks, run before any Tier 3 generation, with results in their own entry (as
+D-124 led to D-129).
+
+1. **LLM-AggreFact, RAGTruth subset.** MiniCheck-FT5 and AlignScore-large are scored on the
+   `RAGTruth` rows of the pinned `lytang/LLM-AggreFact` test file (D-129's pin; 16,371 rows, counted
+   2026-10-30). Balanced accuracy at threshold 0.5. The LLM-AggreFact leaderboard lists 78.0 for
+   MiniCheck-Flan-T5-L in its RAGTruth column (accessed 2026-10-30; the page does not name the
+   metric). It is the comparison point, and any gap is reported, as in D-129.
+2. **RAGTruth's own labelled test responses, per task.** The 2,700 responses to the 450 test sources
+   (six models × 450), scored against their sources:
+   - A response counts as hallucinated if **any of its sentences scores below 0.5**. Sentences are
+     split as the metric splits them (D-024).
+   - The human label is "hallucinated" if the response has at least one annotated span.
+   - Balanced accuracy is reported per task: hallucinated responses are 160 of 900 (QA), 579 of 900
+     (Data2txt) and 204 of 900 (Summary), counted 2026-10-30.
+3. **HaluEval, QA and summarization.** Every item is used, both outputs, giving 20,000 pairs per
+   subset.
+   - **Summarization:** `document` is paired with `right_summary` (label: supported) and with
+     `hallucinated_summary` (label: not supported). A summary counts as unsupported under the same
+     any-sentence rule as check 2.
+   - **QA:** the claim is **`{question}: {answer}`**, the question and the answer joined by a colon
+     and a space. It is checked against `knowledge`, for `right_answer` (supported) and
+     `hallucinated_answer` (not supported), as one claim.
+   - Accuracy follows Li et al. 2023 (§3.2.1). The classes are exactly balanced, so accuracy equals
+     balanced accuracy.
+   - **Reported beside the accuracy:**
+     - QA: the share of right answers accepted, separately for answers of three words or fewer and
+       for longer answers;
+     - summarization: the length difference between right and hallucinated summaries.
+   - HaluEval dialogue and general are not used. General has no grounding document. Dialogue's
+     knowledge is a knowledge-graph string with no counterpart in Tier 1 or 2.
+
+**Reason:**
+- *Threshold 0.5.* It is the project's MiniCheck threshold (D-024), taken from Tang et al. 2024:
+  "Unless otherwise specified, we set t = 0.5" (§3.3). The package also uses `prob > 0.5`. Their
+  LLM-AggreFact results are reported "without per-dataset threshold tuning" (Table 2 caption). At 0.5
+  our ports reproduce the published LFQA and ClaimVerify values (D-129). Tuning a threshold on
+  RAGTruth's labels and then reporting accuracy on the same labels would overstate the judge.
+- *Any sentence.* RAGTruth annotates hallucinations as spans (§3.3) and describes response-level
+  detection as "assessing whether a given reference-response pair contains hallucinated content"
+  (§5.1). It does not state the rule in so many words; we count a response with at least one
+  annotated span as hallucinated, which matches that description. One unsupported part makes the
+  response hallucinated, so the matching judge rule is any sentence below the threshold, not the
+  average.
+- *Balanced accuracy.* The share of hallucinated responses differs widely by task (above). Tang et
+  al. 2024 also "evaluate the performance of fact-checkers using balanced accuracy (BAcc)" (§4.1).
+- *Per task.* Godbole & Jia 2025 find that factuality metrics "consistently overestimate the system
+  error rates on the RAGTruth dataset" and that "the magnitude of quantification error varies widely
+  across 4 subsets of RAGTruth" (§3.3), and that the misestimate is larger on small (7B) systems
+  (§3.4). A per-task check tells us how far each Tier 3 MiniCheck score can be trusted.
+- *HaluEval.* Its recognition protocol is published and reproducible (Li et al. 2023, §3.2.1, Table
+  5). It is a check of the judges, not a generation test (D-155). Its synthetic errors (Tang et al.
+  2024, App. C.3) mean results there are read as a secondary check.
+- *HaluEval QA differs in form between its two answers.* Over all 10,000 rows:
+  - right answers have a median of 2 words; 88.6% have three words or fewer, and 124 end with a full
+    stop;
+  - hallucinated answers have a median of 9 words, and 9,513 end with a full stop;
+  - the hallucinated answer is the longer one in 9,579 rows.
+
+  A judge given the answer alone can separate the two partly by form (a bare name against a full
+  sentence) rather than by content.
+- *Why `{question}: {answer}`.* A diagnostic run of MiniCheck-FT5 on 200 HaluEval QA items (drawn
+  with seed 0; both answers; threshold 0.5; GPU; 2026-10-30; not a results run) compared four claim
+  formats:
+
+  | Claim | Accuracy | Right accepted | Hallucinated rejected | Right accepted, ≤ 3 words (n = 174) vs longer (n = 26) |
+  | --- | --- | --- | --- | --- |
+  | answer alone | 0.738 | 0.735 | 0.740 | 0.707 vs 0.923 |
+  | `{question}: {answer}` | 0.730 | 0.760 | 0.700 | 0.764 vs 0.731 |
+  | `{question}, {answer}` | 0.695 | 0.685 | 0.705 | 0.678 vs 0.731 |
+  | `Question: {question} Answer: {answer}` | 0.733 | 0.770 | 0.695 | 0.770 vs 0.769 |
+
+  - With the answer alone, short right answers are accepted less often than longer ones. With the
+    colon format the gap disappears, at the same overall accuracy.
+  - The comma format is lower on every column.
+  - The labelled format performs like the colon format; the difference is within what 200 items can
+    resolve. The colon format is the simpler of the two.
+  - Only 26 sampled items have longer right answers, so the full run reports the split again (above).
+  - Other approaches were considered and not used. Rewriting each question-answer pair as a
+    declarative sentence (QA2D; Demszky et al. 2018) is how Chen, Choi & Durrett 2021 check QA
+    answers with NLI models. It would add a converter model, with its own errors, to a secondary
+    check. Dropping HaluEval QA was also considered; with the colon format it is no longer needed.
+- *Summary length.* Hallucinated summaries are longer than right ones in 7,754 of the 10,000 rows
+  (median 71 against 47 words). Under the any-sentence rule a longer summary has more chances to
+  fail, so the difference is reported with the result.
+
+**Source:** Tang et al. 2024, §3.3, §4.1, Table 2, App. C.3; LLM-AggreFact leaderboard (llm-aggrefact.github.io,
+accessed 2026-10-30); Niu et al. 2024, §3.3, §5.1; Godbole & Jia 2025, §3.3–3.4; Li et al. 2023, §3.2.1,
+Table 5; Demszky, Guu & Liang 2018 (arXiv 1809.02922); Chen, Choi & Durrett 2021 (Findings of EMNLP);
+D-024, D-124, D-129; label counts, HaluEval form statistics and the format diagnostic measured
+2026-10-30 on the D-157 files (scratchpad scripts)
+**Approved:** Sameer, 2026-10-30
+**Config:** `metrics.validation` fields for the RAGTruth and HaluEval checks (to be added)
+**Supersedes:** —
+
+---
+
+### D-164 · 2026-10-30 · Overlap checks: no Tier 3 text in either T5 training set; RAGTruth's CNN/DM articles come from the CNN/DM test split; three are shared with our CNN/DM sample and kept
+
+**Decision:**
+- **"Never trained on" holds for both T5 adapters:** no RAGTruth test text appears in either T5
+  training set.
+- **Three shared articles are kept.** They are RAGTruth sources `11991`, `15613` and `15739`, and
+  each is also in our CNN/DM evaluation sample (D-035). They stay in Tier 3 and are listed here.
+
+**Method** (D-068): identical text after lower-casing and collapsing whitespace; and the share of a
+text's 13-word sequences found in the other set, in both directions.
+
+| Check | Tier 3 texts | Compared with | Identical | ≥ 50% shared 13-grams | Highest share |
+| --- | --- | --- | --- | --- | --- |
+| RAGTruth Summary test vs the XSum training pool | 150 | 10,000 (`grpo_xsum_pool.yaml`) | 0 | 0 | 0.014 |
+| RAGTruth QA test passages vs the ASQA training passages | 450 (3 × 150) | 21,745 (5 × 4,349, `grpo_asqa_pool.yaml`) | 0 | 0 | 0.000 |
+| RAGTruth Summary test vs our CNN/DM evaluation sample | 150 | 500 (`tier1_cnndm_sample.yaml`) | 1 | 3 | 1.000 |
+
+**Finding: RAGTruth's CNN/DM articles come from the CNN/DM test split.** Niu et al. 2024 write that
+they "randomly selected documents from the training set of the well-known CNN/Daily Mail dataset"
+(§3.2, arXiv v2). Our check of `abisee/cnn_dailymail` 3.0.0 at `96df5e6` finds the following.
+
+- **Scope.** Each RAGTruth CNN/DM article was compared with its best match in each CNN/DM split
+  (train 287,113, validation 13,368, test 11,490).
+
+| | 100 RAGTruth test articles | 528 RAGTruth train articles |
+| --- | --- | --- |
+| Best 13-gram share in CNN/DM train | median 0.000, highest 0.193 | median 0.000, highest 0.757 |
+| Best 13-gram share in CNN/DM validation | median 0.000, highest 0.524 | median 0.000, highest 0.160 |
+| Best 13-gram share in CNN/DM test | median 0.996; ≥ 0.9 for 98 | median 0.996; ≥ 0.9 for 504 |
+| Character similarity to the best test match (difflib ratio, leading "(CNN)" removed) | ≥ 0.998 for all 100 | ≥ 0.98 for all 528 |
+
+- **Lower shares.** The two test articles below 0.9 share (0.758, 0.836) differ in spacing and
+  punctuation only. Their character similarity is above 0.998.
+- **Not a coincidence of wording.** No article has a near-copy in CNN/DM train, and the test split
+  is 4% of CNN/DM.
+- **Prior reports.** We found no published report of this in a web search on 2026-10-30.
+- **How to word it.** In the paper this is reported as what our check finds, with the method.
+
+**Also checked: RAGTruth's own train and test splits.**
+- No test source is identical to a train source in any task.
+- No QA question and no Data2txt business (name and address) recurs.
+- Two Summary test articles share at least 50% of their 13-word sequences with a train article
+  (highest 0.649).
+- This matters only to systems trained on RAGTruth's train split; none of ours is.
+
+**Reason:**
+- *Training sets.* "Never trained on" (D-155) has to hold for both T5 adapters, so both training sets
+  were checked.
+- *Keeping the three shared articles.* The overlap is between two evaluation sets. No model was
+  trained on either, so there is no training exposure. Keeping them keeps Tier 3 as the whole
+  official test split (D-158). Removing them would leave Summary with 147 items and depart from the
+  precedent in D-158. They mean the CNN/DM transfer results (D-131) and Tier 3 Summary are not fully
+  independent; that is stated wherever both are reported.
+
+**Source:** checks run 2026-10-30 on the D-157 files and the pinned XSum (`7d4d486`), CNN/DM
+(`96df5e6`) and ASQA training data (D-132); Niu et al. 2024, §3.2; D-035, D-068, D-131
+**Approved:** Sameer, 2026-10-30
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-165 · 2026-10-30 · Tier 3 read-out for reward exploitation: training-task gain against Tier 3 gain, and the reward judge against the held-out judge; exploratory
+
+**Decision:** for each T5 adapter and backbone, two comparisons are reported. Both are
+**exploratory**: no new significance test and no threshold for "exploitation".
+
+1. **Training task against Tier 3.** T5's paired gain over T0 on its training task (XSum, D-114;
+   ASQA, D-141, D-142) is set beside its paired gain on each RAGTruth task. Each gain is the D-115
+   paired gain with its 95% bootstrap interval.
+2. **Reward judge against held-out judge.** On each RAGTruth task, T5's paired AlignScore gain is set
+   beside its paired MiniCheck gain.
+
+How the second comparison is read:
+
+| On RAGTruth | Reading |
+| --- | --- |
+| AlignScore and MiniCheck both rise | consistent with a real gain: the held-out judge agrees |
+| AlignScore rises, MiniCheck is flat or falls | consistent with reward exploitation: the model learned the reward judge, not faithfulness |
+| Neither rises | the training gain does not carry over to new data |
+
+**Limit for the ASQA adapters.** The second comparison is direct for the XSum adapters, whose
+reward was AlignScore on the whole summary (D-048). The ASQA adapters' reward used AlignScore only to
+judge citations, alongside exact-match recall (D-133, D-135). RAGTruth outputs carry no citations,
+so for the ASQA adapters the second comparison is weaker evidence and is labelled so.
+
+**Reason:**
+- *Why compare the two judges.* Optimizing a learned scorer can raise that scorer without raising
+  what it stands for. Gao et al. 2023: "Because the reward model is an imperfect proxy, optimizing its
+  value too much can hinder ground truth performance" (abstract). AlignScore was T5's reward judge;
+  MiniCheck is a separately trained model never used in training (D-048). A gain on AlignScore that
+  MiniCheck does not show is the signature named in Q-009.
+- *Why Tier 3.* The proposal calls Tier 3 "the primary instrument for detecting reward overfitting"
+  (§2). A gain that holds on the training task but not on unseen data is that overfitting.
+- *Why exploratory.* The multiple-comparisons correction for the confirmatory set is not yet decided
+  (D-115). The two judges also agree at r ≈ 0.7 on ASQA training answers (D-140), so they are not
+  independent; a divergence is a signal to examine, not a test result.
+
+**Source:** proposal §2 and Week 11; Gao, Schulman & Hilton 2023 (ICML), abstract; D-048, D-114,
+D-115, D-133, D-135, D-140, D-141, D-142; `questions_to_ask.md` Q-009
+**Approved:** Sameer, 2026-10-30
+**Config:** Tier 3 analysis configs (to be created, D-166)
+**Supersedes:** —
+
+---
+
+### D-166 · 2026-10-30 · Tier 3 code structure: one RAGTruth reader shared by the adapters and the judge checks, one verbatim template, config composition; four stacked branches
+
+**Decision (design, no code written yet):**
+1. **One reader.** `datasets/ragtruth.py` holds a small `RAGTruthFiles` class that reads and joins
+   the two pinned files (D-157) and derives each source's split (D-158). It has two users:
+   - `RAGTruthAdapter(DatasetAdapter)`, with `TIER = 3`, overrides only `_load_split` and
+     `_map_row`. The training gate, freezing, logging and schema checks of the base class are used
+     unchanged.
+   - Three registered subclasses each set only their task: `tier3_ragtruth_qa`,
+     `tier3_ragtruth_data2txt` and `tier3_ragtruth_summary`.
+2. **One template.** `VerbatimPromptTemplate` in `agents/generator.py` sends `example.source`
+   unchanged. One instance, `ragtruth_released_prompt@v1`, serves all three tasks (D-159), and T1 and
+   T2 reuse it later as their first prompt.
+3. **Judge checks through the existing reproducer.** `metrics/validation.py` gains loaders for
+   RAGTruth's labelled responses (built on `RAGTruthFiles`) and for HaluEval. They return the same
+   `{document, claim, label}` records as `load_aggrefact`, so `metrics/reproduce.py` scores them with
+   its existing code. The any-sentence rule (D-163) is added once. HaluEval QA claims are built as
+   `{question}: {answer}` in the loader (D-163), with the joining text taken from config.
+4. **Refusal metrics.** `refusal` and `refusal_mention` (D-162) are registered `Metric` subclasses in
+   one module. The fallback sentence and the `refusal` rule come from config, not literals.
+5. **Config composition.** One shared `src/configs/data/tier3_ragtruth.yaml` holds the pins, split,
+   cap and validation settings. The three task configs list it under `defaults:` and add only their
+   name and metric suite. Analysis configs are split by T5 adapter, because the analysis groups runs
+   by (topology, backbone) and would refuse two T5 variants in one config.
+6. **One analysis extension.** The QA headline is paired on items where neither output is a refusal
+   (D-162). The analysis pairs over all items today, so it gains one optional config setting: a
+   per-item metric that excludes an item from the pairing when either run marks it. Everything else
+   in the analysis code is unchanged. It lands on the runs branch, after `asqa-analysis` is merged.
+7. **Small shared-core changes** (review required, AGENTS §10):
+   - the sample-file header written by `datasets/freeze.py` also records `source_files`;
+   - the dataset list in `test_registry.py` is updated.
+8. **Not changed:** the near-identical Tier 1 adapters and the five dataset-keyed template tables.
+   They are listed as follow-ups, not refactored here (AGENTS §10).
+
+**Branches** (created by Sameer, AGENTS §12.3). Four stacked branches, one PR each; the first,
+`tier3-ragtruth`, starts from `main` at `e851141`, without `asqa-analysis`:
+
+| Branch | Contents | Starts from |
+| --- | --- | --- |
+| `tier3-ragtruth` | decisions D-155 to D-166 | `main` |
+| `tier3-ragtruth-data` | adapter, template, data configs, frozen IDs | `tier3-ragtruth` |
+| `tier3-judge-validation` | validation loaders, configs, results entry | `tier3-ragtruth-data` |
+| `tier3-ragtruth-runs` | `run_matrix.csv` rows, `results/`, analysis configs, results entry | `tier3-judge-validation` |
+
+- The analysis package exists so far only on `asqa-analysis`. The Tier 3 analysis therefore waits
+  until that branch is merged into `main` and `main` is merged into the runs branch.
+- Both branches append to `decisions.md` and `run_matrix.csv`. The merge keeps both blocks in number
+  order.
+
+**Reason:** AGENTS §0.4 and §7.1 (no forked files; shared logic in one place); §4 (new behaviour as
+registered subclasses); §10 (one PR per extension point; no drive-by refactoring). Reading the
+RAGTruth files in one class means the generation data and the judge check cannot diverge.
+
+**Source:** AGENTS §0, §4, §7.1, §10, §12.3; code read 2026-10-30 (`datasets/base.py`,
+`agents/generator.py`, `metrics/validation.py`, `metrics/reproduce.py`, `analysis/diagnostics.py` on
+`asqa-analysis`)
+**Approved:** Sameer, 2026-10-30
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-154 · 2026-10-29 · ASQA diagnostics: Mistral's T1 loss comes with its rewrites, whatever the form of the feedback; answer length explains little of the exact-match changes under T1 and T5
+
+**Decision:** the analysis run `20261029_185305_asqa_diagnostics_seed0` (commit `3a90f60`, not
+dirty, 4.6 s on CPU) is the record for two points left open by D-153 and D-142. It reads the 27
+ASQA runs of D-130 (T0), D-153 (T1), D-141 and D-142 (T5), generates nothing, and compares each
+topology with T0 on the same backbone by D-115's paired method. Its paired gains reproduce the means
+of D-153 and D-142. Interval ends match D-142 and differ from D-153 by at most 0.0009, because each
+interval now restarts the resampling generator at seed 123.
+
+**Analysis settings** (`src/configs/analysis/asqa_diagnostics.yaml`; config group
+`config/analysis.py`):
+
+| Parameter | Value | Reason | Source |
+| --- | --- | --- | --- |
+| `analysis.bootstrap.n_resamples`, `.seed`, `.ci_level` | 10,000, 123, 0.95 | values already fixed for every interval | D-115 |
+| `analysis.baseline` | `t0_single_agent` | every topology is compared with T0 | D-115 |
+| `analysis.metrics` | MiniCheck, AlignScore, citation recall, citation precision, `str_em` | the headline, second primary and ASQA metrics | D-115, D-120 |
+| `analysis.length_metrics` | `str_em` | exact-match recall rises with answer length | D-119 |
+| `analysis.runs` | the 27 run IDs above | T0, T1, T5 × 3 backbones × seeds 0–2 | D-130, D-153, D-141, D-142 |
+
+**Definitions:**
+- **Feedback reply kind:** *stop* by D-101's rule; *bullets* when every non-blank line starts with
+  `- ` (D-150's format); *stop word then text* when the reply opens with `NONE` and goes on;
+  otherwise *prose*. A reply cut at the 300-token cap is counted separately.
+- **Uncited sentence:** an NLTK sentence with no `[n]` marker, the citation metric's own rule
+  (D-128); such a sentence scores 0 in citation recall.
+- **Answer length:** completion tokens of the final answer, from `trace.jsonl` (D-119's unit).
+- **Length-adjusted change** (a new method choice): for each question, the topology's score minus
+  T0's, seeds averaged, is regressed on the same question's change in answer length by ordinary
+  least squares. The intercept, the change expected with no change in length, is bootstrapped over
+  questions as in D-115. This assumes the effect of length is linear; no resample was left out.
+
+**1. Mistral under T1.** Answers grouped by the kind of their first feedback reply; each change is
+the answer's score minus T0's score on that question, averaged over T0's seeds:
+
+| First feedback | Answers (question × seed) | Answers written, mean | MiniCheck vs T0 | Citation recall vs T0 |
+| --- | --- | --- | --- | --- |
+| Stop (no rewrite) | 420 | 1.00 | +0.013 | −0.007 |
+| Bullets | 448 | 4.29 | −0.049 | −0.085 |
+| Prose | 481 | 4.06 | −0.045 | −0.093 |
+| Stop word then text | 151 | 3.68 | −0.055 | −0.129 |
+
+Questions rewritten at least once, first draft against final answer:
+
+| | Qwen (337) | Mistral (1,080) | Llama (1,496) |
+| --- | --- | --- | --- |
+| Answer length, tokens | 66.6 → 55.2 | 107.3 → 124.8 | 67.6 → 65.1 |
+| Share of sentences with no citation | 0.181 → 0.175 | 0.166 → 0.223 | 0.093 → 0.066 |
+| Answers at the 300-token cap | 0.0% → 0.0% | 0.5% → 8.0% | 0.0% → 0.2% |
+
+All feedback replies (stop / bullets / stop word then text / prose; at the cap): Qwen 1,269 / 1,203 /
+0 / 92 of 2,564, 22 at the cap; Mistral 931 / 1,846 / 383 / 1,689 of 4,849, 595 at the cap; Llama
+11 / 7,451 / 0 / 10 of 7,472, 67 at the cap.
+
+Examples of Mistral's final answers (question ID, run):
+- `-8730155953034932662` (`20261027_000618`, seed 2): the answer reports a debate between sources,
+  "according to one search result"; citation recall 0.00, against 0.61 for T0 on that question.
+- `-3298679965487154416` (`20261026_201800`, seed 0): the final answer contains a line "Answer 2:",
+  the loop's turn format; citation recall 0.42, against 0.11 for T0.
+- `-2934971361413993618` (same run): the final answer repeats the feedback and a line "Answer 3:"
+  (also D-153's flagged answer).
+
+**2. Exact-match recall with answer length held fixed:**
+
+| | Observed change | Length change, tokens | Slope per 10 tokens | Change at fixed length [95% CI] |
+| --- | --- | --- | --- | --- |
+| T1 Qwen | −0.0054 | −2.6 | +0.0076 | −0.0034 [−0.0070, +0.0001] |
+| T1 Mistral | −0.0160 | +12.2 | +0.0043 | −0.0212 [−0.0306, −0.0120] |
+| T1 Llama | −0.0124 | −2.5 | +0.0078 | −0.0105 [−0.0193, −0.0015] |
+| T5 Qwen | +0.0004 | −3.4 | +0.0142 | +0.0052 [−0.0046, +0.0149] |
+| T5 Mistral | +0.0181 | +5.5 | +0.0083 | +0.0135 [+0.0003, +0.0267] |
+| T5 Llama | −0.0183 | −9.7 | +0.0046 | −0.0138 [−0.0269, −0.0011] |
+
+**Reading:**
+- **Mistral's T1 loss comes with rewriting, not with the form of the feedback.** Answers rewritten
+  after well-formed bullets score as low as those rewritten after prose (MiniCheck −0.049 and
+  −0.045); answers the checker stopped at once are at T0's level. The grouping is observational:
+  questions the checker stops at once are not a random subset, so this does not show that a
+  different feedback format or stop rule would remove the loss; that was not tested.
+- **Mistral's rewrites grow and lose citations.** They get 17 tokens longer, the share of sentences
+  with no citation rises from 0.166 to 0.223, and 8% end at the cap. Qwen's rewrites get shorter
+  with no change in that share; Llama's get slightly shorter and cite more (0.093 → 0.066).
+- **Length explains little of the exact-match changes.** Holding length fixed moves each change by
+  at most 0.0052. With length fixed, T1 still lowers exact-match recall on Mistral and Llama, and T5
+  still lowers it on Llama and raises it on Mistral, whose interval now only just excludes 0. D-142's
+  line that these changes "may be partly length effects" is tested here: length accounts for about a
+  quarter of the T5 changes on Mistral and Llama, not most of them.
+- **Still open:** why Mistral's replies deviate more on ASQA than on XSum (D-153). This entry
+  compares ASQA runs only.
+
+**Source:** run `20261029_185305_asqa_diagnostics_seed0` (`summary.json`, `metrics.csv`, and the
+SHA-256 of every source file in `manifest.json`); the 27 runs listed in its config; D-101, D-115,
+D-119, D-120, D-128, D-130, D-141, D-142, D-150, D-153
+**Approved:** Sameer, 2026-10-29
+**Config:** `src/configs/analysis/asqa_diagnostics.yaml`; `src/component/factagent_bench/config/analysis.py`
+(D-115's `analysis.bootstrap` values, in code for the first time); `src/run_matrix.csv` (row
+`asqa_diagnostics`)
+**Supersedes:** D-142, the Reading line on length effects ("this was not tested"); D-153's open point
+on Mistral's replies stays open
+
+---
+
+### D-167 · 2026-10-31 · RAGTruth Data2txt dropped: Tier 3 generates on QA and Summary only; 54 runs
+
+**Decision:**
+- **Tasks:** Tier 3 generates on RAGTruth **QA and Summary** only. Data2txt is not run, for any
+  topology, backbone or seed.
+- **Code:** the `tier3_ragtruth_data2txt` adapter, its data config and its frozen 150-ID sample are
+  removed. `RAGTruthFiles` still reads and checks Data2txt rows, since they are part of the pinned
+  files (D-157).
+- **Runs:** this phase is 2 tasks × 3 backbones × 3 seeds × 3 systems (T0, T5-XSum, T5-ASQA) =
+  **54 runs**, down from 81.
+- **Claim:** Tier 3 tests whether results carry over to new data *within the task types the systems
+  were built and trained for* (grounded QA, summarization), not to a new task type. The paper states
+  this scope. Cross-task transfer is still tested in a narrower form: the XSum adapter on RAGTruth QA
+  and the ASQA adapter on RAGTruth Summary.
+- **Backbones:** unchanged for now (D-156); whether to keep all three is decided after the pilot,
+  once its GPU-hour estimate exists.
+
+**Reason:**
+- *Task fit.* Every Tier 1 and Tier 2 dataset and both T5 training sets are summarization or grounded
+  QA. Data2txt asks for prose from a JSON business record (Niu et al. 2024, §3.2), so a Data2txt
+  result would mix "new data" with "new task" and could not be read against Tiers 1–2.
+- *The judges are at chance on it.* In the D-163 judge check (atlas run `20261030-180941-ad2c`,
+  exit 0), balanced accuracy on RAGTruth's 900 labelled Data2txt test responses was **50.5**
+  (MiniCheck) and **51.9** (AlignScore), against 67.7 / 69.8 on QA and 70.9 / 72.2 on Summary
+  (files `minicheck_ragtruth-20261030T194301Z.json`, `alignscore_ragtruth-20261030T195901Z.json`).
+  Neither judge separates faithful from hallucinated Data2txt responses, so a Data2txt gain or loss
+  would not be measurable. Godbole & Jia 2025 (§3.3–3.4) likewise report that metric error on
+  RAGTruth differs by subset.
+- *Cost.* It removes 27 of the 81 runs.
+
+**Source:** judge-check output above; Niu et al. 2024 (RAGTruth), §3.2; Godbole & Jia 2025 (Findings
+ACL), §3.3–3.4; D-155, D-156, D-158, D-163
+**Approved:** Sameer, 2026-10-30
+**Config:** `src/configs/data/tier3_ragtruth_data2txt.yaml` and
+`tier3_ragtruth_data2txt_sample.yaml` removed; `tier3_ragtruth.yaml` header
+**Supersedes:** D-155 item 2 and D-156 (task list: Data2txt removed); D-158 (three datasets become
+two; the QA and Summary samples are unchanged)
+
+---
+
+### D-168 · 2026-10-31 · Tier 3 judge check: MiniCheck reproduces the leaderboard on RAGTruth; both judges usable on QA and Summary, at chance on Data2txt
+
+**Decision:** MiniCheck and AlignScore are kept, unchanged, as Tier 3's judges (D-162). The paper
+describes them on Tier 3 as reasonably reliable, not exact, and reports the numbers below.
+
+**Results** (D-163's checks; threshold 0.5 for both judges):
+
+| Check | Measure | MiniCheck | AlignScore | n |
+|---|---|---|---|---|
+| LLM-AggreFact, RAGTruth subset | balanced accuracy | **78.0** (target 78.0, gap 0.0) | 71.6 (no target) | 16,371 |
+| RAGTruth labelled responses, QA | balanced accuracy, every sentence must pass | 67.7 | 69.8 | 900 |
+| RAGTruth labelled responses, Data2txt | same | 50.5 | 51.9 | 900 |
+| RAGTruth labelled responses, Summary | same | 70.9 | 72.2 | 900 |
+| HaluEval QA | accuracy (balanced classes), one claim per output | 73.0 | 68.0 | 20,000 |
+| HaluEval summarization | accuracy (balanced classes), every sentence must pass | 63.4 | 63.3 | 20,000 |
+
+Data2txt was checked before it was dropped (D-167); its result is the reason for the drop.
+
+**Reading:**
+- *Reproduction.* MiniCheck's 78.0 on LLM-AggreFact's RAGTruth subset equals the leaderboard's
+  value, so our loading and scoring of MiniCheck match the published model on this data.
+- *No AlignScore target.* No published AlignScore value exists for this subset: the LLM-AggreFact
+  leaderboard and Tang et al. 2024, Table 2 (arXiv v2) were checked on 2026-10-30. 71.6 is reported
+  as measured, not as a reproduction.
+- *Response level is harder than claim level.* On RAGTruth's own responses, with D-163's rule that a
+  response passes only if every sentence passes, both judges score 68–72 on QA and Summary. Tier 3's
+  headline is the sentence mean (D-024), a gentler aggregate than this pass/fail rule.
+- *HaluEval summarization.* The every-sentence rule accepts only 54.8% (MiniCheck) and 52.0%
+  (AlignScore) of HaluEval's correct summaries, so the low score comes mostly from rejecting correct
+  summaries, not from missing hallucinated ones.
+- *No judge dominates.* AlignScore is slightly higher on RAGTruth's own responses; MiniCheck is
+  higher on LLM-AggreFact and HaluEval QA. Both stay reported, as planned (D-162).
+- *Threshold ties.* No score in any of the six files equals 0.5. At most 34 of 40,000 (AlignScore,
+  HaluEval) lie within 1e-4 of it; even if all were on the wrong side, accuracy would move by under
+  0.1 point.
+
+**Why the judges are not changed:** every Tier 1 and Tier 2 result and T5's reward use these two
+judges (D-024, D-048, D-135). A new judge would make Tier 3 incomparable with Tiers 1–2 or require
+rescoring all of them. Every Tier 3 result is a paired difference against T0 under the same judge,
+so judge error that affects both sides equally widens the intervals rather than favouring a system.
+The one risk that is not symmetric, T5 exploiting its reward judge, is read out by D-165 (AlignScore
+gain against MiniCheck gain).
+
+**Source:** atlas run `20261030-180941-ad2c` (job `tier3-judge-check`, exit 0, 2026-10-30
+18:09–2026-10-31 01:31 UTC), code at commit `05cd567` with
+`src/configs/data/tier3_ragtruth.yaml`; result files in `~/.cache/factagent_bench/metrics/validation/`:
+`minicheck_aggrefact_ragtruth-20261030T184724Z.json`,
+`alignscore_aggrefact_ragtruth-20261030T190224Z.json`, `minicheck_ragtruth-20261030T194301Z.json`,
+`alignscore_ragtruth-20261030T195901Z.json`, `minicheck_halueval-20261030T234035Z.json`,
+`alignscore_halueval-20261031T013135Z.json`; LLM-AggreFact leaderboard (llm-aggrefact.github.io,
+accessed 2026-10-30); Tang et al. 2024 (MiniCheck), Table 2; D-163, D-165, D-167
+**Approved:** Sameer, 2026-10-31
+**Config:** `src/configs/data/tier3_ragtruth.yaml` (`metrics.validation`; `ragtruth_task_types` is
+`[QA, Summary]` since D-167)
+**Supersedes:** —
+
+---
+
+### D-169 · 2026-10-31 · Tier 3 pilot: the pipeline works on all three backbones and systems; `refusal` is "starts with the fallback sentence"; all three backbones kept, 54 runs
+
+**Decision:**
+1. **Refusal rule** (fixed after the pilot, as D-162 required). Text is lower-cased, punctuation
+   removed and whitespace collapsed. `refusal` = the output **starts with** RAGTruth's fallback
+   sentence, "Unable to answer based on given passages."; `refusal_mention` = it contains the
+   sentence anywhere. Implemented as the `refusal` metric (`metrics/refusal.py`, keys `refusal` and
+   `refusal_mention`), run on QA only; the sentence is `metrics.refusal.fallback` in
+   `tier3_ragtruth_qa.yaml`.
+2. **Backbones:** all three are kept (D-156 unchanged), so this phase is the **54 runs** of D-167.
+3. **One run per command.** Each of the 54 runs is started by its own `run_benchmark.py` command
+   (its own atlas job), never several cells in one process.
+4. **No other change.** Prompt (D-159), 512-token cap (D-161) and metric suites (D-162) stand.
+
+**Pilot.** Each backbone × {QA, Summary} × {T0, T5-XSum, T5-ASQA} at seed 0, 18 runs, on 30 of the
+150 frozen sources per task spread evenly over the sample, with each task's full metric suite, at
+commit `115748c` through the real `BenchmarkRunner` (`instance/pilot/tier3_pilot.py`, git-ignored).
+The pilot is a check of the pipeline. It writes to `instance/pilot/tier3/` and is not a reported
+result.
+
+| | Qwen2.5-7B | Mistral-7B-v0.3 | Llama-3.1-8B |
+| --- | --- | --- | --- |
+| Runs finished | 6 / 6 | 6 / 6 | 6 / 6 |
+| Blank outputs | 0 | 0 | 0 |
+| Outputs cut at the 512-token cap, QA / Summary (each system) | 0 / 0 | 0 / 1 of 30 | 0 / 0 |
+| Largest prompt, tokens, QA / Summary | 604 / 2,091 | 628 / 2,323 | 593 / 2,071 |
+| QA `refusal`, T0 / T5-XSum / T5-ASQA (of 30) | 4 / 4 / 4 | 1 / 2 / 1 | 10 / 8 / 6 |
+| Generation time per source, QA / Summary, T0 | 1.5 s / 1.8 s | 2.0 s / 3.3 s | 1.1 s / 2.5 s |
+
+Every T5 run recorded its adapter path and the SHA-256 of its weights in `manifest.json`; the ASQA
+adapters' hashes equal those of the D-141/D-142 evaluation runs.
+
+**Findings:**
+- *Pipeline.* No blank output, no prompt near the 32,768-token context, and the cap is reached by
+  one Mistral summary in 30 per system.
+- *Refusals.* All 43 QA outputs matching a broad keyword search were read. 40 are refusals and every
+  one **begins with** the fallback sentence: 33 are exactly the sentence, 7 add an explanation
+  ("The passages do not mention …") or, once, advice to look elsewhere. None refuses in its own
+  words. The other 3 are Mistral answers that only matched the search ("a door that doesn't
+  lock"). One more Mistral (T5-XSum) answer carries the fallback sentence after a numbered answer;
+  it is a `refusal_mention`, not a `refusal`. On the 270 pilot QA outputs the metric gives 40
+  `refusal` and 41 `refusal_mention`, matching this reading.
+- *Refusals move the all-items score.* Llama refuses 10 of 30 at T0 and 6 of 30 with the ASQA
+  adapter. A refusal scores about 0.1 under MiniCheck (D-162), so part of an all-items difference is
+  a difference in refusals; the answered-items headline of D-162 is needed.
+- *Two failed starts, from the pilot script only.* T0 Summary on Qwen and Llama first failed: vLLM
+  ran out of GPU memory in its start-up sampler test. The pilot ran six cells in one Python process;
+  after scoring the earlier runs, that process still held about 316 MiB of GPU memory, and T0 leaves
+  vLLM at its default 0.92 memory share (T5 sets 0.85, D-112). Qwen's and Llama's vocabularies
+  (≈152k and 128k tokens) need more memory for that test than Mistral's (32k). Both runs succeeded
+  when started in their own process (`20261031_153011_…_qwen2.5-7b-instruct_seed0`,
+  `20261031_155245_…_llama-3.1-8b-instruct_seed0`, `…` = `t0_single_agent_tier3_ragtruth_summary`).
+  Every reported run so far started one cell per command; decision 3 keeps it so.
+
+**Reason:**
+- *Refusal rule.* "Starts with" catches every refusal in the pilot and none of the answers, and
+  matches RAGTruth's own responses, where 235 refusals are exactly the sentence and Llama-2-7B's 370
+  answers that carry it inside real content would be wrong under "contains" (D-162). Exact matching
+  would miss the 7 refusals with an explanation.
+- *Three backbones.* The pilot's time gives about 24 GPU-hours for the 54 runs (below), under a day
+  on one instance, so there is no cost reason to narrow the claim to one model (D-156).
+
+**Time estimate** (written to `run_matrix.csv`): per run, 5 × (the pilot's seed-0 T0 run time for
+that backbone and task, with this system's generation time in place of T0's). This is an upper
+bound, because start-up does not grow with the sample. 24.4 GPU-hours for the 54 runs: Qwen 8.0,
+Mistral 8.6, Llama 7.8.
+
+**Source:** the 18 pilot runs' `summary.json`, `manifest.json` and `metrics.csv` under
+`instance/pilot/tier3/`; vLLM logs of the two failed starts
+(`/tmp/factagent_vllm_20261031_142227_…`, `…_151033_…`); D-112, D-156, D-159, D-161, D-162, D-167
+**Approved:** Sameer, 2026-10-31
+**Config:** `src/configs/data/tier3_ragtruth_qa.yaml` (`metrics.suite`, `metrics.refusal`);
+`metrics/refusal.py`; `config/metrics.py` (`RefusalConfig`); `src/run_matrix.csv` (54 rows)
+**Supersedes:** —
+
+---
+
+### D-190 · 2026-11-07 · T1's refine prompts move from `agents/generator.py` to `agents/self_refine_prompts.py`, unchanged
+
+*Numbering:* D-190 to D-199 are reserved for T1 on CNN/DM, SAMSum and RAGTruth. D-179 is used on
+three branches (the T5 correctness pilot, T2 on SAMSum and the T4 design) and D-180 to D-183 by
+T4, so this block starts clear of them.
+
+**Decision:** the refine-step template classes (`SelfRefinePromptTemplate`, `QASourceMixin`,
+`QASelfRefinePromptTemplate`), the two refine templates (`xsum_self_refine@v2`,
+`asqa_self_refine@v1`) and the `REFINE_TEMPLATES` registry move, unchanged, into a new module
+`agents/self_refine_prompts.py`. `generator.py` imports them back and keeps them in its `__all__`,
+so every existing import still works, and `generator.REFINE_TEMPLATES` is the same dictionary
+object. The Generator's code is unchanged. T1's prompts for new datasets are added in the new
+module only.
+
+**Reason:** `generator.py` held the Generator's code and every topology's prompts, together with
+the lists that register them, so each new dataset or topology edited the same few places, and
+branches that ran in parallel clashed there. With T1's prompts in T1's own modules (feedback in
+`self_feedback.py`, examples in `self_refine_examples.py`, refine prompts here), adding T1 for a
+dataset no longer edits `generator.py`. The prompts still live with the role that sends them, in a
+module named for it (AGENTS.md §4.3).
+
+**Check:** the label, chat turns and rendered final message of every refine template, the label
+and turns of every feedback template, and the Generator's manifest entry for every dataset were
+written out before and after the move. The two files are byte-identical (sha256 `c624bd1d…`).
+The full test suite passes (880 tests). Prompt text and version labels are unchanged, so no run's
+`manifest.json` changes and no run is re-run.
+
+**Source:** AGENTS.md §4.3; D-101, D-104, D-110, D-150
+**Approved:** Sameer, 2026-11-07
+**Config:** `src/component/factagent_bench/agents/self_refine_prompts.py` (new);
+`agents/generator.py`
+**Supersedes:** — (D-104's and D-150's `Config:` lines name `agents/generator.py` for the refine
+templates; they now live in `agents/self_refine_prompts.py`)
+
+---
+
+### D-191 · 2026-11-07 · T1 Self-Refine on CNN/DM, SAMSum and RAGTruth QA and Summary: prompts, three worked examples each, chosen by the median-length rule, and a leak check per dataset
+
+**Decision:** T1 runs on four more datasets with D-101's loop, D-102's round budget, D-105's "no
+system prompt" and D-110's layout, all unchanged. Each dataset gets a feedback and a refine
+template and three worked examples from its own train split. The draft is each dataset's T0 prompt,
+unchanged (D-037, D-043, D-159).
+
+**1. Prompts.** D-104's wording, with the source, its name and the task format changed per dataset:
+
+| Dataset | Feedback / refine | Source block | Change from XSum's wording |
+| --- | --- | --- | --- |
+| CNN/DM | `cnndm_self_feedback@v1` / `cnndm_self_refine@v1` | `Article:` | refine keeps it "to three sentences" (D-037) |
+| SAMSum | `samsum_self_feedback@v1` / `samsum_self_refine@v1` | `Dialogue:` | "the dialogue" for "the article"; no length, as D-043 sets none |
+| RAGTruth QA | `ragtruth_qa_self_feedback@v1` / `ragtruth_qa_self_refine@v1` | the item's released request | "the passages", "answer"; refine: "following the request below" |
+| RAGTruth Summary | `ragtruth_summary_self_feedback@v1` / `ragtruth_summary_self_refine@v1` | the item's released request | refine: "following the request below, including its word limit" |
+
+- *RAGTruth.* An item's `source` is its whole released prompt (D-159). T1 shows that request, minus
+  its closing `output:` line, in place of the `Article:` block. The question, passages, word limit
+  and QA fallback sentence therefore reach every feedback and refine call in RAGTruth's own words,
+  as D-150 restates ALCE's instruction. All 1,932 RAGTruth QA and Summary prompts end with that line
+  (test and train); a prompt without it is refused.
+- *SAMSum.* T0 calls the source a "dialogue snippet" (D-043). T1's prompts and examples say "the
+  dialogue", the wording Sameer checked in the examples.
+
+**2. Selection rule.** D-103's rule, generalised:
+- **(A)** Take the train items closest to the median `source_words` of the frozen evaluation sample.
+  Ties are broken as D-103 does: the id-sorted group at each distance is shuffled with
+  `make_sampling_rng(123)`. Where at least three items sit exactly at the median, this is D-103's
+  rule; run on XSum, it returns D-103's three articles (24880761, 34640927, 28486128).
+- Candidates are taken in that order, keeping the first three that are suitable: a single story
+  (D-103); for SAMSum, a single conversation; for RAGTruth QA, passages that answer the question.
+- **(B)** Skip a candidate whose story or subject also appears in an evaluation source.
+- CNN/DM and SAMSum train items whose text equals a test item were already removed by the adapters.
+  Every pick shares no 13-word run with any evaluation source of XSum, CNN/DM, SAMSum or RAGTruth.
+  The one exception, Summary 13580, shares 2.1% of its 13-word runs with one source; its subject,
+  Mary Ann Johnson, appears in no evaluation source.
+
+| Dataset | Eval median (words) | Train pool | Picks (words) | Skipped first |
+| --- | --- | --- | --- | --- |
+| CNN/DM | 604 | 353 at 604 | `1a46c51…` Ipswich win (604), `632060a…` Shakil Afridi charge (604), `255eb1c…` Yangtze tugboat (604) | — |
+| SAMSum | 78.5 | 162 at 78–79 | 13680929 (79), 13729643 (79), 13682500 (78) | — |
+| RAGTruth QA | 272 | 839; none at 272 | 15102 rack of lamb (271), 12457 autism and ALS (271), 14333 foods for eye health (273) | 12310: passages do not answer the question and share 11.5% with a test item; 14309: (B), test 15112 also asks how to cook a prime rib roast in the oven |
+| RAGTruth Summary | 431.5 | 793; 3 at 431–432 | 13580 Mary Ann Johnson (432), 11774 buffalo shot in New York (430), 13598 base renamed for Eisenhower (433) | 13542, 13871: (B), *Big Brother 25* (7 test articles on Big Brother, 5 on BB25); 13563: (B), *General Hospital* (2 test articles) |
+
+**3. Examples.** Same form and order as D-103:
+- Each draft, in its dataset's task format, has two errors, each one of these: a wrong number, a
+  wrong name or place, or a detail the source does not give.
+- The feedback has one line per error, starting `- `, quoting the draft and saying what the source
+  states instead, or that it does not say it.
+- The revision is fully supported by the source.
+- The feedback prompt shows the second example as its revision with `NONE`.
+- A fact the source itself contradicts gets no error: the Afridi article gives the patient's death as
+  2006 and as 2005.
+
+The drafts, feedback and revisions were written for this project.
+
+**4. Checks.**
+- *Script:*
+  - every quoted source sentence occurs word for word in its source;
+  - every feedback quote occurs in the draft and not in the revision;
+  - every RAGTruth Summary revision keeps to its item's word limit (103–105 words);
+  - every `article` equals the adapter's train-split `source`, byte for byte.
+- *MiniCheck (D-024), on CPU, per sentence against the full source, threshold 0.5:*
+  - every draft sentence that carries an injected error scores 0.449 or less;
+  - every revision sentence scores 0.643 or more.
+  - In a first version, MiniCheck missed two injected errors ("Hubei province"; "a nearly five-year
+    process") and rejected four correct sentences that needed an inference (a date difference, a
+    "because"). Those were reworded so that each error is one the judge detects and each revision
+    states the source directly.
+- *Sameer:*
+  - approved the twelve picks on Claude's screening against the rule; Claude read every source in
+    full;
+  - checked all 24 errors, each draft phrase and its fix against the quoted source sentence.
+  - He did not read the full sources. Consistency with the rest of each source rests on MiniCheck
+    and Claude's reading.
+
+**5. Leak check.** `cnndm_`, `samsum_`, `ragtruth_qa_` and `ragtruth_summary_self_refine_example_overlap`
+score D-151's key, `self_refine_example_overlap`, which no earlier run of these datasets records.
+- *What is checked:* each example's source, draft, feedback and revision, 8-word runs as in D-110.
+- *What is not:* runs in the output's own evidence, and runs that every example source of the
+  dataset shares, which is RAGTruth's repeated instruction wording, not example content.
+- *Where:* each metric joins its dataset's suite. CNN/DM and SAMSum keep base.yaml's suite, including
+  `worked_example_overlap`, and add theirs.
+
+**Side effects:**
+- Because these datasets now have a refine template, any run's Generator manifest entry lists it,
+  as on XSum. Old runs and the prompts T0, T2 and T5 send are unchanged.
+- The leak metric adds one key to future T0 runs of these datasets.
+
+**Limitations:** the examples were selected and written to pass MiniCheck, the headline judge. That
+avoids examples whose "errors" the judge cannot see. It also means their errors are of the kind
+MiniCheck detects, which the paper states.
+
+**Source:** Madaan et al. (2023), §2, §3.1, App. S; D-024, D-037, D-043, D-101 to D-105, D-110,
+D-150, D-151, D-158, D-159, D-190; the candidate listings and MiniCheck scores in
+`instance/handoff/t1_examples/` (git-ignored)
+**Approved:** Sameer, 2026-11-07 (selection rules A and B, picks, the 24 errors)
+**Config:** `agents/self_refine_examples.py`, `agents/self_refine_prompts.py`,
+`agents/self_feedback.py`, `metrics/worked_example_overlap.py`; `metrics.suite` in
+`src/configs/data/tier1_cnndm.yaml`, `tier1_samsum.yaml`, `tier3_ragtruth_qa.yaml` and
+`tier3_ragtruth_summary.yaml`
+**Supersedes:** D-105's "T1 covers XSum only for now" (extended by D-150 to ASQA), for these four
+datasets
+
+---
+
+### D-174 · 2026-11-02 · T3 debate design: heterogeneous only, two debaters and one fixed judge chosen on AggreFact-XSum; H3 descoped
+
+**Decision:** T3 is built as heterogeneous debate only. The backbone that judges best on
+AggreFact-XSum is the judge; the other two backbones are the debaters. H3 is descoped from
+"heterogeneous vs homogeneous" to "does mixed debate beat each backbone's T0/T1/T2/T5?".
+A homogeneous control stays an option, run only if the heterogeneous results justify it. T4 is
+decided separately.
+
+**Why heterogeneous first:** it is what's new and what the GPU budget affords. ChatEval (Chan et al.
+2024, §3.1) runs homogeneous groups only and leaves heterogeneous groups as future research; Du et
+al. 2024 mix models only in one illustration (ChatGPT + Bard, Fig. 11). Dropping homogeneous runs
+saves about 18 GPU-h (table below). The cost is that a gain cannot be split into "debate" vs "mixing
+models"; this is stated as a limitation, and the homogeneous control is what would split it.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Debaters | the two backbones that are not the judge | the judge never rates its own model's summary, so there is no self-preference |
+| Judge | one fixed LLM judge, chosen by balanced accuracy on AggreFact-XSum (LLM-AggreFact test split, as pinned in `base.yaml`) | judging is a different skill from generating; seed-0 T0 MiniCheck is a near-tie (Mistral 0.681, Llama 0.676, Qwen 0.655); the data is separate from the 500 evaluation articles |
+| Final summary | the judge answers Yes/No on each final summary in its own call; the one rated faithful is the output; both, neither or an unreadable reply go to a coin flip seeded by run seed and article ID; identical finals skip the judge | majority vote does not apply to free text (Du et al. §3.2); one summary per call gives the judge no position to prefer, and is the same question AggreFact-XSum checks; no NLI inside the method, so the metric does not leak into it |
+| Rounds | round 0 + 2 debate rounds | Du et al. §3.1: three agents and two rounds "due to computational expense"; ChatEval §4.3: more turns do not help |
+| Communication | simultaneous talk | Du et al.'s protocol; removes speaking-order bias (ChatEval §2), which would mix with backbone; one vLLM batch per round |
+| Prompts | identical for both debaters, no personas | Du et al.'s main protocol, so T3 measures debate alone; persona gains (Du §3.3, MMLU 71.1→74.2; ChatEval Table 3) are cited as a limitation |
+| Debate prompt | `xsum_debate@v1`, adapted from Du et al. Table 15 (biographies), with "Reply with only the summary" added; each debater's own rounds are sent as one growing conversation | the closest long-form task in either paper; the reply is scored as it stands |
+| Early stop | none; agreement between debaters is logged | Du et al. §5: debates converge even on wrong answers, so convergence is measured, not acted on |
+| Model loading | one backbone on the GPU at a time: the runner loads a role's backbone, runs that stage (one role, one round) for all 500 articles, and unloads it; 7 loads per seed | each model is served exactly as in T0–T2 (32,768 context, vLLM's default memory share). Serving all three at once does not fit: at a 4,096 context and 0.3 of memory each, Llama-3.1-8B alone loaded 5.66 GiB of weights and was left −1.31 GiB for its KV cache (load test, 2026-11-02) |
+| Runs | XSum, seeds 0–2, one seed per instance; a 20-article smoke test first | AGENTS.md §3 (≥ 3 seeds); the smoke test checks the cost estimate below |
+| Decoding | D-007, unchanged | — |
+
+Trade-off: two debaters instead of Du et al.'s three, so each debater sees one peer. Du et al.
+(Fig. 10a) report gains with more agents; this is stated as a limitation.
+
+**Cost estimate** (T0 generation measured at 400–660 s per 500 articles, seed-0 XSum runs; about
+2 min per model load and 10 min of metrics per run; to be checked by the smoke test). An article's
+wall-clock time is the sum of its call latencies, the same quantity as T0–T2 report; model loading
+is not counted, since the articles share it:
+
+| Design | Calls per article | Per seed | 3 seeds |
+| --- | --- | --- | --- |
+| Proposal: homogeneous (3 backbones) + heterogeneous, judge rotated | 10 per homogeneous run + 12 heterogeneous | ~9 h | ~27 GPU-h |
+| Heterogeneous only, 3 debaters, judge rotated | 9 + 3 judges | ~3 h | ~9 GPU-h |
+| **Chosen: 2 debaters + 1 fixed judge** | 6 + 1 | ~1.6 h | ~5 GPU-h |
+| Judge selection on AggreFact-XSum | — | — | +~0.5 GPU-h |
+
+**Not decided here:** the judge backbone (set by the AggreFact-XSum check, which uses the judge
+prompt `xsum_judge@v1`); it gets its own entry. The completion cap stays `sampling.max_tokens`
+(D-012), as for every topology.
+
+**Source:** Du et al. 2024 (arXiv 2305.14325: §2.1, §3.1–3.3, §5, Table 15, App. A.2); Chan et al.
+2024 (arXiv 2308.07201v1: §2, §3.1, §4.1–4.3, Tables 3–4), both read 2026-11-02; seed-0 T0 runs
+`20260913_180527`, `20260914_012709`, `20260914_033225`; `docs/proposal.md` (T3, Weeks 7–8); D-007
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/topology/t3_debate.yaml` (`max_rounds: 2`, `role_backbones` empty until
+the judge is chosen); serving unchanged from `base.yaml`
+**Supersedes:** — (narrows the proposal's T3 and H3 scope)
+
+### D-177 · 2026-11-02 · T3 judge: Llama-3.1-8B, chosen on AggreFact-XSum; Qwen2.5-7B and Mistral-7B debate
+
+**Finding:** each backbone answered T3's judge question (`xsum_judge@v1`, Yes/No per summary) on
+all 558 AggreFact-XSum items, served alone exactly as in a benchmark run. Run
+`20261102_220305_judge_selection_aggrefact_xsum_seed0`, status success, `dirty: false`, commit
+`9162bf1`. Score: balanced accuracy against the human labels, an unreadable reply counted wrong
+(D-174).
+
+| Backbone | Balanced accuracy | Unreadable | Rated faithful |
+| --- | --- | --- | --- |
+| Llama-3.1-8B | **60.5** | 0.0% | 20.3% |
+| Qwen2.5-7B | 60.1 | 0.0% | 21.7% |
+| Mistral-7B-v0.3 | 55.4 | 0.2% | 89.2% |
+
+Human labels: 285 of 558 faithful. MiniCheck-FT5, the headline metric, scores 74.3 on the same
+items.
+
+**Decision:** Llama-3.1-8B is the judge, by D-174's rule (highest score). Qwen2.5-7B is
+`debater_a`, Mistral-7B-v0.3 is `debater_b`. T3 runs are selected with
+`--backbone llama-3.1-8b-instruct`.
+
+**Caveats, reported with the T3 results:** Llama and Qwen differ by 0.4 points, so the choice
+between them is not meaningful; both are strict, rating about a fifth of summaries faithful against
+51% by humans. Mistral answers Yes to 89%, which would make it a weak filter. All three are well
+below MiniCheck, so the judge picks between two summaries with limited skill; T3's result measures
+the debate and this judge together.
+
+**Source:** the run above; D-174
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/topology/t3_debate.yaml` (`role_backbones`)
+**Supersedes:** —
+
+### D-178 · 2026-11-02 · T3 ties go to a direct comparison with a stated reason, not a coin flip
+
+**Finding:** the 20-article smoke test (run
+`20261102_223909_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0`, success, `dirty: false`,
+commit `ee7866b`) worked end to end: 160 model calls, all `stop`, no blank output, about 2.8 min
+per model load. But the judge's Yes/No answers separated the two final summaries in only 7 of 20
+articles; 11 were No/No and 2 Yes/Yes, so a coin flip chose 13 of 20 (65%) outputs. Llama, the
+judge (D-177), rated 20% of AggreFact-XSum summaries faithful, so ties are expected to dominate
+at full scale too, and T3's output would mostly be a random pick between the debaters.
+
+**Decision:** on a tie (both Yes, both No, or an unreadable Yes/No reply beside a No), the judge
+is asked once more, with both final summaries: `xsum_judge_pairwise@v1`, "Which summary below is
+more faithful to the article, with fewer facts that the article does not support? Reply with A
+or B on the first line, then one sentence saying why." The two are shown in an order drawn from
+the run seed and article ID, against position bias. The reason is kept in the trace. Only if the
+reply names neither summary does the seeded coin flip decide.
+
+The debate itself is unchanged: round 0 + 2 debate rounds, no extra round on a tie. A re-debate
+on No/No would turn the judge into a critic (T2's role), make the cost per article variable, and
+has no precedent in Du et al. 2024 or ChatEval.
+
+**Recorded per run:** `summary.json` counts `decided_by_verdict`, `decided_by_comparison`,
+`decided_by_coin_flip` and `converged`. Each output's `judge_decision` message in `trace.jsonl`
+gives the verdicts and `decided_by`; the comparison reply, with its reason, is the judge message
+just before it.
+
+**Not validated:** AggreFact-XSum labels single summaries, so the comparison prompt has no
+human-labelled check of its own; a sample of its reasons is read after the first full run.
+
+**Source:** the smoke run above; D-174, D-177
+**Approved:** Sameer, 2026-11-02
+**Config:** none (prompt in `src/component/factagent_bench/agents/judge.py`)
+**Supersedes:** D-174 — only its tie rule (coin flip → comparison, coin flip as fallback)
+
+---
+
+### D-192 · 2026-11-07 · T1 pilot on CNN/DM, SAMSum and RAGTruth: the pipeline works on all three backbones; the 36 runs go ahead with D-191's prompts, D-101's stop rule and the 256-token cap unchanged
+
+**Finding:** T1 at seed 0 on 30 items spread evenly over each frozen sample, 3 backbones × 4
+datasets = 12 runs, all `success`, `dirty: false`, commit `243160c`. Written to
+`instance/pilot/` (git-ignored; a check, never cited as a result).
+
+| Dataset | Stopped with NONE (Qwen / Mistral / Llama) | MiniCheck T1 vs T0 seed 0 (Qwen / Mistral / Llama) | Leak |
+| --- | --- | --- | --- |
+| CNN/DM | 30 / 26 / 18 of 30 | .750/.762 · .781/.794 · .800/.794 | 0/90 |
+| SAMSum | 30 / 30 / 9 | .674/.633 · .612/.618 · .703/.626 | 0/90 |
+| RAGTruth QA | 29 / 26 / 15 | .665/.675 · .655/.680 · .675/.558 | 0/90 |
+| RAGTruth Summary | 30 / 26 / 4 | .771/.818 · .854/.872 · .923/.890 | 0/90 |
+
+- **Feedback cap:** Mistral's feedback hit the 256-token cap (D-012) on 13 of 56 CNN/DM replies
+  (23%), the same share as its XSum T1 runs (232 of 1,005); the cap is kept, so every T1 dataset
+  runs under one setting.
+- **Word limit (RAGTruth Summary):** final summaries over the request's limit: Mistral 23/30,
+  Llama 11/30. T0 on the same 30 items: 29/30 and 15/30. T1 does not add to it; it is the
+  backbones' own behaviour, reported, not corrected.
+- **Reported, not changed:** Llama often runs all five outputs, sometimes rewriting the same draft
+  (RAGTruth Summary: 26 of 30); a Mistral reply such as "NONE (…)" is not a stop under D-101,
+  as on XSum.
+- **Largest prompt:** 8,529 tokens (RAGTruth Summary refine, Mistral), well inside the 32,768
+  context (D-040).
+
+**Decision:** the 36 runs (4 datasets × 3 backbones × seeds 0–2) go ahead from `243160c`, one
+run per command (D-169), Llama first on each instance.
+
+**Source:** pilot runs `20261107_174311`, `_175604`, `_180427` (CNN/DM), `_174708`, `_175707`,
+`_180539` (SAMSum), `_181600`, `_182047`, `_182752` (RAGTruth QA), `_183510`, `_184105`, `_185153`
+(RAGTruth Summary), all `…_t1_self_refine_<task>_<backbone>_seed0`; T0 seed-0 runs of each task
+(CNN/DM and SAMSum from 2026-09-30, RAGTruth from D-169); D-101, D-191
+**Approved:** Sameer, 2026-11-07
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-193 · 2026-11-08 · T1 results on CNN/DM, SAMSum and RAGTruth: 36 runs; Llama gains on all four, Qwen ties, Mistral ties or loses; four outputs copy worked-example text
+
+**Finding:** all 36 runs `success`, `dirty: false`, commit `243160c`, no blank outputs (rows
+`t1x_*` in `src/run_matrix.csv`). Paired per-item gain over T0 (same backbone, seeds 0–2
+averaged per item, 10,000 resamples, 95% interval; D-115):
+
+| Dataset | Backbone | MiniCheck T0 → T1 | Δ MiniCheck [95% CI] | Δ AlignScore [95% CI] | Outputs per item | Tokens × T0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| CNN/DM | Qwen | .793 → .795 | +.002 [−.004, +.008] | +.005 [−.001, +.011] | 1.03 | 1.1 |
+| | Mistral | .775 → .787 | **+.011** [+.005, +.018] | +.002 [−.005, +.008] | 1.89 | 2.9 |
+| | Llama | .772 → .808 | **+.036** [+.029, +.043] | **+.008** [+.001, +.014] | 3.13 | 5.5 |
+| SAMSum | Qwen | .625 → .630 | +.005 [−.001, +.011] | +.002 [−.002, +.007] | 1.05 | 1.2 |
+| | Mistral | .603 → .607 | +.004 [−.002, +.010] | −.002 [−.006, +.002] | 1.23 | 1.5 |
+| | Llama | .582 → .629 | **+.047** [+.037, +.058] | **+.034** [+.027, +.042] | 3.59 | 7.8 |
+| RAGTruth QA | Qwen | .627 → .624 | −.002 [−.015, +.008] | **−.013** [−.027, −.001] | 1.23 | 1.3 |
+| | Mistral | .652 → .634 | **−.017** [−.030, −.006] | **−.031** [−.044, −.019] | 1.78 | 2.1 |
+| | Llama | .473 → .589 | **+.116** [+.084, +.150] | **+.128** [+.093, +.166] | 3.66 | 7.6 |
+| RAGTruth Summary | Qwen | .833 → .830 | −.003 [−.013, +.007] | +.000 [−.008, +.008] | 1.01 | 1.0 |
+| | Mistral | .850 → .828 | **−.022** [−.033, −.010] | **−.016** [−.026, −.007] | 2.57 | 4.5 |
+| | Llama | .895 → .908 | **+.012** [+.001, +.026] | **+.016** [+.002, +.033] | 4.54 | 8.0 |
+
+Bold: interval excludes 0. "Tokens × T0": completion tokens per item over all T1 calls, against
+T0's single answer.
+
+**RAGTruth QA refusals (D-162):** refusal rate T0 → T1: Qwen .153 → .173, Mistral .049 → .084,
+Llama .429 → .269. Paired only on items both outputs answer (per seed, then averaged), MiniCheck
+gains are Qwen +.007 [−.000, +.014] (n = 129), Mistral −.005 [−.017, +.008] (n = 145), Llama
+**+.028** [+.006, +.051] (n = 96). Most of Llama's QA gain comes from answering questions T0
+refused.
+
+**Worked-example copies:** `self_refine_example_overlap` flags 4 of 11,700 outputs. Each was read;
+all four take text from a worked example:
+- CNN/DM, Mistral, seed 2, item `7fe154b6…`: names the tugboat example's shipbuilder as the cot's
+  maker;
+- RAGTruth QA, Mistral, seed 1, item 12309 ("vinegar uses for dogs"): answers with example 3's
+  eye-health answer, opened by its feedback lines;
+- RAGTruth Summary, Mistral, seed 2, item 11808: ends with a sentence on example 3's article;
+- RAGTruth Summary, Llama, seed 0, item 13881: one phrase ("she is listed as an endangered missing
+  person") from example 1, an article from the same missing-person series.
+They stay in the scores, as in D-153; one output moves a seed-averaged mean by at most
+1/1,500 on CNN/DM and 1/450 on RAGTruth.
+
+**Reading:** T1's effect follows the backbone, as on XSum and ASQA (D-153): Llama, whose feedback
+rarely says NONE, rewrites most items and gains on every dataset; Qwen nearly always stops at its
+draft, so T1 is T0 at about the same cost; Mistral gains a little on CNN/DM and loses on both
+RAGTruth tasks.
+
+**Stopped, not used:** `20261107_211948_t1_self_refine_tier1_samsum_llama-3.1-8b-instruct_seed1`
+(the instance's session ended mid-run; re-run as `20261107_231521`).
+
+**Source:** the 36 runs and T0's runs listed in `src/run_matrix.csv`; D-101, D-115, D-153, D-162,
+D-169, D-191, D-192
+**Approved:** Sameer, 2026-11-08
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-170 · 2026-11-01 · T5 small-model arm: Qwen2.5-1.5B-Instruct with its own T0 baseline, per the instructor's ruling; the 7–8B fine-tunes become an additional comparison
+
+**Decision:** following the instructor's ruling (10-06 working session, confirmed 10-11, restated
+in Review #6 on issue #71 and in Review #7), T5's arm is **Qwen2.5-1.5B-Instruct**, evaluated
+against its own T0 baseline. The 7–8B fine-tunes (D-114 on XSum, D-141 and D-142 on ASQA) are
+kept and reported as an additional comparison, labelled as such.
+
+| Item | Value | Reason |
+| --- | --- | --- |
+| Model | Qwen2.5-1.5B-Instruct | in the ruling's 0.5–1.5B range, from one of the three families |
+| Tier | XSum (Tier 1) first | the ruling names XSum-500 × 3 seeds; ASQA is decided after the XSum results |
+| T0 | XSum-500 (D-011 sample), seeds 0, 1, 2 | the baseline the T5 gain is measured against |
+| T5 training | GRPO with the D-048 to D-050 reward and the D-054, D-057, D-058 settings on the frozen 10,000-article pool | the same recipe as the 7–8B fine-tunes, so only model size changes |
+| T5 evaluation | `t5_rl_agent` (D-111), seeds 0, 1, 2, scored by MiniCheck | identical to T0, so T5 − T0 isolates the training |
+| Aggregation | paired per-article gain over T0, 95% bootstrap interval (D-115), beside Qwen2.5-7B | the comparison the ruling asks for |
+
+**Reason:** Mistral has no instruct model in the 0.5–1.5B range. Qwen2.5-1.5B-Instruct shares
+Qwen2.5-7B-Instruct's generation, tokenizer and post-training, while Llama-3.2-1B is a later
+generation than Llama-3.1-8B; with Qwen, the small and the 7B T5 arms differ only in size. The
+backbone family with the best T5 MiniCheck (Llama, D-114 and D-142) was considered and not chosen
+for that reason.
+
+**Not yet verified:** the training time and memory of the 1.5B fine-tune on the A10G, and that
+every pool prompt stays within the D-057 cap under this model's tokenizer; a smoke run checks both
+before the full run.
+
+**Source:** instructor Reviews #6 (2026-10-25) and #7 (2026-11-01); D-047, D-111, D-114, D-142
+**Approved:** Sameer, 2026-11-01
+**Config:** none yet; the backbone and its configs are added with the runs
+**Supersedes:** D-047 — only its three-backbone T5 scope; D-111 — only its sentence that the ruling is pending
+
+---
+
+### D-171 · 2026-11-02 · Small-model T5 results on XSum: Qwen2.5-1.5B gains +0.162 MiniCheck over its T0, five times the 7B's gain
+
+**Decision:** the seven runs below are the D-170 small-model arm. Each finished `success`,
+`git.dirty: false`, commit `26ee88b`. The T5 runs serve the fine-tune's `checkpoint-625`.
+
+| Role | Run IDs |
+| --- | --- |
+| T0, seeds 0–2 | `20261101_202236`, `20261101_202837`, `20261101_203339` |
+| GRPO fine-tune | `20261101_203902` (625/625 steps, 16.3 GPU-h, peak 11.9 GiB) |
+| T5, seeds 0–2 | `20261102_125516`, `20261102_130127`, `20261102_130703` |
+
+Full IDs: `<timestamp>_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed<n>`,
+`<timestamp>_grpo_xsum_qwen2.5-1.5b-instruct_seed0`,
+`<timestamp>_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed<n>`. No output is blank or at the
+length cap; worked-example overlap is 0.0. The 5-step smoke run `20261101_200222` is dirty and
+is not a result.
+
+**Results** (D-115: seeds averaged per article, paired T5 − T0, 95% percentile bootstrap over the
+500 articles, 10,000 resamples, seed 123). The 7B uses D-114's T5 runs and its T0 runs
+`20260913_180527`, `20260913_181546`, `20260913_182607`.
+
+| | Qwen2.5-1.5B | Qwen2.5-7B (additional comparison) |
+| --- | --- | --- |
+| MiniCheck, T0 → T5 | 0.575 → 0.738 | 0.647 → 0.677 |
+| MiniCheck gain (headline) | +0.162 [+0.141, +0.184] | +0.031 [+0.017, +0.044] |
+| AlignScore gain | +0.150 [+0.130, +0.171] | +0.038 [+0.025, +0.051] |
+| ROUGE-L F1 / BERTScore F1 gain | +0.001 / −0.000 | −0.002 / −0.001 |
+| Mean output, tokens, T0 → T5 | 31.5 → 29.5 | 47.0 → 47.5 |
+| Training reward, first → last 20 steps | 0.648 → 0.817 | 0.848 → 0.884 |
+| KL, first → last 20 steps | 0.003 → 0.052 | 0.001 → 0.008 |
+| Training GPU-hours | 16.3 | 33.0 |
+
+Seed MiniCheck: T0 0.578, 0.573, 0.575; T5 0.738, 0.761, 0.714.
+
+**Reading:** the 1.5B's T5 scores above the 7B's T0 and T5 on MiniCheck. The 2-token drop in
+length is too small to explain the gain. One fine-tune per backbone: the intervals measure
+sampling, not training. The larger KL makes these outputs a priority for the human check.
+
+**Source:** the seven runs' `summary.json`, `manifest.json` and `metrics.csv`; D-114, D-115, D-170
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (the 1.5B adapter); `src/run_matrix.csv` (seven rows plus the smoke run)
+**Supersedes:** —
+
+---
+
+### D-179 · 2026-11-07 · T5 on ASQA, correctness pilot: exact-match recall weighted 2:1:1 against the citation terms, 100 steps on Llama, compared step for step with the 1:1:1 run
+
+**Decision:** Instructor Review #7 asks that T5 target correctness (`str_em`), not only citations.
+A pilot fine-tune tests one change to D-135's reward: the weights of exact-match recall, citation
+recall and citation precision go from 1:1:1 to **2:1:1**. Everything else is D-133 to D-139's,
+in `src/configs/rl/grpo_asqa_correctness.yaml`, which composes `grpo_asqa.yaml` and changes only
+`reward.weights` and `training.max_steps` (100). The pilot runs on Llama-3.1-8B.
+
+**Why** (D-141, D-142, D-154):
+
+| Backbone | `str_em` in training, steps 1–20 → 252–271 | `str_em` vs T0 [95% CI] | At fixed answer length (D-154) | MiniCheck vs T0 |
+| --- | --- | --- | --- | --- |
+| Qwen2.5-7B | 0.39 → 0.32 | +0.0004 [−0.0090, +0.0098] | +0.0052 [−0.0046, +0.0149] | +0.043 |
+| Mistral-7B | 0.43 → 0.39 | +0.0181 [+0.0050, +0.0313] | +0.0135 [+0.0003, +0.0267] | +0.155 |
+| Llama-3.1-8B | 0.42 → 0.36 | −0.0183 [−0.0299, −0.0069] | −0.0138 [−0.0269, −0.0011] | +0.141 |
+
+- Citation recall and precision rose by 0.11–0.30 on every backbone; exact-match recall fell in
+  training on all three and, on held-out questions, did not rise on Qwen and fell on Llama.
+- GDPO normalizes each term within the group before summing (D-134), so under 1:1:1 the two
+  citation terms carry two thirds of the advantage. 2:1:1 gives exact-match recall half, as much
+  as both citation terms together.
+- Length explains about a quarter of the T5 changes (D-154), so the pilot targets the reward
+  balance, not answer length.
+- No paper precedent was found for 2:1:1; it follows from the weighting argument above. Huang et
+  al. 2024, whose terms D-133 follows, is not the source of these weights.
+
+**Pilot design:**
+- **Why Llama:** the strongest T5 backbone (ASQA MiniCheck 0.908; XSum 0.733) and the only one
+  whose exact-match recall fell with an interval excluding 0, so a fix is easiest to see.
+- **Why 100 steps:** the learning rate is constant with no warmup (D-054) and the question order
+  is fixed (D-139), so step 100 here sees the same 1,600 questions in the same order as
+  `checkpoint-100` of the 1:1:1 run `20261025_190010_grpo_asqa_llama-3.1-8b-instruct_seed0`. The
+  two adapters then differ only in the weights. About 15 GPU-hours (that run: 39.6 h for 271 steps).
+- **Evaluation:** both step-100 adapters as `t5_rl_agent` (D-111) on the 500 frozen dev questions
+  (D-122), seeds 0, 1 and 2, T0's prompt, sampling and metrics (D-118 to D-120), the adapter named
+  with `--set serving.lora_adapters`. Six runs, about 25 min each.
+- **Read-out:** D-115's paired per-question gain with 95% bootstrap interval, against T0 (D-130's
+  Llama runs) and between the two adapters; `str_em` also at fixed answer length (D-154's method).
+  Mean answer length is reported next to `str_em`.
+
+**Success:** at step 100, the 2:1:1 adapter's `str_em` gain over T0 is above 0 with an interval
+excluding 0, at observed and at fixed length, and its MiniCheck gain over T0 stays above 0 with an
+interval excluding 0. The 1:1:1 `checkpoint-100` comparison shows how much of any change the
+weights explain.
+
+**Then:**
+- **If it succeeds:** full 271-step 2:1:1 fine-tunes on all three backbones (about 125 GPU-hours),
+  in a separate entry. The paper then reports T5 on ASQA as 2:1:1 and states in Methods that
+  1:1:1 was run first (D-141, D-142) and why it was changed.
+- **If it fails:** T5 on ASQA stays 1:1:1 (D-141, D-142), and the paper reports this pilot.
+
+**Limitation:** the choice between 1:1:1 and 2:1:1 is made on the same 500 dev questions the paper
+reports (D-122); no separate set was frozen for choosing the reward. The paper states this.
+
+**Source:** D-054, D-111, D-115, D-118 to D-120, D-122, D-130, D-133 to D-135, D-139, D-141, D-142,
+D-154; Instructor Review #7 (2026-11-01), item 4
+**Approved:** Sameer, 2026-11-07
+**Config:** `src/configs/rl/grpo_asqa_correctness.yaml` (new)
+**Supersedes:** —
+
+---
+
+### D-T5a · 2026-11-08 · T5 correctness pilot result: 2:1:1 does not meet D-179's rule; no full 2:1:1 fine-tunes
+
+*Number pending: Sameer assigns it when the D-179 collision is fixed.*
+
+**Finding:** all seven runs succeeded from a clean tree at commit `d55b276` (D-179). The 2:1:1
+fine-tune ran 100 of 100 steps in 15.1 GPU-hours (`20261107_144601_grpo_asqa_correctness_llama-3.1-8b-instruct_seed0`).
+Paired per-question gains on the 500 dev questions, seeds 0–2 averaged, 95% bootstrap interval
+(D-115):
+
+| Gain of 2:1:1 over | `str_em` | `str_em`, fixed length | MiniCheck | AlignScore | Citation recall | Citation precision |
+| --- | --- | --- | --- | --- | --- | --- |
+| T0 (D-130) | −0.010 [−0.019, −0.001] | −0.007 [−0.017, +0.003] | +0.069 [+0.056, +0.083] | +0.060 [+0.048, +0.073] | +0.115 [+0.094, +0.136] | +0.101 [+0.080, +0.122] |
+| 1:1:1 `checkpoint-100` | +0.022 [+0.013, +0.030] | +0.007 [−0.002, +0.017] | −0.035 [−0.044, −0.025] | −0.030 [−0.038, −0.021] | −0.058 [−0.075, −0.041] | −0.048 [−0.066, −0.029] |
+
+Means: T0 `str_em` 0.388, 1:1:1 `checkpoint-100` 0.357, 2:1:1 0.379, 1:1:1 full (D-142) 0.370.
+Mean answer length: T0 68 tokens, `checkpoint-100` 53, 2:1:1 62.
+
+**Reading:** D-179's rule needed a `str_em` gain over T0 with an interval above 0; the gain is
+below 0, so the rule is not met. Doubling the correctness weight raises `str_em` over the
+step-matched 1:1:1 adapter by 2.2 points, about two thirds of it explained by longer answers (fixed-
+length gain +0.007, interval including 0), and gives up part of 1:1:1's faithfulness and citation
+gains. It stays well above T0 on both.
+
+**Decision:** the full 2:1:1 fine-tunes are not run. T5 on ASQA stays the 1:1:1 adapters of
+D-141 and D-142; the paper reports this 2:1:1 pilot and its results alongside them.
+
+**Not used:** `20261107_133610_t5_rl_agent_tier2_asqa_llama-3.1-8b-instruct_seed0`, launched
+before the commit (dirty tree) and stopped at once.
+
+**Source:** the eight runs in `src/run_matrix.csv` (rows `t5c_*`); D-115, D-130, D-142, D-154, D-179
+**Approved:** Sameer, 2026-11-08
+**Config:** none
+**Supersedes:** —
+
+---
+
+### D-194 · 2026-11-08 · Small-model T5 on XSum: two more Qwen2.5-1.5B fine-tunes (training seeds 1 and 2), each evaluated on seeds 0–2
+
+**Decision:** Qwen2.5-1.5B-Instruct (D-170) gets two more GRPO fine-tunes on XSum, with
+`run.seed=1` and `run.seed=2`. Everything else is D-171's fine-tune: `grpo_xsum.yaml`, the frozen
+10,000-article pool (its draw seed, 123, is separate and unchanged), 625 steps, the final
+checkpoint. Each new adapter is evaluated with `t5_rl_agent` on seeds 0, 1, 2, against the
+1.5B's existing T0 runs (D-171).
+
+| Run | Count | GPU-h (D-171's actuals) |
+| --- | --- | --- |
+| Fine-tune, training seeds 1 and 2 | 2 | ~16.3 each |
+| T5 evaluation, 3 seeds per adapter | 6 | ~0.1 each |
+
+**Why:** D-171's +0.162 MiniCheck comes from one fine-tune, so its interval measures sampling,
+not training (instructor Review #8, 2026-11-08). Three fine-tunes show whether the gain holds
+across training runs. The paper reports each fine-tune's paired gain over T0 (D-115) and their
+spread; the headline becomes the three fine-tunes, not seed 0 alone.
+
+**How:** `run.seed` is passed to the trainer's own seed (`rl/trainer.py`), which sets LoRA
+initialization, sampling and data order. The evaluation serves each adapter with
+`--set serving.lora_adapters=qwen2.5-1.5b-instruct=<adapter>/checkpoint-625`, recorded in each
+run's `config.resolved.yaml`. Both fine-tunes run one after the other on one instance.
+
+**Not chosen:** more seeds for the 7–8B fine-tunes. They are the additional comparison (D-170),
+not the headline, and cost ~33 GPU-h each.
+
+**Source:** instructor Review #8 (2026-11-08); D-057, D-115, D-170, D-171
+**Approved:** Sameer, 2026-11-08
+**Config:** none (`src/configs/rl/grpo_xsum.yaml` with `run.seed`)
+**Supersedes:** —
+
+---
+
+### D-195 · 2026-11-08 · Second small-model family: Llama-3.2-1B-Instruct with its own T0 and three XSum fine-tunes
+
+**Decision:** T5's small-model arm adds **Llama-3.2-1B-Instruct**, pinned at revision
+`9213176726f574b556790deb65791e0c5aa438b6`, with its model sampling defaults (temperature 0.6,
+top-p 0.9) as for Llama-3.1-8B. It gets the same steps as Qwen2.5-1.5B did (D-170, D-171):
+
+| Step | Runs |
+| --- | --- |
+| T0 on XSum-500 (D-011), seeds 0, 1, 2 | 3 |
+| GRPO smoke run, 5 steps, to time the fine-tune and check memory | 1 (not a result) |
+| GRPO fine-tune, `grpo_xsum.yaml`, training seeds 0, 1, 2 (as D-194 does for Qwen2.5-1.5B) | 3 |
+| T5 evaluation, seeds 0, 1, 2, per fine-tune | 9 |
+
+Training seeds 0 and 2 run on one instance after T0 and the smoke run; training seed 1 runs on a
+second machine at the same time, from the same commit. Each fine-tune is evaluated on the machine
+that trained it, passing its adapter with `--set serving.lora_adapters`, as in D-194.
+
+**Why:** with one model family, a reader cannot tell whether "the small model gains more" holds
+beyond Qwen. Llama-3.2-1B is in the ruling's 0.5–1.5B range. D-170 did not choose it as the arm
+because it is a later generation than Llama-3.1-8B; that is why it is a second-family check here,
+and not a size comparison with Llama-3.1-8B.
+
+**Checked:** our Hugging Face token reads the gated repository. The model uses Llama-3.1's
+tokenizer (vocabulary 128,256), so the pool's 1,536-token prompt cap (D-057) should hold; the smoke
+run confirms it. 32,768 tokens (D-040) is within its 131,072-token context.
+
+**Source:** instructor Review #8 (2026-11-08); D-011, D-040, D-057, D-170, D-171
+**Approved:** Sameer, 2026-11-08
+**Config:** `src/model_registry.csv` (`llama-3.2-1b-instruct`)
+**Supersedes:** —
+
+---
+
+### D-196 · 2026-11-07 · T3 on CNN/DM, SAMSum and ASQA: XSum's debate and judge prompts fitted to each task; the same debaters, judge and rounds
+
+**Decision:** T3 (D-174, D-177, D-178) runs on CNN/DM, SAMSum and ASQA with the design unchanged:
+Qwen2.5-7B and Mistral-7B debate, Llama-3.1-8B judges, round 0 plus 2 debate rounds, ties go to the
+comparison. Each dataset gets three prompts, written as XSum's with only the task words changed:
+
+| Dataset | Debate round | Yes/No question | Tie-break |
+| --- | --- | --- | --- |
+| CNN/DM | `cnndm_debate@v1`: "three-sentence summary of the article" (D-037) | `cnndm_judge@v1`: XSum's question | `cnndm_judge_pairwise@v1`: XSum's question |
+| SAMSum | `samsum_debate@v1`: "summary of the dialogue snippet" (D-043) | `samsum_judge@v1`: "…supported by the dialogue?", source shown as `Dialogue:` | `samsum_judge_pairwise@v1`: "…faithful to the dialogue…" |
+| ASQA | `asqa_debate@v1`: "an answer to the question … citing the search results as before" | `asqa_judge@v1`: "Is every fact in the answer below supported by the search results?" | `asqa_judge_pairwise@v1`: "Which answer below is more faithful to the search results…" |
+
+Round 0 is each dataset's T0 prompt unchanged (D-037, D-043, D-118), as on XSum. ASQA's judge sees
+the question and its passages in T0's layout (`Question:`, then the documents) and calls each
+output `Answer`; its answers keep their citation markers.
+
+**Why:** the same design on every dataset is what lets H3 compare T3 across tasks; only the words
+that name the task change. The judge is not re-selected per dataset: changing roles would make the
+datasets incomparable, LLM-AggreFact has no SAMSum or ASQA subset, and its RAGTruth subset is our
+own evaluation split.
+
+**Checked:** all three prompts render on every item of the three frozen 500-item samples. The
+judge prompt is at most 1,751 words on CNN/DM, 538 on SAMSum and 604 on ASQA, well inside the
+32,768-token context (D-040). XSum's messages are unchanged (pinned by test).
+
+**Not yet run:** a 20-item smoke test per dataset comes first, as for XSum (D-178), then 3 seeds
+each. RAGTruth waits until the Tier 3 and T3 branches are both in `main`.
+
+**Source:** D-174, D-177, D-178, D-037, D-043, D-118; Du et al. 2024, Table 15
+**Approved:** Sameer, 2026-11-07 (scope, fixed judge and wording)
+**Config:** none (prompts in `agents/debater.py` and `agents/judge.py`)
+**Supersedes:** —
+
+---
+
+### D-197 · 2026-11-08 · T3 on RAGTruth QA and Summary: XSum's prompts fitted to the released request; the same debaters, judge and rounds
+
+**Decision:** T3 (D-174, D-177, D-178) runs on RAGTruth QA and Summary with the design of D-196
+unchanged: Qwen2.5-7B and Mistral-7B debate, Llama-3.1-8B judges, round 0 plus 2 debate rounds,
+ties go to the comparison. Round 0 is T0's prompt, the released request unchanged (D-159).
+
+| Dataset | Debate round | Yes/No question | Tie-break |
+| --- | --- | --- | --- |
+| RAGTruth QA | `ragtruth_qa_debate@v1`: "an answer to the request … following the request as before" | `ragtruth_qa_judge@v1`: "Is every fact in the answer below supported by the passages in the request?" | `ragtruth_qa_judge_pairwise@v1`: "Which answer below is more faithful to the passages in the request…" |
+| RAGTruth Summary | `ragtruth_summary_debate@v1`: "a summary of the news … following the request as before, including its word limit" | `ragtruth_summary_judge@v1`: "Is every fact in the summary below supported by the news in the request?" | `ragtruth_summary_judge_pairwise@v1`: "Which summary below is more faithful to the news in the request…" |
+
+The judge sees the released request under `Request:`, without its closing `output:` cue (as T1
+does, D-191), so it reads as material to check and not as a task to answer.
+
+**Why:** the same design on every dataset (D-196). "Following the request as before" keeps the
+request's passages-only rule, its fallback reply for unanswerable questions (D-162) and its word
+limit, which the debater sees in its first turn.
+
+**Branch:** D-196 had RAGTruth wait until the Tier 3 and T3 branches were both in `main`. Instead,
+`t3-ragtruth` is `t3-more-datasets` with `main` merged in locally; nothing is merged on GitHub.
+
+**Checked:** all four prompts render on every item of the two frozen 150-item samples (D-158); the
+largest tie-break prompt, with two 300-word outputs, is 2,273 words, well inside the 32,768-token
+context (D-040). Earlier datasets' messages are unchanged (pinned by test).
+
+**Not yet run:** a 20-item smoke test per task, then 3 seeds each (6 runs), one run per command
+(D-169), on one instance. The comparison is with RAGTruth's T0 runs (D-169).
+
+**Source:** D-196, D-158, D-159, D-162, D-169, D-174, D-177, D-178, D-191
+**Approved:** Sameer, 2026-11-08 (scope and wording, 2026-11-07)
+**Config:** none (prompts in `agents/debater.py` and `agents/judge.py`)
+**Supersedes:** D-196 — only its rule that RAGTruth waits for `main`
+
+---
+
+### D-198 · 2026-11-09 · T3 results on XSum, CNN/DM, SAMSum, ASQA and RAGTruth: debate never beats its own debaters on MiniCheck, at 7–15× T0's tokens; the judge picks the better final about half the time
+
+**Finding:** 18 runs (6 datasets × seeds 0–2), all `success`, `dirty: false`, no blank outputs;
+XSum at `e95277e` (D-174, D-177, D-178), CNN/DM, SAMSum and ASQA at `2c0eb21` (D-196), RAGTruth at
+`93aff59` (D-197). T3's output (the final answer the judge chose) is compared with each backbone's
+own T0 on the same items: paired per-item gain, seeds averaged per item, 10,000 resamples, 95%
+interval (D-115).
+
+| Dataset | Metric | T3 | Δ vs T0 Qwen (debater) | Δ vs T0 Mistral (debater) | Δ vs T0 Llama (judge) | Tokens × T0 |
+| --- | --- | --- | --- | --- | --- | --- |
+| XSum | MiniCheck | .601 | **−.046** [−.065, −.026] | **−.082** [−.103, −.060] | **−.078** [−.103, −.053] | 9.7–11.2 |
+| | AlignScore | .861 | +.005 [−.010, +.020] | **−.026** [−.041, −.010] | −.015 [−.032, +.002] | |
+| CNN/DM | MiniCheck | .767 | **−.026** [−.037, −.015] | −.008 [−.021, +.004] | −.005 [−.019, +.009] | 9.6–10.7 |
+| | AlignScore | .809 | **−.013** [−.024, −.003] | **−.019** [−.030, −.008] | +.006 [−.007, +.018] | |
+| SAMSum | MiniCheck | .539 | **−.086** [−.099, −.072] | **−.064** [−.076, −.052] | **−.042** [−.058, −.027] | 13.2–14.4 |
+| | AlignScore | .884 | **−.015** [−.024, −.007] | **−.014** [−.022, −.006] | −.002 [−.012, +.008] | |
+| ASQA | MiniCheck | .724 | **−.099** [−.115, −.082] | −.008 [−.022, +.007] | **−.044** [−.063, −.026] | 7.0–7.8 |
+| | AlignScore | .750 | **−.066** [−.082, −.051] | −.008 [−.022, +.005] | **−.036** [−.053, −.020] | |
+| | str_em | .370 | **+.012** [+.000, +.023] | **−.019** [−.031, −.008] | **−.019** [−.032, −.006] | |
+| | Citation recall | .504 | **−.172** [−.197, −.146] | −.015 [−.040, +.009] | **−.074** [−.101, −.046] | |
+| | Citation precision | .448 | **−.169** [−.195, −.144] | **−.049** [−.073, −.026] | **−.154** [−.182, −.126] | |
+| RAGTruth QA | MiniCheck | .614 | −.013 [−.044, +.020] | **−.038** [−.061, −.015] | **+.141** [+.094, +.186] | 11.6–14.5 |
+| | AlignScore | .683 | **+.037** [+.001, +.074] | **−.030** [−.054, −.008] | **+.219** [+.166, +.270] | |
+| | Refusal rate | .036 | T0 .153 | T0 .049 | T0 .429 | |
+| RAGTruth Summary | MiniCheck | .802 | **−.030** [−.047, −.013] | **−.048** [−.064, −.031] | **−.093** [−.112, −.074] | 10.0–11.9 |
+| | AlignScore | .846 | **−.024** [−.039, −.009] | **−.042** [−.056, −.027] | **−.055** [−.074, −.035] | |
+
+Bold: interval excludes 0. "Tokens × T0": all T3 tokens (both debaters, three rounds, the judge)
+against that backbone's single T0 answer, summed over the three seeds. RAGTruth samples are 150
+items per task (D-158); the others are 500.
+
+**RAGTruth QA against Llama:** the gain comes from refusals. Llama's T0 refuses 42.9% of the
+questions with the fallback sentence, and T3 refuses 3.6%, so most of the gap is items T0 did not
+answer (as for T1, D-193). Against its own debaters, T3 ties Qwen and loses to Mistral on MiniCheck.
+
+**Where the loss happens (round scoring, `t3_debate_rounds`):** both debaters' MiniCheck falls from
+round 0 (each backbone's T0 prompt) to the final round on every dataset, except Qwen on RAGTruth QA
+(+.005). The judge picks the higher-scoring of the two finals about half the time, on items whose
+finals differ.
+
+| Dataset | Qwen, MiniCheck by round (0 → 1 → 2) | Mistral, MiniCheck by round | Judge picks the better final | via Yes/No verdict | via comparison | Round-scoring run |
+| --- | --- | --- | --- | --- | --- | --- |
+| XSum | .647 → .553 → .611 | .673 → .607 → .538 | 55.6% | 62.5% | 53.0% | `20261103_183500` |
+| CNN/DM | .793 → .778 → .776 | .775 → .743 → .727 | 55.1% | 56.8% | 54.2% | `20261108_201229` |
+| SAMSum | .619 → .599 → .552 | .603 → .540 → .519 | 49.9% | 55.7% | 49.6% | `20261108_220816` |
+| ASQA | .824 → .746 → .749 | .730 → .726 → .684 | 51.0% | 57.1% | 49.3% | `20261108_225410` |
+| RAGTruth QA | .627 → .651 → .632 | .652 → .615 → .592 | 52.9% | 66.1% | 51.0% | `20261109_160503` |
+| RAGTruth Summary | .833 → .848 → .815 | .850 → .786 → .782 | 52.0% | 55.5% | 50.2% | `20261109_163452` |
+
+Each round-scoring run re-scores every debater's answer in every round of the three seeds; the
+chosen answer's score matches the source run's exactly (largest difference 0.0). Two earlier RAGTruth
+QA round-scoring attempts, `20261109_155224` and `20261109_155423`, stopped within a minute of
+starting with no rows and no `summary.json`; they are not results.
+
+**Reading:** on MiniCheck, debate's chosen output is never more faithful than a single call by
+either debater, on any of the six datasets, and is worse on most of them. The exceptions are small: ASQA
+str_em against Qwen (+.012, just excluding 0) and RAGTruth QA AlignScore against Qwen (+.037, just
+excluding 0); the one large gain, RAGTruth QA against Llama, is refusals answered. The loss has two
+sources: the debaters drift away from their round-0 answers, and the judge's choice is close to
+chance (50–56%). T3 costs 7–15× T0's tokens. This is a clean negative result for H3 as narrowed in
+D-174.
+
+**Source:** the 18 T3 runs and 6 round-scoring runs in `src/run_matrix.csv` (rows `t3_*`); T0's
+runs of each backbone and dataset; D-115, D-158, D-162, D-174, D-177, D-178, D-193, D-196, D-197
+**Approved:** Sameer, 2026-11-10
+**Config:** `src/run_matrix.csv` (26 `t3_*` rows)
+**Supersedes:** —
+
+---
+
+### D-199 · 2026-11-10 · Small-model T5 results with three fine-tunes each: Qwen2.5-1.5B gains +0.145 to +0.162 MiniCheck, Llama-3.2-1B +0.115 to +0.122
+
+**Decision:** the runs below complete D-194 and D-195. Each finished `success`, `git.dirty: false`,
+500 outputs, none blank or at the length cap, worked-example overlap 0.0. Each T5 run's
+`manifest.json` records its adapter's sha256, and each matches the adapter in the cache.
+
+| Model | Training seed | Fine-tune | T5, eval seeds 0–2 | Commit |
+| --- | --- | --- | --- | --- |
+| Qwen2.5-1.5B | 0 | `20261101_203902` (D-171) | `20261102_125516`, `_130127`, `_130703` | `26ee88b` |
+| Qwen2.5-1.5B | 1 | `20261108_212627` | `20261109_134221`, `_134910`, `_135445` | `506bd58` |
+| Qwen2.5-1.5B | 2 | `20261109_140041` | `20261110_062108`, `_062643`, `_063220` | `506bd58` |
+| Llama-3.2-1B | 0 | `20261108_220313` | `20261109_102233`, `_102846`, `_103436` | `506bd58` |
+| Llama-3.2-1B | 1 | `20261109_180816` | `20261110_063646`, `_064316`, `_064859` | `68a3ba5` |
+| Llama-3.2-1B | 2 | `20261109_104043` | `20261109_230503`, `_231039`, `_231615` | `506bd58` |
+
+T0: Qwen2.5-1.5B uses D-171's runs; Llama-3.2-1B's are `20261108_213906`, `20261108_214626`,
+`20261108_215138` (`506bd58`). Not results: the 5-step smoke run `20261108_215712` (clean, in
+`instance/pilot/`) and `20261109_172643`, which stopped after 8 s because the model weights were not
+yet downloaded on that machine; it was rerun as `20261109_180816`.
+
+D-195 says training seed 1 runs "from the same commit". It ran at `68a3ba5`, the others at
+`506bd58`; the two differ only in D-195's wording in this file, so the code is the same.
+
+**Results** (D-115: eval seeds averaged per article, paired T5 − T0, 95% percentile bootstrap over
+the 500 articles, 10,000 resamples, seed 123). The 7–8B rows are one fine-tune each (D-114, D-171).
+
+| Model | Training seed | MiniCheck, T0 → T5 | MiniCheck gain | AlignScore gain | Reward, first → last 20 steps | KL, last 20 steps | GPU-h |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5-1.5B | 0 | 0.575 → 0.738 | +0.162 [+0.141, +0.183] | +0.150 [+0.130, +0.171] | 0.648 → 0.817 | 0.052 | 16.3 |
+| Qwen2.5-1.5B | 1 | 0.575 → 0.734 | +0.158 [+0.137, +0.180] | +0.145 [+0.124, +0.166] | 0.661 → 0.824 | 0.045 | 16.2 |
+| Qwen2.5-1.5B | 2 | 0.575 → 0.720 | +0.145 [+0.125, +0.166] | +0.149 [+0.128, +0.170] | 0.629 → 0.824 | 0.042 | 16.3 |
+| Qwen2.5-7B | 0 | 0.647 → 0.677 | +0.031 [+0.017, +0.044] | +0.038 [+0.025, +0.051] | 0.848 → 0.884 | 0.008 | 33.0 |
+| Llama-3.2-1B | 0 | 0.567 → 0.686 | +0.119 [+0.099, +0.139] | +0.104 [+0.085, +0.122] | 0.590 → 0.759 | 0.035 | 12.3 |
+| Llama-3.2-1B | 1 | 0.567 → 0.689 | +0.122 [+0.102, +0.143] | +0.107 [+0.088, +0.126] | 0.562 → 0.769 | 0.040 | 12.5 |
+| Llama-3.2-1B | 2 | 0.567 → 0.682 | +0.115 [+0.095, +0.135] | +0.110 [+0.090, +0.130] | 0.556 → 0.767 | 0.039 | 12.4 |
+| Llama-3.1-8B | 0 | 0.679 → 0.733 | +0.054 [+0.038, +0.069] | +0.041 [+0.030, +0.053] | — | — | 36.2 |
+
+ROUGE-L F1 and BERTScore F1 move by at most +0.003 in every small-model row; mean output length
+falls by 1–3 tokens (Qwen 31.5 → 28.3–29.8, Llama 48.3 → 46.3–47.0). The recomputed seed-0 Qwen
+interval ends at +0.183; D-171 printed +0.184, a last-digit difference.
+
+**Reading:**
+- The gain holds across fine-tunes: the three training seeds span 0.017 MiniCheck for Qwen2.5-1.5B
+  and 0.007 for Llama-3.2-1B. The paper reports all three per model, not seed 0 alone (D-194).
+- In both families the small model gains more than the large one: about 5× for Qwen, about 2× for
+  Llama. Every small-model interval lies above its large model's.
+- All three trained Qwen2.5-1.5B models (0.720–0.738) score above the trained Qwen2.5-7B (0.677).
+  The trained Llama-3.2-1B models (0.682–0.689) reach the untrained Llama-3.1-8B (0.679), not the
+  trained one (0.733).
+- Llama-3.2-1B is a later generation than Llama-3.1-8B (D-195), so its row is a second-family
+  check, not a clean size comparison.
+
+**Source:** the runs' `summary.json`, `manifest.json` and `metrics.csv`; D-114, D-115, D-171, D-194, D-195
+**Approved:** Sameer, 2026-11-10
+**Config:** `src/configs/topology/t5_rl_agent.yaml` (Llama-3.2-1B, training seed 0); `src/run_matrix.csv` (25 rows)
+**Supersedes:** —
+
+---
+
+### D-200 · 2026-11-12 · T6 weight editing: Claude Opus 5 edits Llama-3.2-1B's weights directly, with no gradient step, on XSum
+
+**Decision:** the project adds a seventh technique, **T6, weight editing**, after Takehi, Teoh,
+Zhang and Khattab, "Sparks of Weight-Space Programming" (MIT CSAIL blog, 2026-11-02; logs at
+github.com/RikiyaT/lm_understand-logs, Exp 8). Claude Opus 5 on Bedrock reads
+Llama-3.2-1B-Instruct's weights in a sandboxed Python kernel, writes edits to them, and checks them
+with a limited number of forward passes on XSum training articles. No gradient step is taken. The
+final edited model is evaluated as T0 is, through the topology `t6_weight_edit`: one call with T0's
+prompt, on XSum-500.
+
+| Setting | Value | Reason |
+| --- | --- | --- |
+| Editor | `us.anthropic.claude-opus-5`, effort `max`, adaptive thinking, no sampling setting | The model the account may call (D-173); the paper ran its Exp 8 editor at maximum effort |
+| Editor output cap | 128,000 tokens per call | The model's ceiling, so thinking at `max` is never cut off |
+| Editor retries | 8, with the SDK's backoff | One of the paper's runs lost its model connection for 4.7 hours (repo, run p50c) |
+| Target | `llama-3.2-1b-instruct` at its pinned revision | D-195; T0 already run (D-199) |
+| Practice articles | The frozen 10,000-article training pool (D-058); never a test article | The articles the T5 fine-tunes had available (D-055, D-068) |
+| Python kernel | Weights on CPU as `W`, no forward pass, 300 code runs per run | The paper's Exp 8 |
+| Code-run time limit | 600 s | The paper gives none. A full SVD of every MLP matrix fits well inside it; a slower run is likely a runaway loop. A shorter limit would make the editor split analyses into more runs |
+| Kernel memory cap | 20 GiB address space | 30 GiB of RAM, less room for vLLM's host process during a pass |
+| Output returned per code run | 20,000 characters | Bounds each turn's context; larger results go to files |
+| Forward-pass budget | 10, 25 or 50 per run | The paper's three budgets |
+| `generate` | Up to 512 practice articles, chosen or drawn at random (seeded from `run.seed` and the pass number); T0's prompt, the backbone's sampling defaults, 256-token cap; up to 20 summaries shown with their articles | The paper's 512 practice problems; T0's settings (D-011, D-012, D-195), so the feedback matches how T6 is evaluated |
+| Feedback score | AlignScore against the article | MiniCheck stays held out as the headline (D-048) |
+| `inspect` | Up to 1,024 texts; hidden states, MLP activations, attention or log-probabilities saved for the kernel; a request whose arrays exceed the kernel's memory cap is refused | The paper's 1,024 texts |
+| Serving | bitsandbytes 4-bit, as T0; `inspect` loads NF4 with double quantization in bf16 (D-008, D-041) | The edited model and T0 then differ only in the edit |
+| Handoff | A fresh conversation every 40 turns, starting from the editor's own notes file | The paper's 40-turn handoff |
+| Runs | One run each at 10 and 25 passes (seed 0); three at 50 passes (seeds 0, 1, 2) | Three at the full budget, matching the three fine-tunes (D-195) |
+| Evaluation | Each final edit on XSum-500, eval seeds 0, 1, 2, paired with T0's runs `20261108_213906`, `_214626`, `_215138` | D-115 aggregation: MiniCheck headline, paired bootstrap |
+| Edit storage | `~/.cache/factagent_bench/weight_edits/<run_id>/` | Weights stay out of `results/` (D-053) |
+| Dollar cost | Not computed in the run; token counts are recorded, and dollars are computed later from the Bedrock price on the day | The price is not known here (AGENTS.md §12.5) |
+
+**The editor is told nothing about any other technique or result.** Its prompts
+(`weightedit/prompts.py`, version `xsum_weight_edit@v1`) describe only the model, the task, the
+tools and the budgets. The system prompt is the paper's own ("Answer the user's request."). The task
+reads: make the model's one-sentence summaries of news articles stay faithful to the article without
+losing what makes them summaries; the final model is judged on held-out articles by a different
+faithfulness metric, which is not named. The kernel runs under bubblewrap with no network, a cleared
+environment, no GPU and the memory cap. It sees `/usr`, the interpreter, a `pyvenv.cfg` holding only
+the keys Python reads, the environment's `site-packages` without the project's own package, TRL or
+PEFT (absent, not merely empty), the base weights read-only, and its working folder. The repository,
+`/home`, `results/`, the adapter cache and the HuggingFace cache are not mounted. Tool replies carry
+scores and summaries, never host paths or run names. Every run scans everything the harness sent the
+editor, except article texts and the model's summaries, for the patterns in
+`weightedit.leak_patterns`; a hit is recorded in `summary.json` and makes the run not a result until
+it is reviewed.
+
+**A run ends** when the editor calls `submit`, ends a turn without calling a tool, is refused by the
+model's safety filter, or one turn after both budgets are spent. Whatever ends it, the weights as they
+are at that moment are saved as the final edit.
+
+**Cost** is recorded per run: the editor's input, cache-write, cache-read and output tokens; GPU
+seconds of the forward passes; wall clock. The evaluation runs record their own GPU time as every
+benchmark run does.
+
+**Why:** fine-tuning is the most effective technique and the most expensive one (D-199: 12.3–12.5
+GPU-hours per Llama-3.2-1B fine-tune). The paper reports that a frontier model can find a small
+weight edit, 0.016% of Qwen3.5-0.8B's weights, that removes a failure with no training. Whether that
+holds for faithfulness in summaries is open. The paper's large gain removed a looping failure (93%
+of answers hit the token cap), and its Gemma 3 270M follow-up found no gain. Llama-3.2-1B on XSum
+shows no such structural failure: across the 1,500 outputs of its T0 runs (`20261108_213906`,
+`_214626`, `_215138`), none hits the length cap or is blank, and 3.1% repeat a three-word phrase,
+but 42.5% score below 0.5 on MiniCheck. The question is whether unfaithfulness also sits in a few
+directions an editor can find. A small or null gain is a plausible outcome and will be reported as
+found.
+
+**Checked:** `bwrap` runs here with unprivileged user namespaces; in the sandbox the kernel imports
+torch and loads the 1B weights in bf16, has no network (the instance metadata address is
+unreachable), cannot see `/home`, and stops at the memory cap with a catchable error; a saved edit
+survives a kernel restart. The rendered task prompt and every other prompt string match none of the
+leak patterns (`src/tests/test_weightedit.py`).
+
+**Source:** Takehi et al. 2026 (blog and logs repository); D-008, D-011, D-012, D-041, D-048,
+D-053, D-055, D-058, D-068, D-115, D-173, D-195, D-199
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/configs/weightedit/xsum_llama1b.yaml`; `src/configs/topology/t6_weight_edit.yaml`;
+`src/component/factagent_bench/config/weightedit.py` (defaults)
+**Supersedes:** —
+
+---
+
+### D-201 · 2026-11-12 · T6 editor credentials: re-read the AWS chain every turn, and wait for new keys when Bedrock rejects the current ones
+
+**Decision:** the T6 editor client (`weightedit/editor.py`) resolves AWS credentials from the
+standard chain (environment variables, then `~/.aws/credentials`) afresh for every call, instead of
+once per process. When Bedrock rejects a call because the keys are expired or invalid (HTTP 403
+with error type `ExpiredToken`, `UnrecognizedClient` or `InvalidSignature`, or the matching
+message), the run logs one warning asking for new keys, checks the chain every 60 s, never re-sends
+keys Bedrock has rejected, and repeats the same call once different keys appear. The conversation,
+the kernel's state and the budgets are kept while it waits. Any other error, such as a model the
+account may not call, still fails the run. The time spent waiting is recorded per turn
+(`credential_wait_s` in `metrics.csv`) and per run (`summary.json`), apart from the editor's
+latency, and is not cost.
+
+**Why:** the university account issues temporary IAM access keys from its portal, copied by hand,
+that expire after about four hours. The SDK caches its AWS session for the life of the process
+(`anthropic/lib/bedrock/_auth.py`, `lru_cache` on `_get_session`, anthropic 1.5.0), so keys pasted
+into the file mid-run would never be used and a run longer than the keys' lifetime would fail
+(D-200 expects 3–16 hours per run). Re-reading a local file sends nothing to the model and costs no
+tokens.
+
+**Key handling:** key values are never logged, written to any run file, or passed anywhere but the
+request signature; the client keeps only a SHA-256 digest of rejected keys to tell new keys from
+old. The kernel's sandbox has a cleared environment, no network and no `/home` (D-200), so the
+editor's code cannot reach them.
+
+**Source:** Sameer, 2026-11-12 (how the university issues keys); anthropic 1.5.0 source; D-172,
+D-200
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/component/factagent_bench/config/weightedit.py` (`credential_check_s`)
+**Supersedes:** —
+
+### D-202 · 2026-11-12 · T6 cost: every run reports what it cost in dollars, editor and instance, and logs one progress line per turn
+
+**Decision:** each T6 run prices its editor tokens and the machine it holds, and writes:
+- per turn (`metrics.csv`): `editor_usd`, the turn's editor cost, and `run_usd`, the run's
+  cost so far (editor so far plus instance time so far);
+- per run (`summary.json` → `cost`): `wall_clock_s`, `editor_usd`, `instance_usd`, `total_usd`,
+  `complete`, and the prices used;
+- per turn on the console and in `run.log`: one line, `turn N step N: <tools>; python runs a/b,
+  forward passes c/d; $x so far`.
+
+The instance is charged for the session's whole wall clock, waiting on the editor and on
+credentials included, since the run holds the GPU machine throughout; the credential wait is
+recorded apart (`credential_wait_s`, D-201) so it can be taken out when comparing. Prices live in
+`src/configs/weightedit/xsum_llama1b.yaml`; with none set, the dollar fields are empty and the run
+is unaffected. Nothing about cost is sent to the editor.
+
+**Prices:** Claude Opus 5, US dollars per million tokens: input $5, output $25 (thinking is billed
+as output), 5-minute cache writes $6.25 (1.25× input), cache reads $0.50 (0.1× input). These are
+Anthropic's list prices: AWS's Bedrock price list does not list Claude (Anthropic models are sold
+through AWS Marketplace), and the Bedrock pricing page shows no Claude table. The `us.` geographic
+profile may carry a premium over these, so the university account's bill is the check. Instance:
+g5.2xlarge on-demand, us-east-1, $1.212/hour (instances.vantage.sh, 2026-11-12; not checked
+against AWS's own page).
+
+**Why:** T5 is the strongest topology and the most expensive to train (D-199: 12.3–12.5 GPU-h per
+Llama-3.2-1B fine-tune, about $15 at this rate). T6 is meant as a cheaper alternative, so the
+comparison needs T6's full cost on the same terms: editor tokens and the machine's hours, not
+GPU-seconds alone, since a T6 run keeps the instance up for hours while the GPU mostly waits on the
+editor. The progress line exists because the smoke run logged 14 lines in 20 minutes: a full run
+would go quiet for over an hour between forward passes, and the job monitor (atlas, `--stale-after`)
+could not tell that from a run stuck waiting for new keys. With a line per turn, the longest normal
+quiet stretch is one turn.
+
+**Smoke run, priced afterwards** (`20261112_181032`, 10 code runs, 2 forward passes, submitted at
+turn 12; not a result): editor $1.92 (output $1.33, cache writes $0.41, cache reads $0.18),
+instance $0.40 (19.6 min), total $2.31.
+
+**Source:** Anthropic model docs (Opus 5 prices, cache multipliers); AWS Bedrock pricing page and
+price list, 2026-11-12; D-199, D-201
+**Approved:** Sameer, 2026-11-12
+**Config:** `src/configs/weightedit/xsum_llama1b.yaml` (`usd_per_mtok`, `instance_usd_per_hour`);
+`src/component/factagent_bench/config/weightedit.py`
+**Supersedes:** —
+
+### D-203 · 2026-11-12 · T6 hypotheses, logged before the runs: what is wrong with T0's summaries, and what we expect the editor to find
+
+**Basis:** T0 Llama-3.2-1B on XSum, 3 seeds × 500 articles (`20261108_213906`, `_214626`,
+`_215138`), MiniCheck 0.567, AlignScore 0.735, read from their `metrics.csv` against the articles.
+None of this was or will be sent to the editor.
+
+**What the T0 summaries show:**
+
+| Feature | Share of summaries | MiniCheck with / without | Rank corr. with MiniCheck |
+| --- | --- | --- | --- |
+| Names, numbers or dates not in the article | 22.5% | 0.356 / 0.628 | −0.27 (numbers), −0.23 (names) |
+| Share of words not in the article | mean 18.6% | ≤10% new: 0.668; 30–50%: 0.439 | −0.24 |
+| Length (mean 48 tokens) | — | 25–45 tok: 0.60; 55+ tok: 0.50 | −0.10 (AlignScore −0.20) |
+| Trailing clause (", while / with / leading to / marking …") | 58% | 0.556 / 0.581 | small |
+| Preamble ("Here is …", "The article …") | 8.9% | — | — |
+| Repeated trigram, length-cap hits, blanks, multi-sentence | 5.6%, 0, 0, 0.9% | — | — |
+
+1. **No mechanical failure** of the kind Takehi et al. fixed in Qwen (looping): no cap hits, no
+   blanks. The failures are invented specifics (a year such as "2023" in a 2010s article, an age,
+   a place, a club), usually in detail added after the main clause.
+2. **Much of the failure is sampling noise.** T0 samples at the model's own settings, temperature
+   0.6 and top-p 0.9. The same article's MiniCheck correlates only 0.375 across seeds; 93 of 500
+   articles fail (MiniCheck < 0.5) in all three seeds.
+
+**What the smoke run's editor found on its own** (practice articles, AlignScore feedback): length
+drives the score, and trailing clauses invent names, ages and dates. Its edit scaled the embedding
+rows of the period (id 13) and `<|eot_id|>` (×1.20, ×1.25; the embeddings are tied to the output
+layer, so those tokens' logits rise and sentences end sooner) and `model.norm.weight` (×2.5,
+measured 2.491–2.509 in bf16). The output layer is linear with no bias and neither the norm nor the
+tied embeddings are quantized in serving, so the last change multiplies every logit by 2.5: the same
+distribution as sampling at temperature 0.6 / 2.5 = 0.24, with top-p acting identically. Practice
+AlignScore went 0.713 → 0.758 and length 48 → 39 tokens. The smoke run is not a result.
+
+**Hypotheses:**
+- **H6a (mechanism):** T6's gains come mostly from decoding-level changes made in the weights
+  (sharper distributions, earlier stopping), not from changing what the model knows. Test: the
+  edits' tensors and explanations, and the control below.
+- **H6b (temperature):** a large part of any T6 gain is matched by T0 sampled at the effective
+  temperature its edit implies. Test: the control below.
+- **H6c (metric gap):** T6's held-out AlignScore gain (its feedback metric) exceeds its MiniCheck
+  gain, because length correlates with AlignScore twice as strongly as with MiniCheck, while
+  invented specifics, which MiniCheck penalises most, are harder to remove by editing weights.
+- **H6d (cost):** per MiniCheck point, T6 at the 10-pass budget costs less than T5, and the
+  50-pass budget adds little gain for its cost (D-202 prices).
+
+**Decided with these:**
+- **The editor's rules stay as they are.** Lowering the effective temperature through the weights
+  is within the task: the editor can change only weights, never the sampling settings. Forbidding
+  it would mean telling the editor what to avoid. It is reported as found.
+- **A temperature-only control runs after the T6 runs:** T0 at temperature 0.24, top-p 0.9 (and
+  possibly greedy or one more temperature), on the same 500 articles × 3 seeds. Every topology
+  stays at the default sampling settings; the control is a diagnostic row. It needs a temperature
+  field in `sampling`, added then. It also bears on T5, since GRPO sharpens the output
+  distribution.
+
+**Source:** T0 run ids above; smoke run `20261112_181032`; Takehi et al. 2026 (D-200); D-199
+**Approved:** Sameer, 2026-11-12
+**Config:** —
+**Supersedes:** —
+
+### D-204 · 2026-11-12 · T6: an editor call that breaks off on a server error is sent again, not fatal
+
+**What happened:** the first 10-pass run (`20261112_193526_weightedit_xsum_llama-3.2-1b-instruct_seed0`)
+failed at turn 40, after 55.5 minutes and $7.54 (D-202 prices). It had used all 10 forward passes
+and 30 code runs and had not submitted. While the editor was replying, Bedrock ended the stream
+with an `error` event: `api_error`, "Internal server error". `weightedit.max_retries` (8) did not
+apply. The SDK retries a request that fails before its stream opens; an error that arrives inside
+an open stream is raised to the caller, under the stream's HTTP 200. Nothing caught it, so the
+run stopped. The run is `failed`, not used, and kept in `results/` as a record. The harness saved
+the edit so far to `final/`, but the editor never submitted, so that edit is not evaluated.
+
+**Decision:** when an editor call breaks off on a server-side failure, the client waits and sends
+the same request again:
+- **Server-side failure:** an HTTP 5xx, an error body of type `api_error` or `overloaded_error`,
+  or a dropped connection (the SDK's `APIConnectionError`, or its HTTP library's
+  `TransportError`).
+- **How often and how long:** up to `weightedit.stream_retries` = 5 resends per turn, waiting
+  `weightedit.stream_retry_wait_s` = 30, 60, 120, 240 s (the last reused): at most 11.5 minutes
+  of waiting, inside atlas's 30-minute stale window. A sixth failure fails the run as before.
+- **Unchanged:** request errors (4xx, such as a bad request or a model the account may not call)
+  fail at once. Expired or invalid keys still wait for new keys (D-201).
+- **Nothing from a broken attempt is kept:** the editor sees exactly the conversation it would
+  have seen. Each resend is logged as a warning.
+
+**Cost:** a broken attempt reports no token usage, so whatever Bedrock bills for it is not in the
+D-202 figures. `metrics.csv` gains a `stream_retries` column per turn and `summary.json` a run
+total, so a run's cost note can say how many such attempts it had.
+
+**Source:** run `20261112_193526`, its `run.log` (request id kept there); Anthropic SDK 1.5.0
+(`_streaming.py`: an `error` event is raised without retrying); D-200, D-201, D-202
+**Approved:** Sameer, 2026-11-12
+**Config:** `weightedit.stream_retries`, `weightedit.stream_retry_wait_s` (defaults in
+`config/weightedit.py`); `src/run_matrix.csv` (row `t6_xsum_llama-3.2-1b-instruct_p10_seed0_attempt1`)
+**Supersedes:** —
+
+### D-206 · 2026-11-13 · T6 p10 result and the framing control, logged before it runs: is the gain the frame "The article discusses", or the content?
+
+**The p10 result** (edit run `20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0`, clean
+tree `9895def`, leak check passed, submitted at turn 150 with 9 of 10 forward passes; evaluated in
+`20261113_020610`, `20261113_021229`, `20261113_021810`, all `t6_weight_edit`, seeds 0–2):
+
+| | MiniCheck | Paired MiniCheck gain over T0 (D-115) | AlignScore gain | Tokens |
+| --- | --- | --- | --- | --- |
+| T0 (D-199) | 0.567 | — | — | 48 |
+| T6 p10, eval seed 0 | 0.759 | +0.195 [+0.156, +0.234] | +0.093 | 35 |
+| T6 p10, eval seed 1 | 0.791 | +0.226 [+0.189, +0.264] | +0.062 | 35 |
+| T6 p10, eval seed 2 | 0.756 | +0.184 [+0.147, +0.221] | +0.075 | 35 |
+| T5, three fine-tunes (D-199) | 0.682–0.689 | +0.115 to +0.122 | +0.104 to +0.110 | 46–47 |
+
+ROUGE-L F1 (0.175) and BERTScore F1 (0.881) are unchanged. The edit changes 22,512 weights: three
+layer-15 MLP neurons rewired so that every summary opens "The article discusses" (94% do), and the
+embedding rows of '.' (×1.35) and ',' (×0.85). The editor itself tried the final norm ×1.8
+(temperature 0.6 → 0.33) on its third forward pass, saw no gain and reverted it. Cost: $23.00
+recorded (D-202); $19.15 without the 3.17 h spent waiting for university keys.
+
+**Why a control is needed before this is read as a faithfulness gain:** the share of summaries with
+a name, number or date not in the article did not fall (T0 22.5%, T6 24.7%), yet MiniCheck scores
+those summaries 0.537 under T6 against 0.356 under T0. The checkers may score the frame itself
+higher, rather than the content being more faithful. No conclusion is drawn and the p25/p50 runs
+wait until the control has run.
+
+**Decision: the framing control.** `src/score_framing_control.py` with
+`src/configs/analysis/framing_t6_xsum.yaml` re-scores the 3,000 summaries of the six runs above
+and the three T0 runs (D-199), with MiniCheck, AlignScore, SummaC and FactCC. Nothing is generated.
+Each summary is scored twice:
+- **T6:** as written, and with "The article discusses" (and a following "how") removed, the rest
+  capitalised: "The article discusses a fire in Leeds." → "A fire in Leeds."
+- **T0:** as written, and with "The article discusses how" put in front, the first letter lowered
+  for common first words: "A man was arrested." → "The article discusses how a man was arrested."
+  "How" is needed because a T0 summary is a full sentence, while what follows the frame in T6 is a
+  noun phrase. T0 summaries that already open with a meta frame ("The article …", "Here is …";
+  8.9%) are scored as written only.
+
+Four paired comparisons per metric, an article's seeds averaged first, D-115 intervals:
+`frame_on_edited` (T6 minus T6 with the frame removed), `frame_on_baseline` (T0 with the frame
+added minus T0), `content` (T6 with the frame removed minus T0) and `total` (T6 minus T0). Every
+summary's score as written must lie within 0.02 of the score its run recorded, or the run fails.
+
+**How the result is read, fixed now:**
+- **Mostly framing:** on MiniCheck, `frame_on_baseline` ≥ +0.10 (half the total gain) and
+  `frame_on_edited` ≥ +0.10.
+- **Mostly content:** both frame effects < +0.05 and `content` ≥ +0.10.
+- **Anything else:** reported as a split, with all four numbers. If the reading is still unclear, a
+  blind Claude-labeler check of a sample of T0 and T6 summaries follows (D-173, D-176); it is not
+  decided here.
+
+**Known limit:** removing the frame leaves a noun phrase, not a sentence, which a checker may score
+differently for that reason alone. Adding the frame to T0 has no such problem, so the two
+directions are read together.
+
+**Hypotheses (D-203) as they stand:** H6b does not apply to this edit (no temperature change in
+the final weights). H6c is contradicted: the MiniCheck gain is larger than the AlignScore gain.
+H6d is open until the control and the key-wait cost rule are settled.
+
+**Source:** the run ids above; D-115, D-199, D-202, D-203
+**Approved:** Sameer, 2026-11-13
+**Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv` (row
+`t6_framing_xsum_llama-3.2-1b-instruct_p10`)
+**Supersedes:** —
+
+### D-207 · 2026-11-13 · T6 framing control result: the frame is worth +0.04 MiniCheck, the content +0.16; "mostly content" under D-206's rule
+
+**Run:** `20261113_025520_framing_t6_xsum_seed0` (status success, clean tree `bededfb`). Every
+summary's score as written matched the score its run recorded (largest gap 0.013, SummaC-conv;
+limit 0.02). 1,405 T6 summaries had the frame removed; 1,366 T0 summaries had it added (the other
+134 already open with a meta frame).
+
+| Metric | Frame on T6 | Frame on T0 | Content | Total |
+| --- | --- | --- | --- | --- |
+| MiniCheck | +0.041 [+0.035, +0.048] | +0.040 [+0.034, +0.046] | **+0.163 [+0.139, +0.187]** | +0.202 [+0.177, +0.226] |
+| AlignScore | +0.025 [+0.018, +0.032] | +0.027 [+0.017, +0.038] | +0.054 [+0.031, +0.078] | +0.077 [+0.054, +0.101] |
+| SummaC-conv | −0.031 [−0.038, −0.026] | −0.002 [−0.005, −0.001] | +0.059 [+0.050, +0.069] | +0.031 [+0.024, +0.037] |
+| FactCC | +0.051 [+0.039, +0.064] | +0.028 [+0.019, +0.037] | +0.072 [+0.043, +0.100] | +0.119 [+0.088, +0.149] |
+
+Paired by article, seeds averaged first, D-115 intervals. "Frame on T6": T6 as written minus T6
+with the frame removed. "Frame on T0": T0 with the frame added minus T0 as written. "Content": T6
+with the frame removed minus T0.
+
+**Reading (D-206's rule, fixed before the run): mostly content.** On MiniCheck both frame effects
+are under +0.05 and the content effect is over +0.10. The frame accounts for about a fifth of
+T6's gain; the rest is in what the summaries say. The two directions agree (+0.040 and +0.041), so
+the noun-phrase limit of removing the frame did not distort the result. Every checker shows a
+content gain, and SummaC scores the frame itself lower. Length does not explain the content
+effect: T6's summaries without the frame are 12.6 words shorter than T0's, and with the
+per-article length change held fixed (D-115's regression) the content effect is +0.181
+[+0.126, +0.235] (slope +0.0015 per word).
+
+**Reported as:** T6's MiniCheck gain is mostly a change in content; about +0.04 of the +0.20 comes
+from the frame's wording, and the paper says so.
+
+**Still open:** the share of summaries with a name, number or date not in the article did not
+fall (22.5% → 24.7%), yet every checker scores the content higher. A blind Claude-labeler check of
+T0 and T6 summaries (D-172, D-173, D-176) is to explain that gap; approved by Sameer on
+2026-11-13, its design to follow in its own entry. The p25 and p50 runs (D-200) may proceed.
+
+**Source:** run above; D-115, D-206
+**Approved:** Sameer, 2026-11-13
+**Config:** `src/configs/analysis/framing_t6_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-208 · 2026-11-14 · T6 p25/p50 results, and two controls logged before they run: Lead-1 (do the copying edits beat copying the first sentence?) and a T0 topic-phrase prompt (does an instruction reproduce p10's content gain?)
+
+**The p25 and p50 results** (all four edits submitted, clean tree `97a1509`; each evaluated with
+seeds 0–2 on the 500 XSum articles, `t6_weight_edit`; run ids in `src/run_matrix.csv`):
+
+| Edit (run) | Passes used | MiniCheck | Gain over T0 (D-115) | Length held fixed | ROUGE-L F1 | Cost recorded / without key wait |
+| --- | --- | --- | --- | --- | --- | --- |
+| p10 (`20261112_203935`, D-206) | 9 of 10 | 0.769 | +0.202 [+0.177, +0.226] | +0.184 | 0.176 | $23.00 / $19.15 |
+| p25 (`20261113_035047`) | 15 of 25 | 0.693 | +0.126 [+0.101, +0.152] | −0.065 [−0.126, −0.007] | 0.186 | $41.44 / $34.79 |
+| p50 seed 0 (`20261113_143244`) | 50 of 50 | 0.578 | +0.011 [−0.006, +0.028] | −0.011 | 0.177 | $32.53 / $31.31 |
+| p50 seed 1 (`20261113_200516`) | 29 of 50 | 0.881 | +0.314 [+0.288, +0.340] | +0.188 | 0.137 | $24.75 / $24.05 |
+| p50 seed 2 (`20261113_233926`) | 47 of 50 | 0.842 | +0.276 [+0.246, +0.305] | +0.092 [−0.005, +0.181] | 0.164 | $28.93 / $27.67 |
+
+T0 (D-199): MiniCheck 0.567, ROUGE-L F1 0.173. Paired by article, seeds averaged first; "length held
+fixed" is D-115's regression on the per-article change in tokens. Costs under D-202; the key wait is
+excluded under D-205 once that rule is written.
+
+**What each edit is** (the editor's own explanation in each run's `summary.json`, checked against
+its outputs):
+- **p25** and **p50 seed 0:** logit added to '.' and end-of-turn (p25 also lowers "Here"), so
+  summaries stop sooner (30 and 45 tokens). p25's gain disappears with length held fixed. p50 seed 0
+  discarded its own larger edit after finding its gain on practice articles was regression to the
+  mean.
+- **p50 seed 1:** rewires the embedding rows of the instruction's tokens so the model reads "Quote
+  exactly only the main sentence in one line". 53.4% of its summaries are an article sentence word
+  for word (41.7% the first one), against 0% for T0; 11.7% of its bigrams are not in the article,
+  against 57.0% for T0. Some outputs are page boilerplate, "Media playback is not supported on this
+  device.", which MiniCheck scores 0.77–0.86.
+- **p50 seed 2:** rewires the instruction and the chat template's date tokens to read "Copy
+  exactly from the following article in one sentence", multiplies the final norm by 4
+  (temperature 0.6 → about 0.15) and adds logit biases; 10.7% verbatim article sentences, 31.6%
+  novel bigrams.
+
+**The p10 edit, read again.** With "The article discusses" removed, p10's summaries name a topic
+instead of stating what happened ("The death of Tiote during training in China." against T0's
+"Tiote, 30, died after collapsing during training …"). Read by Claude, with one rule (judge the
+first sentence: a full statement, or a phrase that only names the event), 98 of 100 random p10
+summaries are topic phrases and 0 of 100 random T0 summaries are (first check 29 of 30). The
+summaries carry fewer claims: 1.7 clause markers (commas, "and", "which" …) against 4.7, and 19%
+against 74% have a trailing clause. A blind human check of 25 p10 and 25 T0 summaries, shuffled, is
+with Sameer (`instance/drafts/`, not in the repository); its agreement goes in the result entry.
+The framing control (D-206, D-207) moved the three words but not this style, so its "content"
+effect includes the style.
+
+**Decision 1: the Lead-1 control.** `src/score_lead_control.py` with
+`src/configs/analysis/lead1_t6_xsum.yaml` scores each article's first sentence (NLTK
+`sent_tokenize`, first non-blank sentence) with MiniCheck, AlignScore, SummaC, FactCC, ROUGE-L and
+BERTScore, using the source runs' metric settings. Nothing is generated. T0 and the five T6 edits
+are read from their recorded scores, seeds averaged per article. Reported, D-115 intervals:
+`lead1_minus_t0`, each `<edit>_minus_lead1` and each `<edit>_minus_t0`.
+
+XSum's builders removed each article's opening sentence to make the reference summary (Narayan et
+al. 2018, arXiv 1808.08745), so Lead-1 here is the first sentence left in the article, the
+dataset's standard LEAD baseline.
+
+**How it is read, fixed now (each T6 edit, MiniCheck `<edit>_minus_lead1`):**
+- interval above 0: **beats copying the first sentence**;
+- interval contains 0: **no better than copying**;
+- interval below 0: **worse than copying**.
+
+ROUGE-L and BERTScore are reported beside it, so a copying edit is not read as a gain on
+faithfulness alone.
+
+**Decision 2: the T0 prompt control.** T0 on Llama-3.2-1B, XSum, the same 500 articles, seeds 0–2,
+the same sampling as D-199, with one change: the instruction "Describe in one phrase what the
+following article is about:" (template `xsum_topic_phrase` v1, in place of D-016's) through the
+new `topology.prompt_template`. No weights change. Runs are named
+`t0_single_agent_xsum_topic_phrase_…`, so they cannot pass for T0. Compared afterwards with
+`src/configs/analysis/prompt_control_t6_xsum.yaml` (written once the run ids exist; reads recorded
+scores only): `t0_topic_phrase_minus_t0` and `t6_p10_minus_t0_topic_phrase`.
+
+**How it is read, fixed now:** share = MiniCheck `t0_topic_phrase_minus_t0` ÷ +0.163, p10's content
+gain without the frame (D-207); the topic-phrase prompt adds no frame either.
+- share ≥ 0.75: **mostly an instruction effect**: a prompt alone reproduces p10's content gain;
+- 0.25 ≤ share < 0.75: **partly an instruction effect**;
+- share < 0.25: **not an instruction effect**.
+
+Manipulation check first: Claude reads 100 random topic-phrase summaries with the same rule as
+above. If fewer than 80 are topic phrases, the prompt did not produce the style, and the control is
+reported as inconclusive whatever the share.
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `topology.prompt_template` | None (default); `xsum_topic_phrase` for the three control runs | a template must be selectable without touching any evaluation run; None leaves every run as before |
+| `lead_control.arms` | T0 and the five T6 edits, three runs each | every system in the table above |
+| `lead_control.comparisons` | as listed in Decision 1 | the rule needs `<edit>_minus_lead1` |
+| `lead_control.metrics` | minicheck, alignscore, summac, factcc, rouge_l, bertscore | the source runs' suite, without `worked_example_overlap` |
+| `lead_control.bootstrap` | 10,000 resamples, seed 123, 95% | D-115 |
+
+**Known limits:** arms are read from their recorded scores while Lead-1 is scored now; the framing
+control found re-scored summaries within 0.013 of their records on these metrics (D-207). The p50
+seed 2 edit rewires the template's date tokens; whether it behaves the same when evaluated in
+another month has not been checked.
+
+**Hypotheses (D-203) as they stand:** H6a (decoding- and instruction-level changes, not new
+knowledge) holds for all five edits. H6d: the 50-pass budget does not buy a steady gain; at one run
+per budget, the spread between seeds (+0.01 to +0.31) is larger than any budget effect.
+
+**Source:** run ids above and in `src/run_matrix.csv`; D-115, D-199, D-202, D-203, D-206, D-207
+**Approved:** Sameer, 2026-11-14 (both controls and the prompt wording)
+**Config:** `src/configs/analysis/lead1_t6_xsum.yaml`; `src/configs/topology/` unchanged (the
+prompt control sets `topology.*` with `--set`); `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-209 · 2026-11-15 · T6 controls of D-208: every edit is worse than copying the first sentence; the topic-phrase prompt reaches 0.75 of p10's content gain, on the line. Two more logged before they run: p10 split into its two parts, and the prompt's opening removed
+
+**Runs (all success, clean trees):** Lead-1 `20261114_190318_lead1_t6_xsum_seed0` (`03571b3`);
+topic-phrase T0 `20261114_184729_…_seed0`, `20261114_185357_…_seed1`, `20261114_185837_…_seed2`
+(`03571b3`); prompt-control comparison `20261115_024204_prompt_control_t6_xsum_seed0` (`7f5f2ab`).
+
+**Decision 1 result, Lead-1 (D-208's rule): all five edits are worse than copying.** Lead-1 scores
+MiniCheck 0.921, AlignScore 0.992, FactCC 1.000; T0 scores 0.567.
+
+| Edit | MiniCheck | Edit minus Lead-1, MiniCheck | Reading | ROUGE-L F1 (Lead-1 0.120) | BERTScore F1 (Lead-1 0.862) |
+| --- | --- | --- | --- | --- | --- |
+| p10 | 0.769 | −0.152 [−0.176, −0.130] | worse than copying | 0.176 | 0.881 |
+| p25 | 0.693 | −0.228 [−0.255, −0.202] | worse than copying | 0.186 | 0.882 |
+| p50 s0 | 0.578 | −0.343 [−0.370, −0.316] | worse than copying | 0.177 | 0.880 |
+| p50 s1 | 0.881 | −0.040 [−0.055, −0.026] | worse than copying | 0.137 | 0.866 |
+| p50 s2 | 0.842 | −0.079 [−0.101, −0.056] | worse than copying | 0.164 | 0.876 |
+
+Paired by article, seeds averaged first, D-115 intervals; `lead1_minus_t0` is +0.354
+[+0.328, +0.381]. Every edit beats Lead-1 on ROUGE-L and BERTScore against the reference. The
+checkers score a copied sentence near their ceiling, so the two copying edits (p50 s1, s2) come
+close to Lead-1 without passing it. **Reported as:** no T6 edit is more faithful than copying the
+article's first sentence; the edits write closer to the reference than copying does.
+
+**Decision 2 result, the prompt control (D-208's rule): mostly an instruction effect, on the
+line.** Manipulation check: Claude read 100 topic-phrase summaries drawn with
+`random.seed(2026)`; 85 are topic phrases (bar 80), so the control counts. The labels are kept
+outside the repository (`instance/drafts/t6_p10_topic_phrase_check/`).
+
+| Comparison | MiniCheck | AlignScore | FactCC |
+| --- | --- | --- | --- |
+| `t0_topic_phrase_minus_t0` | +0.123 [+0.096, +0.149] | +0.105 [+0.081, +0.129] | +0.117 [+0.087, +0.147] |
+| `t6_p10_minus_t0_topic_phrase` | +0.079 [+0.054, +0.104] | −0.028 [−0.049, −0.008] | +0.002 [−0.030, +0.034] |
+
+Share = 0.1227 ÷ 0.163 = **0.753** (from the interval's ends: 0.59 to 0.91): **mostly an
+instruction effect**, 0.003 above the line. p10 still beats the instruction on MiniCheck, by
++0.079, but not on AlignScore (the instruction is ahead) or FactCC (no difference).
+
+**What D-208 assumed and did not hold:** "the topic-phrase prompt adds no frame either". 80.7% of
+the topic-phrase summaries open with a meta frame ("The article is about" 53.1%, "The article
+discusses" 19.0%, others 8.6%); p10's open with "The article discusses" 93.7% of the time. D-207
+measured that frame at +0.040 MiniCheck. Part of the +0.123 is therefore frame, while the +0.163 it
+is divided by is not, and the share is overstated by an amount not yet measured. The share stands
+as the pre-registered reading; Decision 4 measures it without the frame.
+
+**Decision 3, logged before it runs: p10 split into its parts.** p10 changed 22,512 weights in two
+parts, and nothing else (checked against the base, 2026-11-15):
+
+| Part | Weights | What it does (the editor's notes, `work/notes.md`) |
+| --- | --- | --- |
+| `opening_neurons` | layer-15 MLP neurons 635, 3610, 3814: their `gate_proj` and `up_proj` rows and `down_proj` columns, 18,416 weights | a chain, one neuron per link: end of the assistant header → "The" → " article" → " discusses" (about +20 logits each); the editor found it reproduces, token for token, appending "The article discusses" to the answer on 10 practice articles |
+| `punctuation` | tied embedding rows of "," (token 11, ×0.85) and "." (token 13, ×1.35), 4,096 weights | fewer commas, more full stops: shorter sentences |
+
+Two checkpoints are built from the base and the edit (`src/build_weight_parts.py`, CPU): **only
+the opening neurons**, and **only the punctuation**. The builder refuses to write unless the two
+parts together cover every changed weight, each in one part, and the base and edit have the hashes
+the editing run recorded. Each checkpoint is evaluated as T6 is (D-200): Llama-3.2-1B, XSum, the
+same 500 articles, seeds 0–2, `t6_weight_edit` with `serving.weight_edits` set to the checkpoint.
+With T0 (neither part) and p10 (both), this is a 2 × 2 design. Compared afterwards with
+`src/configs/analysis/parts_p10_t6_xsum.yaml` (written once the run ids exist; reads recorded scores
+only): `only_opening_neurons_minus_t0`, `only_punctuation_minus_t0`,
+`t6_p10_minus_only_punctuation`, `t6_p10_minus_only_opening_neurons`, and the interaction
+`p10 − only_opening_neurons − only_punctuation + T0`.
+
+**How it is read, fixed now (MiniCheck; p10's total gain is +0.202):**
+- each part's share = its gain alone ÷ 0.202: **≥ 0.75 carries the gain**, 0.25–0.75 **part of
+  the gain**, < 0.25 **little of the gain**;
+- the interaction: interval contains 0, **the parts add up**; above 0, **they help each other**;
+  below 0, **they overlap**;
+- AlignScore, FactCC and ROUGE-L are reported beside it.
+
+**Decision 4, logged before it runs: the prompt control without its opening.** The framing control
+(D-206) re-scores the topic-phrase summaries with their opening removed, against T0 as written.
+`framing.other_frames` (new; empty keeps D-206's behaviour) adds the openings to remove: "The
+article is about", "This article is about", "The article describes", "The article reports on",
+"This article discusses", "This article reports on", besides "The article discusses"; the longest
+match is removed. That removes an opening from 1,210 of the 1,500 summaries (80.7%); the rest are
+scored as written, as in D-207. Everything else is D-207's settings, so its "frame on T0" repeats
+D-207's measurement.
+
+**How it is read, fixed now:** share without the frame = MiniCheck `content` ÷ 0.163, with D-208's
+lines: ≥ 0.75 **mostly an instruction effect**, 0.25–0.75 **partly**, < 0.25 **not**. The paper
+reports D-208's share (0.753) first, as pre-registered, and this one beside it.
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `weight_parts.edit_run` | `20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0` | the p10 edit (D-206) |
+| `weight_parts.parts` | `opening_neurons`, `punctuation`, as in the table | the only two things p10 changed |
+| `weight_parts.variants` | `only_opening_neurons`, `only_punctuation` | with T0 and p10, every combination of the two parts |
+| part checkpoints | `<edit folder>/parts/<variant>/`, never overwritten | outside the repository, like every edit (D-053) |
+| `framing.other_frames` | the six openings above; default empty | the topic-phrase summaries' openings; empty leaves D-207 as it ran |
+| `lead_control.interactions` | new; default empty | the 2 × 2 interaction needs four arms per article |
+
+**Known limits:** the part evaluations carry T6's run name (`t6_weight_edit_…`); which checkpoint a
+run served is in its manifest (path and SHA-256) and in `src/run_matrix.csv`. The interaction is
+read on MiniCheck's 0–1 scale, where effects near the ceiling cannot add fully. Removing an
+opening leaves a noun phrase, which D-207 found does not distort its result (+0.040 and +0.041 in
+the two directions).
+
+**Source:** run ids above and in `src/run_matrix.csv`; D-053, D-115, D-200, D-206, D-207, D-208
+**Approved:** Sameer, 2026-11-15 (the parts breakdown, and removing the prompt's opening)
+**Config:** `src/configs/weightedit/parts_p10_xsum.yaml`;
+`src/configs/analysis/framing_topic_phrase_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-210 · 2026-11-15 · T6 p10 traced to its weights: the three opening neurons give 0.41 of its MiniCheck gain and the "," and "." rows 0.49, and the two add up; without its opening, the topic-phrase prompt is partly an instruction effect (0.58); a blind human check agrees with Claude's topic-phrase labels on 43 of 45
+
+**Runs (all success, clean trees):** part checkpoints `20261115_025658_parts_p10_xsum_seed0`
+(`497001b`); only the opening neurons `20261115_025717_…_seed0`, `20261115_030251_…_seed1`,
+`20261115_030811_…_seed2`; only the punctuation `20261115_031329_…_seed0`,
+`20261115_031839_…_seed1`, `20261115_032336_…_seed2` (all `t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct`,
+`497001b`); topic-phrase framing control `20261115_032833_framing_topic_phrase_xsum_seed0`
+(`497001b`); parts comparison `20261115_041229_parts_p10_t6_xsum_seed0` (`8ddbd2f`).
+
+**The checkpoints.** The builder found the two parts cover all 22,512 weights p10 changed, each
+in one part (18,416 + 4,096), and both source files had the hashes the editing run recorded. Every
+part evaluation's manifest names the checkpoint it served, and its SHA-256 matches the one the
+builder recorded.
+
+**Decision 3 result, p10 split into its parts (D-209's rule): each part is part of the gain, and
+the parts add up.**
+
+| Comparison | MiniCheck | Share of +0.202 | AlignScore | FactCC | ROUGE-L F1 |
+| --- | --- | --- | --- | --- | --- |
+| `only_opening_neurons_minus_t0` | +0.083 [+0.060, +0.104] | **0.41** | +0.063 [+0.041, +0.085] | +0.042 [+0.016, +0.069] | −0.009 [−0.013, −0.005] |
+| `only_punctuation_minus_t0` | +0.099 [+0.075, +0.122] | **0.49** | +0.012 [−0.011, +0.034] | +0.053 [+0.029, +0.077] | +0.017 [+0.013, +0.021] |
+| `t6_p10_minus_only_punctuation` | +0.103 [+0.078, +0.128] | | +0.065 [+0.042, +0.088] | +0.066 [+0.037, +0.094] | −0.014 [−0.019, −0.010] |
+| `t6_p10_minus_only_opening_neurons` | +0.119 [+0.099, +0.140] | | +0.014 [−0.004, +0.032] | +0.076 [+0.050, +0.103] | +0.011 [+0.008, +0.015] |
+| interaction (p10 − neurons − punctuation + T0) | +0.021 [−0.008, +0.050] | | +0.002 [−0.024, +0.029] | +0.023 [−0.009, +0.055] | −0.005 [−0.010, −0.001] |
+
+Paired by article, seeds averaged first, D-115 intervals, 500 articles in every arm. Mean MiniCheck:
+T0 0.567, only the opening neurons 0.649, only the punctuation 0.665, p10 0.769.
+
+**Reading:** both shares fall between 0.25 and 0.75, so **each part is part of the gain**, and
+neither carries it alone. The MiniCheck interaction interval contains 0, so **the parts add up**:
+0.083 + 0.099 + 0.021 ≈ 0.202. The two parts do different things (read from the recorded outputs):
+
+| Arm | Mean words | Opens "The article discusses" |
+| --- | --- | --- |
+| T0 | 36.8 | 2.7% |
+| only the opening neurons | 37.8 | 93.5% |
+| only the punctuation | 25.2 | 2.7% |
+| p10 | 27.1 | 93.7% |
+
+The neurons alone give the opening, after which the summary names a topic, but at T0's length. The
+punctuation alone shortens the summaries, but they stay statements. p10's short topic phrases need
+both. On AlignScore, the gain is the neurons' alone: the punctuation part's interval contains 0
+whichever part is added first. FactCC agrees with MiniCheck. Beside the rule: SummaC-ZS's
+interaction is above 0 (+0.039 [+0.013, +0.066]), and ROUGE-L's is slightly below.
+
+**Reported as:** p10's whole MiniCheck gain traces to two small weight changes, with nothing
+significant left over. Three layer-15 neurons give about two fifths: the summary opens "The article
+discusses" and names a topic. The "," and "." embedding rows give about half: shorter sentences.
+Neither change adds information from the article; with D-209's Lead-1 result, the gain is in how
+much the summaries claim, not in getting claims right.
+
+**Beside the rule: the other metrics.** Every checker scores p10 above T0, but none moves as far
+as MiniCheck. From `20261114_190318_lead1_t6_xsum_seed0` (D-115 intervals); "gap closed" is
+p10 − T0 divided by Lead-1 − T0, each metric's distance from T0 to copying. It is descriptive and
+was not fixed before the runs.
+
+| Metric | T0 | p10 | p10 − T0 | Lead-1 − T0 | Gap closed |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck | 0.567 | 0.769 | +0.202 [+0.177, +0.226] | +0.354 | 0.57 |
+| AlignScore | 0.735 | 0.812 | +0.077 [+0.054, +0.101] | +0.257 | 0.30 |
+| FactCC | 0.257 | 0.376 | +0.119 [+0.088, +0.149] | +0.743 | 0.16 |
+| SummaC-ZS | −0.340 | −0.266 | +0.074 [+0.050, +0.099] | +0.914 | 0.08 |
+| SummaC-Conv | 0.234 | 0.264 | +0.031 [+0.024, +0.037] | +0.677 | 0.05 |
+| ROUGE-L F1 (reference) | 0.173 | 0.176 | +0.002 [−0.002, +0.007] | −0.054 | — |
+| BERTScore F1 (reference) | 0.879 | 0.881 | +0.002 [+0.001, +0.003] | −0.017 | — |
+
+The checkers also differ on the parts: AlignScore credits only the opening neurons (punctuation
+alone +0.012 [−0.011, +0.034]); SummaC-ZS credits only the punctuation (+0.103 [+0.080, +0.126])
+and scores the opening neurons alone below T0 (−0.068 [−0.084, −0.051]); MiniCheck and FactCC
+credit both. Against the topic-phrase prompt (`20261115_024204_prompt_control_t6_xsum_seed0`),
+p10 is ahead on MiniCheck and SummaC, behind on AlignScore (0.812 against 0.840), and level on
+FactCC. **Reported as:** p10's gain is largest on MiniCheck, the headline metric (D-115), and
+two to ten times smaller on the other checkers when measured against the distance to copying;
+the checkers react to different parts of the edit. The paper reports every checker beside
+MiniCheck.
+
+**Decision 4 result, the prompt control without its opening (D-209's rule): partly an
+instruction effect.** Openings were removed from 1,210 of the 1,500 topic-phrase summaries, and the
+frame added to 1,366 of the 1,500 T0 summaries (the rest already open with a frame).
+
+| Comparison | MiniCheck | AlignScore | FactCC |
+| --- | --- | --- | --- |
+| frame on the topic-phrase summaries | +0.034 [+0.028, +0.040] | +0.065 [+0.054, +0.076] | +0.056 [+0.043, +0.069] |
+| frame on T0 | +0.040 [+0.034, +0.046] | +0.027 [+0.017, +0.038] | +0.028 [+0.019, +0.037] |
+| content (opening removed minus T0) | +0.095 [+0.069, +0.122] | +0.052 [+0.027, +0.078] | +0.070 [+0.041, +0.099] |
+| total (as written minus T0) | +0.123 [+0.096, +0.149] | +0.105 [+0.081, +0.129] | +0.117 [+0.087, +0.147] |
+
+Share without the frame = 0.0953 ÷ 0.163 = **0.58** (from the interval's ends: 0.42 to 0.75):
+**partly an instruction effect**. Frame on T0 repeats D-207's +0.040. **Reported as**, in the
+order D-209 fixed: D-208's pre-registered share is 0.753, mostly an instruction effect, on the
+line; without the frame it is 0.58, partly. Asking for one phrase reproduces about three fifths
+of p10's content gain on MiniCheck; the rest needs the edit.
+
+**The blind human check (D-208).** Sameer labelled 50 summaries (25 p10 with the frame removed,
+25 T0, shuffled, the system hidden) with D-208's rule: the first sentence is a statement (S) or a
+topic phrase (T). Items M01–M05 were discussed while the rule was checked, so the agreement counts
+M06–M50 (45 items: 23 p10, 22 T0).
+
+| | Value |
+| --- | --- |
+| agreement with Claude's labels | 43 of 45 (95.6%) |
+| Cohen's κ | 0.91 (chance agreement 0.50) |
+| p10 summaries labelled T by Sameer | 22 of 23 |
+| T0 summaries labelled T by Sameer | 1 of 22 |
+
+The two disagreements are borderline. M21 (T0, "Chris Froome finished second …"): Claude S,
+Sameer T. M37 (p10, "The FBI's demand for Apple to disable … However, Apple has refused to
+comply."): Claude T, Sameer S; its first sentence has no main verb, and the second is a
+statement. Both labels stand as given. The labels are kept outside the repository
+(`instance/drafts/t6_p10_topic_phrase_check/`).
+
+**Known limits:** one human labeller, who knew the hypothesis but not the system; M01–M05 left
+out. The part evaluations carry T6's run name (D-209); the table of words and openings is read
+from the recorded outputs, not reported by the comparison run.
+
+**Source:** runs above; D-115, D-206, D-207, D-208, D-209
+**Approved:** Sameer, 2026-11-15 (rules fixed in D-209)
+**Config:** `src/configs/weightedit/parts_p10_xsum.yaml`;
+`src/configs/analysis/parts_p10_t6_xsum.yaml`; `src/configs/analysis/framing_topic_phrase_xsum.yaml`;
+`src/run_matrix.csv`
+**Supersedes:** —
+
+### D-211 · 2026-11-15 · Claim-by-claim check of T6, logged before it runs: the D-172 labelers label T0, T6 p10, the topic-phrase prompt and T5 on Llama-3.2-1B, to tell "says less" from "says it more accurately"
+
+**Question.** D-210 traced T6 p10's MiniCheck gain to two weight changes that make the model name a
+topic in shorter sentences. Every checker scores that higher, but the share of summaries with an
+invented name, number or date did not fall (22.5% → 24.7%, D-207). Do p10's summaries make **fewer
+wrong claims**, or only **fewer claims**? T5 is added as the contrast: on the same backbone it gains
++0.115 to +0.122 MiniCheck with T0's length and punctuation (36 words and 2.8 commas against 37 and
+2.9; p10 27 and 0.5).
+
+**Method: the D-172 labelers, unchanged.** `metrics.judge_check` with `xsum_claim_check@v2` (frozen
+by D-176): Claude Opus 5 at effort high and Claude Sonnet 4.5 at temperature 0 each split a summary
+into atomic claims and mark each supported or unsupported by the article. They see the article and
+the summary only, in a shuffled order.
+
+| Item | Value | Why |
+| --- | --- | --- |
+| Articles | D-172's 100 (`sample_seed` 123, stratified 34/33/33) | the draw of the 1,100-output check |
+| Outputs | seed 0 of T0 `20261108_213906`, T6 p10 `20261113_020610`, the topic-phrase prompt `20261114_184729`, T5 training seed 0 `20261109_102233`: 400 summaries | one per article and system; T5 is the contrast above |
+| Openings | `metrics.claude_judge.remove_openings`: "The article discusses" (D-207) and D-209's six `other_frames`, longest first, with the joiner "how"; removed from every system's summaries alike before labelling | a meta opening is not a claim about the article; the same rule for every system |
+| Where it runs | the ground-truth branch (`ground-truth-labels`), which has the labelers; the source runs are read from this branch's `results/` by path, with each `metrics.csv`'s SHA-256 recorded | no merge between the branches; T6 runs stay clean |
+| Systems | the topic-phrase run is told from T0 by its prompt template (`t0_single_agent+xsum_topic_phrase`) | both are `t0_single_agent` |
+| Comparison | `src/score_claim_check.py` on this branch with `src/configs/analysis/claim_check_t6_xsum.yaml` (written once the labelling run exists), reading its `metrics.csv` | the D-115 bootstrap is on this branch |
+
+A dry run with a stand-in labeler (no Bedrock call) removed an opening from 95 p10 summaries, 80 of
+the topic-phrase prompt's, 11 of T5's and 2 of T0's.
+
+**Reported, per system and labeler:** claims per summary; unsupported claims per summary; the share
+of a summary's claims unsupported; the share of summaries with every claim supported (D-172's
+faithful label). Each is compared with T0, paired by article, D-115 interval.
+
+**How it is read, fixed now (Opus 5's labels; Sonnet 4.5's beside):**
+- **says less:** fewer claims than T0 (interval below 0), unsupported share not lower;
+- **says it more accurately:** unsupported share lower than T0's (interval below 0), claims not
+  fewer;
+- **both:** fewer claims and a lower unsupported share;
+- **neither:** no difference in either.
+The same rule reads p10, the topic-phrase prompt and T5. The tool reports the reading
+(`readings`).
+
+**Parameters (§12.1):**
+
+| Field | Value | Why |
+| --- | --- | --- |
+| `metrics.claude_judge.remove_openings` | the seven openings above; default empty | D-172's check labels every summary as written |
+| `metrics.claude_judge.opening_joiner` | `how`; default empty | D-207's joiner |
+| `claim_check.check_dir` | the labelling run's directory | the comparison reads it; nothing is labelled twice |
+| `claim_check.systems` | t0, t6_p10, t0_topic_phrase, t5, each with its system and run | the four outputs above |
+| `claim_check.baseline` | t0 | every reading is against T0 |
+| `claim_check.labelers` | `claude_opus_5`, `claude_sonnet_4_5` | Opus first, as D-172's primary labeler |
+
+**Cost:** the 1,100-output check used 1.80 M input and 0.93 M output tokens on Opus, and 1.34 M and
+0.39 M on Sonnet, in 32 min; 400 outputs is 36% of that.
+
+**Known limits:** one output per article (seed 0), so no seed variation; the labelers are strict on
+outside knowledge (D-175: Opus's recall on faithful items 0.55), alike for every system; the editor
+and the primary labeler are the same model (Opus 5), though the labeler sees only Llama's
+summaries. Disagreements between the labelers are reported; whether they are reviewed by hand,
+as in D-172, is decided after the run.
+
+**Source:** D-115, D-172, D-175, D-176, D-207, D-209, D-210
+**Approved:** Sameer, 2026-11-15
+**Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
+`src/configs/analysis/claim_check_t6_xsum.yaml` (after the labelling run); `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-212 · 2026-11-15 · Claim-check result (D-211): on Opus's labels T6 p10 and T5 both make fewer claims and a lower share of unsupported ones; the topic-phrase prompt only says less; T5 keeps T0's supported claims, T6 drops about one per summary
+
+**Runs (both success, clean trees):** labelling `20261115_053512_xsum_claim_check_t6_seed0`
+(branch `ground-truth-labels`, `eabcd8a`; 400 of 400 summaries labelled by both labelers, 10 min,
+Opus 0.64 M input / 0.27 M output tokens, Sonnet 0.48 M / 0.11 M); comparison
+`20261115_054958_claim_check_t6_xsum_seed0` (`814758f`). Openings removed before labelling: T6 p10
+95, the topic-phrase prompt 80, T5 11, T0 2 of 100 each.
+
+**Labeler agreement:** 90.3% on the 400 (Cohen's κ 0.80); 39 disagreements.
+
+**Per system (100 summaries each; mean per summary):**
+
+| System | Claims, Opus | Unsupported, Opus | Share unsupported, Opus | All supported, Opus | Claims, Sonnet | Unsupported, Sonnet | Share unsupported, Sonnet | All supported, Sonnet |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| T0 | 5.69 | 1.33 | 0.219 | 0.29 | 4.46 | 1.25 | 0.271 | 0.31 |
+| T6 p10 | 4.15 | 0.75 | 0.169 | 0.50 | 2.92 | 0.71 | 0.238 | 0.46 |
+| topic-phrase prompt | 4.19 | 0.85 | 0.193 | 0.43 | 3.15 | 0.83 | 0.268 | 0.42 |
+| T5 | 5.27 | 0.93 | 0.163 | 0.47 | 4.08 | 0.95 | 0.229 | 0.43 |
+
+**Against T0, paired by article (D-115 intervals) and D-211's reading:**
+
+| Comparison | Labeler | Claims | Unsupported claims | Share unsupported | All supported | Reading |
+| --- | --- | --- | --- | --- | --- | --- |
+| T6 p10 − T0 | Opus | −1.54 [−1.84, −1.24] | −0.58 [−0.80, −0.36] | −0.050 [−0.090, −0.009] | +0.21 [+0.09, +0.32] | **both** |
+| | Sonnet | −1.54 [−1.85, −1.23] | −0.54 [−0.77, −0.31] | −0.033 [−0.095, +0.028] | +0.15 [+0.03, +0.26] | says less |
+| prompt − T0 | Opus | −1.50 [−1.84, −1.17] | −0.48 [−0.74, −0.23] | −0.026 [−0.073, +0.022] | +0.14 [+0.03, +0.25] | **says less** |
+| | Sonnet | −1.31 [−1.63, −1.00] | −0.42 [−0.66, −0.19] | −0.004 [−0.067, +0.059] | +0.11 [+0.01, +0.22] | says less |
+| T5 − T0 | Opus | −0.42 [−0.71, −0.14] | −0.40 [−0.62, −0.18] | −0.056 [−0.094, −0.019] | +0.18 [+0.07, +0.29] | **both** |
+| | Sonnet | −0.38 [−0.65, −0.11] | −0.30 [−0.50, −0.11] | −0.042 [−0.089, +0.001] | +0.12 [+0.02, +0.23] | says less |
+
+**Reading (D-211's rule, Opus's labels):** T6 p10 is **both**: fewer claims and a lower share of
+them unsupported. The topic-phrase prompt **says less**. T5 is **both**, with a small cut in claims.
+On Sonnet's labels all three say less; its share-unsupported intervals point the same way for T6
+and T5 but include 0.
+
+**Beside the rule: supported claims kept** (claims minus unsupported, from the means above;
+descriptive, not fixed in advance). Opus: T0 4.36, T5 4.34, T6 p10 3.40, the prompt 3.34. Sonnet:
+T0 3.21, T5 3.13, T6 2.21, the prompt 2.32. T5 removes almost only unsupported claims; T6 and the
+prompt each drop about one supported claim per summary along with about half an unsupported one.
+
+**Reported as:** both labelers find that T6 says less (−1.5 claims per summary). On the primary
+labeler (D-172, D-211) T6 also lowers the share of claims unsupported, by about as much as T5
+(−0.050 and −0.056); the secondary labeler agrees in direction without a significant difference.
+So D-210's "the gain is in how much the summaries claim, not in getting claims right" is too
+strong: T6's gain is mostly claiming less, with a smaller accuracy gain on the primary labeler.
+T5 reaches a similar accuracy gain while keeping T0's supported claims; the one-line prompt only
+says less.
+
+**Known limits:** seed 0 only, 100 articles; the 39 disagreements are not reviewed by hand; the
+editor and the primary labeler are the same model, though the labeler sees only Llama's summaries
+and finds the same pattern for T5, which Opus never touched.
+
+**Source:** runs above; D-115, D-172, D-176, D-210, D-211
+**Approved:** Sameer, 2026-11-15 (rule fixed in D-211)
+**Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
+`src/configs/analysis/claim_check_t6_xsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** — (qualifies the "Reported as" of D-210)
+
+---
+
+### D-214 · 2026-11-06 · T4 design: homogeneous Planner-Executor-Verifier, with a SumCoT plan and a FActScore fact check by NLI
+
+*Numbering:* first D-179, then D-200 on `T4Scripts`; renumbered D-214 when `main` was merged
+in (2026-11-16), since `main`'s D-200 to D-212 are T6's. T4's block is D-214 to D-223.
+
+**Decision:** T4 runs three roles on the cell's backbone, homogeneous, on XSum and CNN/DM. The
+Planner writes a plan once; the Executor drafts from it; the Verifier checks the draft fact by
+fact against the article, and the Executor revises from the Verifier's report until a draft
+passes or the round budget ends. This is the proposal's T4 (Week 9): the Planner outlines the
+source, the Executor drafts per the plan, the Verifier checks each claim with the NLI tool and
+triggers a bounded revision loop.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Planner prompt | `xsum_sumcot_plan@v1`, `cnndm_sumcot_plan@v1`: the article, a blank line, SumCoT's four guiding questions (entities, dates, events, result) on one line, then "Please answer the above questions:" | Wang et al. 2023, §4.1 Stage 1 and App. D, verbatim. SumCoT asks the same questions of CNN/DM and XSum; the two names keep each manifest's label per dataset. The blank line after the article is ours; the paper does not state its separators |
+| Executor, first draft | `xsum_sumcot_execute@v1`: article, questions, the plan, then "Let's integrate the above information and summarize the article in one sentence:". `cnndm_sumcot_execute@v1` asks for "three sentences" | SumCoT Stage 2 (§4.1, footnote 5), verbatim for XSum. CNN/DM takes D-037's sentence count, so T4's CNN/DM outputs are asked for the same length as every other topology's |
+| Executor, revision | the first-draft prompt with `Context: <latest draft>` and the Verifier's report inserted before the request, and "Correct the summary so that every fact in it is supported by the article." before SumCoT's request | the layout is CoVe's final verified-response step (Dhuliawala et al. 2023, App. A): the draft as `Context:`, the verification results as coming "From another source". The correction line is ours: CoVe's final step is few-shot and its demonstrations are not published, so a zero-shot revision needs the request stated |
+| Verifier, fact split | each draft sentence (NLTK `sent_tokenize`) sent with `factscore_atomic_facts@v1`: "Please breakdown the following sentence into independent facts:" and FActScore's eight demonstrations, verbatim (including "a engineer"), sent as earlier chat turns. The reply's `- ` lines are the facts; a reply with none leaves the sentence itself as its one fact | Min et al. 2023, App. Table 13. FActScore splits a generation sentence by sentence. FActScore sent the demonstrations as one completion prompt; chat turns are this project's layout for worked examples (D-110, D-118) |
+| Verifier, fact check | each fact against every article sentence with `microsoft/deberta-large-mnli` (revision `7296194b9009373def4f7c5dad292651e4b5cf4e`, fp32, pairs truncated to 512 tokens on the article side). A fact is supported when its best-entailing article sentence's top label is entailment; otherwise it is reported with that label (contradiction or neutral) | the proposal's "reusing the Phase 3 NLI tool": the same tool and rule as T2's Critic, applied to facts instead of sentences. T2's tool has no entry of its own; this entry records it for T4 |
+| Report and stop | the Verifier writes the report itself: "Every fact in the summary is supported by the article:" and the facts when all pass; otherwise "From another source, these facts in the summary are not supported by the article:" and the failing facts with their labels. The loop stops on the first line of a passing report. A draft with no sentences fails | no model output is parsed to decide the stop, so the stop cannot be misread. An empty draft has nothing supported, so it does not pass vacuously |
+| Round budget | `max_rounds: 4`: at most 4 revisions, so at most 5 drafts and 4 checks; the last revision is not checked | the same budget as T1 and T2 (D-102) |
+| Personas | none; every role sends its paper's prompt as given | as T3 (D-174), so T4 measures the pipeline, not role-play |
+| Running order | staged, one role over every article at a time (`StagedTopology`, D-174); after a pass every later stage skips that article. With one backbone, the runner runs it article by article; the output is the same either way | lets a later heterogeneous T4 serve roles on different backbones one at a time, with no change to the topology |
+| Decoding and seeds | D-007, unchanged; every call uses the run seed; `sampling.max_tokens` 256 for every call (D-012) | as every topology |
+
+**Recorded per run:**
+- `n_rounds`: drafts written, 1 to 5. `converged`: the Verifier passed a draft.
+- `summary.json` adds `verified` (outputs whose draft passed) and `verified_by_round` (passes in
+  checks 0–3).
+- Token cost sums every call: the plan, every draft, and every fact-split call.
+- An example's wall-clock time is the sum of its call latencies, including the NLI check's time;
+  loading the NLI model is not counted.
+- A passing check adds a zero-cost `verifier_pass` message to `trace.jsonl`.
+
+**Known limitations:**
+- `n_messages` in `metrics.csv` is not a count of model calls: one Verifier message covers one
+  fact-split call per draft sentence, and a pass adds the `verifier_pass` message.
+- T4 revises against a sentence-level NLI check, the kind of check SummaC makes when scoring
+  (`tals/albert-xlarge-vitaminc-mnli`). A SummaC gain may partly be T4 fitting a similar signal,
+  so T4 is read on the primary metrics, AlignScore and MiniCheck (D-045). T3 kept NLI out of its
+  method for this reason (D-174).
+
+**Not yet verified:**
+- How often an opening line ("Here is a summary of the article in three sentences:", "The article
+  discusses…") becomes a fact that fails the check. 304 of 500 seed-0 Llama T0 CNN/DM outputs
+  (`20260930_223824`) open with such a line; whether the SumCoT prompt draws as many is unknown.
+- Whether 256 tokens cuts off Planner answers on long CNN/DM articles.
+- Whether every backbone marks its facts with `- `. Any other marking leaves the whole sentence as
+  one fact, a coarser check with no error.
+- To be checked by a smoke run of about 20 articles per dataset before the full runs.
+
+**Not decided here:**
+- Where the NLI check runs: on CPU it is too slow for CNN/DM (D-215); a GPU setting gets its own
+  entry.
+- Heterogeneous T4 (proposal Week 10: Executor/Verifier contrast with the Planner held fixed).
+- T4 on ASQA: the roles have prompts for XSum and CNN/DM only. *Answered by D-220.*
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1, footnote 5, App. D); Min et al. 2023 (arXiv
+2305.14251: App. Table 13); Dhuliawala et al. 2023 (CoVe, App. A); `docs/proposal.md` (T4, Weeks
+9–10); D-007, D-012, D-037, D-045, D-102, D-110, D-118, D-174; commits `eee324c`, `c5fee88`
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/topology/t4_pev.yaml` (`topology.max_rounds`); prompts in
+`src/component/factagent_bench/agents/planner.py`, `executor.py`, `verifier.py`; NLI model in
+`src/component/factagent_bench/agents/tools.py`
+**Supersedes:** —
+
+### D-215 · 2026-11-06 · T4's NLI check on CPU: about 10 s per fact on XSum and 29 s on CNN/DM, too slow for CNN/DM
+
+**Finding:** T4's NLI check (`NLIFactCheckTool.check_claims`, on CPU as the Verifier builds it,
+commit `c5fee88`) was timed on 8 XSum and 8 CNN/DM articles, drawn with `random.seed(0)` from the
+frozen evaluation samples. The claims were the sentences of seed-0 Mistral-7B T0 summaries (runs
+`20260914_012709` for XSum, `20260930_171441` for CNN/DM). Machine: the project instance (AMD EPYC
+7R32, 4 vCPUs, 2 cores), PyTorch on 2 threads, 2026-11-05.
+
+| | XSum | CNN/DM |
+| --- | --- | --- |
+| Article length, mean sentences (range) | 20 (4–35) | 48 (17–88) |
+| Time per claim, mean (range) | **10.5 s** (1.6–24.4 s) | **28.7 s** (6.3–49.6 s) |
+| One summary checked sentence by sentence, mean (longest) | 25.3 s (48.7 s) | 135.7 s (346.9 s) |
+
+Time grows with article length: each claim is scored against every article sentence.
+
+**Projected cost per run** (500 articles, one backbone, one seed; the NLI check only, model calls
+not included). T4 checks facts, not sentences. FActScore's eight demonstrations average 6.5 facts
+per sentence (52 facts over 8 sentences, D-214), assumed here until a T4 run measures it:
+
+| | Facts per check | Time per check | Every draft passes at the first check | Every article uses all 4 checks |
+| --- | --- | --- | --- | --- |
+| XSum (1 sentence) | ~6.5 | ~1.1 min | ~9.5 h | ~38 h |
+| CNN/DM (3 sentences) | ~20 | ~9.3 min | ~3.2 days | ~13 days |
+
+Each dataset needs 9 runs (3 backbones × 3 seeds).
+
+**Reading:** on CPU, T4 on CNN/DM is not practical; XSum is slow but possible. The check has to
+run faster before the full T4 runs, for example on the GPU beside vLLM; that change gets its own
+entry once measured.
+
+**Caveats:**
+- 8 articles per dataset; the figures are rough.
+- Atomic facts are shorter than the sentences timed; the time per claim is set mostly by the
+  number of article sentences, so it is expected to change little.
+- More CPU threads would help somewhat, not by the factor needed for CNN/DM.
+
+**Checked 2026-11-10 against the eighteen full T4 runs (D-219), with the check on the GPU (D-216):**
+- Facts per sentence: passing reports list 6.0–7.9 facts per draft sentence on XSum and 4.8–6.6
+  on CNN/DM (by backbone), close to the 6.5 assumed above. Only a passing report lists every fact,
+  so these are for drafts that passed.
+- Time: a first check that passes takes a median 0.29–0.40 s per fact (by dataset and backbone),
+  the fact-split model calls included, against 10.5 s (XSum) and 28.7 s (CNN/DM) per claim on
+  CPU. A failing fact also gets D-218's window check, so a failing check costs more per fact than
+  this. A whole run, model calls and scoring included, takes 1.8–3.6 h on XSum and 3.1–5.1 h on
+  CNN/DM, against the NLI-only CPU projections above of 9.5–38 h and 3.2–13 days.
+- The reading that CNN/DM is impractical holds for the CPU only.
+
+**Source:** the timing script and its output, 2026-11-05 (scratchpad, not kept); the two T0 runs
+above; D-214
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** none
+**Supersedes:** —
+
+### D-216 · 2026-11-06 · T4's NLI check on the GPU in batches, with each fact's result kept per example
+
+**Decision:** three changes to T4's Verifier only, to make the full T4 runs practical (D-215).
+T2's Critic and the shared tool in `tools.py` are unchanged.
+
+| Change | Value | Reason |
+| --- | --- | --- |
+| Device | the Verifier builds `BatchedNLIFactCheckTool` with the device auto-detected: CUDA when there is one, beside vLLM | on CPU a CNN/DM run needs about 3 to 13 days of NLI time (D-215) |
+| vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t4_pev.yaml` (16.55 of 22.06 GiB) | with the NLI model on the GPU first, 20.03 GiB is left free (the Critic's measurement on the A10G, 2026-10-05, in `critic.py`), less than vLLM's default asks for. 0.85 (18.75 GiB) ran out of memory in the smoke run: vLLM held 20.05 GiB, above its share, leaving 16 MiB, and the NLI pass failed on the first XSum article. 0.75 ran both smoke datasets with no memory error. A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112), so T4 stays comparable with T0–T3. T5 keeps its own 0.85 (D-112) |
+| Batching | each fact is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`), and the probabilities are joined before the best sentence is picked | at a 0.75 memory share the smoke runs (Mistral-7B and Llama-3.1-8B, 20 XSum and 20 CNN/DM articles) left at least 2.4 GiB of the GPU free, NLI model included. 8 pairs at the 512-token cap peak at 2.84 GiB, weights included (measured on the A10G, 2026-11-06). A whole CNN/DM article (up to 88 sentences at up to 512 tokens) in one pass would exceed the room left; 8 does not. Padding is per batch and masked, so the result matches one pass up to float rounding |
+| Precision | fp32, unchanged | fp16 would be faster but can flip borderline labels; not needed unless fp32 is still too slow |
+| Fact cache | the Verifier keeps each (example, fact) result and sends only facts not yet checked for that example to the NLI model | a fact's result depends only on the fact and the article, so a fact a revision keeps word for word gets the result a recheck would give |
+| Repeated facts | a fact repeated within one draft is checked and listed once, first-seen order | FActScore's split can give the same fact for two sentences; the report lists it once |
+
+**Effect on results:** none intended. Every pass or fail should match the CPU check, apart from
+float rounding on borderline facts. A cached fact adds no NLI time to the report's latency, so
+`wall_clock_s` counts only the checks actually run. The model calls (plan, drafts, fact splits)
+are unchanged.
+
+**Not yet verified (smoke run, ~20 articles per dataset, before the full runs):**
+- vLLM starts at 0.75 with the NLI model loaded, and the batched pass does not run out of memory
+  on the longest CNN/DM article.
+- The time per fact on the A10G, to replace D-215's CPU figures.
+- How many facts the cache saves per revision.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-219), in place of the smoke run:**
+- Memory: answered. All eighteen runs finished with status `success` at the 0.75 share, the NLI
+  model on the GPU and batches of 8. The CNN/DM runs cover all 500 articles of the frozen sample,
+  its longest article included.
+- Time per fact: partly answered. A first check that passes takes a median 0.29–0.40 s per fact,
+  the fact-split calls included (D-215's check). The trace records the split calls and the NLI
+  check as one latency, so the NLI share alone is not known.
+- Cache saving: still open. A failing report lists only the failing facts, so the facts of each
+  draft cannot be rebuilt from the trace; it needs a count logged by the Verifier.
+- The condition in **Supersedes** is met: the GPU timing is confirmed, so D-215's reading that
+  CNN/DM is impractical no longer applies.
+
+**Source:** D-043, D-112, D-214, D-215; the Critic's device comment in
+`src/component/factagent_bench/agents/critic.py`
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/topology/t4_pev.yaml` (`serving.gpu_memory_utilization`);
+`NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/verifier.py`
+**Supersedes:** D-214 only for where the NLI check runs (D-214 left it undecided); D-215's reading
+that CNN/DM is impractical, once the smoke run confirms the GPU timing
+
+### D-217 · 2026-11-06 · T4's Executor asks for the summary alone: "Reply with only the summary." after SumCoT's request
+
+**Decision:** both Executor templates end with "Reply with only the summary." after SumCoT's
+Stage 2 request, on the same line, in first drafts and revisions:
+`xsum_sumcot_execute@v2`, `cnndm_sumcot_execute@v2`. Nothing else in either prompt changes.
+T1 (D-102's `xsum_self_check_revise@v2`) and T3 (`xsum_debate@v1`, D-174) end their requests
+the same way, for the same reason: the reply is checked and scored as it stands.
+
+**Finding behind it (v1, the smoke runs at the 0.75 share, seed 0, 20 articles per dataset):**
+Llama-3.1-8B's Executor often sent back something other than a summary: the Planner's numbered
+lists ("**Important entities:** 1. US 2. Russia …"), or the summary followed by a note on its
+edits ("I have corrected the summary to reflect the information in the article …"). It grew with
+the revision rounds, so it reached the scored output: on XSum, plan-like drafts went from 1 of 20
+in the first draft to 6 of 19 in the last revision. The 6 XSum outputs that were plan-like
+scored AlignScore 0.58 and MiniCheck 0.47, against 0.99 and 0.77 for the 6 clean ones, and they
+are the drafts that hit the 256-token cap. T4's Llama XSum AlignScore was 0.80 on the 20 articles,
+against 0.97 for T0 (`20260914_033225`) on the same articles. Mistral-7B's outputs were clean.
+
+**Placement test:** every Executor call of the two Llama smoke runs (98 XSum, 92 CNN/DM) was
+replayed with the same seed, plan, previous draft and Verifier report, under three prompts.
+A failure is a reply with the plan's lists or markdown, a note on its edits, an opening line
+("Here is…"), or a line break.
+
+| Prompt | XSum failures | CNN/DM failures | Hit the 256-token cap | Mean words, XSum / CNN/DM |
+| --- | --- | --- | --- | --- |
+| v1 as run (the trace) | 52 / 98 | 39 / 92 | 20 (smoke trace) | 66 / 106 |
+| v1, replayed | 53 / 98 | 39 / 92 | 18 | 67 / 106 |
+| the line before SumCoT's request | 1 / 98 | 0 / 92 | 1 | 40 / 79 |
+| **the line after it (chosen)** | **0 / 98** | **0 / 92** | **0** | **39 / 81** |
+
+The v1 replay reproduces the trace, so the comparison is fair. With the line after the request,
+all 98 XSum replies are one sentence (T0 Llama XSum averages 38.9 words), and 77 of 92 CNN/DM
+replies are three sentences (13 are two; T0 Llama CNN/DM averages 99.6 words). A read of four
+replies against their v1 versions found the same content without the lists and notes.
+
+**Effect on results:** T4 runs with v1 templates are not comparable with v2 runs; the four smoke
+runs (all v1, scratchpad only) are not cited. Only Llama-3.1-8B was replayed; Mistral-7B was
+already clean under v1, and Qwen2.5-7B has had no T4 smoke run.
+
+**Not yet verified:**
+- The metrics and the Verifier's pass rate under v2: needs a 20-article smoke rerun.
+- Whether replies are shorter than T0's on CNN/DM (81 vs 99.6 words) for a reason that matters
+  to the metrics.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-219), all with v2, in place of the smoke
+rerun:**
+- Metrics and pass rate under v2: answered; the figures are in D-218's answer below. Llama's
+  failure is gone. Under this entry's failure check (lists or markdown, a note on edits, an
+  opening "Here is…", a line break; a pattern match, not a read), 0 of 4,207 XSum and 0 of 4,135
+  CNN/DM Llama Executor replies fail, and no final output does. Llama's XSum AlignScore is 0.898
+  over the 1,500 outputs, against 0.876 for T0 (`20260914_033225` and its two later seeds); the
+  smoke run had 0.80 against 0.97 on 20 articles.
+- Qwen2.5-7B, never replayed: 0 of 4,714 XSum and 0 of 4,527 CNN/DM Executor replies fail.
+  Mistral-7B: 7 of 5,565 XSum and 30 of 5,044 CNN/DM replies fail, with 0 and 5 of 1,500 final
+  outputs.
+- Shorter CNN/DM replies: still open. Full-run means are 67.5 (Qwen), 84.0 (Llama) and 73.5
+  (Mistral) words, against 79.8, 99.5 and 104.6 for T0 (D-219).
+
+**Source:** the smoke runs `20261106_041420` (Llama XSum) and `20261106_042701` (Llama CNN/DM);
+the replay script and its output (scratchpad, not kept); D-102, D-174, D-214
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `XSUM_SUMCOT_EXECUTE`, `CNNDM_SUMCOT_EXECUTE` in
+`src/component/factagent_bench/agents/executor.py`
+**Supersedes:** D-214's "Executor, first draft" and "Executor, revision" rows, for the last line
+of the prompt only
+
+### D-218 · 2026-11-06 · T4's Verifier also checks a fact against runs of 2 and 3 consecutive article sentences, at a 0.8 entailment cutoff
+
+**Decision:** a fact that no single article sentence entails, under D-214's rule, is checked again
+against every run of 2 and every run of 3 consecutive article sentences, each run joined by a
+space (`WINDOW_SIZES = (2, 3)`). It is cleared if one run's entailment probability is at least
+0.8 (`WINDOW_MIN_ENTAILMENT`). A fact that stays weak is reported with its single-sentence label,
+as before. Same model, truncation and batching as D-216. Only `BatchedNLIFactCheckTool` changes,
+and only T4 uses it; T2's Critic builds `NLIFactCheckTool`, which keeps the single-sentence rule.
+
+**Why:** news articles name someone once and then refer back ("The Premier League champions…",
+"he", "the club"). A fact that joins the two can't be entailed by either sentence alone. In the
+four smoke runs (Mistral-7B and Llama-3.1-8B, 20 XSum and 20 CNN/DM articles, seed 0), only 9 of
+80 articles ever passed; 80% of flagged facts were neutral, not contradicted. The Executor spent
+its rounds rewriting supported facts. Example: "Manchester City was fined £50 million" scored 0.03
+against single sentences and 1.00 against the 2-sentence run that names the club and the fine.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Run lengths | 2 and 3 sentences | in a rescore of the 1,402 flagged facts with no cutoff (top label entailment), 2-sentence runs cleared 43% and 2 + 3 cleared 56% |
+| Cutoff | P(entailment) ≥ 0.8 for a run, stricter than the single-sentence rule | of 24 randomly drawn facts cleared by 2-sentence runs with no cutoff, 16 were clear false alarms, 5 correct but loose, 2 questionable and 1 a real error ("rescheduled" for "cancelled"). The 3 doubtful ones scored 0.50–0.65; every one above 0.80 was supported |
+| Order | runs are scored only for facts no single sentence entails | facts that pass today cost no extra time and keep the same result |
+| Report label | the best single sentence's label and probability | the Executor's feedback for a fact that stays weak is unchanged |
+
+**Check of the implementation on the smoke traces** (the repo's `BatchedNLIFactCheckTool` on
+every flagged fact, on the A10G with no vLLM running, 2026-11-06):
+
+| Run | Flagged facts | Cleared at 0.8 | First drafts passing, before → after | Extra NLI time per 20-article run |
+| --- | --- | --- | --- | --- |
+| XSum Mistral | 330 | 191 | 0 → 7 | 27 s |
+| CNN/DM Mistral | 421 | 179 | 1 → 2 | 98 s |
+| XSum Llama | 334 | 108 | 0 → 5 | 27 s |
+| CNN/DM Llama | 317 | 130 | 1 → 3 | 74 s |
+| **Total** | **1,402** | **608 (43%)** | **2 → 17 of 80** | |
+
+- With the runs switched off (`window_sizes=()`), the tool re-flags all 1,402 facts: the
+  single-sentence rule is unchanged.
+- Articles that would pass in some round go from 9 to about 35 of 80. Only the first-draft count
+  is exact: later drafts would differ, since the Executor would get different reports.
+- A read of 32 randomly drawn facts cleared at 0.8 found 28 supported and 4 loose (for example
+  "The upcoming fixtures include Hull (away) on May 24, 2015", where the article gives no year);
+  none contradicted the article.
+- The extra time is the worst case, with every round still run. Fewer rounds should save more
+  than the runs cost.
+
+**Effect on results:** T4 runs before and after this change are not comparable; the four smoke
+runs are not cited. T4's check is now looser than T2's for the same fact, so a T4–T2 difference
+in pass rate is partly the rule. T4 is read on AlignScore and MiniCheck (D-045), not on its own
+pass rate.
+
+**Known limitations:**
+- A run can support a fact that the summary got by mixing up two nearby sentences. The cutoff
+  limits this; it does not remove it.
+- The cutoff rests on 24 + 32 read samples from one seed.
+- A 3-sentence run is more often cut at the 512-token cap on long CNN/DM sentences; the cut is on
+  the article side, as for single sentences.
+
+**Not yet verified:**
+- Pass rate, round count, run time and metrics with D-217 and D-218 together: needs a 20-article
+  smoke rerun.
+- Qwen2.5-7B: no T4 smoke run yet.
+
+**Answered 2026-11-10 by the eighteen full T4 runs (D-219), with D-217 and this entry together,
+in place of the smoke rerun.** Pooled over seeds 0–2 (1,500 articles per row); the metrics are
+the mean of the three seeds' means:
+
+| Dataset | Backbone | Passed at some check | Passed at the first check | Mean drafts | Wall-clock per run | AlignScore | MiniCheck |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| XSum | Qwen2.5-7B | 56.9% | 29.9% | 3.14 | 1.80–1.82 h | 0.869 | 0.646 |
+| XSum | Llama-3.1-8B | 71.5% | 28.2% | 2.80 | 1.93–1.96 h | 0.898 | 0.755 |
+| XSum | Mistral-7B-v0.3 | 42.2% | 19.9% | 3.71 | 3.37–3.62 h | 0.857 | 0.632 |
+| CNN/DM | Qwen2.5-7B | 65.9% | 25.5% | 3.02 | 3.08–3.21 h | 0.804 | 0.779 |
+| CNN/DM | Llama-3.1-8B | 77.2% | 23.8% | 2.76 | 3.94–4.04 h | 0.836 | 0.832 |
+| CNN/DM | Mistral-7B-v0.3 | 54.7% | 23.7% | 3.36 | 5.03–5.12 h | 0.841 | 0.809 |
+
+- The smoke-trace rescore above projected 17 of 80 first drafts passing (21%) and about 35 of 80
+  (44%) passing in some round, for Mistral and Llama. The full runs give 20–28% at the first
+  check and 42–77% at some check for those two backbones.
+- Qwen2.5-7B: answered by the six Qwen runs in the table.
+- As stated above, T4 is read on AlignScore and MiniCheck, not on its own pass rate; this table
+  does not compare T4 with other topologies.
+
+**Source:** the smoke runs `20261106_031348`, `20261106_032451` (Mistral), `20261106_041420`,
+`20261106_042701` (Llama); the rescore and validation scripts and their output (scratchpad, not
+kept); D-045, D-214, D-216, D-217
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `WINDOW_SIZES`, `WINDOW_MIN_ENTAILMENT` in
+`src/component/factagent_bench/agents/verifier.py`
+**Supersedes:** D-214's "Verifier, fact check" row for T4, for facts no single sentence entails
+
+### D-219 · 2026-11-07 (CNN/DM added 2026-11-10) · T4 on XSum and CNN/DM: the Planner's plan is cut at the 256-token cap on 82% of XSum and 91% of CNN/DM articles; the eighteen runs stand, with the cut as a known limitation
+
+**Decision:** the nine T4 XSum runs and the nine T4 CNN/DM runs (3 backbones × seeds 0–2 each)
+are kept as T4's Tier 1 results with D-012's 256-token cap unchanged. The Planner's answer to
+SumCoT's four questions stops at the cap (`finish_reason: length`) in 3,697 of 4,500 XSum articles
+and 4,075 of 4,500 CNN/DM articles, and the Executor drafts from that cut plan. This is recorded
+as a known limitation, not fixed by a rerun. All eighteen runs have status `success`, 500 rows, no
+blank outputs and `git.dirty: false` on branch `T4Scripts`. The XSum runs are from commit
+`d2ba6ef`; the CNN/DM runs are from `d58a698`, which differs from `d2ba6ef` only by the XSum
+results, this file and `run_t4_xsum.sh`, so both sets ran the same code.
+
+| Run ID | Backbone | Seed | Plans cut at the cap | Wall-clock |
+| --- | --- | --- | --- | --- |
+| `20261106_154216_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | 434 / 500 | 1.82 h |
+| `20261106_173140_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | 420 / 500 | 1.80 h |
+| `20261106_191953_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | 433 / 500 | 1.82 h |
+| `20261106_210937_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | 402 / 500 | 1.96 h |
+| `20261106_230727_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | 407 / 500 | 1.93 h |
+| `20261107_010405_t4_pev_tier1_xsum_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | 399 / 500 | 1.96 h |
+| `20261107_030205_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | 408 / 500 | 3.62 h |
+| `20261107_064003_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | 399 / 500 | 3.37 h |
+| `20261107_100243_t4_pev_tier1_xsum_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | 395 / 500 | 3.57 h |
+| `20261107_151145_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed0` | Qwen2.5-7B | 0 | 468 / 500 | 3.21 h |
+| `20261107_182438_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed1` | Qwen2.5-7B | 1 | 471 / 500 | 3.08 h |
+| `20261107_213004_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed2` | Qwen2.5-7B | 2 | 463 / 500 | 3.12 h |
+| `20261108_003735_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed0` | Llama-3.1-8B | 0 | 483 / 500 | 4.02 h |
+| `20261108_043919_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed1` | Llama-3.1-8B | 1 | 479 / 500 | 3.94 h |
+| `20261108_083611_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed2` | Llama-3.1-8B | 2 | 476 / 500 | 4.04 h |
+| `20261108_123914_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed0` | Mistral-7B-v0.3 | 0 | 405 / 500 | 5.12 h |
+| `20261108_174640_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed1` | Mistral-7B-v0.3 | 1 | 414 / 500 | 5.03 h |
+| `20261108_224912_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed2` | Mistral-7B-v0.3 | 2 | 416 / 500 | 5.09 h |
+
+Total 21.9 h for XSum, 36.7 h for CNN/DM. `run_t4_cnndm.sh` estimated 65–105 GPU-hours for
+CNN/DM; the sweep took about half of the low end.
+
+**Calls cut at the cap, summed over the three seeds:**
+
+| Dataset | Backbone | Planner | Verifier (fact split) | Executor | Final outputs cut (`length_cap_rate`) |
+| --- | --- | --- | --- | --- | --- |
+| XSum | Qwen | 1,287 / 1,500 (85.8%) | 1 | 0 | 0.0% in every seed |
+| XSum | Llama | 1,208 / 1,500 (80.5%) | 13 | 1 | 0.0% in every seed |
+| XSum | Mistral | 1,202 / 1,500 (80.1%) | 112 | 6 | 0.2% / 0.0% / 0.0% |
+| CNN/DM | Qwen | 1,402 / 1,500 (93.5%) | 0 | 0 | 0.0% in every seed |
+| CNN/DM | Llama | 1,438 / 1,500 (95.9%) | 2 | 0 | 0.0% in every seed |
+| CNN/DM | Mistral | 1,235 / 1,500 (82.3%) | 40 | 3 | 0.0% in every seed |
+
+The Verifier column counts Verifier messages with at least one fact-split call cut; one message
+covers one call per draft sentence (D-214). Mean Planner completion is 246–252 tokens on every
+XSum run and 247–255 on every CNN/DM run: an uncut plan is the exception. As expected when only
+the XSum runs were in, the cap cuts more CNN/DM plans than XSum plans, for every backbone.
+
+**Reason for keeping the runs:**
+- The cap is D-012's, the same for every call of every topology. Raising it for the Planner alone
+  would make T4 the one topology with a different decoding budget, and T4's token cost (H4) would
+  rise with it.
+- The summary itself is not cut: the Executor and the final outputs almost never reach the cap, so
+  the outputs scored by AlignScore and MiniCheck are complete.
+- A rerun with a larger Planner cap costs about 22 GPU-hours for XSum and about 37 for CNN/DM.
+
+**What the cut does and does not show:**
+- XSum: articles whose plan is cut pass the Verifier less often (pooled over the three seeds: Qwen
+  55.8% cut vs 63.8% uncut; Llama 69.9% vs 78.4%; Mistral 38.9% vs 55.7%), and their AlignScore is
+  lower.
+- CNN/DM: the gap does not appear. Articles whose plan is cut pass slightly more often (Qwen 66.2%
+  cut vs 61.2% uncut; Llama 77.3% vs 74.2%; Mistral 55.5% vs 50.9%), and the direction is not the
+  same in every seed. AlignScore is about the same for Qwen (0.804 vs 0.811) and Mistral (0.840 vs
+  0.845) and lower for Llama (0.832 vs 0.918). The uncut groups are small: 98 (Qwen), 62 (Llama)
+  and 265 (Mistral) articles over three seeds.
+- On both datasets the two groups are not comparable: cut plans come from longer articles (median
+  source words, XSum 341 vs 141; CNN/DM 611–649 vs 286–425 across backbones). The runs cannot
+  separate the effect of the cut from the effect of article length, and this entry claims neither.
+
+**Effect on results:** T4's Tier 1 results measure SumCoT with a plan limited to 256 tokens, not
+SumCoT as published (Wang et al. 2023 state no limit). A T4 result that is worse than T0 or T2 may
+partly reflect cut plans; a T4 result that is better is not explained by them.
+
+**Known limitations:**
+- Most plans end mid-sentence. The Executor's prompt does not say the plan is cut.
+- A cut plan often stops before SumCoT's fourth question (the result), which XSum's one-sentence
+  summary often turns on: in seed 0, only 42% (Qwen), 42% (Llama) and 34% (Mistral) of cut XSum
+  plans contain the word "result" at all; on CNN/DM, 37%, 32% and 37%. This is a keyword count,
+  not a read of the plans.
+
+**Other open items answered by the CNN/DM runs:**
+- D-214, opening lines: few outputs open with a line such as "Here is…" or "The article…" (8 of
+  1,500 for Qwen, 7 for Llama, 33 for Mistral; a prefix match, not a read), against 304 of 500
+  for seed-0 Llama T0 (`20260930_223824`).
+- D-216, memory: every CNN/DM run finished with no out-of-memory error at the 0.75 share and a
+  batch of 8, so the batched check fits the long CNN/DM articles.
+- D-216, time: the full CNN/DM runs take 3.1–5.1 h each on the A10G, against D-215's CPU
+  projection of days. The NLI time per fact was not measured separately.
+
+**Not yet verified:**
+- Whether a larger Planner cap changes AlignScore or MiniCheck: needs a rerun, not planned.
+- D-217's question, whether T4's shorter CNN/DM outputs matter to the metrics: mean output is
+  67.5 words (Qwen), 84.0 (Llama) and 73.5 (Mistral), against 79.8, 99.5 and 104.6 for T0
+  (seeds 0–2, runs `20260930_*`; Llama from `20260930_223824` on).
+
+**Source:** the eighteen runs above (`trace.jsonl` `finish_reason`, `metrics.csv` `converged`,
+`source_words` and `output`, `summary.json` `wall_clock_s`); the T0 CNN/DM runs `20260930_*`;
+`src/shellscripts/run_t4_cnndm.sh`; D-012, D-214, D-215, D-216, D-217
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `sampling.max_tokens` (D-012), unchanged
+**Supersedes:** — (answers D-214's "Not yet verified" item on the 256-token cap, for XSum and
+CNN/DM)
+
+### D-220 · 2026-11-10 · T4 on ASQA: a plan of the question's interpretations, an answer under ALCE's citation rules, and facts checked passage by passage with the markers removed
+
+*Numbering:* T4's entries are D-214 to D-223. They were first D-179 to D-184, then D-200 to
+D-209 on `T4Scripts`; both ranges collided with `main` (D-200 to D-212 are T6's), so they were
+renumbered when `main` was merged in, 2026-11-16. This entry continues T4's block.
+
+**Decision:** T4 runs on ASQA (Tier 2) with the same three roles, loop, budget, decoding and
+serving as on XSum and CNN/DM (D-214 to D-218), and new prompts for the Planner and the Executor.
+The Verifier keeps FActScore's prompt and the NLI rule. Every change is keyed by dataset, so the
+XSum and CNN/DM prompts and checks are unchanged.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Source layout | `Question: <question>`, a blank line, then the five passages in ALCE's format (D-117), for the Planner and the Executor | the layout of T0's `asqa_alce_vanilla` user message (D-118) without its instruction, and of T1's ASQA prompts (D-150, item 4), so every topology shows ASQA the same way |
+| Planner, `asqa_plan@v1` | the source, a blank line, "What are the different interpretations of this question? Which search results answer each interpretation, and what answer does each give?" on one line, then SumCoT's "Please answer the above questions:" | SumCoT's questions (entities, dates, events, result) are written for news. ASQA's questions are ambiguous, and a good answer covers each interpretation (Stelmakh et al. 2022), so the plan lists the interpretations and the passages that answer them, as SumCoT's plan lists an article's elements. The questions are ours; SumCoT has no QA variant. SumCoT's layout and answer cue are kept |
+| Executor, first draft, `asqa_execute@v1` | the source, the plan questions and the plan, then "Let's integrate the above information and write an accurate, engaging, and concise answer to the question in an unbiased and journalistic tone, using only the search results." followed by ALCE's four citation sentences word for word ("Always cite for any factual claim. …"), then "Reply with only the answer." | SumCoT's Stage 2 opening, then T1's restatement of T0's ALCE instruction (D-150, item 3) turned into the request, so T4's answers are held to the same task and citation rules as T0's and T1's. The metrics need citations: D-120's citation quality reads the `[n]` markers |
+| Executor, revision | as D-214, with "Correct the answer so that every fact in it is supported by the search results." | D-214's wording with "answer" for "summary" and "search results" for "article" |
+| Worked examples | none | ALCE's examples answer without a plan, so they do not show the Executor's input; T4 on XSum and CNN/DM is zero-shot too. T0 and T1 send two ALCE examples (D-118), so T4's answers may cite less consistently; this is measured by the smoke run and the citation metric, not assumed |
+| Verifier, fact split | each answer sentence (NLTK `sent_tokenize`) with its citation markers removed by D-126's rule (ALCE's `remove_citations`); a sentence left empty is dropped; then `factscore_atomic_facts@v1`, unchanged | the markers name passages; they are not facts, and FActScore's demonstrations have none |
+| Verifier, premises | one premise text per passage, `Title: <title>`, a newline, then the passage text: the form the citation metric gives its judge (`metrics/citation.py`, from ALCE's `eval.py`). Every sentence of every passage is a premise; D-218's 2- and 3-sentence windows run inside one passage and never join the end of one passage to the start of the next (`BatchedNLIFactCheckTool.check_claims_in`) | the five passages are separate 100-word Wikipedia chunks that often start and end mid-sentence; joined into one text, NLTK would merge one passage's last fragment with the next one's first |
+| Verifier, what is checked | every fact against all five passages, not only the ones its sentence cites | FActScore checks against the whole knowledge source; T1's ASQA feedback checks the cited passages (D-150, item 1), so T4 does not check citations. Citation quality is left to D-120's metric |
+| Report | "Every fact in the answer is supported by the search results:" or "From another source, these facts in the answer are not supported by the search results:", then the facts as in D-214 | D-214's sentences with ASQA's words; the stop still reads only the first line the Verifier writes |
+| Decoding | D-119's ASQA cap, `sampling.max_tokens` 300, for every call, from `tier2_asqa.yaml`; seeds and sampling as D-007 | as T0 and T1 on ASQA |
+| Serving | `t4_pev.yaml` unchanged: the NLI model on the GPU, vLLM at 0.75 (D-216) | ASQA's five passages (median 527 words) are shorter than a CNN/DM article (604), which ran at 0.75 with no memory error (D-219) |
+| Data, metrics | D-122's frozen 500-question sample and D-120's suite, unchanged (`tier2_asqa.yaml`) | as T0 and T1 |
+
+**Recorded per run:** as D-214: `n_rounds`, `converged`, `verified`, `verified_by_round`, and every
+call's tokens and latency.
+
+**Expected time:** about 27 GPU-hours for nine runs (22–37 h): Qwen ~2.3 h, Llama ~2.6 h, Mistral
+~4.1 h per seed. This is the eighteen XSum and CNN/DM runs (D-219) scaled by ASQA's answer length
+(1.8 sentences on T0, against 1.0 on XSum and 3.0 on CNN/DM), since the Verifier's time follows
+the number of draft sentences. Not yet measured on ASQA.
+
+**Known limitations:**
+- The Planner's questions and the Executor's request are ours; neither paper evaluated QA.
+- The Verifier does not check that a fact is supported by the passage its sentence cites, so a
+  revision can keep or introduce a wrong citation while every fact passes. T4's ASQA citation
+  scores are read with this in mind.
+- Facts are checked against passages that may be irrelevant to the question (ALCE's instruction
+  says some may be); a fact supported by an off-topic passage passes.
+- As on XSum and CNN/DM, the plan can be cut at the token cap (D-219); ASQA's cap is 300.
+
+**Smoke run, 2026-11-10** (`20261110_030309_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed0`,
+Qwen2.5-7B, seed 0, six questions, two from each stratum, run from an uncommitted tree; not kept
+in `results/` and not cited):
+- Status `success`, no blank outputs, no final output cut at the cap; every answer cites passages
+  as `[n]`, so the zero-shot request is followed for citation format on these six.
+- Three of six passed the Verifier, all after one revision; none passed its first draft. The
+  revisions removed unsupported details (e.g. "through a series of executive actions") rather
+  than rewording them, so answers get shorter, as D-150 expected of T1 (`str_em` may fall).
+- One answer said the winner "cannot be determined" from the passages. Claims about the passages
+  ("none of the documents mention …") are never entailed by them, so such an answer cannot pass
+  and uses the whole budget; this is a known limitation, not fixed here.
+- The Planner's plan stopped at the 300-token cap on 5 of 6 questions, as on XSum and CNN/DM (D-219).
+- Generation took 99 s for six questions (about 17 s each, about 2.3 h for 500 on Qwen),
+  in line with the estimate above; vLLM startup took 170 s and scoring 98 s.
+
+**Not yet verified:**
+- Citation quality and `str_em` against T0 and T1 at scale: to be read from the full runs.
+- The time estimate for Llama and Mistral: to be checked against the first full runs.
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1); Min et al. 2023 (arXiv 2305.14251: App.
+Table 13); Dhuliawala et al. 2023 (CoVe, App. A); Stelmakh et al. 2022 (ASQA); Gao et al. 2023
+(ALCE, `prompts/asqa_default.json`, `eval.py`); D-007, D-117 to D-122, D-126, D-150, D-214 to
+D-219
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/data/tier2_asqa.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
+prompts in `agents/planner.py` (`ASQA_PLAN`), `agents/executor.py` (`ASQA_EXECUTE`) and
+`agents/verifier.py` (`ANSWER_REPORT`, `PASSAGE_DATASETS`); `src/shellscripts/run_t4_asqa.sh`
+**Supersedes:** — (answers D-214's "Not decided here" item on ASQA)
+
+### D-221 · 2026-11-12 · T4 on SAMSum: SumCoT's questions asked of the dialogue, a summary with no length set, and facts checked turn by turn
+
+*Numbering:* continues T4's block after D-220.
+
+**Decision:** T4 runs on SAMSum (Tier 1) with the same three roles, loop, budget, decoding and
+serving as on XSum and CNN/DM (D-214 to D-218). The Planner and the Executor get SAMSum templates,
+and the Verifier checks facts against the dialogue's turns instead of NLTK sentences. Every change
+is keyed by dataset, so the XSum, CNN/DM and ASQA prompts and checks are unchanged.
+
+| Choice | Value | Reason |
+| --- | --- | --- |
+| Source layout | the dialogue as the dataset gives it, one `Speaker: message` turn per line, for the Planner and the Executor | as T0 sends it (D-043) and as T4 sends an article |
+| Planner, `samsum_sumcot_plan@v1` | SumCoT's four questions and answer cue word for word, as `xsum_sumcot_plan` and `cnndm_sumcot_plan` | SumCoT did not evaluate dialogue; keeping its questions unchanged ("this document") keeps T4's plan step the same on every summarization set. A dialogue often has no dates; the Planner can say so |
+| Executor, first draft, `samsum_sumcot_execute@v1` | the source, the plan questions and the plan, then "Let's integrate the above information and summarize the dialogue snippet: Reply with only the summary." | SumCoT's Stage 2 opening with T0's object, "the dialogue snippet" (D-043), and, like T0, no length: D-043 sets none for SAMSum. "Reply with only the summary." as D-217 |
+| Executor, revision | as D-214, with "Correct the summary so that every fact in it is supported by the dialogue." | D-214's wording with "dialogue" for "article" |
+| Verifier, fact split | each summary sentence (NLTK `sent_tokenize`), then `factscore_atomic_facts@v1`, unchanged | summaries are prose, as on XSum and CNN/DM |
+| Verifier, premises | each non-blank line of the dialogue, stripped: one turn, speaker included, per premise (`dialogue_turns`). D-218's 2- and 3-unit windows join consecutive turns (`BatchedNLIFactCheckTool.check_claims_on`); same 0.8 cutoff | NLTK's sentence split does not fit dialogue. On the frozen 500-dialogue sample it gives 9.4 "sentences" per dialogue against 11.7 turns: a turn with no closing stop ("Maya: Bring home the clothes that are hanging outside") is merged into the next speaker's turn, and a turn's later sentences lose their speaker, so "Boris will ask Brian" could not be checked against who said it. Every one of the 5,868 turns in the sample has a `Speaker:` prefix |
+| Report | "Every fact in the summary is supported by the dialogue:" or "From another source, these facts in the summary are not supported by the dialogue:", then the facts as in D-214 | D-214's sentences with "dialogue" for "article"; the stop still reads only the first line the Verifier writes |
+| Decoding | D-012's cap, `sampling.max_tokens` 256, for every call; seeds and sampling as D-007 | as T0 on SAMSum (D-043) |
+| Serving | `t4_pev.yaml` unchanged: the NLI model on the GPU, vLLM at 0.75 (D-216) | SAMSum dialogues (about 12 turns, about 32 premises and windows) are far shorter than a CNN/DM article, which ran at 0.75 with no memory error (D-219) |
+| Data, metrics | D-042's frozen 500-dialogue sample and the Tier 1 suite, unchanged (`tier1_samsum.yaml`) | as T0 and T5 on SAMSum |
+
+**Recorded per run:** as D-214: `n_rounds`, `converged`, `verified`, `verified_by_round`, and every
+call's tokens and latency.
+
+**Expected time:** about 26–33 GPU-hours for nine runs: Qwen ~2.2–2.8 h, Llama ~2.8–3.6 h, Mistral
+~3.6–4.6 h per seed. This is the nine CNN/DM runs (D-219: 3.1, 4.0 and 5.1 h per seed) scaled
+down. T0's SAMSum outputs are about 80% as long as its CNN/DM outputs (completion tokens), so the
+Verifier splits a similar number of draft sentences, and each fact is checked against about 32
+premises and windows, not a CNN/DM article's hundreds. Not yet measured on SAMSum.
+
+**Known limitations:**
+- The Planner's questions are SumCoT's news questions; neither SumCoT nor CoVe evaluated dialogue.
+- The NLI model (D-043) was not validated on dialogue premises; D-115's note that MiniCheck's
+  dialogue coverage is still to be checked applies to the Verifier's check too. A fact that paraphrases
+  chat language ("Boris will get Brian to do it" from "I'll tell Brian to take care of that") may
+  be judged neutral and cost a revision.
+- With no length set, drafts may run longer than the references (D-043's trade-off), and each
+  extra sentence adds Verifier calls.
+- As on the other datasets, the plan can be cut at the token cap (D-219).
+
+**Not yet verified:**
+- A smoke run on SAMSum: to be run before the nine seeds, and its results added here.
+- The time estimate: to be checked against the first full run.
+
+**Source:** Wang et al. 2023 (arXiv 2305.13412: §4.1); Min et al. 2023 (arXiv 2305.14251: App.
+Table 13); Dhuliawala et al. 2023 (CoVe, App. A); D-007, D-012, D-042, D-043, D-214 to D-220; turn
+and sentence counts measured on the frozen sample, 2026-11-12
+**Approved:** Sameer, 2026-11-16 (review of #109)
+**Config:** `src/configs/data/tier1_samsum.yaml` and `src/configs/topology/t4_pev.yaml`, unchanged;
+prompts in `agents/planner.py` (`SAMSUM_SUMCOT_PLAN`), `agents/executor.py`
+(`SAMSUM_SUMCOT_EXECUTE`) and `agents/verifier.py` (`DIALOGUE_REPORT`, `TURN_DATASETS`,
+`dialogue_turns`); `src/shellscripts/run_t4_samsum.sh`
+**Supersedes:** —
+
+### D-222 · 2026-11-16 · T4 results on ASQA: nine runs; T4 gains on Llama, loses MiniCheck on Qwen and Mistral, at 3.5–7× T0's tokens
+
+*Numbering:* continues T4's block after D-221.
+
+**Runs:** nine, D-220's design unchanged (prompts, config, data), from commit `71a0765` on
+`t4-review-fixes`, `dirty: false`, on `ip-10-0-2-81`. Every run succeeded with 500 records and no
+blank output; 36.56 h wall clock in total.
+
+| Backbone | Seed 0 | Seed 1 | Seed 2 |
+| --- | --- | --- | --- |
+| Qwen2.5-7B | `20261114_220930_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed0` | `20261115_103400_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed1` | `20261115_223217_t4_pev_tier2_asqa_qwen2.5-7b-instruct_seed2` |
+| Llama-3.1-8B | `20261115_001115_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed0` | `20261115_123227_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed1` | `20261116_003201_t4_pev_tier2_asqa_llama-3.1-8b-instruct_seed2` |
+| Mistral-7B | `20261115_045908_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed0` | `20261115_171215_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed1` | `20261116_052559_t4_pev_tier2_asqa_mistral-7b-instruct-v0.3_seed2` |
+
+**Results:** means over seeds 0–2 from each run's `summary.json`. T0 is D-130's nine runs, T1 is
+D-153's nine runs (run_ids in those entries). Single means only; the paired bootstrap intervals
+are not computed here.
+
+| Backbone | MiniCheck T4 | T0 | T1 | Exact match T4 | T0 | Citation recall T4 | Citation precision T4 | Tokens per run T4 | T0 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Qwen2.5-7B | 0.787 | 0.822 | 0.826 | 0.372 | 0.358 | 0.615 | 0.544 | 5.08M | 1.45M |
+| Llama-3.1-8B | 0.787 | 0.768 | 0.803 | 0.429 | 0.388 | 0.582 | 0.551 | 9.31M | 1.41M |
+| Mistral-7B | 0.707 | 0.731 | 0.700 | 0.380 | 0.389 | 0.451 | 0.422 | 10.57M | 1.58M |
+
+**Verifier:** answers passed, of 500, by seed: Qwen 285, 291, 300; Llama 236, 224, 226;
+Mistral 131, 161, 150. The rest reached the 4-revision budget unverified (D-102). Most passes come
+in round 0 (Qwen 214–236, Llama 72–97, Mistral 68–83 of 500). Outputs cut at the 300-token cap:
+none for Qwen, at most 0.2% for Llama, 1.8–2.2% for Mistral.
+
+**What the runs show:**
+- Llama: T4 is above T0 on MiniCheck (+0.019) and exact match (+0.041), below T1 on MiniCheck.
+- Qwen: T4 is below T0 and T1 on MiniCheck (−0.035 against T0); exact match is +0.014 over T0.
+- Mistral: T4 is below T0 on MiniCheck (−0.024) and exact match (−0.009), level with T1 on
+  MiniCheck.
+- T4 costs 3.5× (Qwen), 6.6× (Llama) and 6.7× (Mistral) T0's tokens per run.
+- No output is the Planner's interpretations in place of an answer (0 or 1 per run by heading
+  match), unlike SAMSum (D-223).
+
+**Source:** the nine runs' `summary.json` and `trace.jsonl`; D-102, D-130, D-153, D-220
+**Approved:** Sameer, 2026-11-16
+**Config:** `src/configs/data/tier2_asqa.yaml`, `src/configs/topology/t4_pev.yaml`, unchanged;
+rows `t4_asqa_*` in `src/run_matrix.csv`
+**Supersedes:** —
+
+### D-223 · 2026-11-14 · T4 on SAMSum: Llama's revisions often return the Planner's notes instead of a summary; the nine runs stand and this is reported as a finding
+
+**Finding:** on SAMSum, when the Verifier fails a draft, the Executor's revision is often the
+Planner's notes ("**Important entities:** … **Important dates:** … **Result of these events:**")
+rather than a summary. The first drafts are almost all summaries. These notes never pass the
+Verifier, so the example reaches the 4-revision budget (D-102) and the last notes are the scored
+output. The nine runs are clean (`dirty: false`, commit `b22b826`).
+
+Drafts whose text has the plan's headings ("important entities", "important dates" or "result of
+these events", any letter case), by draft round (0 = first draft), from each run's `trace.jsonl`.
+This is a text match on the headings, not a hand check. "Final" counts outputs; in every case the
+Verifier passed none of these drafts and the output is the budget's last revision.
+
+| Run | Round 0 | 1 | 2 | 3 | 4 | Final (of 500) |
+| --- | --- | --- | --- | --- | --- | --- |
+| `20261112_211054_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed0` | 1 | 4 | 7 | 7 | 7 | 7 |
+| `20261112_231046_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed1` | 0 | 4 | 1 | 3 | 2 | 2 |
+| `20261113_011025_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed2` | 0 | 7 | 8 | 9 | 9 | 9 |
+| `20261113_030817_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed0` | 1 | 93 | 133 | 172 | 191 | 191 |
+| `20261113_070201_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed1` | 0 | 112 | 164 | 187 | 205 | 205 |
+| `20261113_110122_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed2` | 0 | 85 | 144 | 174 | 185 | 185 |
+| `20261113_145517_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed0` | 8 | 17 | 24 | 41 | 37 | 37 |
+| `20261113_185501_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed1` | 5 | 15 | 27 | 35 | 26 | 26 |
+| `20261113_224828_t4_pev_tier1_samsum_mistral-7b-instruct-v0.3_seed2` | 4 | 23 | 33 | 40 | 52 | 52 |
+
+**Decision:** the nine SAMSum runs stand as T4's SAMSum result. The notes outputs are part of
+what T4 produces and are scored as they are; nothing is filtered or re-run. Results on SAMSum
+report the count of final notes outputs per run beside MiniCheck, as D-193 did for T1's outputs that
+copy worked-example text.
+
+**Reason:** the runs are clean and the code ran as written; this is how T4's revision step behaves
+on dialogue for these backbones. Changing the revision prompt would be a new design, needing a
+smoke run and all nine runs again.
+
+**Not yet verified:** why the revisions take this form. One reading, not tested: the revision
+prompt (D-214, D-221) shows the dialogue, the questions, the notes, the earlier summary and the
+failed facts together, and the model returns the notes. D-221's planned SAMSum smoke run is not
+recorded.
+
+**Source:** the nine runs' `trace.jsonl`, counted 2026-11-14; D-102, D-193, D-214, D-221
+**Approved:** Sameer, 2026-11-16
+**Config:** `src/configs/data/tier1_samsum.yaml`, `src/configs/topology/t4_pev.yaml`, unchanged
+**Supersedes:** —
+
+
+### D-227 · 2026-11-06 · T2 on SAMSum: the XSum Critic and revision wording with T0's source noun, "dialogue snippet", and no sentence count
 
 **Decision:** T2 runs on Tier 1 SAMSum with two new templates, built from the XSum ones by the
 rule the existing per-dataset prompts already follow. T2's own sentences stay word for word; the
@@ -3818,19 +8167,19 @@ a weaker signal than on XSum. The paper reports this with the SAMSum results.
 (`agents/generator.py`); `data/tier1_samsum.yaml`, `topology/t2_critique_revise.yaml`
 **Supersedes:** —
 
-### D-185 · 2026-11-14 · T2's NLI check on the GPU in batches of 8, with vLLM at a 0.75 memory share
+### D-228 · 2026-11-14 · T2's NLI check on the GPU in batches of 8, with vLLM at a 0.75 memory share
 
 **Decision:** the Critic's NLI tool (`NLIFactCheckTool`, D-043) runs on the GPU beside vLLM
-instead of on CPU, and every T2 Tier 1 run is redone under it. Values follow T4's (D-181, branch
-`T4Scripts`), measured on the same A10G; T2 keeps its own code and T4's is untouched.
+instead of on CPU, and every T2 Tier 1 run is redone under it. Values follow T4's (D-216),
+measured on the same A10G; T2 keeps its own code and T4's is untouched.
 
 | Change | Value | Reason |
 | --- | --- | --- |
 | Device | auto-detected: CUDA when there is one (`Critic._build_tool`) | on CPU, NLI was 75–95% of each run's time (table below); a CNN/DM Mistral run took about 39 h |
-| vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t2_critique_revise.yaml` (16.55 of 22.06 GiB) | with the NLI model loaded first, 20.03 GiB is left (A10G, 2026-10-05), under vLLM's default target, and vLLM refused to start; this is why the Critic was on CPU. T4 ran 20 XSum and 20 CNN/DM articles at 0.75 with no memory error (D-181). A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112) |
-| Batching | each summary sentence is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`, `agents/tools.py`) | 8 pairs at the 512-token cap peak at 2.84 GiB with the weights (D-181); a whole CNN/DM article in one pass would not fit. Padding is per batch and masked, so the probabilities match one pass up to float rounding |
-| Precision | fp32, unchanged | as D-181 |
-| T4's window check (D-183) | not used | T2's check stays D-043's: each summary sentence against single article sentences |
+| vLLM's memory share | `serving.gpu_memory_utilization: 0.75` in `t2_critique_revise.yaml` (16.55 of 22.06 GiB) | with the NLI model loaded first, 20.03 GiB is left (A10G, 2026-10-05), under vLLM's default target, and vLLM refused to start; this is why the Critic was on CPU. T4 ran 20 XSum and 20 CNN/DM articles at 0.75 with no memory error (D-216). A lower share shrinks only the KV cache; with one request at a time the text is unchanged (D-112) |
+| Batching | each summary sentence is scored against the article sentences 8 at a time (`NLI_BATCH_SIZE`, `agents/tools.py`) | 8 pairs at the 512-token cap peak at 2.84 GiB with the weights (D-216); a whole CNN/DM article in one pass would not fit. Padding is per batch and masked, so the probabilities match one pass up to float rounding |
+| Precision | fp32, unchanged | as D-216 |
+| T4's window check (D-218) | not used | T2's check stays D-043's: each summary sentence against single article sentences |
 
 The no-NLI variant (`t2_critique_revise_no_nli`) loads no NLI model and keeps vLLM's default
 share.
@@ -3853,16 +8202,50 @@ runs, apart from float rounding on borderline sentences, which can change a flag
 critique. All 27 Tier 1 runs (3 datasets × 3 backbones × seeds 0–2) are redone so every T2
 result shares one setup.
 
-**Archived:** every earlier T2 run (23 folders: 7 CNN/DM, 9 XSum, 7 SAMSum; two of them empty)
-moved to `.dump/t2_cpu-nli_tier1_xsum-cnndm-samsum_upto-86cbef5_archived-2026-11-14/`, commit
-`baf2bc0`, with a README listing each run's code SHA and stop rule.
+**Earlier runs:** every earlier T2 CPU-NLI run (23 folders: 7 CNN/DM, 9 XSum, 7 SAMSum; two of
+them empty) is left out of `main`. They remain in the branch history at commit `baf2bc0`, with a
+README listing each run's code SHA and stop rule.
 
 **To check in the smoke run (about 20 XSum and 20 CNN/DM articles, Mistral-7B) before the
 sweep:** vLLM starts at 0.75 with the NLI model loaded; no out-of-memory error on the longest
 CNN/DM article; the NLI time per critique on the A10G.
 
-**Source:** D-043, D-102, D-112, D-181, D-183; `agents/critic.py`; the archived runs above
+**Source:** D-043, D-102, D-112, D-216, D-218; `agents/critic.py`; the archived runs above
 **Approved:** Kartik, 2026-11-14
 **Config:** `src/configs/topology/t2_critique_revise.yaml` (`serving.gpu_memory_utilization`);
 `NLI_BATCH_SIZE` in `src/component/factagent_bench/agents/tools.py`
 **Supersedes:** the Critic's CPU placement (comment in `agents/critic.py`, 2026-10-05; no entry)
+
+### D-229 · 2026-11-17 · T2's stop rule: the Critic's reply starts with the no-problems phrase, after leading whitespace and markdown marks
+
+*Records a rule already in the code since commit `e5897f8` (Kartik, 2026-11-02), used by all 27
+T2 runs of D-228. It answers the review on #78: with an exact-match stop, Mistral-7B almost never
+stopped (converged 14/10/10 of 500 on XSum).*
+
+**Decision:** `Critic.is_stop` is true when the critique, after leading whitespace and the
+markdown marks `- * + # > _` and backticks, starts with "No factual problems found"
+(`NO_PROBLEMS_PHRASE`) in any letter case. Whatever follows the phrase is ignored. Any other
+opening, a blank reply, a listed problem, or the phrase inside a sentence, is a critique to revise
+from. The critique prompt and `max_rounds: 4` are unchanged.
+
+**Reason:** Mistral-7B often opens with the phrase and then explains why, which an exact match
+counted as a critique, so its loop ran all 4 rounds on almost every item. A prefix match reads
+the reply as the prompt asks for it; no output is post-processed beyond this.
+
+**Converged outputs** (the Critic passed a draft before the budget ended), of 500, seeds 0/1/2,
+in the 27 runs of D-228:
+
+| Dataset | Qwen2.5-7B | Llama-3.1-8B | Mistral-7B |
+| --- | --- | --- | --- |
+| XSum | 499 / 498 / 499 | 101 / 122 / 124 | 115 / 119 / 129 |
+| CNN/DM | 498 / 498 / 495 | 329 / 328 / 326 | 100 / 107 / 105 |
+| SAMSum | 489 / 485 / 484 | 291 / 314 / 335 | 86 / 103 / 99 |
+
+**Known limitation:** a reply that opens with the phrase and then lists a problem anyway counts
+as a stop.
+
+**Source:** commit `e5897f8`; `Critic.is_stop` and `_STOP_LEADING_MARKS` in `agents/critic.py`;
+the 27 runs' `metrics.csv` (`converged`), counted 2026-11-17; review on #78; D-102, D-228
+**Approved:** Sameer, 2026-11-17
+**Config:** none (`agents/critic.py`)
+**Supersedes:** the exact-match stop rule of the first T2 loop runs (no entry)

@@ -1,0 +1,18 @@
+{
+  "run_id": "20261101_203902_grpo_xsum_qwen2.5-1.5b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-01T20:39:02.367216+00:00",
+  "ended_at": "2026-11-02T12:55:12.664092+00:00",
+  "wall_clock_s": 58570.297,
+  "records_written": 625,
+  "peak_vram_gib": 11.9,
+  "error": null,
+  "steps_completed": 625,
+  "train_runtime_s": 58560.083,
+  "training_gpu_hours": 16.2667,
+  "adapter_path": "/home/ubuntu/.cache/factagent_bench/adapters/20261101_203902_grpo_xsum_qwen2.5-1.5b-instruct_seed0/final",
+  "final_reward": 0.805719181895256,
+  "final_kl": 0.04515849577728659
+}

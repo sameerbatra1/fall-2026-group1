@@ -11,7 +11,11 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["remove_citations"]
+__all__ = ["CITATION", "remove_citations"]
+
+#: ALCE's citation pattern (``eval.py``): ``[`` and the passage number, counted from 1. A sentence
+#: with no match cites nothing.
+CITATION = re.compile(r"\[(\d+)")
 
 _SPACED_MARKER = re.compile(r" \[\d+")
 _MARKER = re.compile(r"\[\d+")

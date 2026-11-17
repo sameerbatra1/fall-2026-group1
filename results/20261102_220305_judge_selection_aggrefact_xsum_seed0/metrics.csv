@@ -1,0 +1,1691 @@
+backbone,example_id,label,verdict,reply,finish_reason,prompt_tokens,completion_tokens,total_tokens,latency_s
+qwen2.5-7b-instruct,aggrefact_xsum_0,0,0,No,stop,345,2,347,0.2929002839955501
+qwen2.5-7b-instruct,aggrefact_xsum_1,0,1,Yes,stop,609,2,611,0.21599434698873665
+qwen2.5-7b-instruct,aggrefact_xsum_2,1,0,No,stop,504,2,506,0.20871790900127962
+qwen2.5-7b-instruct,aggrefact_xsum_3,0,0,No,stop,519,2,521,0.20903720500064082
+qwen2.5-7b-instruct,aggrefact_xsum_4,1,0,No,stop,533,2,535,0.2096613189933123
+qwen2.5-7b-instruct,aggrefact_xsum_5,0,0,No,stop,429,2,431,0.18782835500314832
+qwen2.5-7b-instruct,aggrefact_xsum_6,1,0,No,stop,622,2,624,0.21590841400029603
+qwen2.5-7b-instruct,aggrefact_xsum_7,1,0,No,stop,551,2,553,0.21005964699725155
+qwen2.5-7b-instruct,aggrefact_xsum_8,0,1,Yes,stop,676,2,678,0.22068853800010402
+qwen2.5-7b-instruct,aggrefact_xsum_9,1,0,No,stop,433,2,435,0.20677765499567613
+qwen2.5-7b-instruct,aggrefact_xsum_10,1,0,No,stop,447,2,449,0.20635544700780883
+qwen2.5-7b-instruct,aggrefact_xsum_11,1,0,No,stop,547,2,549,0.20970366901019588
+qwen2.5-7b-instruct,aggrefact_xsum_12,0,0,No,stop,409,2,411,0.18748138699447736
+qwen2.5-7b-instruct,aggrefact_xsum_13,0,0,No,stop,504,2,506,0.20887966098962352
+qwen2.5-7b-instruct,aggrefact_xsum_14,1,0,No,stop,642,2,644,0.21954508099588566
+qwen2.5-7b-instruct,aggrefact_xsum_15,0,0,No,stop,483,2,485,0.20801107300212607
+qwen2.5-7b-instruct,aggrefact_xsum_16,1,0,No,stop,312,2,314,0.18404200300574303
+qwen2.5-7b-instruct,aggrefact_xsum_17,1,0,No,stop,441,2,443,0.20711657300125808
+qwen2.5-7b-instruct,aggrefact_xsum_18,0,0,No,stop,400,2,402,0.1868426129949512
+qwen2.5-7b-instruct,aggrefact_xsum_19,0,0,No,stop,610,2,612,0.21484229099587537
+qwen2.5-7b-instruct,aggrefact_xsum_20,1,1,Yes,stop,655,2,657,0.22019992700370494
+qwen2.5-7b-instruct,aggrefact_xsum_21,1,0,No,stop,644,2,646,0.21978780800418463
+qwen2.5-7b-instruct,aggrefact_xsum_22,1,1,Yes,stop,543,2,545,0.209635746999993
+qwen2.5-7b-instruct,aggrefact_xsum_23,0,0,No,stop,657,2,659,0.22054099399247207
+qwen2.5-7b-instruct,aggrefact_xsum_24,0,0,No,stop,406,2,408,0.18744146599783562
+qwen2.5-7b-instruct,aggrefact_xsum_25,0,0,No,stop,353,2,355,0.18583569199836347
+qwen2.5-7b-instruct,aggrefact_xsum_26,0,0,No,stop,694,2,696,0.25405881099868566
+qwen2.5-7b-instruct,aggrefact_xsum_27,1,1,Yes,stop,624,2,626,0.2157338290126063
+qwen2.5-7b-instruct,aggrefact_xsum_28,0,0,No,stop,412,2,414,0.18735101399943233
+qwen2.5-7b-instruct,aggrefact_xsum_29,1,0,No,stop,561,2,563,0.2134935219946783
+qwen2.5-7b-instruct,aggrefact_xsum_30,0,0,No,stop,475,2,477,0.20746066099673044
+qwen2.5-7b-instruct,aggrefact_xsum_31,1,0,No,stop,417,2,419,0.1876361589966109
+qwen2.5-7b-instruct,aggrefact_xsum_32,1,1,Yes,stop,526,2,528,0.2090237850061385
+qwen2.5-7b-instruct,aggrefact_xsum_33,0,0,No,stop,472,2,474,0.20751785099855624
+qwen2.5-7b-instruct,aggrefact_xsum_34,0,0,No,stop,448,2,450,0.206003047991544
+qwen2.5-7b-instruct,aggrefact_xsum_35,0,1,Yes,stop,508,2,510,0.20870608699624427
+qwen2.5-7b-instruct,aggrefact_xsum_36,0,0,No,stop,650,2,652,0.2201187049940927
+qwen2.5-7b-instruct,aggrefact_xsum_37,0,0,No,stop,371,2,373,0.18704709700250532
+qwen2.5-7b-instruct,aggrefact_xsum_38,1,0,No,stop,601,2,603,0.2144655920128571
+qwen2.5-7b-instruct,aggrefact_xsum_39,0,0,No,stop,439,2,441,0.2066339019947918
+qwen2.5-7b-instruct,aggrefact_xsum_40,0,0,No,stop,335,2,337,0.18476890900637954
+qwen2.5-7b-instruct,aggrefact_xsum_41,1,0,No,stop,405,2,407,0.18746171599195804
+qwen2.5-7b-instruct,aggrefact_xsum_42,1,0,No,stop,438,2,440,0.2064363579993369
+qwen2.5-7b-instruct,aggrefact_xsum_43,1,0,No,stop,453,2,455,0.2068569370021578
+qwen2.5-7b-instruct,aggrefact_xsum_44,0,1,Yes,stop,423,2,425,0.1877406020066701
+qwen2.5-7b-instruct,aggrefact_xsum_45,1,0,No,stop,370,2,372,0.1868544230092084
+qwen2.5-7b-instruct,aggrefact_xsum_46,1,0,No,stop,483,2,485,0.20757063300698064
+qwen2.5-7b-instruct,aggrefact_xsum_47,0,0,No,stop,661,2,663,0.22060543500992935
+qwen2.5-7b-instruct,aggrefact_xsum_48,0,0,No,stop,408,2,410,0.18708630799665116
+qwen2.5-7b-instruct,aggrefact_xsum_49,0,0,No,stop,544,2,546,0.20945588398899417
+qwen2.5-7b-instruct,aggrefact_xsum_50,0,0,No,stop,449,2,451,0.20701403000566643
+qwen2.5-7b-instruct,aggrefact_xsum_51,0,0,No,stop,438,2,440,0.2065907009964576
+qwen2.5-7b-instruct,aggrefact_xsum_52,0,0,No,stop,543,2,545,0.20951338499435224
+qwen2.5-7b-instruct,aggrefact_xsum_53,0,0,No,stop,658,2,660,0.22023113699106034
+qwen2.5-7b-instruct,aggrefact_xsum_54,1,1,Yes,stop,808,2,810,0.2592062429903308
+qwen2.5-7b-instruct,aggrefact_xsum_55,1,0,No,stop,468,2,470,0.20727051599533297
+qwen2.5-7b-instruct,aggrefact_xsum_56,0,0,No,stop,452,2,454,0.2068420659925323
+qwen2.5-7b-instruct,aggrefact_xsum_57,1,0,No,stop,361,2,363,0.18577498200465925
+qwen2.5-7b-instruct,aggrefact_xsum_58,1,0,No,stop,460,2,462,0.2072477199981222
+qwen2.5-7b-instruct,aggrefact_xsum_59,1,0,No,stop,539,2,541,0.20955850998871028
+qwen2.5-7b-instruct,aggrefact_xsum_60,0,0,No,stop,541,2,543,0.20983681599318516
+qwen2.5-7b-instruct,aggrefact_xsum_61,0,0,No,stop,499,2,501,0.208670741005335
+qwen2.5-7b-instruct,aggrefact_xsum_62,0,0,No,stop,453,2,455,0.2070910259935772
+qwen2.5-7b-instruct,aggrefact_xsum_63,0,0,No,stop,465,2,467,0.20681914000306278
+qwen2.5-7b-instruct,aggrefact_xsum_64,1,0,No,stop,611,2,613,0.21538667699496727
+qwen2.5-7b-instruct,aggrefact_xsum_65,0,0,No,stop,612,2,614,0.2152341629989678
+qwen2.5-7b-instruct,aggrefact_xsum_66,0,0,No,stop,347,2,349,0.1854507670068415
+qwen2.5-7b-instruct,aggrefact_xsum_67,1,1,Yes,stop,347,2,349,0.18536657499498688
+qwen2.5-7b-instruct,aggrefact_xsum_68,1,0,No,stop,697,2,699,0.2541057280031964
+qwen2.5-7b-instruct,aggrefact_xsum_69,1,0,No,stop,350,2,352,0.18537867401028052
+qwen2.5-7b-instruct,aggrefact_xsum_70,0,0,No,stop,461,2,463,0.2075523469975451
+qwen2.5-7b-instruct,aggrefact_xsum_71,1,1,Yes,stop,378,2,380,0.1863771359930979
+qwen2.5-7b-instruct,aggrefact_xsum_72,0,0,No,stop,481,2,483,0.20810584801074583
+qwen2.5-7b-instruct,aggrefact_xsum_73,1,0,No,stop,596,2,598,0.21482794400071725
+qwen2.5-7b-instruct,aggrefact_xsum_74,0,0,No,stop,367,2,369,0.18617536200326867
+qwen2.5-7b-instruct,aggrefact_xsum_75,0,0,No,stop,504,2,506,0.20869786100229248
+qwen2.5-7b-instruct,aggrefact_xsum_76,0,0,No,stop,480,2,482,0.20726046001072973
+qwen2.5-7b-instruct,aggrefact_xsum_77,0,0,No,stop,506,2,508,0.20877683300932404
+qwen2.5-7b-instruct,aggrefact_xsum_78,0,0,No,stop,519,2,521,0.20929990499280393
+qwen2.5-7b-instruct,aggrefact_xsum_79,0,0,No,stop,360,2,362,0.1859261770005105
+qwen2.5-7b-instruct,aggrefact_xsum_80,1,1,Yes,stop,495,2,497,0.20804232600494288
+qwen2.5-7b-instruct,aggrefact_xsum_81,0,1,Yes,stop,376,2,378,0.18670435399690177
+qwen2.5-7b-instruct,aggrefact_xsum_82,1,0,No,stop,573,2,575,0.21418054999958258
+qwen2.5-7b-instruct,aggrefact_xsum_83,1,0,No,stop,714,2,716,0.2546714490017621
+qwen2.5-7b-instruct,aggrefact_xsum_84,1,0,No,stop,625,2,627,0.21751868299907073
+qwen2.5-7b-instruct,aggrefact_xsum_85,1,1,Yes,stop,647,2,649,0.22018498099350836
+qwen2.5-7b-instruct,aggrefact_xsum_86,0,0,No,stop,496,2,498,0.207965965004405
+qwen2.5-7b-instruct,aggrefact_xsum_87,0,0,No,stop,368,2,370,0.18641738800215535
+qwen2.5-7b-instruct,aggrefact_xsum_88,0,0,No,stop,731,2,733,0.25526093199732713
+qwen2.5-7b-instruct,aggrefact_xsum_89,1,0,No,stop,376,2,378,0.18666055299399886
+qwen2.5-7b-instruct,aggrefact_xsum_90,1,0,No,stop,520,2,522,0.20971198299957905
+qwen2.5-7b-instruct,aggrefact_xsum_91,1,0,No,stop,348,2,350,0.18519000100786798
+qwen2.5-7b-instruct,aggrefact_xsum_92,0,0,No,stop,477,2,479,0.20718799899623264
+qwen2.5-7b-instruct,aggrefact_xsum_93,1,0,No,stop,685,2,687,0.22313087599468417
+qwen2.5-7b-instruct,aggrefact_xsum_94,0,0,No,stop,341,2,343,0.185479496998596
+qwen2.5-7b-instruct,aggrefact_xsum_95,0,0,No,stop,386,2,388,0.18726616600179113
+qwen2.5-7b-instruct,aggrefact_xsum_96,1,0,No,stop,495,2,497,0.2079409139987547
+qwen2.5-7b-instruct,aggrefact_xsum_97,1,0,No,stop,440,2,442,0.20681644100113772
+qwen2.5-7b-instruct,aggrefact_xsum_98,1,0,No,stop,434,2,436,0.20723767900199164
+qwen2.5-7b-instruct,aggrefact_xsum_99,1,0,No,stop,425,2,427,0.1877286459930474
+qwen2.5-7b-instruct,aggrefact_xsum_100,1,0,No,stop,501,2,503,0.20848917700641323
+qwen2.5-7b-instruct,aggrefact_xsum_101,1,0,No,stop,492,2,494,0.2078897239989601
+qwen2.5-7b-instruct,aggrefact_xsum_102,1,0,No,stop,557,2,559,0.20974960499734152
+qwen2.5-7b-instruct,aggrefact_xsum_103,0,0,No,stop,448,2,450,0.20680286901188083
+qwen2.5-7b-instruct,aggrefact_xsum_104,1,0,No,stop,430,2,432,0.18784832900564652
+qwen2.5-7b-instruct,aggrefact_xsum_105,1,0,No,stop,672,2,674,0.22083813499193639
+qwen2.5-7b-instruct,aggrefact_xsum_106,1,1,Yes,stop,437,2,439,0.2068554419965949
+qwen2.5-7b-instruct,aggrefact_xsum_107,0,0,No,stop,397,2,399,0.18684293699334376
+qwen2.5-7b-instruct,aggrefact_xsum_108,1,1,Yes,stop,578,2,580,0.21399933600332588
+qwen2.5-7b-instruct,aggrefact_xsum_109,1,1,Yes,stop,379,2,381,0.18661667199921794
+qwen2.5-7b-instruct,aggrefact_xsum_110,0,0,No,stop,571,2,573,0.21447459699993487
+qwen2.5-7b-instruct,aggrefact_xsum_111,0,0,No,stop,346,2,348,0.18498504599847365
+qwen2.5-7b-instruct,aggrefact_xsum_112,1,0,No,stop,789,2,791,0.2585989850049373
+qwen2.5-7b-instruct,aggrefact_xsum_113,1,0,No,stop,386,2,388,0.18697186899953522
+qwen2.5-7b-instruct,aggrefact_xsum_114,0,0,No,stop,484,2,486,0.2079002840036992
+qwen2.5-7b-instruct,aggrefact_xsum_115,1,0,No,stop,695,2,697,0.2543703829869628
+qwen2.5-7b-instruct,aggrefact_xsum_116,0,0,No,stop,512,2,514,0.2084306850010762
+qwen2.5-7b-instruct,aggrefact_xsum_117,0,1,Yes,stop,648,2,650,0.21987238399742637
+qwen2.5-7b-instruct,aggrefact_xsum_118,1,0,No,stop,468,2,470,0.20719933899817988
+qwen2.5-7b-instruct,aggrefact_xsum_119,1,0,No,stop,840,2,842,0.28384233301039785
+qwen2.5-7b-instruct,aggrefact_xsum_120,1,1,Yes,stop,603,2,605,0.21482454500801396
+qwen2.5-7b-instruct,aggrefact_xsum_121,1,0,No,stop,510,2,512,0.20890986600716133
+qwen2.5-7b-instruct,aggrefact_xsum_122,1,0,No,stop,1097,2,1099,0.3528551809868077
+qwen2.5-7b-instruct,aggrefact_xsum_123,0,0,No,stop,152,2,154,0.08822597599646542
+qwen2.5-7b-instruct,aggrefact_xsum_124,1,1,Yes,stop,633,2,635,0.21929944200383034
+qwen2.5-7b-instruct,aggrefact_xsum_125,0,0,No,stop,1372,2,1374,0.396952658004011
+qwen2.5-7b-instruct,aggrefact_xsum_126,0,1,Yes,stop,272,2,274,0.1362935390061466
+qwen2.5-7b-instruct,aggrefact_xsum_127,0,0,No,stop,266,2,268,0.1357465869950829
+qwen2.5-7b-instruct,aggrefact_xsum_128,0,0,No,stop,222,2,224,0.11952722498972435
+qwen2.5-7b-instruct,aggrefact_xsum_129,0,0,No,stop,392,2,394,0.18672846400295384
+qwen2.5-7b-instruct,aggrefact_xsum_130,0,0,No,stop,1243,2,1245,0.3737635840079747
+qwen2.5-7b-instruct,aggrefact_xsum_131,0,0,No,stop,1190,2,1192,0.3568457179935649
+qwen2.5-7b-instruct,aggrefact_xsum_132,0,0,No,stop,931,2,933,0.2840889279905241
+qwen2.5-7b-instruct,aggrefact_xsum_133,1,0,No,stop,112,2,114,0.06632836000062525
+qwen2.5-7b-instruct,aggrefact_xsum_134,1,0,No,stop,1365,2,1367,0.3971844940097071
+qwen2.5-7b-instruct,aggrefact_xsum_135,1,1,Yes,stop,811,2,813,0.25897396200161893
+qwen2.5-7b-instruct,aggrefact_xsum_136,1,0,No,stop,355,2,357,0.18596849699679296
+qwen2.5-7b-instruct,aggrefact_xsum_137,1,0,No,stop,1288,2,1290,0.3758691120019648
+qwen2.5-7b-instruct,aggrefact_xsum_138,0,0,No,stop,177,2,179,0.121277143000043
+qwen2.5-7b-instruct,aggrefact_xsum_139,0,0,No,stop,351,2,353,0.18456355699163396
+qwen2.5-7b-instruct,aggrefact_xsum_140,1,0,No,stop,769,2,771,0.2570677220064681
+qwen2.5-7b-instruct,aggrefact_xsum_141,0,0,No,stop,316,2,318,0.1842458710016217
+qwen2.5-7b-instruct,aggrefact_xsum_142,1,0,No,stop,250,2,252,0.1355833229899872
+qwen2.5-7b-instruct,aggrefact_xsum_143,1,0,No,stop,842,2,844,0.2839207249926403
+qwen2.5-7b-instruct,aggrefact_xsum_144,0,0,No,stop,530,2,532,0.20958579100260977
+qwen2.5-7b-instruct,aggrefact_xsum_145,0,0,No,stop,281,2,283,0.13574706700455863
+qwen2.5-7b-instruct,aggrefact_xsum_146,0,0,No,stop,159,2,161,0.0886967060068855
+qwen2.5-7b-instruct,aggrefact_xsum_147,0,0,No,stop,268,2,270,0.13574831800360698
+qwen2.5-7b-instruct,aggrefact_xsum_148,0,0,No,stop,151,2,153,0.08807699198951013
+qwen2.5-7b-instruct,aggrefact_xsum_149,0,0,No,stop,268,2,270,0.13559433400223497
+qwen2.5-7b-instruct,aggrefact_xsum_150,1,1,Yes,stop,358,2,360,0.18568107100145426
+qwen2.5-7b-instruct,aggrefact_xsum_151,0,0,No,stop,214,2,216,0.11926124000456184
+qwen2.5-7b-instruct,aggrefact_xsum_152,1,0,No,stop,319,2,321,0.1844779950042721
+qwen2.5-7b-instruct,aggrefact_xsum_153,1,0,No,stop,280,2,282,0.13594177199411206
+qwen2.5-7b-instruct,aggrefact_xsum_154,0,1,Yes,stop,228,2,230,0.11975370001164265
+qwen2.5-7b-instruct,aggrefact_xsum_155,1,1,Yes,stop,405,2,407,0.18729247599549126
+qwen2.5-7b-instruct,aggrefact_xsum_156,0,0,No,stop,546,2,548,0.21012491299188696
+qwen2.5-7b-instruct,aggrefact_xsum_157,0,0,No,stop,187,2,189,0.11746982100885361
+qwen2.5-7b-instruct,aggrefact_xsum_158,0,0,No,stop,522,2,524,0.2094755379948765
+qwen2.5-7b-instruct,aggrefact_xsum_159,0,0,No,stop,194,2,196,0.11824920699291397
+qwen2.5-7b-instruct,aggrefact_xsum_160,1,1,Yes,stop,287,2,289,0.13567538699135184
+qwen2.5-7b-instruct,aggrefact_xsum_161,0,1,Yes,stop,486,2,488,0.20844920599483885
+qwen2.5-7b-instruct,aggrefact_xsum_162,0,0,No,stop,400,2,402,0.18722449398774188
+qwen2.5-7b-instruct,aggrefact_xsum_163,0,0,No,stop,589,2,591,0.2140042969986098
+qwen2.5-7b-instruct,aggrefact_xsum_164,0,0,No,stop,458,2,460,0.2069345939962659
+qwen2.5-7b-instruct,aggrefact_xsum_165,1,0,No,stop,172,2,174,0.08982734099845402
+qwen2.5-7b-instruct,aggrefact_xsum_166,1,1,Yes,stop,491,2,493,0.2078768339997623
+qwen2.5-7b-instruct,aggrefact_xsum_167,1,0,No,stop,389,2,391,0.18680265698640142
+qwen2.5-7b-instruct,aggrefact_xsum_168,0,0,No,stop,267,2,269,0.1362659779988462
+qwen2.5-7b-instruct,aggrefact_xsum_169,0,0,No,stop,204,2,206,0.11824657800025307
+qwen2.5-7b-instruct,aggrefact_xsum_170,1,0,No,stop,305,2,307,0.18482157299877144
+qwen2.5-7b-instruct,aggrefact_xsum_171,0,0,No,stop,146,2,148,0.08768789400346577
+qwen2.5-7b-instruct,aggrefact_xsum_172,0,0,No,stop,175,2,177,0.08981644999585114
+qwen2.5-7b-instruct,aggrefact_xsum_173,0,0,No,stop,322,2,324,0.18476340199413244
+qwen2.5-7b-instruct,aggrefact_xsum_174,0,0,No,stop,317,2,319,0.1840230759989936
+qwen2.5-7b-instruct,aggrefact_xsum_175,0,0,No,stop,293,2,295,0.13620443698891904
+qwen2.5-7b-instruct,aggrefact_xsum_176,1,1,Yes,stop,480,2,482,0.20715557799849194
+qwen2.5-7b-instruct,aggrefact_xsum_177,0,0,No,stop,287,2,289,0.13582853900152259
+qwen2.5-7b-instruct,aggrefact_xsum_178,0,0,No,stop,182,2,184,0.12118938101048116
+qwen2.5-7b-instruct,aggrefact_xsum_179,0,0,No,stop,522,2,524,0.20903608899971005
+qwen2.5-7b-instruct,aggrefact_xsum_180,0,0,No,stop,166,2,168,0.0892285269947024
+qwen2.5-7b-instruct,aggrefact_xsum_181,0,0,No,stop,403,2,405,0.1876926950062625
+qwen2.5-7b-instruct,aggrefact_xsum_182,0,0,No,stop,473,2,475,0.20738690299913287
+qwen2.5-7b-instruct,aggrefact_xsum_183,0,0,No,stop,272,2,274,0.13556057299138047
+qwen2.5-7b-instruct,aggrefact_xsum_184,1,1,Yes,stop,365,2,367,0.1857215230120346
+qwen2.5-7b-instruct,aggrefact_xsum_185,1,1,Yes,stop,343,2,345,0.18535272499138955
+qwen2.5-7b-instruct,aggrefact_xsum_186,0,0,No,stop,358,2,360,0.1856010299961781
+qwen2.5-7b-instruct,aggrefact_xsum_187,1,0,No,stop,329,2,331,0.18485016400518361
+qwen2.5-7b-instruct,aggrefact_xsum_188,1,1,Yes,stop,501,2,503,0.20867228200950194
+qwen2.5-7b-instruct,aggrefact_xsum_189,1,0,No,stop,161,2,163,0.08917387601104565
+qwen2.5-7b-instruct,aggrefact_xsum_190,0,1,Yes,stop,197,2,199,0.11818042499362491
+qwen2.5-7b-instruct,aggrefact_xsum_191,1,1,Yes,stop,357,2,359,0.1860912609990919
+qwen2.5-7b-instruct,aggrefact_xsum_192,0,0,No,stop,407,2,409,0.18683655699715018
+qwen2.5-7b-instruct,aggrefact_xsum_193,1,1,Yes,stop,479,2,481,0.20754733700596262
+qwen2.5-7b-instruct,aggrefact_xsum_194,1,0,No,stop,831,2,833,0.0673914430080913
+qwen2.5-7b-instruct,aggrefact_xsum_195,1,1,Yes,stop,602,2,604,0.05544108399772085
+qwen2.5-7b-instruct,aggrefact_xsum_196,1,0,No,stop,499,2,501,0.06733116299437825
+qwen2.5-7b-instruct,aggrefact_xsum_197,0,0,No,stop,1126,2,1128,0.09234110500256065
+qwen2.5-7b-instruct,aggrefact_xsum_198,1,0,No,stop,151,2,153,0.05392875100369565
+qwen2.5-7b-instruct,aggrefact_xsum_199,1,1,Yes,stop,621,2,623,0.05503384399344213
+qwen2.5-7b-instruct,aggrefact_xsum_200,0,0,No,stop,1370,2,1372,0.056200171005912125
+qwen2.5-7b-instruct,aggrefact_xsum_201,0,1,Yes,stop,271,2,273,0.054680207002093084
+qwen2.5-7b-instruct,aggrefact_xsum_202,1,0,No,stop,246,2,248,0.054059734000475146
+qwen2.5-7b-instruct,aggrefact_xsum_203,0,0,No,stop,216,2,218,0.05401436299143825
+qwen2.5-7b-instruct,aggrefact_xsum_204,1,0,No,stop,385,2,387,0.06723369000246748
+qwen2.5-7b-instruct,aggrefact_xsum_205,0,0,No,stop,1231,2,1233,0.056080676993587986
+qwen2.5-7b-instruct,aggrefact_xsum_206,0,0,No,stop,1181,2,1183,0.06807893799850717
+qwen2.5-7b-instruct,aggrefact_xsum_207,1,0,No,stop,926,2,928,0.055873003002488986
+qwen2.5-7b-instruct,aggrefact_xsum_208,1,0,No,stop,110,2,112,0.05430721900484059
+qwen2.5-7b-instruct,aggrefact_xsum_209,0,0,No,stop,1358,2,1360,0.05660532900947146
+qwen2.5-7b-instruct,aggrefact_xsum_210,1,1,Yes,stop,803,2,805,0.06741031300043687
+qwen2.5-7b-instruct,aggrefact_xsum_211,1,1,Yes,stop,345,2,347,0.054769438997027464
+qwen2.5-7b-instruct,aggrefact_xsum_212,1,0,No,stop,1281,2,1283,0.06854870900860988
+qwen2.5-7b-instruct,aggrefact_xsum_213,0,0,No,stop,174,2,176,0.05450623400975019
+qwen2.5-7b-instruct,aggrefact_xsum_214,0,0,No,stop,347,2,349,0.055019705003360286
+qwen2.5-7b-instruct,aggrefact_xsum_215,1,0,No,stop,753,2,755,0.06769246999465395
+qwen2.5-7b-instruct,aggrefact_xsum_216,1,0,No,stop,305,2,307,0.05395018200215418
+qwen2.5-7b-instruct,aggrefact_xsum_217,1,0,No,stop,242,2,244,0.06684814101026859
+qwen2.5-7b-instruct,aggrefact_xsum_218,1,0,No,stop,821,2,823,0.055001354005071335
+qwen2.5-7b-instruct,aggrefact_xsum_219,1,0,No,stop,521,2,523,0.05503444500209298
+qwen2.5-7b-instruct,aggrefact_xsum_220,0,0,No,stop,265,2,267,0.05466513699502684
+qwen2.5-7b-instruct,aggrefact_xsum_221,0,0,No,stop,157,2,159,0.06602234399178997
+qwen2.5-7b-instruct,aggrefact_xsum_222,1,0,No,stop,263,2,265,0.06721345899859443
+qwen2.5-7b-instruct,aggrefact_xsum_223,0,0,No,stop,141,2,143,0.05436379999446217
+qwen2.5-7b-instruct,aggrefact_xsum_224,0,1,Yes,stop,251,2,253,0.05462935600371566
+qwen2.5-7b-instruct,aggrefact_xsum_225,1,1,Yes,stop,349,2,351,0.05445027200039476
+qwen2.5-7b-instruct,aggrefact_xsum_226,1,1,Yes,stop,205,2,207,0.05451877501036506
+qwen2.5-7b-instruct,aggrefact_xsum_227,0,1,Yes,stop,314,2,316,0.05446403300447855
+qwen2.5-7b-instruct,aggrefact_xsum_228,1,1,Yes,stop,275,2,277,0.06717403800575994
+qwen2.5-7b-instruct,aggrefact_xsum_229,0,0,No,stop,219,2,221,0.054346160002751276
+qwen2.5-7b-instruct,aggrefact_xsum_230,1,0,No,stop,393,2,395,0.05511927699262742
+qwen2.5-7b-instruct,aggrefact_xsum_231,0,0,No,stop,535,2,537,0.06789616399328224
+qwen2.5-7b-instruct,aggrefact_xsum_232,0,0,No,stop,186,2,188,0.06564158500987105
+qwen2.5-7b-instruct,aggrefact_xsum_233,1,1,Yes,stop,503,2,505,0.05460009501257446
+qwen2.5-7b-instruct,aggrefact_xsum_234,0,0,No,stop,188,2,190,0.054738159000407904
+qwen2.5-7b-instruct,aggrefact_xsum_235,1,0,No,stop,272,2,274,0.054154194993316196
+qwen2.5-7b-instruct,aggrefact_xsum_236,1,1,Yes,stop,473,2,475,0.055117886993684806
+qwen2.5-7b-instruct,aggrefact_xsum_237,0,0,No,stop,381,2,383,0.05474694899749011
+qwen2.5-7b-instruct,aggrefact_xsum_238,1,0,No,stop,580,2,582,0.054648076999001205
+qwen2.5-7b-instruct,aggrefact_xsum_239,1,0,No,stop,450,2,452,0.05443636199925095
+qwen2.5-7b-instruct,aggrefact_xsum_240,0,0,No,stop,168,2,170,0.0671287370059872
+qwen2.5-7b-instruct,aggrefact_xsum_241,0,0,No,stop,487,2,489,0.05397845299739856
+qwen2.5-7b-instruct,aggrefact_xsum_242,1,1,Yes,stop,378,2,380,0.05467627699545119
+qwen2.5-7b-instruct,aggrefact_xsum_243,0,0,No,stop,260,2,262,0.06733220200112555
+qwen2.5-7b-instruct,aggrefact_xsum_244,0,0,No,stop,198,2,200,0.05398882200825028
+qwen2.5-7b-instruct,aggrefact_xsum_245,1,0,No,stop,291,2,293,0.054212917006225325
+qwen2.5-7b-instruct,aggrefact_xsum_246,0,0,No,stop,145,2,147,0.06676222900568973
+qwen2.5-7b-instruct,aggrefact_xsum_247,0,0,No,stop,170,2,172,0.05431137001141906
+qwen2.5-7b-instruct,aggrefact_xsum_248,0,0,No,stop,310,2,312,0.06719640899973456
+qwen2.5-7b-instruct,aggrefact_xsum_249,0,0,No,stop,310,2,312,0.06699411501176655
+qwen2.5-7b-instruct,aggrefact_xsum_250,0,0,No,stop,285,2,287,0.05457120499340817
+qwen2.5-7b-instruct,aggrefact_xsum_251,1,1,Yes,stop,472,2,474,0.06725474999984726
+qwen2.5-7b-instruct,aggrefact_xsum_252,0,0,No,stop,263,2,265,0.05454471400298644
+qwen2.5-7b-instruct,aggrefact_xsum_253,0,0,No,stop,169,2,171,0.05450239300262183
+qwen2.5-7b-instruct,aggrefact_xsum_254,0,0,No,stop,510,2,512,0.05502193499705754
+qwen2.5-7b-instruct,aggrefact_xsum_255,0,0,No,stop,160,2,162,0.0544133020011941
+qwen2.5-7b-instruct,aggrefact_xsum_256,0,0,No,stop,402,2,404,0.06728643100359477
+qwen2.5-7b-instruct,aggrefact_xsum_257,0,0,No,stop,466,2,468,0.06731568199757021
+qwen2.5-7b-instruct,aggrefact_xsum_258,0,0,No,stop,269,2,271,0.054529254004592076
+qwen2.5-7b-instruct,aggrefact_xsum_259,1,1,Yes,stop,366,2,368,0.054561145007028244
+qwen2.5-7b-instruct,aggrefact_xsum_260,1,0,No,stop,332,2,334,0.05421295699488837
+qwen2.5-7b-instruct,aggrefact_xsum_261,0,0,No,stop,356,2,358,0.0673905739968177
+qwen2.5-7b-instruct,aggrefact_xsum_262,1,0,No,stop,315,2,317,0.05417829599173274
+qwen2.5-7b-instruct,aggrefact_xsum_263,1,0,No,stop,497,2,499,0.0673708130052546
+qwen2.5-7b-instruct,aggrefact_xsum_264,1,1,Yes,stop,157,2,159,0.05474826900172047
+qwen2.5-7b-instruct,aggrefact_xsum_265,0,1,Yes,stop,199,2,201,0.06657528500363696
+qwen2.5-7b-instruct,aggrefact_xsum_266,1,1,Yes,stop,346,2,348,0.05464080699312035
+qwen2.5-7b-instruct,aggrefact_xsum_267,1,1,Yes,stop,396,2,398,0.0547702590120025
+qwen2.5-7b-instruct,aggrefact_xsum_268,1,0,No,stop,467,2,469,0.06717620899144094
+qwen2.5-7b-instruct,aggrefact_xsum_269,0,0,No,stop,599,2,601,0.21491928701288998
+qwen2.5-7b-instruct,aggrefact_xsum_270,0,0,No,stop,309,2,311,0.1845201870019082
+qwen2.5-7b-instruct,aggrefact_xsum_271,1,0,No,stop,607,2,609,0.21508236099907663
+qwen2.5-7b-instruct,aggrefact_xsum_272,0,1,Yes,stop,575,2,577,0.21375902199361008
+qwen2.5-7b-instruct,aggrefact_xsum_273,0,0,No,stop,560,2,562,0.2098721869988367
+qwen2.5-7b-instruct,aggrefact_xsum_274,0,0,No,stop,179,2,181,0.12118882100912742
+qwen2.5-7b-instruct,aggrefact_xsum_275,0,0,No,stop,405,2,407,0.18731671701243613
+qwen2.5-7b-instruct,aggrefact_xsum_276,0,0,No,stop,318,2,320,0.1843427010026062
+qwen2.5-7b-instruct,aggrefact_xsum_277,0,0,No,stop,563,2,565,0.21356106200255454
+qwen2.5-7b-instruct,aggrefact_xsum_278,0,0,No,stop,592,2,594,0.21478735900018364
+qwen2.5-7b-instruct,aggrefact_xsum_279,0,0,No,stop,209,2,211,0.11915019499429036
+qwen2.5-7b-instruct,aggrefact_xsum_280,0,0,No,stop,477,2,479,0.20725681600742973
+qwen2.5-7b-instruct,aggrefact_xsum_281,0,0,No,stop,116,2,118,0.09071355700143613
+qwen2.5-7b-instruct,aggrefact_xsum_282,1,0,No,stop,343,2,345,0.18592594299116172
+qwen2.5-7b-instruct,aggrefact_xsum_283,0,0,No,stop,577,2,579,0.21432956001081038
+qwen2.5-7b-instruct,aggrefact_xsum_284,1,0,No,stop,581,2,583,0.2142880789906485
+qwen2.5-7b-instruct,aggrefact_xsum_285,0,1,Yes,stop,353,2,355,0.185745169990696
+qwen2.5-7b-instruct,aggrefact_xsum_286,0,0,No,stop,458,2,460,0.2069976200000383
+qwen2.5-7b-instruct,aggrefact_xsum_287,0,0,No,stop,545,2,547,0.20999303499411326
+qwen2.5-7b-instruct,aggrefact_xsum_288,1,0,No,stop,584,2,586,0.21422326800529845
+qwen2.5-7b-instruct,aggrefact_xsum_289,0,0,No,stop,595,2,597,0.2151126859971555
+qwen2.5-7b-instruct,aggrefact_xsum_290,0,0,No,stop,205,2,207,0.11913114499475341
+qwen2.5-7b-instruct,aggrefact_xsum_291,1,0,No,stop,569,2,571,0.21342475000710692
+qwen2.5-7b-instruct,aggrefact_xsum_292,1,1,Yes,stop,321,2,323,0.18474671800504439
+qwen2.5-7b-instruct,aggrefact_xsum_293,0,0,No,stop,572,2,574,0.21396494199871086
+qwen2.5-7b-instruct,aggrefact_xsum_294,1,0,No,stop,545,2,547,0.209753481001826
+qwen2.5-7b-instruct,aggrefact_xsum_295,1,1,Yes,stop,377,2,379,0.18694697599858046
+qwen2.5-7b-instruct,aggrefact_xsum_296,1,0,No,stop,529,2,531,0.20969740900909528
+qwen2.5-7b-instruct,aggrefact_xsum_297,0,0,No,stop,404,2,406,0.18772474100114778
+qwen2.5-7b-instruct,aggrefact_xsum_298,0,1,Yes,stop,551,2,553,0.20974671898875386
+qwen2.5-7b-instruct,aggrefact_xsum_299,1,1,Yes,stop,326,2,328,0.18499524200160522
+qwen2.5-7b-instruct,aggrefact_xsum_300,1,0,No,stop,589,2,591,0.21447233199432958
+qwen2.5-7b-instruct,aggrefact_xsum_301,1,1,Yes,stop,271,2,273,0.13603814999805763
+qwen2.5-7b-instruct,aggrefact_xsum_302,1,0,No,stop,547,2,549,0.21000555499631446
+qwen2.5-7b-instruct,aggrefact_xsum_303,1,0,No,stop,277,2,279,0.13669503400160465
+qwen2.5-7b-instruct,aggrefact_xsum_304,0,1,Yes,stop,442,2,444,0.206000887992559
+qwen2.5-7b-instruct,aggrefact_xsum_305,1,1,Yes,stop,436,2,438,0.2071494740084745
+qwen2.5-7b-instruct,aggrefact_xsum_306,1,1,Yes,stop,567,2,569,0.21379926799272653
+qwen2.5-7b-instruct,aggrefact_xsum_307,0,0,No,stop,596,2,598,0.21513821699772961
+qwen2.5-7b-instruct,aggrefact_xsum_308,1,0,No,stop,604,2,606,0.21476764800900128
+qwen2.5-7b-instruct,aggrefact_xsum_309,1,0,No,stop,453,2,455,0.2071955749997869
+qwen2.5-7b-instruct,aggrefact_xsum_310,0,0,No,stop,597,2,599,0.21514141598891
+qwen2.5-7b-instruct,aggrefact_xsum_311,0,0,No,stop,611,2,613,0.21527529899321962
+qwen2.5-7b-instruct,aggrefact_xsum_312,1,0,No,stop,582,2,584,0.21424526799819432
+qwen2.5-7b-instruct,aggrefact_xsum_313,0,0,No,stop,572,2,574,0.21373706600570586
+qwen2.5-7b-instruct,aggrefact_xsum_314,0,0,No,stop,479,2,481,0.20732880600553472
+qwen2.5-7b-instruct,aggrefact_xsum_315,1,1,Yes,stop,358,2,360,0.18574761899071746
+qwen2.5-7b-instruct,aggrefact_xsum_316,0,0,No,stop,407,2,409,0.18764635099796578
+qwen2.5-7b-instruct,aggrefact_xsum_317,1,0,No,stop,562,2,564,0.21327489499526564
+qwen2.5-7b-instruct,aggrefact_xsum_318,0,0,No,stop,526,2,528,0.2094586530001834
+qwen2.5-7b-instruct,aggrefact_xsum_319,1,1,Yes,stop,1521,2,1523,0.45223945000907406
+qwen2.5-7b-instruct,aggrefact_xsum_320,1,0,No,stop,1734,2,1736,0.4710136569919996
+qwen2.5-7b-instruct,aggrefact_xsum_321,1,0,No,stop,406,2,408,0.1880675889988197
+qwen2.5-7b-instruct,aggrefact_xsum_322,1,1,Yes,stop,1065,2,1067,0.3091789470054209
+qwen2.5-7b-instruct,aggrefact_xsum_323,1,0,No,stop,967,2,969,0.3042110789974686
+qwen2.5-7b-instruct,aggrefact_xsum_324,1,0,No,stop,178,2,180,0.1213920629961649
+qwen2.5-7b-instruct,aggrefact_xsum_325,1,1,Yes,stop,1473,2,1475,0.4398908110015327
+qwen2.5-7b-instruct,aggrefact_xsum_326,0,0,No,stop,478,2,480,0.20726190599089023
+qwen2.5-7b-instruct,aggrefact_xsum_327,1,0,No,stop,277,2,279,0.13562009199813474
+qwen2.5-7b-instruct,aggrefact_xsum_328,0,1,Yes,stop,306,2,308,0.1841173529974185
+qwen2.5-7b-instruct,aggrefact_xsum_329,0,0,No,stop,514,2,516,0.20905249399947934
+qwen2.5-7b-instruct,aggrefact_xsum_330,0,0,No,stop,692,2,694,0.2537888450024184
+qwen2.5-7b-instruct,aggrefact_xsum_331,1,0,No,stop,647,2,649,0.22034573899873067
+qwen2.5-7b-instruct,aggrefact_xsum_332,1,1,Yes,stop,161,2,163,0.08897148999676574
+qwen2.5-7b-instruct,aggrefact_xsum_333,0,0,No,stop,513,2,515,0.20926343799510505
+qwen2.5-7b-instruct,aggrefact_xsum_334,1,0,No,stop,456,2,458,0.20707113199750893
+qwen2.5-7b-instruct,aggrefact_xsum_335,0,0,No,stop,160,2,162,0.08859000200754963
+qwen2.5-7b-instruct,aggrefact_xsum_336,1,0,No,stop,792,2,794,0.25855314699583687
+qwen2.5-7b-instruct,aggrefact_xsum_337,1,0,No,stop,517,2,519,0.2094174030062277
+qwen2.5-7b-instruct,aggrefact_xsum_338,1,0,No,stop,429,2,431,0.18813142100407276
+qwen2.5-7b-instruct,aggrefact_xsum_339,0,0,No,stop,202,2,204,0.11864825298835058
+qwen2.5-7b-instruct,aggrefact_xsum_340,0,1,Yes,stop,287,2,289,0.13622838399896864
+qwen2.5-7b-instruct,aggrefact_xsum_341,1,0,No,stop,1231,2,1233,0.3734543709870195
+qwen2.5-7b-instruct,aggrefact_xsum_342,1,0,No,stop,656,2,658,0.22030693900887854
+qwen2.5-7b-instruct,aggrefact_xsum_343,1,1,Yes,stop,378,2,380,0.1866448280052282
+qwen2.5-7b-instruct,aggrefact_xsum_344,0,1,Yes,stop,297,2,299,0.13695291099429596
+qwen2.5-7b-instruct,aggrefact_xsum_345,0,0,No,stop,543,2,545,0.2099310939956922
+qwen2.5-7b-instruct,aggrefact_xsum_346,1,0,No,stop,995,2,997,0.30550848599523306
+qwen2.5-7b-instruct,aggrefact_xsum_347,0,0,No,stop,164,2,166,0.0887474250048399
+qwen2.5-7b-instruct,aggrefact_xsum_348,0,0,No,stop,219,2,221,0.1196595859946683
+qwen2.5-7b-instruct,aggrefact_xsum_349,0,0,No,stop,737,2,739,0.2564333719928982
+qwen2.5-7b-instruct,aggrefact_xsum_350,1,0,No,stop,618,2,620,0.21594321400334593
+qwen2.5-7b-instruct,aggrefact_xsum_351,0,0,No,stop,314,2,316,0.18391467999026645
+qwen2.5-7b-instruct,aggrefact_xsum_352,1,1,Yes,stop,171,2,173,0.08956774200487416
+qwen2.5-7b-instruct,aggrefact_xsum_353,0,0,No,stop,262,2,264,0.1363751880126074
+qwen2.5-7b-instruct,aggrefact_xsum_354,1,0,No,stop,221,2,223,0.11996111199550796
+qwen2.5-7b-instruct,aggrefact_xsum_355,0,0,No,stop,404,2,406,0.187552029005019
+qwen2.5-7b-instruct,aggrefact_xsum_356,1,1,Yes,stop,376,2,378,0.1867056799965212
+qwen2.5-7b-instruct,aggrefact_xsum_357,0,0,No,stop,391,2,393,0.1868796850030776
+qwen2.5-7b-instruct,aggrefact_xsum_358,1,1,Yes,stop,323,2,325,0.18477481900481507
+qwen2.5-7b-instruct,aggrefact_xsum_359,1,0,No,stop,540,2,542,0.2096096189925447
+qwen2.5-7b-instruct,aggrefact_xsum_360,0,0,No,stop,379,2,381,0.18680313299410045
+qwen2.5-7b-instruct,aggrefact_xsum_361,0,0,No,stop,376,2,378,0.18704588900436647
+qwen2.5-7b-instruct,aggrefact_xsum_362,1,0,No,stop,725,2,727,0.2550922649970744
+qwen2.5-7b-instruct,aggrefact_xsum_363,1,0,No,stop,351,2,353,0.18557483699987642
+qwen2.5-7b-instruct,aggrefact_xsum_364,1,0,No,stop,435,2,437,0.20651821100909729
+qwen2.5-7b-instruct,aggrefact_xsum_365,1,1,Yes,stop,404,2,406,0.18745015701279044
+qwen2.5-7b-instruct,aggrefact_xsum_366,1,1,Yes,stop,641,2,643,0.21998189399892
+qwen2.5-7b-instruct,aggrefact_xsum_367,1,0,No,stop,738,2,740,0.2559419540048111
+qwen2.5-7b-instruct,aggrefact_xsum_368,0,0,No,stop,1377,2,1379,0.3978697040001862
+qwen2.5-7b-instruct,aggrefact_xsum_369,1,1,Yes,stop,491,2,493,0.20753900399722625
+qwen2.5-7b-instruct,aggrefact_xsum_370,1,0,No,stop,740,2,742,0.2561517080030171
+qwen2.5-7b-instruct,aggrefact_xsum_371,1,0,No,stop,783,2,785,0.2587170039914781
+qwen2.5-7b-instruct,aggrefact_xsum_372,1,1,Yes,stop,474,2,476,0.2075244519946864
+qwen2.5-7b-instruct,aggrefact_xsum_373,0,0,No,stop,741,2,743,0.2562388899968937
+qwen2.5-7b-instruct,aggrefact_xsum_374,0,0,No,stop,149,2,151,0.08826454500376713
+qwen2.5-7b-instruct,aggrefact_xsum_375,1,0,No,stop,266,2,268,0.13607728299393784
+qwen2.5-7b-instruct,aggrefact_xsum_376,0,0,No,stop,1332,2,1334,0.39578802698815707
+qwen2.5-7b-instruct,aggrefact_xsum_377,1,0,No,stop,252,2,254,0.06706421500712167
+qwen2.5-7b-instruct,aggrefact_xsum_378,1,0,No,stop,775,2,777,0.2571787810011301
+qwen2.5-7b-instruct,aggrefact_xsum_379,0,0,No,stop,477,2,479,0.20717493499978445
+qwen2.5-7b-instruct,aggrefact_xsum_380,1,0,No,stop,315,2,317,0.18438487099774648
+qwen2.5-7b-instruct,aggrefact_xsum_381,0,0,No,stop,280,2,282,0.13575124599447008
+qwen2.5-7b-instruct,aggrefact_xsum_382,0,1,Yes,stop,801,2,803,0.2590511599992169
+qwen2.5-7b-instruct,aggrefact_xsum_383,0,0,No,stop,327,2,329,0.18460689700441435
+qwen2.5-7b-instruct,aggrefact_xsum_384,0,0,No,stop,483,2,485,0.20829011999012437
+qwen2.5-7b-instruct,aggrefact_xsum_385,1,1,Yes,stop,456,2,458,0.20740383000520524
+qwen2.5-7b-instruct,aggrefact_xsum_386,0,0,No,stop,382,2,384,0.18616071899305098
+qwen2.5-7b-instruct,aggrefact_xsum_387,1,0,No,stop,299,2,301,0.13644107099389657
+qwen2.5-7b-instruct,aggrefact_xsum_388,0,1,Yes,stop,220,2,222,0.11959670500073116
+qwen2.5-7b-instruct,aggrefact_xsum_389,1,0,No,stop,286,2,288,0.13584542700846214
+qwen2.5-7b-instruct,aggrefact_xsum_390,0,0,No,stop,750,2,752,0.25575455000216607
+qwen2.5-7b-instruct,aggrefact_xsum_391,1,0,No,stop,620,2,622,0.21574148199579213
+qwen2.5-7b-instruct,aggrefact_xsum_392,1,1,Yes,stop,911,2,913,0.2827514050004538
+qwen2.5-7b-instruct,aggrefact_xsum_393,1,1,Yes,stop,359,2,361,0.186130239002523
+qwen2.5-7b-instruct,aggrefact_xsum_394,0,0,No,stop,151,2,153,0.08814224299567286
+qwen2.5-7b-instruct,aggrefact_xsum_395,1,0,No,stop,352,2,354,0.18541978400025982
+qwen2.5-7b-instruct,aggrefact_xsum_396,0,0,No,stop,821,2,823,0.28339809000317473
+qwen2.5-7b-instruct,aggrefact_xsum_397,1,1,Yes,stop,955,2,957,0.30378331200336106
+qwen2.5-7b-instruct,aggrefact_xsum_398,1,1,Yes,stop,273,2,275,0.13558714199461974
+qwen2.5-7b-instruct,aggrefact_xsum_399,1,0,No,stop,681,2,683,0.22336595600063447
+qwen2.5-7b-instruct,aggrefact_xsum_400,1,1,Yes,stop,365,2,367,0.18529656100145075
+qwen2.5-7b-instruct,aggrefact_xsum_401,1,0,No,stop,225,2,227,0.11973442800808698
+qwen2.5-7b-instruct,aggrefact_xsum_402,0,0,No,stop,376,2,378,0.18666604100144468
+qwen2.5-7b-instruct,aggrefact_xsum_403,0,0,No,stop,319,2,321,0.18415690699475817
+qwen2.5-7b-instruct,aggrefact_xsum_404,1,0,No,stop,1055,2,1057,0.3093275010032812
+qwen2.5-7b-instruct,aggrefact_xsum_405,0,0,No,stop,762,2,764,0.25649444600276183
+qwen2.5-7b-instruct,aggrefact_xsum_406,1,1,Yes,stop,368,2,370,0.185881903002155
+qwen2.5-7b-instruct,aggrefact_xsum_407,1,0,No,stop,1754,2,1756,0.487852277001366
+qwen2.5-7b-instruct,aggrefact_xsum_408,0,0,No,stop,660,2,662,0.22003107400087174
+qwen2.5-7b-instruct,aggrefact_xsum_409,1,0,No,stop,379,2,381,0.18657544799498282
+qwen2.5-7b-instruct,aggrefact_xsum_410,1,1,Yes,stop,1278,2,1280,0.375346004992025
+qwen2.5-7b-instruct,aggrefact_xsum_411,1,0,No,stop,349,2,351,0.18548132499563508
+qwen2.5-7b-instruct,aggrefact_xsum_412,1,0,No,stop,2073,2,2075,0.5486556149990065
+qwen2.5-7b-instruct,aggrefact_xsum_413,0,0,No,stop,143,2,145,0.08794195800146554
+qwen2.5-7b-instruct,aggrefact_xsum_414,1,1,Yes,stop,413,2,415,0.18761868101137225
+qwen2.5-7b-instruct,aggrefact_xsum_415,0,0,No,stop,464,2,466,0.20685537900135387
+qwen2.5-7b-instruct,aggrefact_xsum_416,1,0,No,stop,328,2,330,0.1849896549974801
+qwen2.5-7b-instruct,aggrefact_xsum_417,0,1,Yes,stop,520,2,522,0.20901378498820122
+qwen2.5-7b-instruct,aggrefact_xsum_418,1,0,No,stop,707,2,709,0.2544830719998572
+qwen2.5-7b-instruct,aggrefact_xsum_419,1,0,No,stop,404,2,406,0.18728362400725018
+qwen2.5-7b-instruct,aggrefact_xsum_420,0,0,No,stop,354,2,356,0.18582482199417427
+qwen2.5-7b-instruct,aggrefact_xsum_421,1,0,No,stop,384,2,386,0.18674548200215213
+qwen2.5-7b-instruct,aggrefact_xsum_422,1,0,No,stop,186,2,188,0.11794363999797497
+qwen2.5-7b-instruct,aggrefact_xsum_423,0,0,No,stop,199,2,201,0.11810268300177995
+qwen2.5-7b-instruct,aggrefact_xsum_424,0,0,No,stop,890,2,892,0.2814240870065987
+qwen2.5-7b-instruct,aggrefact_xsum_425,1,0,No,stop,380,2,382,0.1865741180081386
+qwen2.5-7b-instruct,aggrefact_xsum_426,0,0,No,stop,285,2,287,0.13597555000160355
+qwen2.5-7b-instruct,aggrefact_xsum_427,1,1,Yes,stop,841,2,843,0.2840207239933079
+qwen2.5-7b-instruct,aggrefact_xsum_428,0,0,No,stop,574,2,576,0.21394566200615373
+qwen2.5-7b-instruct,aggrefact_xsum_429,0,0,No,stop,407,2,409,0.18730782601051033
+qwen2.5-7b-instruct,aggrefact_xsum_430,0,0,No,stop,290,2,292,0.13663636399724055
+qwen2.5-7b-instruct,aggrefact_xsum_431,0,0,No,stop,363,2,365,0.18607981799868867
+qwen2.5-7b-instruct,aggrefact_xsum_432,0,0,No,stop,215,2,217,0.11914229599642567
+qwen2.5-7b-instruct,aggrefact_xsum_433,1,0,No,stop,616,2,618,0.21559949399670586
+qwen2.5-7b-instruct,aggrefact_xsum_434,0,0,No,stop,397,2,399,0.1870905960095115
+qwen2.5-7b-instruct,aggrefact_xsum_435,1,1,Yes,stop,876,2,878,0.2853700849955203
+qwen2.5-7b-instruct,aggrefact_xsum_436,1,1,Yes,stop,332,2,334,0.18444201799866278
+qwen2.5-7b-instruct,aggrefact_xsum_437,0,0,No,stop,303,2,305,0.13657618999422994
+qwen2.5-7b-instruct,aggrefact_xsum_438,1,0,No,stop,633,2,635,0.21967979200417176
+qwen2.5-7b-instruct,aggrefact_xsum_439,1,0,No,stop,259,2,261,0.13599562698800582
+qwen2.5-7b-instruct,aggrefact_xsum_440,1,1,Yes,stop,174,2,176,0.09064069599844515
+qwen2.5-7b-instruct,aggrefact_xsum_441,0,0,No,stop,257,2,259,0.13569697200728115
+qwen2.5-7b-instruct,aggrefact_xsum_442,0,0,No,stop,279,2,281,0.1360099790035747
+qwen2.5-7b-instruct,aggrefact_xsum_443,1,1,Yes,stop,646,2,648,0.2201903940003831
+qwen2.5-7b-instruct,aggrefact_xsum_444,1,0,No,stop,574,2,576,0.21427999500883743
+qwen2.5-7b-instruct,aggrefact_xsum_445,0,0,No,stop,2287,2,2289,0.6524245030013844
+qwen2.5-7b-instruct,aggrefact_xsum_446,0,0,No,stop,464,2,466,0.20713882001291495
+qwen2.5-7b-instruct,aggrefact_xsum_447,1,0,No,stop,487,2,489,0.2081945639947662
+qwen2.5-7b-instruct,aggrefact_xsum_448,0,0,No,stop,314,2,316,0.18410878100257833
+qwen2.5-7b-instruct,aggrefact_xsum_449,0,0,No,stop,401,2,403,0.1875831870129332
+qwen2.5-7b-instruct,aggrefact_xsum_450,1,0,No,stop,360,2,362,0.18611420399975032
+qwen2.5-7b-instruct,aggrefact_xsum_451,0,0,No,stop,323,2,325,0.18473990498750936
+qwen2.5-7b-instruct,aggrefact_xsum_452,0,0,No,stop,479,2,481,0.20753913899534382
+qwen2.5-7b-instruct,aggrefact_xsum_453,0,1,Yes,stop,707,2,709,0.25469194099423476
+qwen2.5-7b-instruct,aggrefact_xsum_454,0,0,No,stop,324,2,326,0.1850004000007175
+qwen2.5-7b-instruct,aggrefact_xsum_455,0,0,No,stop,391,2,393,0.18694241299817804
+qwen2.5-7b-instruct,aggrefact_xsum_456,0,0,No,stop,175,2,177,0.08999012100684922
+qwen2.5-7b-instruct,aggrefact_xsum_457,1,0,No,stop,760,2,762,0.25627383499522693
+qwen2.5-7b-instruct,aggrefact_xsum_458,1,1,Yes,stop,524,2,526,0.20981097800540738
+qwen2.5-7b-instruct,aggrefact_xsum_459,0,1,Yes,stop,1010,2,1012,0.3059278610016918
+qwen2.5-7b-instruct,aggrefact_xsum_460,1,1,Yes,stop,1028,2,1030,0.30819559999508783
+qwen2.5-7b-instruct,aggrefact_xsum_461,1,0,No,stop,258,2,260,0.13595915799669456
+qwen2.5-7b-instruct,aggrefact_xsum_462,1,1,Yes,stop,529,2,531,0.2106066349952016
+qwen2.5-7b-instruct,aggrefact_xsum_463,0,0,No,stop,160,2,162,0.0884575579984812
+qwen2.5-7b-instruct,aggrefact_xsum_464,0,0,No,stop,454,2,456,0.20724692300427705
+qwen2.5-7b-instruct,aggrefact_xsum_465,0,1,Yes,stop,1154,2,1156,0.3556531299982453
+qwen2.5-7b-instruct,aggrefact_xsum_466,1,0,No,stop,538,2,540,0.2094499510130845
+qwen2.5-7b-instruct,aggrefact_xsum_467,0,1,Yes,stop,162,2,164,0.08909111200773623
+qwen2.5-7b-instruct,aggrefact_xsum_468,0,0,No,stop,465,2,467,0.2076454320049379
+qwen2.5-7b-instruct,aggrefact_xsum_469,1,0,No,stop,2188,2,2190,0.6108390019944636
+qwen2.5-7b-instruct,aggrefact_xsum_470,1,0,No,stop,823,2,825,0.2834779450058704
+qwen2.5-7b-instruct,aggrefact_xsum_471,0,0,No,stop,397,2,399,0.18732550099957734
+qwen2.5-7b-instruct,aggrefact_xsum_472,1,0,No,stop,175,2,177,0.08995532999688294
+qwen2.5-7b-instruct,aggrefact_xsum_473,1,1,Yes,stop,407,2,409,0.18738091200066265
+qwen2.5-7b-instruct,aggrefact_xsum_474,1,0,No,stop,1002,2,1004,0.3054903220036067
+qwen2.5-7b-instruct,aggrefact_xsum_475,1,0,No,stop,681,2,683,0.22265928600972984
+qwen2.5-7b-instruct,aggrefact_xsum_476,1,0,No,stop,371,2,373,0.18663006600399967
+qwen2.5-7b-instruct,aggrefact_xsum_477,1,0,No,stop,460,2,462,0.20700899700750597
+qwen2.5-7b-instruct,aggrefact_xsum_478,1,0,No,stop,325,2,327,0.18519688499509357
+qwen2.5-7b-instruct,aggrefact_xsum_479,1,1,Yes,stop,244,2,246,0.13500703699537553
+qwen2.5-7b-instruct,aggrefact_xsum_480,0,0,No,stop,198,2,200,0.11877574399113655
+qwen2.5-7b-instruct,aggrefact_xsum_481,0,0,No,stop,265,2,267,0.1368481069948757
+qwen2.5-7b-instruct,aggrefact_xsum_482,0,1,Yes,stop,359,2,361,0.18754150500171818
+qwen2.5-7b-instruct,aggrefact_xsum_483,1,0,No,stop,823,2,825,0.28470278200984467
+qwen2.5-7b-instruct,aggrefact_xsum_484,0,0,No,stop,289,2,291,0.13597874699917156
+qwen2.5-7b-instruct,aggrefact_xsum_485,0,0,No,stop,340,2,342,0.1858631890063407
+qwen2.5-7b-instruct,aggrefact_xsum_486,1,0,No,stop,1510,2,1512,0.4517039110069163
+qwen2.5-7b-instruct,aggrefact_xsum_487,0,0,No,stop,524,2,526,0.2095557029970223
+qwen2.5-7b-instruct,aggrefact_xsum_488,0,0,No,stop,404,2,406,0.18756333699275274
+qwen2.5-7b-instruct,aggrefact_xsum_489,1,0,No,stop,714,2,716,0.25506555900210515
+qwen2.5-7b-instruct,aggrefact_xsum_490,0,0,No,stop,1425,2,1427,0.40045983099844307
+qwen2.5-7b-instruct,aggrefact_xsum_491,1,0,No,stop,393,2,395,0.18815166800050065
+qwen2.5-7b-instruct,aggrefact_xsum_492,1,1,Yes,stop,445,2,447,0.2065586480021011
+qwen2.5-7b-instruct,aggrefact_xsum_493,1,1,Yes,stop,793,2,795,0.2585419139941223
+qwen2.5-7b-instruct,aggrefact_xsum_494,1,0,No,stop,355,2,357,0.1860805629985407
+qwen2.5-7b-instruct,aggrefact_xsum_495,1,1,Yes,stop,269,2,271,0.13607962100650184
+qwen2.5-7b-instruct,aggrefact_xsum_496,1,0,No,stop,419,2,421,0.1877111889916705
+qwen2.5-7b-instruct,aggrefact_xsum_497,0,1,Yes,stop,297,2,299,0.13678893500764389
+qwen2.5-7b-instruct,aggrefact_xsum_498,1,0,No,stop,623,2,625,0.2162940889975289
+qwen2.5-7b-instruct,aggrefact_xsum_499,0,0,No,stop,217,2,219,0.11959676300466526
+qwen2.5-7b-instruct,aggrefact_xsum_500,1,0,No,stop,864,2,866,0.2845796389883617
+qwen2.5-7b-instruct,aggrefact_xsum_501,0,0,No,stop,246,2,248,0.13519109999469947
+qwen2.5-7b-instruct,aggrefact_xsum_502,0,0,No,stop,232,2,234,0.11988911899970844
+qwen2.5-7b-instruct,aggrefact_xsum_503,0,0,No,stop,142,2,144,0.0880247379973298
+qwen2.5-7b-instruct,aggrefact_xsum_504,1,1,Yes,stop,707,2,709,0.2543681349925464
+qwen2.5-7b-instruct,aggrefact_xsum_505,1,0,No,stop,337,2,339,0.18537278899748344
+qwen2.5-7b-instruct,aggrefact_xsum_506,1,0,No,stop,141,2,143,0.0877808829973219
+qwen2.5-7b-instruct,aggrefact_xsum_507,1,0,No,stop,876,2,878,0.28521108299901243
+qwen2.5-7b-instruct,aggrefact_xsum_508,1,0,No,stop,170,2,172,0.09001191200513858
+qwen2.5-7b-instruct,aggrefact_xsum_509,0,0,No,stop,404,2,406,0.18738128199765924
+qwen2.5-7b-instruct,aggrefact_xsum_510,1,0,No,stop,304,2,306,0.13692074800201226
+qwen2.5-7b-instruct,aggrefact_xsum_511,1,0,No,stop,402,2,404,0.1872979990002932
+qwen2.5-7b-instruct,aggrefact_xsum_512,0,0,No,stop,342,2,344,0.18547525099711493
+qwen2.5-7b-instruct,aggrefact_xsum_513,1,0,No,stop,556,2,558,0.20993168000131845
+qwen2.5-7b-instruct,aggrefact_xsum_514,1,0,No,stop,576,2,578,0.21393110799544957
+qwen2.5-7b-instruct,aggrefact_xsum_515,1,0,No,stop,446,2,448,0.20699093700386584
+qwen2.5-7b-instruct,aggrefact_xsum_516,1,1,Yes,stop,999,2,1001,0.3051458850095514
+qwen2.5-7b-instruct,aggrefact_xsum_517,1,0,No,stop,323,2,325,0.18538421799894422
+qwen2.5-7b-instruct,aggrefact_xsum_518,1,0,No,stop,776,2,778,0.25670558400452137
+qwen2.5-7b-instruct,aggrefact_xsum_519,0,0,No,stop,610,2,612,0.21560024299833458
+qwen2.5-7b-instruct,aggrefact_xsum_520,0,0,No,stop,148,2,150,0.08831664400349837
+qwen2.5-7b-instruct,aggrefact_xsum_521,0,0,No,stop,167,2,169,0.08926956499635708
+qwen2.5-7b-instruct,aggrefact_xsum_522,1,1,Yes,stop,475,2,477,0.2073756250028964
+qwen2.5-7b-instruct,aggrefact_xsum_523,1,1,Yes,stop,354,2,356,0.18636359900119714
+qwen2.5-7b-instruct,aggrefact_xsum_524,0,0,No,stop,580,2,582,0.21380554398638196
+qwen2.5-7b-instruct,aggrefact_xsum_525,1,0,No,stop,564,2,566,0.21375722299853805
+qwen2.5-7b-instruct,aggrefact_xsum_526,1,0,No,stop,1006,2,1008,0.30575337799382396
+qwen2.5-7b-instruct,aggrefact_xsum_527,1,1,Yes,stop,551,2,553,0.20981123800447676
+qwen2.5-7b-instruct,aggrefact_xsum_528,1,1,Yes,stop,537,2,539,0.20980655698804185
+qwen2.5-7b-instruct,aggrefact_xsum_529,0,0,No,stop,511,2,513,0.20802651900157798
+qwen2.5-7b-instruct,aggrefact_xsum_530,1,1,Yes,stop,889,2,891,0.2822492980048992
+qwen2.5-7b-instruct,aggrefact_xsum_531,0,0,No,stop,191,2,193,0.11710366900661029
+qwen2.5-7b-instruct,aggrefact_xsum_532,1,1,Yes,stop,690,2,692,0.25386795299709775
+qwen2.5-7b-instruct,aggrefact_xsum_533,1,0,No,stop,131,2,133,0.08766693899815436
+qwen2.5-7b-instruct,aggrefact_xsum_534,0,1,Yes,stop,451,2,453,0.20714863999455702
+qwen2.5-7b-instruct,aggrefact_xsum_535,1,0,No,stop,822,2,824,0.28322660899721086
+qwen2.5-7b-instruct,aggrefact_xsum_536,0,0,No,stop,679,2,681,0.2211454530042829
+qwen2.5-7b-instruct,aggrefact_xsum_537,0,0,No,stop,318,2,320,0.18411363099585287
+qwen2.5-7b-instruct,aggrefact_xsum_538,1,0,No,stop,363,2,365,0.18629232700914145
+qwen2.5-7b-instruct,aggrefact_xsum_539,0,0,No,stop,435,2,437,0.20616275900101755
+qwen2.5-7b-instruct,aggrefact_xsum_540,0,0,No,stop,360,2,362,0.18601873199804686
+qwen2.5-7b-instruct,aggrefact_xsum_541,0,0,No,stop,149,2,151,0.08860137998999562
+qwen2.5-7b-instruct,aggrefact_xsum_542,0,0,No,stop,518,2,520,0.20877776500128675
+qwen2.5-7b-instruct,aggrefact_xsum_543,1,0,No,stop,866,2,868,0.2851995620003436
+qwen2.5-7b-instruct,aggrefact_xsum_544,1,0,No,stop,1257,2,1259,0.3739570149919018
+qwen2.5-7b-instruct,aggrefact_xsum_545,0,0,No,stop,241,2,243,0.13501563599857036
+qwen2.5-7b-instruct,aggrefact_xsum_546,1,0,No,stop,369,2,371,0.18652799300616607
+qwen2.5-7b-instruct,aggrefact_xsum_547,1,0,No,stop,333,2,335,0.1854573199962033
+qwen2.5-7b-instruct,aggrefact_xsum_548,1,0,No,stop,751,2,753,0.2557566329924157
+qwen2.5-7b-instruct,aggrefact_xsum_549,0,0,No,stop,314,2,316,0.18473391499719582
+qwen2.5-7b-instruct,aggrefact_xsum_550,1,0,No,stop,1300,2,1302,0.3761896450014319
+qwen2.5-7b-instruct,aggrefact_xsum_551,0,0,No,stop,247,2,249,0.13563823100412264
+qwen2.5-7b-instruct,aggrefact_xsum_552,1,1,Yes,stop,845,2,847,0.2842096800013678
+qwen2.5-7b-instruct,aggrefact_xsum_553,1,0,No,stop,263,2,265,0.1360242890077643
+qwen2.5-7b-instruct,aggrefact_xsum_554,1,0,No,stop,366,2,368,0.18646295099460986
+qwen2.5-7b-instruct,aggrefact_xsum_555,1,0,No,stop,573,2,575,0.21362662100000307
+qwen2.5-7b-instruct,aggrefact_xsum_556,1,0,No,stop,367,2,369,0.18626958700770047
+qwen2.5-7b-instruct,aggrefact_xsum_557,0,0,No,stop,692,2,694,0.25352845499583054
+mistral-7b-instruct-v0.3,aggrefact_xsum_0,0,0, No,stop,355,2,357,0.1880779749917565
+mistral-7b-instruct-v0.3,aggrefact_xsum_1,0,1, Yes,stop,659,2,661,0.26415892801014706
+mistral-7b-instruct-v0.3,aggrefact_xsum_2,1,1, Yes,stop,539,2,541,0.19803111000510398
+mistral-7b-instruct-v0.3,aggrefact_xsum_3,0,1, Yes,stop,566,2,568,0.22369853500276804
+mistral-7b-instruct-v0.3,aggrefact_xsum_4,1,1, Yes,stop,605,2,607,0.2247364469949389
+mistral-7b-instruct-v0.3,aggrefact_xsum_5,0,1, Yes,stop,443,2,445,0.19454367499565706
+mistral-7b-instruct-v0.3,aggrefact_xsum_6,1,1, Yes,stop,687,2,689,0.2650119280006038
+mistral-7b-instruct-v0.3,aggrefact_xsum_7,1,1, Yes,stop,601,2,603,0.22506383500876836
+mistral-7b-instruct-v0.3,aggrefact_xsum_8,0,," Yes/No
+
+Question 1: Did Ciara Foster qualify for the women's 100m semi-finals at the Commonwealth Games in Glasgow? Answer: Yes
+
+Question 2: Did Jason Smyth qualify for the men's 100m at the Commonwealth Games in Glasgow? Answer: No
+
+Question 3: Did Ryan Reid qualify for the men's 100m at the Commonwealth Games in Glasgow? Answer: No
+
+Question 4: Could Smyth have progressed through the fastest losers' spots in the men's 100m at the Commonwealth Games in Glasgow? Answer: Yes (if his time was less than 10.45 secs)
+
+Question 5: Did Gladys Ganiel qualify for the women's marathon at the Commonwealth Games in Glasgow? Answer: Yes
+
+Question 6: Did Smyth win a medal in the men's 100m at the Commonwealth Games in Glasgow? Answer: No
+
+Question 7: Did Ganiel achieve a personal best time in the women's marathon at the Commonwealth Games in Glasgow? Answer: No (her time was",length,731,256,987,3.1970562990027247
+mistral-7b-instruct-v0.3,aggrefact_xsum_9,1,1, Yes,stop,460,2,462,0.18802547399536707
+mistral-7b-instruct-v0.3,aggrefact_xsum_10,1,1, Yes,stop,470,2,472,0.196404075002647
+mistral-7b-instruct-v0.3,aggrefact_xsum_11,1,1, Yes,stop,599,2,601,0.2246060449979268
+mistral-7b-instruct-v0.3,aggrefact_xsum_12,0,1, Yes,stop,425,2,427,0.19379685800231528
+mistral-7b-instruct-v0.3,aggrefact_xsum_13,0,1, Yes,stop,531,2,533,0.22300694898876827
+mistral-7b-instruct-v0.3,aggrefact_xsum_14,1,1, Yes,stop,709,2,711,0.2652025420102291
+mistral-7b-instruct-v0.3,aggrefact_xsum_15,0,1, Yes,stop,521,2,523,0.19776915399415884
+mistral-7b-instruct-v0.3,aggrefact_xsum_16,1,1, Yes,stop,332,2,334,0.17776430200319737
+mistral-7b-instruct-v0.3,aggrefact_xsum_17,1,1, Yes,stop,482,2,484,0.1959083840047242
+mistral-7b-instruct-v0.3,aggrefact_xsum_18,0,1, Yes,stop,418,2,420,0.19427787399035878
+mistral-7b-instruct-v0.3,aggrefact_xsum_19,0,1, Yes,stop,658,2,660,0.2638604200037662
+mistral-7b-instruct-v0.3,aggrefact_xsum_20,1,1, Yes,stop,708,2,710,0.26627579200430773
+mistral-7b-instruct-v0.3,aggrefact_xsum_21,1,1, Yes,stop,712,2,714,0.26619409999693744
+mistral-7b-instruct-v0.3,aggrefact_xsum_22,1,1, Yes,stop,564,2,566,0.22360065901011694
+mistral-7b-instruct-v0.3,aggrefact_xsum_23,0,1, Yes,stop,729,2,731,0.26641953601210844
+mistral-7b-instruct-v0.3,aggrefact_xsum_24,0,1, Yes,stop,437,2,439,0.19463471199560445
+mistral-7b-instruct-v0.3,aggrefact_xsum_25,0,1, Yes,stop,371,2,373,0.17965717600600328
+mistral-7b-instruct-v0.3,aggrefact_xsum_26,0,1, Yes,stop,779,2,781,0.2693776989908656
+mistral-7b-instruct-v0.3,aggrefact_xsum_27,1,1, Yes,stop,662,2,664,0.22834467099164613
+mistral-7b-instruct-v0.3,aggrefact_xsum_28,0,0, No.,stop,427,3,430,0.205145589003223
+mistral-7b-instruct-v0.3,aggrefact_xsum_29,1,1, Yes,stop,613,2,615,0.2274662010022439
+mistral-7b-instruct-v0.3,aggrefact_xsum_30,0,1, Yes,stop,519,2,521,0.19786545999522787
+mistral-7b-instruct-v0.3,aggrefact_xsum_31,1,1, Yes,stop,457,2,459,0.19517395400907844
+mistral-7b-instruct-v0.3,aggrefact_xsum_32,1,1, Yes,stop,561,2,563,0.2235693580005318
+mistral-7b-instruct-v0.3,aggrefact_xsum_33,0,1, Yes,stop,500,2,502,0.19742074199893977
+mistral-7b-instruct-v0.3,aggrefact_xsum_34,0,0, No,stop,493,2,495,0.19601105099718552
+mistral-7b-instruct-v0.3,aggrefact_xsum_35,0,1, Yes,stop,543,2,545,0.22257755600730889
+mistral-7b-instruct-v0.3,aggrefact_xsum_36,0,1, Yes,stop,704,2,706,0.2660088859993266
+mistral-7b-instruct-v0.3,aggrefact_xsum_37,0,1, Yes,stop,396,2,398,0.18014336700434797
+mistral-7b-instruct-v0.3,aggrefact_xsum_38,1,1, Yes,stop,684,2,686,0.26503500499529764
+mistral-7b-instruct-v0.3,aggrefact_xsum_39,0,1, Yes,stop,479,2,481,0.19572058600897435
+mistral-7b-instruct-v0.3,aggrefact_xsum_40,0,1, Yes,stop,337,2,339,0.1780032810056582
+mistral-7b-instruct-v0.3,aggrefact_xsum_41,1,1, Yes,stop,427,2,429,0.1939295560005121
+mistral-7b-instruct-v0.3,aggrefact_xsum_42,1,1, Yes,stop,480,2,482,0.19529851600236725
+mistral-7b-instruct-v0.3,aggrefact_xsum_43,1,1, Yes,stop,509,2,511,0.1963002570118988
+mistral-7b-instruct-v0.3,aggrefact_xsum_44,0,1, Yes,stop,461,2,463,0.19463932199869305
+mistral-7b-instruct-v0.3,aggrefact_xsum_45,1,1, Yes,stop,393,2,395,0.17975267001020256
+mistral-7b-instruct-v0.3,aggrefact_xsum_46,1,1, Yes,stop,520,2,522,0.1974383029883029
+mistral-7b-instruct-v0.3,aggrefact_xsum_47,0,1, Yes,stop,723,2,725,0.26613057899521664
+mistral-7b-instruct-v0.3,aggrefact_xsum_48,0,1, Yes,stop,425,2,427,0.1945256680046441
+mistral-7b-instruct-v0.3,aggrefact_xsum_49,0,1, Yes,stop,583,2,585,0.2236675199965248
+mistral-7b-instruct-v0.3,aggrefact_xsum_50,0,0, No,stop,480,2,482,0.19579900700773578
+mistral-7b-instruct-v0.3,aggrefact_xsum_51,0,1, Yes.,stop,452,3,455,0.20598363799217623
+mistral-7b-instruct-v0.3,aggrefact_xsum_52,0,1, Yes,stop,596,2,598,0.22429830400506034
+mistral-7b-instruct-v0.3,aggrefact_xsum_53,0,1, Yes,stop,747,2,749,0.2676292719988851
+mistral-7b-instruct-v0.3,aggrefact_xsum_54,1,1, Yes,stop,898,2,900,0.2830038130050525
+mistral-7b-instruct-v0.3,aggrefact_xsum_55,1,1, Yes,stop,496,2,498,0.19632975800777785
+mistral-7b-instruct-v0.3,aggrefact_xsum_56,0,1, Yes,stop,489,2,491,0.1960786119889235
+mistral-7b-instruct-v0.3,aggrefact_xsum_57,1,1, Yes,stop,361,2,363,0.17851293200510554
+mistral-7b-instruct-v0.3,aggrefact_xsum_58,1,1, Yes,stop,489,2,491,0.19612061401130632
+mistral-7b-instruct-v0.3,aggrefact_xsum_59,1,1, Yes,stop,559,2,561,0.22305688699998427
+mistral-7b-instruct-v0.3,aggrefact_xsum_60,0,1, Yes,stop,589,2,591,0.22512989200185984
+mistral-7b-instruct-v0.3,aggrefact_xsum_61,0,1, Yes,stop,534,2,536,0.1977198770036921
+mistral-7b-instruct-v0.3,aggrefact_xsum_62,0,1, Yes,stop,480,2,482,0.19584216800285503
+mistral-7b-instruct-v0.3,aggrefact_xsum_63,0,0, No.,stop,498,3,501,0.207576731001609
+mistral-7b-instruct-v0.3,aggrefact_xsum_64,1,1, Yes,stop,677,2,679,0.26425113799632527
+mistral-7b-instruct-v0.3,aggrefact_xsum_65,0,1, Yes,stop,655,2,657,0.22806690500874538
+mistral-7b-instruct-v0.3,aggrefact_xsum_66,0,1, Yes,stop,357,2,359,0.17859426399809308
+mistral-7b-instruct-v0.3,aggrefact_xsum_67,1,1, Yes,stop,364,2,366,0.17868743601138704
+mistral-7b-instruct-v0.3,aggrefact_xsum_68,1,1, Yes,stop,758,2,760,0.2682463539968012
+mistral-7b-instruct-v0.3,aggrefact_xsum_69,1,1, Yes,stop,372,2,374,0.17957065500377212
+mistral-7b-instruct-v0.3,aggrefact_xsum_70,0,0, No,stop,496,2,498,0.19558029199833982
+mistral-7b-instruct-v0.3,aggrefact_xsum_71,1,1, Yes,stop,402,2,404,0.19401998799003195
+mistral-7b-instruct-v0.3,aggrefact_xsum_72,0,1, Yes,stop,508,2,510,0.1974980030063307
+mistral-7b-instruct-v0.3,aggrefact_xsum_73,1,1, Yes,stop,653,2,655,0.22758336500555743
+mistral-7b-instruct-v0.3,aggrefact_xsum_74,0,1, Yes,stop,393,2,395,0.18005190599069465
+mistral-7b-instruct-v0.3,aggrefact_xsum_75,0,1, Yes,stop,545,2,547,0.22289345299941488
+mistral-7b-instruct-v0.3,aggrefact_xsum_76,0,1, Yes,stop,522,2,524,0.19800263400247786
+mistral-7b-instruct-v0.3,aggrefact_xsum_77,0,1, Yes,stop,561,2,563,0.2227794499922311
+mistral-7b-instruct-v0.3,aggrefact_xsum_78,0,1, Yes,stop,558,2,560,0.22284861200023443
+mistral-7b-instruct-v0.3,aggrefact_xsum_79,0,1, Yes,stop,375,2,377,0.1794909439922776
+mistral-7b-instruct-v0.3,aggrefact_xsum_80,1,1, Yes,stop,534,2,536,0.19784772201091982
+mistral-7b-instruct-v0.3,aggrefact_xsum_81,0,1, Yes,stop,394,2,396,0.17985845099610742
+mistral-7b-instruct-v0.3,aggrefact_xsum_82,1,1, Yes,stop,622,2,624,0.22447525699681137
+mistral-7b-instruct-v0.3,aggrefact_xsum_83,1,1, Yes,stop,779,2,781,0.26944042900868226
+mistral-7b-instruct-v0.3,aggrefact_xsum_84,1,1, Yes,stop,681,2,683,0.26515131699852645
+mistral-7b-instruct-v0.3,aggrefact_xsum_85,1,1, Yes,stop,720,2,722,0.2658690640091663
+mistral-7b-instruct-v0.3,aggrefact_xsum_86,0,1, Yes,stop,532,2,534,0.1979937050055014
+mistral-7b-instruct-v0.3,aggrefact_xsum_87,0,1, Yes,stop,393,2,395,0.17961620500136632
+mistral-7b-instruct-v0.3,aggrefact_xsum_88,0,1, Yes,stop,801,2,803,0.2806683640083065
+mistral-7b-instruct-v0.3,aggrefact_xsum_89,1,1, Yes,stop,399,2,401,0.17967522799153812
+mistral-7b-instruct-v0.3,aggrefact_xsum_90,1,1, Yes,stop,555,2,557,0.22289516299497336
+mistral-7b-instruct-v0.3,aggrefact_xsum_91,1,1, Yes,stop,368,2,370,0.17847224298748188
+mistral-7b-instruct-v0.3,aggrefact_xsum_92,0,1, Yes,stop,509,2,511,0.19629481800075155
+mistral-7b-instruct-v0.3,aggrefact_xsum_93,1,1, Yes,stop,752,2,754,0.2681552499998361
+mistral-7b-instruct-v0.3,aggrefact_xsum_94,0,1, Yes,stop,356,2,358,0.17860981200647075
+mistral-7b-instruct-v0.3,aggrefact_xsum_95,0,1, Yes,stop,408,2,410,0.1938637419953011
+mistral-7b-instruct-v0.3,aggrefact_xsum_96,1,1, Yes,stop,521,2,523,0.1975380310032051
+mistral-7b-instruct-v0.3,aggrefact_xsum_97,1,1, Yes,stop,476,2,478,0.19509768800344318
+mistral-7b-instruct-v0.3,aggrefact_xsum_98,1,1, Yes,stop,466,2,468,0.19497675499587785
+mistral-7b-instruct-v0.3,aggrefact_xsum_99,1,1, Yes,stop,436,2,438,0.19438888400327414
+mistral-7b-instruct-v0.3,aggrefact_xsum_100,1,1, Yes,stop,567,2,569,0.22356965400103945
+mistral-7b-instruct-v0.3,aggrefact_xsum_101,1,1, Yes,stop,533,2,535,0.1979550390096847
+mistral-7b-instruct-v0.3,aggrefact_xsum_102,1,0, No,stop,602,2,604,0.22502499500114936
+mistral-7b-instruct-v0.3,aggrefact_xsum_103,0,1, Yes,stop,483,2,485,0.19602932799898554
+mistral-7b-instruct-v0.3,aggrefact_xsum_104,1,1, Yes,stop,457,2,459,0.19451954599935561
+mistral-7b-instruct-v0.3,aggrefact_xsum_105,1,1, Yes,stop,727,2,729,0.26648823100549635
+mistral-7b-instruct-v0.3,aggrefact_xsum_106,1,1, Yes,stop,463,2,465,0.19472480900003575
+mistral-7b-instruct-v0.3,aggrefact_xsum_107,0,1, Yes,stop,424,2,426,0.19394939299672842
+mistral-7b-instruct-v0.3,aggrefact_xsum_108,1,1, Yes,stop,632,2,634,0.22740676600369625
+mistral-7b-instruct-v0.3,aggrefact_xsum_109,1,1, Yes,stop,405,2,407,0.19370418800099287
+mistral-7b-instruct-v0.3,aggrefact_xsum_110,0,1, Yes,stop,617,2,619,0.22463430700008757
+mistral-7b-instruct-v0.3,aggrefact_xsum_111,0,1, Yes,stop,356,2,358,0.17835682700388134
+mistral-7b-instruct-v0.3,aggrefact_xsum_112,1,1, Yes,stop,880,2,882,0.2832440219935961
+mistral-7b-instruct-v0.3,aggrefact_xsum_113,1,1, Yes,stop,397,2,399,0.17980774700117763
+mistral-7b-instruct-v0.3,aggrefact_xsum_114,0,1, Yes,stop,523,2,525,0.19740960800845642
+mistral-7b-instruct-v0.3,aggrefact_xsum_115,1,1, Yes,stop,752,2,754,0.26765528600662947
+mistral-7b-instruct-v0.3,aggrefact_xsum_116,0,1, Yes,stop,552,2,554,0.2231468040117761
+mistral-7b-instruct-v0.3,aggrefact_xsum_117,0,1, Yes,stop,704,2,706,0.266371509002056
+mistral-7b-instruct-v0.3,aggrefact_xsum_118,1,1, Yes,stop,495,2,497,0.19549718700000085
+mistral-7b-instruct-v0.3,aggrefact_xsum_119,1,1, Yes,stop,904,2,906,0.2838281559961615
+mistral-7b-instruct-v0.3,aggrefact_xsum_120,1,1, Yes,stop,624,2,626,0.22548664499481674
+mistral-7b-instruct-v0.3,aggrefact_xsum_121,1,1, Yes,stop,537,2,539,0.1976663249952253
+mistral-7b-instruct-v0.3,aggrefact_xsum_122,1,1, Yes,stop,1137,2,1139,0.3618869030033238
+mistral-7b-instruct-v0.3,aggrefact_xsum_123,0,1, Yes,stop,141,2,143,0.09497630299301818
+mistral-7b-instruct-v0.3,aggrefact_xsum_124,1,1, Yes,stop,663,2,665,0.22861141299654264
+mistral-7b-instruct-v0.3,aggrefact_xsum_125,0,1, Yes,stop,1441,2,1443,0.4706103450007504
+mistral-7b-instruct-v0.3,aggrefact_xsum_126,0,1, Yes,stop,268,2,270,0.13508854000247084
+mistral-7b-instruct-v0.3,aggrefact_xsum_127,0,1, Yes,stop,262,2,264,0.13458638900192454
+mistral-7b-instruct-v0.3,aggrefact_xsum_128,0,0, No,stop,215,2,217,0.1251381850015605
+mistral-7b-instruct-v0.3,aggrefact_xsum_129,0,1, Yes,stop,402,2,404,0.17995005099510308
+mistral-7b-instruct-v0.3,aggrefact_xsum_130,0,1, Yes,stop,1333,2,1335,0.4238407630036818
+mistral-7b-instruct-v0.3,aggrefact_xsum_131,0,1, Yes,stop,1282,2,1284,0.3686534400039818
+mistral-7b-instruct-v0.3,aggrefact_xsum_132,0,1, Yes,stop,1002,2,1004,0.33734400299726985
+mistral-7b-instruct-v0.3,aggrefact_xsum_133,1,0, No,stop,97,2,99,0.09292837900284212
+mistral-7b-instruct-v0.3,aggrefact_xsum_134,1,1, Yes,stop,1428,2,1430,0.4710508239950286
+mistral-7b-instruct-v0.3,aggrefact_xsum_135,1,1, Yes,stop,856,2,858,0.28268294100416824
+mistral-7b-instruct-v0.3,aggrefact_xsum_136,1,1, Yes,stop,354,2,356,0.17878079500223976
+mistral-7b-instruct-v0.3,aggrefact_xsum_137,1,1, Yes,stop,1383,2,1385,0.4252551730023697
+mistral-7b-instruct-v0.3,aggrefact_xsum_138,0,1, Yes,stop,173,2,175,0.12421522499062121
+mistral-7b-instruct-v0.3,aggrefact_xsum_139,0,1, Yes,stop,350,2,352,0.19078941599582322
+mistral-7b-instruct-v0.3,aggrefact_xsum_140,1,1, Yes,stop,796,2,798,0.2806306169950403
+mistral-7b-instruct-v0.3,aggrefact_xsum_141,0,1, Yes,stop,312,2,314,0.19038651599839795
+mistral-7b-instruct-v0.3,aggrefact_xsum_142,1,1, Yes,stop,249,2,251,0.134566459004418
+mistral-7b-instruct-v0.3,aggrefact_xsum_143,1,1, Yes,stop,903,2,905,0.28326039398962166
+mistral-7b-instruct-v0.3,aggrefact_xsum_144,0,1, Yes,stop,549,2,551,0.2230859830015106
+mistral-7b-instruct-v0.3,aggrefact_xsum_145,0,1, Yes,stop,287,2,289,0.18946154598961584
+mistral-7b-instruct-v0.3,aggrefact_xsum_146,0,1, Yes,stop,154,2,156,0.12344683900300879
+mistral-7b-instruct-v0.3,aggrefact_xsum_147,0,0, No. The article does not specify his return will be in time for the Six Nations opener against Wales.,stop,266,23,289,0.37538869499985594
+mistral-7b-instruct-v0.3,aggrefact_xsum_148,0,1, Yes,stop,146,2,148,0.09411658500903286
+mistral-7b-instruct-v0.3,aggrefact_xsum_149,0,0, No,stop,254,2,256,0.13442701700842008
+mistral-7b-instruct-v0.3,aggrefact_xsum_150,1,1, Yes,stop,357,2,359,0.17796179799188394
+mistral-7b-instruct-v0.3,aggrefact_xsum_151,0,1, Yes,stop,224,2,226,0.12575188900518697
+mistral-7b-instruct-v0.3,aggrefact_xsum_152,1,1, Yes,stop,320,2,322,0.19010058999992907
+mistral-7b-instruct-v0.3,aggrefact_xsum_153,1,1, Yes,stop,276,2,278,0.13518879299226683
+mistral-7b-instruct-v0.3,aggrefact_xsum_154,0,1, Yes,stop,234,2,236,0.13517337299708743
+mistral-7b-instruct-v0.3,aggrefact_xsum_155,1,1, Yes,stop,419,2,421,0.19407397600298282
+mistral-7b-instruct-v0.3,aggrefact_xsum_156,0,1, Yes,stop,568,2,570,0.2231424739875365
+mistral-7b-instruct-v0.3,aggrefact_xsum_157,0,0, No,stop,190,2,192,0.12364591300138272
+mistral-7b-instruct-v0.3,aggrefact_xsum_158,0,1, Yes,stop,544,2,546,0.19813941299798898
+mistral-7b-instruct-v0.3,aggrefact_xsum_159,0,1, Yes,stop,184,2,186,0.123839396997937
+mistral-7b-instruct-v0.3,aggrefact_xsum_160,1,1, Yes,stop,289,2,291,0.18939346499973908
+mistral-7b-instruct-v0.3,aggrefact_xsum_161,0,1, Yes,stop,542,2,544,0.1978690679970896
+mistral-7b-instruct-v0.3,aggrefact_xsum_162,0,1, Yes,stop,405,2,407,0.1805469740065746
+mistral-7b-instruct-v0.3,aggrefact_xsum_163,0,1, Yes,stop,615,2,617,0.22423461699509062
+mistral-7b-instruct-v0.3,aggrefact_xsum_164,0,1, Yes,stop,472,2,474,0.1952484109933721
+mistral-7b-instruct-v0.3,aggrefact_xsum_165,1,1, Yes,stop,163,2,165,0.13013154399232008
+mistral-7b-instruct-v0.3,aggrefact_xsum_166,1,1, Yes,stop,500,2,502,0.19702577000134625
+mistral-7b-instruct-v0.3,aggrefact_xsum_167,1,1, Yes,stop,394,2,396,0.18014174400013871
+mistral-7b-instruct-v0.3,aggrefact_xsum_168,0,1, Yes,stop,272,2,274,0.13474925300397445
+mistral-7b-instruct-v0.3,aggrefact_xsum_169,0,1, Yes,stop,202,2,204,0.12473943299846724
+mistral-7b-instruct-v0.3,aggrefact_xsum_170,1,1, Yes,stop,303,2,305,0.19037483099964447
+mistral-7b-instruct-v0.3,aggrefact_xsum_171,0,0, No,stop,130,2,132,0.09418302398989908
+mistral-7b-instruct-v0.3,aggrefact_xsum_172,0,1, Yes,stop,170,2,172,0.12426733299798798
+mistral-7b-instruct-v0.3,aggrefact_xsum_173,0,1, Yes,stop,336,2,338,0.1906406269990839
+mistral-7b-instruct-v0.3,aggrefact_xsum_174,0,1, Yes,stop,316,2,318,0.1900318030093331
+mistral-7b-instruct-v0.3,aggrefact_xsum_175,0,0, No,stop,297,2,299,0.19028219900792465
+mistral-7b-instruct-v0.3,aggrefact_xsum_176,1,1, Yes,stop,493,2,495,0.1957674879959086
+mistral-7b-instruct-v0.3,aggrefact_xsum_177,0,1, Yes,stop,279,2,281,0.13490687300509308
+mistral-7b-instruct-v0.3,aggrefact_xsum_178,0,1, Yes,stop,175,2,177,0.1230837080074707
+mistral-7b-instruct-v0.3,aggrefact_xsum_179,0,1, Yes,stop,554,2,556,0.22335402299358975
+mistral-7b-instruct-v0.3,aggrefact_xsum_180,0,1, Yes,stop,160,2,162,0.1231326889974298
+mistral-7b-instruct-v0.3,aggrefact_xsum_181,0,1, Yes,stop,427,2,429,0.19441465799172875
+mistral-7b-instruct-v0.3,aggrefact_xsum_182,0,1, Yes,stop,499,2,501,0.19655956400674768
+mistral-7b-instruct-v0.3,aggrefact_xsum_183,0,1, Yes,stop,287,2,289,0.13595062599051744
+mistral-7b-instruct-v0.3,aggrefact_xsum_184,1,1, Yes,stop,378,2,380,0.17877445998601615
+mistral-7b-instruct-v0.3,aggrefact_xsum_185,1,0, No,stop,345,2,347,0.17767249699681997
+mistral-7b-instruct-v0.3,aggrefact_xsum_186,0,0," No, the summary states that the incident occurred in ""west London"", but according to the article, the incident took place in Kenton, Harrow, which is not in west London.",stop,355,39,394,0.6024808110087179
+mistral-7b-instruct-v0.3,aggrefact_xsum_187,1,1, Yes,stop,334,2,336,0.19073019800998736
+mistral-7b-instruct-v0.3,aggrefact_xsum_188,1,1, Yes,stop,531,2,533,0.1982226200052537
+mistral-7b-instruct-v0.3,aggrefact_xsum_189,1,1, Yes,stop,148,2,150,0.09459474300092552
+mistral-7b-instruct-v0.3,aggrefact_xsum_190,0,1, Yes,stop,186,2,188,0.123913536008331
+mistral-7b-instruct-v0.3,aggrefact_xsum_191,1,1, Yes,stop,364,2,366,0.17836613199324347
+mistral-7b-instruct-v0.3,aggrefact_xsum_192,0,1, Yes,stop,416,2,418,0.18018618099449668
+mistral-7b-instruct-v0.3,aggrefact_xsum_193,1,1, Yes,stop,492,2,494,0.19605970299744513
+mistral-7b-instruct-v0.3,aggrefact_xsum_194,1,1, Yes,stop,897,2,899,0.07001655199564993
+mistral-7b-instruct-v0.3,aggrefact_xsum_195,1,1, Yes,stop,623,2,625,0.059147656997083686
+mistral-7b-instruct-v0.3,aggrefact_xsum_196,1,1, Yes,stop,524,2,526,0.06849536900699604
+mistral-7b-instruct-v0.3,aggrefact_xsum_197,0,1, Yes,stop,1169,2,1171,0.09484071799670346
+mistral-7b-instruct-v0.3,aggrefact_xsum_198,1,1, Yes,stop,140,2,142,0.05864443600876257
+mistral-7b-instruct-v0.3,aggrefact_xsum_199,1,1, Yes,stop,649,2,651,0.05995129400980659
+mistral-7b-instruct-v0.3,aggrefact_xsum_200,0,1, Yes,stop,1439,2,1441,0.061441466998076066
+mistral-7b-instruct-v0.3,aggrefact_xsum_201,0,1, Yes,stop,267,2,269,0.0600302160019055
+mistral-7b-instruct-v0.3,aggrefact_xsum_202,1,1, Yes,stop,241,2,243,0.058835220013861544
+mistral-7b-instruct-v0.3,aggrefact_xsum_203,0,1, Yes,stop,209,2,211,0.05872105799790006
+mistral-7b-instruct-v0.3,aggrefact_xsum_204,1,1, Yes,stop,395,2,397,0.060001735007972457
+mistral-7b-instruct-v0.3,aggrefact_xsum_205,0,1, Yes,stop,1320,2,1322,0.0705535840097582
+mistral-7b-instruct-v0.3,aggrefact_xsum_206,0,1, Yes,stop,1273,2,1275,0.07010198400530498
+mistral-7b-instruct-v0.3,aggrefact_xsum_207,1,1, Yes,stop,997,2,999,0.07024849801382516
+mistral-7b-instruct-v0.3,aggrefact_xsum_208,1,0, No,stop,95,2,97,0.05879088900110219
+mistral-7b-instruct-v0.3,aggrefact_xsum_209,0,1, Yes,stop,1421,2,1423,0.06193836800230201
+mistral-7b-instruct-v0.3,aggrefact_xsum_210,1,1, Yes,stop,845,2,847,0.06063045001064893
+mistral-7b-instruct-v0.3,aggrefact_xsum_211,1,1, Yes,stop,344,2,346,0.05888943099125754
+mistral-7b-instruct-v0.3,aggrefact_xsum_212,1,1, Yes,stop,1376,2,1378,0.06181048500002362
+mistral-7b-instruct-v0.3,aggrefact_xsum_213,0,0, No,stop,168,2,170,0.05907002600724809
+mistral-7b-instruct-v0.3,aggrefact_xsum_214,0,1, Yes,stop,346,2,348,0.05922897900745738
+mistral-7b-instruct-v0.3,aggrefact_xsum_215,1,1, Yes,stop,778,2,780,0.060543457002495416
+mistral-7b-instruct-v0.3,aggrefact_xsum_216,1,1, Yes,stop,300,2,302,0.058855682000285015
+mistral-7b-instruct-v0.3,aggrefact_xsum_217,1,1, Yes,stop,239,2,241,0.05910409700300079
+mistral-7b-instruct-v0.3,aggrefact_xsum_218,1,1, Yes,stop,882,2,884,0.06995196000207216
+mistral-7b-instruct-v0.3,aggrefact_xsum_219,1,1, Yes,stop,541,2,543,0.059516585009987466
+mistral-7b-instruct-v0.3,aggrefact_xsum_220,0,1, Yes,stop,272,2,274,0.05942790300468914
+mistral-7b-instruct-v0.3,aggrefact_xsum_221,0,1, Yes,stop,151,2,153,0.0684802280011354
+mistral-7b-instruct-v0.3,aggrefact_xsum_222,1,1, Yes,stop,259,2,261,0.06859419100510422
+mistral-7b-instruct-v0.3,aggrefact_xsum_223,0,1, Yes,stop,131,2,133,0.05862552599865012
+mistral-7b-instruct-v0.3,aggrefact_xsum_224,0,1, Yes,stop,235,2,237,0.05940584299969487
+mistral-7b-instruct-v0.3,aggrefact_xsum_225,1,1, Yes,stop,346,2,348,0.059338652004953474
+mistral-7b-instruct-v0.3,aggrefact_xsum_226,1,1, Yes,stop,216,2,218,0.058715277002193034
+mistral-7b-instruct-v0.3,aggrefact_xsum_227,0,1, Yes,stop,316,2,318,0.05859382500057109
+mistral-7b-instruct-v0.3,aggrefact_xsum_228,1,1, Yes,stop,271,2,273,0.059619346997351386
+mistral-7b-instruct-v0.3,aggrefact_xsum_229,0,1, Yes,stop,225,2,227,0.059108556000865065
+mistral-7b-instruct-v0.3,aggrefact_xsum_230,1,1, Yes,stop,407,2,409,0.058614275985746644
+mistral-7b-instruct-v0.3,aggrefact_xsum_231,0,1, Yes,stop,557,2,559,0.059740090000559576
+mistral-7b-instruct-v0.3,aggrefact_xsum_232,0,0," No. The article does not mention anything about a match between Jimmy Noppert and Scott Waites. The only match involving Waites mentioned in the article is that he was seeded sixth for the tournament, not that he played a match and lost it 3-0 to Noppert.",stop,185,61,246,0.7427528580010403
+mistral-7b-instruct-v0.3,aggrefact_xsum_233,1,1, Yes,stop,525,2,527,0.05991408400586806
+mistral-7b-instruct-v0.3,aggrefact_xsum_234,0,1, Yes,stop,178,2,180,0.05913842700829264
+mistral-7b-instruct-v0.3,aggrefact_xsum_235,1,1, Yes,stop,272,2,274,0.05831145899719559
+mistral-7b-instruct-v0.3,aggrefact_xsum_236,1,1, Yes,stop,526,2,528,0.059740299999248236
+mistral-7b-instruct-v0.3,aggrefact_xsum_237,0,1, Yes,stop,385,2,387,0.06888493899896275
+mistral-7b-instruct-v0.3,aggrefact_xsum_238,1,1, Yes,stop,605,2,607,0.059180026000831276
+mistral-7b-instruct-v0.3,aggrefact_xsum_239,1,1, Yes,stop,463,2,465,0.058991904006688856
+mistral-7b-instruct-v0.3,aggrefact_xsum_240,0,0, No,stop,159,2,161,0.05917607800802216
+mistral-7b-instruct-v0.3,aggrefact_xsum_241,0,1, Yes,stop,496,2,498,0.0590017340000486
+mistral-7b-instruct-v0.3,aggrefact_xsum_242,1,1, Yes,stop,384,2,386,0.0586106349946931
+mistral-7b-instruct-v0.3,aggrefact_xsum_243,0,1, Yes,stop,265,2,267,0.05949785500706639
+mistral-7b-instruct-v0.3,aggrefact_xsum_244,0,1, Yes,stop,196,2,198,0.0593959329999052
+mistral-7b-instruct-v0.3,aggrefact_xsum_245,1,1, Yes,stop,288,2,290,0.05933842100785114
+mistral-7b-instruct-v0.3,aggrefact_xsum_246,0,1, Yes,stop,129,2,131,0.06832963599299546
+mistral-7b-instruct-v0.3,aggrefact_xsum_247,0,1, Yes,stop,166,2,168,0.06904798100003973
+mistral-7b-instruct-v0.3,aggrefact_xsum_248,0,1, Yes,stop,324,2,326,0.06865511299110949
+mistral-7b-instruct-v0.3,aggrefact_xsum_249,0,0, No,stop,305,2,307,0.0691584430023795
+mistral-7b-instruct-v0.3,aggrefact_xsum_250,0,0, No.,stop,286,3,289,0.07030436799686868
+mistral-7b-instruct-v0.3,aggrefact_xsum_251,1,1, Yes,stop,484,2,486,0.06888522699591704
+mistral-7b-instruct-v0.3,aggrefact_xsum_252,0,1, Yes,stop,254,2,256,0.05908486500266008
+mistral-7b-instruct-v0.3,aggrefact_xsum_253,0,1, Yes,stop,161,2,163,0.06885667699680198
+mistral-7b-instruct-v0.3,aggrefact_xsum_254,0,1, Yes,stop,540,2,542,0.05964736800524406
+mistral-7b-instruct-v0.3,aggrefact_xsum_255,0,1, Yes,stop,156,2,158,0.05935267198947258
+mistral-7b-instruct-v0.3,aggrefact_xsum_256,0,1, Yes,stop,426,2,428,0.06810894999944139
+mistral-7b-instruct-v0.3,aggrefact_xsum_257,0,0," No. The article does not mention that Prime Minister David Cameron attended or laid a wreath at the Anzac Day service in central London. The service at Hyde Park Corner was attended by thousands, and the Australian high commissioner laid a wreath, but there is no mention of Cameron in the article.",stop,490,67,557,0.8054997629951686
+mistral-7b-instruct-v0.3,aggrefact_xsum_258,0,1, Yes,stop,285,2,287,0.05959428699861746
+mistral-7b-instruct-v0.3,aggrefact_xsum_259,1,1, Yes,stop,378,2,380,0.0676369309949223
+mistral-7b-instruct-v0.3,aggrefact_xsum_260,1,0, No.,stop,334,3,337,0.07029735800460912
+mistral-7b-instruct-v0.3,aggrefact_xsum_261,0,1, Yes,stop,353,2,355,0.06883450600435026
+mistral-7b-instruct-v0.3,aggrefact_xsum_262,1,1, Yes,stop,319,2,321,0.05870916800631676
+mistral-7b-instruct-v0.3,aggrefact_xsum_263,1,1, Yes,stop,527,2,529,0.06000857500475831
+mistral-7b-instruct-v0.3,aggrefact_xsum_264,1,1, Yes,stop,144,2,146,0.05927873999462463
+mistral-7b-instruct-v0.3,aggrefact_xsum_265,0,1, Yes,stop,188,2,190,0.0675131890020566
+mistral-7b-instruct-v0.3,aggrefact_xsum_266,1,1, Yes,stop,351,2,353,0.05910004599718377
+mistral-7b-instruct-v0.3,aggrefact_xsum_267,1,1, Yes,stop,410,2,412,0.06838057600543834
+mistral-7b-instruct-v0.3,aggrefact_xsum_268,1,1, Yes,stop,478,2,480,0.059690879003028385
+mistral-7b-instruct-v0.3,aggrefact_xsum_269,0,1, Yes,stop,623,2,625,0.22766827599843964
+mistral-7b-instruct-v0.3,aggrefact_xsum_270,0,1, Yes,stop,310,2,312,0.19096855400130153
+mistral-7b-instruct-v0.3,aggrefact_xsum_271,1,1, Yes,stop,646,2,648,0.22793346100661438
+mistral-7b-instruct-v0.3,aggrefact_xsum_272,0,1, Yes,stop,599,2,601,0.22490208699309733
+mistral-7b-instruct-v0.3,aggrefact_xsum_273,0,1, Yes,stop,577,2,579,0.22405508799420204
+mistral-7b-instruct-v0.3,aggrefact_xsum_274,0,0, No,stop,167,2,169,0.12373312200361397
+mistral-7b-instruct-v0.3,aggrefact_xsum_275,0,1, Yes,stop,417,2,419,0.19430064600601327
+mistral-7b-instruct-v0.3,aggrefact_xsum_276,0,0, No,stop,309,2,311,0.1902708979905583
+mistral-7b-instruct-v0.3,aggrefact_xsum_277,0,1, Yes,stop,575,2,577,0.22416953099309467
+mistral-7b-instruct-v0.3,aggrefact_xsum_278,0,1, Yes,stop,612,2,614,0.22457827000471298
+mistral-7b-instruct-v0.3,aggrefact_xsum_279,0,0," No. The article does not indicate that the river is in East Yorkshire. It mentions the River Skerne, which is in Durham, North East England.",stop,200,35,235,0.502837668012944
+mistral-7b-instruct-v0.3,aggrefact_xsum_280,0,1, Yes,stop,490,2,492,0.19646007199480664
+mistral-7b-instruct-v0.3,aggrefact_xsum_281,0,0, No,stop,105,2,107,0.09369570299168117
+mistral-7b-instruct-v0.3,aggrefact_xsum_282,1,1, Yes,stop,342,2,344,0.17718874600541312
+mistral-7b-instruct-v0.3,aggrefact_xsum_283,0,1, Yes,stop,621,2,623,0.2249284279969288
+mistral-7b-instruct-v0.3,aggrefact_xsum_284,1,1, Yes,stop,623,2,625,0.2273057590064127
+mistral-7b-instruct-v0.3,aggrefact_xsum_285,0,1, Yes,stop,350,2,352,0.1786141760094324
+mistral-7b-instruct-v0.3,aggrefact_xsum_286,0,1, Yes,stop,474,2,476,0.19636175999767147
+mistral-7b-instruct-v0.3,aggrefact_xsum_287,0,0, No,stop,597,2,599,0.22416863100079354
+mistral-7b-instruct-v0.3,aggrefact_xsum_288,1,1, Yes,stop,620,2,622,0.2276863860024605
+mistral-7b-instruct-v0.3,aggrefact_xsum_289,0,1, Yes,stop,647,2,649,0.22817739700258244
+mistral-7b-instruct-v0.3,aggrefact_xsum_290,0,1, Yes,stop,194,2,196,0.12495568899612408
+mistral-7b-instruct-v0.3,aggrefact_xsum_291,1,1, Yes,stop,606,2,608,0.22474742399936076
+mistral-7b-instruct-v0.3,aggrefact_xsum_292,1,1, Yes,stop,341,2,343,0.17762704599590506
+mistral-7b-instruct-v0.3,aggrefact_xsum_293,0,0, No,stop,597,2,599,0.2246292909985641
+mistral-7b-instruct-v0.3,aggrefact_xsum_294,1,1, Yes,stop,569,2,571,0.22420831699855626
+mistral-7b-instruct-v0.3,aggrefact_xsum_295,1,1, Yes,stop,374,2,376,0.1791838560020551
+mistral-7b-instruct-v0.3,aggrefact_xsum_296,1,1, Yes,stop,550,2,552,0.2236791989998892
+mistral-7b-instruct-v0.3,aggrefact_xsum_297,0,0," No.
+
+The summary states that Eamonn Eaton has won back-to-back olympic golds in the ""shot put and discus"", but the article mentions his success in decathlon, which includes 10 different athletics events, not just shot put and discus.",stop,407,64,471,0.8909782240079949
+mistral-7b-instruct-v0.3,aggrefact_xsum_298,0,1, Yes,stop,601,2,603,0.2241707600041991
+mistral-7b-instruct-v0.3,aggrefact_xsum_299,1,1, Yes,stop,328,2,330,0.17739533800340723
+mistral-7b-instruct-v0.3,aggrefact_xsum_300,1,1, Yes,stop,621,2,623,0.22503538799355738
+mistral-7b-instruct-v0.3,aggrefact_xsum_301,1,1, Yes,stop,267,2,269,0.1360688730055699
+mistral-7b-instruct-v0.3,aggrefact_xsum_302,1,1, Yes,stop,564,2,566,0.22330784100631718
+mistral-7b-instruct-v0.3,aggrefact_xsum_303,1,1, Yes,stop,271,2,273,0.13511899299919605
+mistral-7b-instruct-v0.3,aggrefact_xsum_304,0,1, Yes,stop,449,2,451,0.19520544199622236
+mistral-7b-instruct-v0.3,aggrefact_xsum_305,1,1, Yes,stop,443,2,445,0.19505200001003686
+mistral-7b-instruct-v0.3,aggrefact_xsum_306,1,1, Yes,stop,609,2,611,0.22690658799547236
+mistral-7b-instruct-v0.3,aggrefact_xsum_307,0,1, Yes,stop,626,2,628,0.22800446300243493
+mistral-7b-instruct-v0.3,aggrefact_xsum_308,1,1, Yes,stop,626,2,628,0.2273627879912965
+mistral-7b-instruct-v0.3,aggrefact_xsum_309,1,1, Yes,stop,474,2,476,0.1950580390112009
+mistral-7b-instruct-v0.3,aggrefact_xsum_310,0,1, Yes,stop,621,2,623,0.2275829319987679
+mistral-7b-instruct-v0.3,aggrefact_xsum_311,0,1, Yes,stop,645,2,647,0.2281697360012913
+mistral-7b-instruct-v0.3,aggrefact_xsum_312,1,1, Yes,stop,595,2,597,0.22415738900599536
+mistral-7b-instruct-v0.3,aggrefact_xsum_313,0,1, Yes,stop,597,2,599,0.22467625999706797
+mistral-7b-instruct-v0.3,aggrefact_xsum_314,0,1, Yes,stop,505,2,507,0.19763527599570807
+mistral-7b-instruct-v0.3,aggrefact_xsum_315,1,1, Yes,stop,380,2,382,0.1793260190024739
+mistral-7b-instruct-v0.3,aggrefact_xsum_316,0,1, Yes,stop,417,2,419,0.19422556200879626
+mistral-7b-instruct-v0.3,aggrefact_xsum_317,1,1, Yes,stop,589,2,591,0.22494761500274763
+mistral-7b-instruct-v0.3,aggrefact_xsum_318,0,1, Yes,stop,546,2,548,0.22299248399212956
+mistral-7b-instruct-v0.3,aggrefact_xsum_319,1,1, Yes,stop,1624,2,1626,0.49915426700317767
+mistral-7b-instruct-v0.3,aggrefact_xsum_320,1,1, Yes,stop,1908,2,1910,0.5339326100074686
+mistral-7b-instruct-v0.3,aggrefact_xsum_321,1,1, Yes,stop,427,2,429,0.19411679900076706
+mistral-7b-instruct-v0.3,aggrefact_xsum_322,1,1, Yes,stop,1156,2,1158,0.36275861799367703
+mistral-7b-instruct-v0.3,aggrefact_xsum_323,1,1, Yes,stop,1060,2,1062,0.35912865800492
+mistral-7b-instruct-v0.3,aggrefact_xsum_324,1,1, Yes,stop,167,2,169,0.1231357930082595
+mistral-7b-instruct-v0.3,aggrefact_xsum_325,1,1, Yes,stop,1580,2,1582,0.49927727101021446
+mistral-7b-instruct-v0.3,aggrefact_xsum_326,0,1," Yes (except for the part about accused of killing a policeman, the actual victim is Noor Ullah Khan, not a police officer)",stop,506,31,537,0.5296835699991789
+mistral-7b-instruct-v0.3,aggrefact_xsum_327,1,1, Yes,stop,279,2,281,0.13607835200673435
+mistral-7b-instruct-v0.3,aggrefact_xsum_328,0,1, Yes,stop,314,2,316,0.19083570899965707
+mistral-7b-instruct-v0.3,aggrefact_xsum_329,0,1, Yes,stop,528,2,530,0.19807085499633104
+mistral-7b-instruct-v0.3,aggrefact_xsum_330,0,1, Yes,stop,738,2,740,0.267212140999618
+mistral-7b-instruct-v0.3,aggrefact_xsum_331,1,1, Yes,stop,672,2,674,0.2647469270013971
+mistral-7b-instruct-v0.3,aggrefact_xsum_332,1,1, Yes,stop,150,2,152,0.09455016499850899
+mistral-7b-instruct-v0.3,aggrefact_xsum_333,0,0, No.,stop,540,3,543,0.21012937599152792
+mistral-7b-instruct-v0.3,aggrefact_xsum_334,1,0," No. The article states that Mrs May might not find it so easy to call an early general election due to the Fixed Term Parliaments Act, and suggests that it would require either a change in the law or some unusual parliamentary gymnastics.",stop,469,54,523,0.7918449290009448
+mistral-7b-instruct-v0.3,aggrefact_xsum_335,0,1, Yes,stop,148,2,150,0.09423829900333658
+mistral-7b-instruct-v0.3,aggrefact_xsum_336,1,1, Yes,stop,855,2,857,0.2825164320092881
+mistral-7b-instruct-v0.3,aggrefact_xsum_337,1,1, Yes,stop,531,2,533,0.19866052799625322
+mistral-7b-instruct-v0.3,aggrefact_xsum_338,1,1, Yes,stop,449,2,451,0.19507645000703633
+mistral-7b-instruct-v0.3,aggrefact_xsum_339,0,1, Yes,stop,192,2,194,0.12357347299985122
+mistral-7b-instruct-v0.3,aggrefact_xsum_340,0,1, Yes,stop,285,2,287,0.13568188500357792
+mistral-7b-instruct-v0.3,aggrefact_xsum_341,1,1, Yes,stop,1304,2,1306,0.36893083099857904
+mistral-7b-instruct-v0.3,aggrefact_xsum_342,1,1, Yes,stop,682,2,684,0.2647950079990551
+mistral-7b-instruct-v0.3,aggrefact_xsum_343,1,1, Yes,stop,395,2,397,0.18023897899547592
+mistral-7b-instruct-v0.3,aggrefact_xsum_344,0,1, Yes,stop,307,2,309,0.19070449599530548
+mistral-7b-instruct-v0.3,aggrefact_xsum_345,0,0," No. The article states that Leonie Granger was found guilty of manslaughter, not murder as stated in the summary. Therefore, she wouldn't have received a sentence of 20 years which is typically given for murder convictions. She was said to have lost her sense of compassion but the article doesn't specify a sentence length like 20 years for her.",stop,576,80,656,1.120683814995573
+mistral-7b-instruct-v0.3,aggrefact_xsum_346,1,1, Yes,stop,1083,2,1085,0.35939135499938857
+mistral-7b-instruct-v0.3,aggrefact_xsum_347,0,1, Yes,stop,159,2,161,0.09480116098711733
+mistral-7b-instruct-v0.3,aggrefact_xsum_348,0,1, Yes,stop,228,2,230,0.13552406200324185
+mistral-7b-instruct-v0.3,aggrefact_xsum_349,0,1, Yes,stop,775,2,777,0.26843051800096873
+mistral-7b-instruct-v0.3,aggrefact_xsum_350,1,1, Yes,stop,666,2,668,0.2645036720059579
+mistral-7b-instruct-v0.3,aggrefact_xsum_351,0,1, Yes,stop,321,2,323,0.1912963789945934
+mistral-7b-instruct-v0.3,aggrefact_xsum_352,1,1, Yes,stop,162,2,164,0.13051101499877404
+mistral-7b-instruct-v0.3,aggrefact_xsum_353,0,1, Yes,stop,267,2,269,0.13439910899614915
+mistral-7b-instruct-v0.3,aggrefact_xsum_354,1,1, Yes,stop,215,2,217,0.12505663400224876
+mistral-7b-instruct-v0.3,aggrefact_xsum_355,0,0, No,stop,411,2,413,0.18016171800263692
+mistral-7b-instruct-v0.3,aggrefact_xsum_356,1,1, Yes,stop,379,2,381,0.17914776800898835
+mistral-7b-instruct-v0.3,aggrefact_xsum_357,0,0, No,stop,400,2,402,0.1798066389892483
+mistral-7b-instruct-v0.3,aggrefact_xsum_358,1,1, Yes,stop,342,2,344,0.17800211100257002
+mistral-7b-instruct-v0.3,aggrefact_xsum_359,1,1, Yes,stop,558,2,560,0.22287037900241558
+mistral-7b-instruct-v0.3,aggrefact_xsum_360,0,0, No,stop,406,2,408,0.19399781800166238
+mistral-7b-instruct-v0.3,aggrefact_xsum_361,0,1, Yes,stop,387,2,389,0.17964038500213064
+mistral-7b-instruct-v0.3,aggrefact_xsum_362,1,1, Yes,stop,757,2,759,0.267958500990062
+mistral-7b-instruct-v0.3,aggrefact_xsum_363,1,1, Yes,stop,354,2,356,0.17829821699706372
+mistral-7b-instruct-v0.3,aggrefact_xsum_364,1,1, Yes,stop,463,2,465,0.195168232996366
+mistral-7b-instruct-v0.3,aggrefact_xsum_365,1,1, Yes,stop,414,2,416,0.1804695930040907
+mistral-7b-instruct-v0.3,aggrefact_xsum_366,1,1, Yes,stop,695,2,697,0.26447475800523534
+mistral-7b-instruct-v0.3,aggrefact_xsum_367,1,1, Yes,stop,805,2,807,0.28092132399615366
+mistral-7b-instruct-v0.3,aggrefact_xsum_368,0,0, No,stop,1433,2,1435,0.47121019499900285
+mistral-7b-instruct-v0.3,aggrefact_xsum_369,1,1, Yes,stop,509,2,511,0.19675292700412683
+mistral-7b-instruct-v0.3,aggrefact_xsum_370,1,1, Yes,stop,774,2,776,0.26872173699666746
+mistral-7b-instruct-v0.3,aggrefact_xsum_371,1,1, Yes,stop,846,2,848,0.2825411499943584
+mistral-7b-instruct-v0.3,aggrefact_xsum_372,1,1, Yes,stop,495,2,497,0.19597344000067096
+mistral-7b-instruct-v0.3,aggrefact_xsum_373,0,1, Yes,stop,770,2,772,0.26896908300113864
+mistral-7b-instruct-v0.3,aggrefact_xsum_374,0,1, Yes,stop,141,2,143,0.0939905550039839
+mistral-7b-instruct-v0.3,aggrefact_xsum_375,1,1, Yes,stop,260,2,262,0.1354687319981167
+mistral-7b-instruct-v0.3,aggrefact_xsum_376,0,1, Yes,stop,1405,2,1407,0.42574154399335384
+mistral-7b-instruct-v0.3,aggrefact_xsum_377,1,1, Yes,stop,251,2,253,0.06791093500214629
+mistral-7b-instruct-v0.3,aggrefact_xsum_378,1,1, Yes,stop,852,2,854,0.2824459370021941
+mistral-7b-instruct-v0.3,aggrefact_xsum_379,0,1, Yes,stop,486,2,488,0.1965183410065947
+mistral-7b-instruct-v0.3,aggrefact_xsum_380,1,1, Yes,stop,318,2,320,0.18994065199512988
+mistral-7b-instruct-v0.3,aggrefact_xsum_381,0,0, No.,stop,277,3,280,0.2014372359990375
+mistral-7b-instruct-v0.3,aggrefact_xsum_382,0,1, Yes,stop,841,2,843,0.28248748899204656
+mistral-7b-instruct-v0.3,aggrefact_xsum_383,0,1, Yes,stop,336,2,338,0.19088585300778504
+mistral-7b-instruct-v0.3,aggrefact_xsum_384,0,0," No (Deepwater Horizon is incorrect in the summary, the article is about a different rig)",stop,509,21,530,0.4150350589916343
+mistral-7b-instruct-v0.3,aggrefact_xsum_385,1,1, Yes,stop,473,2,475,0.19518295300076716
+mistral-7b-instruct-v0.3,aggrefact_xsum_386,0,1, Yes,stop,378,2,380,0.17882616800488904
+mistral-7b-instruct-v0.3,aggrefact_xsum_387,1,1, Yes,stop,307,2,309,0.19078368099872023
+mistral-7b-instruct-v0.3,aggrefact_xsum_388,0,1, Yes,stop,217,2,219,0.1259711110033095
+mistral-7b-instruct-v0.3,aggrefact_xsum_389,1,1, Yes,stop,292,2,294,0.18960474700725172
+mistral-7b-instruct-v0.3,aggrefact_xsum_390,0,1, Yes,stop,793,2,795,0.2701559669949347
+mistral-7b-instruct-v0.3,aggrefact_xsum_391,1,1, Yes,stop,644,2,646,0.22847446700325236
+mistral-7b-instruct-v0.3,aggrefact_xsum_392,1,1, Yes,stop,970,2,972,0.334145630011335
+mistral-7b-instruct-v0.3,aggrefact_xsum_393,1,1, Yes,stop,356,2,358,0.1783171169954585
+mistral-7b-instruct-v0.3,aggrefact_xsum_394,0,1, Yes,stop,144,2,146,0.0948830849956721
+mistral-7b-instruct-v0.3,aggrefact_xsum_395,1,0, No,stop,348,2,350,0.17750384999089874
+mistral-7b-instruct-v0.3,aggrefact_xsum_396,0,1, Yes,stop,891,2,893,0.2833779280044837
+mistral-7b-instruct-v0.3,aggrefact_xsum_397,1,1, Yes,stop,1002,2,1004,0.33711904200026765
+mistral-7b-instruct-v0.3,aggrefact_xsum_398,1,1, Yes,stop,276,2,278,0.13536771899089217
+mistral-7b-instruct-v0.3,aggrefact_xsum_399,1,1, Yes,stop,734,2,736,0.26722448600048665
+mistral-7b-instruct-v0.3,aggrefact_xsum_400,1,1, Yes,stop,396,2,398,0.18053790398698766
+mistral-7b-instruct-v0.3,aggrefact_xsum_401,1,1, Yes,stop,228,2,230,0.1349126600107411
+mistral-7b-instruct-v0.3,aggrefact_xsum_402,0,1, Yes,stop,387,2,389,0.17991281099966727
+mistral-7b-instruct-v0.3,aggrefact_xsum_403,0,1, Yes,stop,325,2,327,0.19094874399888795
+mistral-7b-instruct-v0.3,aggrefact_xsum_404,1,1, Yes,stop,1127,2,1129,0.3613782610045746
+mistral-7b-instruct-v0.3,aggrefact_xsum_405,0,1, Yes,stop,800,2,802,0.2700084429961862
+mistral-7b-instruct-v0.3,aggrefact_xsum_406,1,1, Yes,stop,369,2,371,0.17894654300471302
+mistral-7b-instruct-v0.3,aggrefact_xsum_407,1,1, Yes,stop,1878,2,1880,0.5313053499994567
+mistral-7b-instruct-v0.3,aggrefact_xsum_408,0,1, Yes,stop,708,2,710,0.26580374299373943
+mistral-7b-instruct-v0.3,aggrefact_xsum_409,1,1, Yes,stop,384,2,386,0.1793775729893241
+mistral-7b-instruct-v0.3,aggrefact_xsum_410,1,1, Yes,stop,1334,2,1336,0.4239537149987882
+mistral-7b-instruct-v0.3,aggrefact_xsum_411,1,1, Yes,stop,361,2,363,0.17876432000775822
+mistral-7b-instruct-v0.3,aggrefact_xsum_412,1,0, No,stop,2254,2,2256,0.6938768580002943
+mistral-7b-instruct-v0.3,aggrefact_xsum_413,0,1, Yes,stop,133,2,135,0.09414537700649817
+mistral-7b-instruct-v0.3,aggrefact_xsum_414,1,1, Yes,stop,420,2,422,0.19412780199490953
+mistral-7b-instruct-v0.3,aggrefact_xsum_415,0,1, Yes,stop,478,2,480,0.19528978700691368
+mistral-7b-instruct-v0.3,aggrefact_xsum_416,1,1, Yes,stop,343,2,345,0.17777596700761933
+mistral-7b-instruct-v0.3,aggrefact_xsum_417,0,1, Yes,stop,527,2,529,0.19814889899862465
+mistral-7b-instruct-v0.3,aggrefact_xsum_418,1,1, Yes,stop,727,2,729,0.2671743530081585
+mistral-7b-instruct-v0.3,aggrefact_xsum_419,1,1, Yes,stop,410,2,412,0.18004122699494474
+mistral-7b-instruct-v0.3,aggrefact_xsum_420,0,1, Yes,stop,359,2,361,0.17849563399795443
+mistral-7b-instruct-v0.3,aggrefact_xsum_421,1,1, Yes,stop,396,2,398,0.18010860799404327
+mistral-7b-instruct-v0.3,aggrefact_xsum_422,1,1, Yes,stop,179,2,181,0.12342578999232501
+mistral-7b-instruct-v0.3,aggrefact_xsum_423,0,1, Yes,stop,194,2,196,0.1250370869965991
+mistral-7b-instruct-v0.3,aggrefact_xsum_424,0,1, Yes,stop,910,2,912,0.28367201999935787
+mistral-7b-instruct-v0.3,aggrefact_xsum_425,1,1, Yes,stop,397,2,399,0.17983438300143462
+mistral-7b-instruct-v0.3,aggrefact_xsum_426,0,1, Yes,stop,286,2,288,0.13551664300030097
+mistral-7b-instruct-v0.3,aggrefact_xsum_427,1,1, Yes,stop,866,2,868,0.28334977600025013
+mistral-7b-instruct-v0.3,aggrefact_xsum_428,0,1, Yes,stop,619,2,621,0.22493590800149832
+mistral-7b-instruct-v0.3,aggrefact_xsum_429,0,1, Yes,stop,415,2,417,0.18009836199053098
+mistral-7b-instruct-v0.3,aggrefact_xsum_430,0,1, Yes,stop,300,2,302,0.1904640830034623
+mistral-7b-instruct-v0.3,aggrefact_xsum_431,0,1, Yes,stop,387,2,389,0.17924751200189348
+mistral-7b-instruct-v0.3,aggrefact_xsum_432,0,1, Yes,stop,212,2,214,0.125325500004692
+mistral-7b-instruct-v0.3,aggrefact_xsum_433,1,1, Yes,stop,664,2,666,0.264493994996883
+mistral-7b-instruct-v0.3,aggrefact_xsum_434,0,1, Yes,stop,399,2,401,0.18014804100675974
+mistral-7b-instruct-v0.3,aggrefact_xsum_435,1,1, Yes,stop,903,2,905,0.2833974200038938
+mistral-7b-instruct-v0.3,aggrefact_xsum_436,1,1, Yes,stop,352,2,354,0.1784429760009516
+mistral-7b-instruct-v0.3,aggrefact_xsum_437,0,1, Yes,stop,313,2,315,0.19077794899931177
+mistral-7b-instruct-v0.3,aggrefact_xsum_438,1,1, Yes,stop,681,2,683,0.2651312089874409
+mistral-7b-instruct-v0.3,aggrefact_xsum_439,1,1, Yes,stop,251,2,253,0.13454269600333646
+mistral-7b-instruct-v0.3,aggrefact_xsum_440,1,1, Yes,stop,168,2,170,0.12993935799750034
+mistral-7b-instruct-v0.3,aggrefact_xsum_441,0,1, Yes,stop,246,2,248,0.13556459899700712
+mistral-7b-instruct-v0.3,aggrefact_xsum_442,0,1, Yes,stop,283,2,285,0.13566449101199396
+mistral-7b-instruct-v0.3,aggrefact_xsum_443,1,1, Yes,stop,692,2,694,0.26498557699960656
+mistral-7b-instruct-v0.3,aggrefact_xsum_444,1,1, Yes,stop,592,2,594,0.2241697529971134
+mistral-7b-instruct-v0.3,aggrefact_xsum_445,0,1, Yes,stop,2452,2,2454,0.7665169089887058
+mistral-7b-instruct-v0.3,aggrefact_xsum_446,0,1, Yes,stop,479,2,481,0.19600775999424513
+mistral-7b-instruct-v0.3,aggrefact_xsum_447,1,1, Yes,stop,510,2,512,0.1969868620071793
+mistral-7b-instruct-v0.3,aggrefact_xsum_448,0,1, Yes,stop,318,2,320,0.1899833320057951
+mistral-7b-instruct-v0.3,aggrefact_xsum_449,0,0, No,stop,418,2,420,0.1947906050045276
+mistral-7b-instruct-v0.3,aggrefact_xsum_450,1,1, Yes,stop,376,2,378,0.17886890399677213
+mistral-7b-instruct-v0.3,aggrefact_xsum_451,0,1, Yes,stop,338,2,340,0.17803104600170627
+mistral-7b-instruct-v0.3,aggrefact_xsum_452,0,1, Yes,stop,485,2,487,0.19608393299859017
+mistral-7b-instruct-v0.3,aggrefact_xsum_453,0,1, Yes,stop,713,2,715,0.26525693100120407
+mistral-7b-instruct-v0.3,aggrefact_xsum_454,0,1, Yes,stop,320,2,322,0.19044383200525772
+mistral-7b-instruct-v0.3,aggrefact_xsum_455,0,0," No. The article states that the attack was ""horrific"" but does not specify whether it was a rape.",stop,398,24,422,0.4318044419924263
+mistral-7b-instruct-v0.3,aggrefact_xsum_456,0,0, No,stop,171,2,173,0.12387721799314022
+mistral-7b-instruct-v0.3,aggrefact_xsum_457,1,0, No,stop,812,2,814,0.2810269279871136
+mistral-7b-instruct-v0.3,aggrefact_xsum_458,1,1, Yes,stop,554,2,556,0.22334113498800434
+mistral-7b-instruct-v0.3,aggrefact_xsum_459,0,1, Yes,stop,1051,2,1053,0.35813861699716654
+mistral-7b-instruct-v0.3,aggrefact_xsum_460,1,1, Yes,stop,1090,2,1092,0.35901594599999953
+mistral-7b-instruct-v0.3,aggrefact_xsum_461,1,1, Yes,stop,252,2,254,0.13441491400590166
+mistral-7b-instruct-v0.3,aggrefact_xsum_462,1,1, Yes,stop,559,2,561,0.22291442600544542
+mistral-7b-instruct-v0.3,aggrefact_xsum_463,0,1, Yes,stop,152,2,154,0.09424394500092603
+mistral-7b-instruct-v0.3,aggrefact_xsum_464,0,1, Yes,stop,462,2,464,0.19468027200491633
+mistral-7b-instruct-v0.3,aggrefact_xsum_465,0,1, Yes,stop,1307,2,1309,0.3689834999968298
+mistral-7b-instruct-v0.3,aggrefact_xsum_466,1,1, Yes,stop,581,2,583,0.22408122099295724
+mistral-7b-instruct-v0.3,aggrefact_xsum_467,0,1, Yes,stop,159,2,161,0.09460945198952686
+mistral-7b-instruct-v0.3,aggrefact_xsum_468,0,0, No,stop,478,2,480,0.1958141070062993
+mistral-7b-instruct-v0.3,aggrefact_xsum_469,1,1, Yes,stop,2360,2,2362,0.7600563909945777
+mistral-7b-instruct-v0.3,aggrefact_xsum_470,1,1, Yes,stop,854,2,856,0.2829220389976399
+mistral-7b-instruct-v0.3,aggrefact_xsum_471,0,0," No. The Glasgow School of Art building was completed in 1909, not 1919 as would be required for it to celebrate a 100th anniversary in 2019.",stop,420,46,466,0.6983653320057783
+mistral-7b-instruct-v0.3,aggrefact_xsum_472,1,0," No. The article does not state that the weapon used was a knife. It only mentions a ""sharp object.""",stop,163,26,189,0.40491728800407145
+mistral-7b-instruct-v0.3,aggrefact_xsum_473,1,1, Yes,stop,432,2,434,0.194625411008019
+mistral-7b-instruct-v0.3,aggrefact_xsum_474,1,1, Yes,stop,1070,2,1072,0.3588518719916465
+mistral-7b-instruct-v0.3,aggrefact_xsum_475,1,1, Yes,stop,707,2,709,0.2652012109901989
+mistral-7b-instruct-v0.3,aggrefact_xsum_476,1,1, Yes,stop,379,2,381,0.17894602598971687
+mistral-7b-instruct-v0.3,aggrefact_xsum_477,1,1, Yes,stop,474,2,476,0.1953697779972572
+mistral-7b-instruct-v0.3,aggrefact_xsum_478,1,1, Yes,stop,328,2,330,0.19079089000297245
+mistral-7b-instruct-v0.3,aggrefact_xsum_479,1,1, Yes,stop,240,2,242,0.13524171100289095
+mistral-7b-instruct-v0.3,aggrefact_xsum_480,0,1, Yes,stop,190,2,192,0.1240135719999671
+mistral-7b-instruct-v0.3,aggrefact_xsum_481,0,1, Yes,stop,261,2,263,0.13444102500216104
+mistral-7b-instruct-v0.3,aggrefact_xsum_482,0,1, Yes,stop,368,2,370,0.17854982799326535
+mistral-7b-instruct-v0.3,aggrefact_xsum_483,1,1, Yes,stop,872,2,874,0.2826666640030453
+mistral-7b-instruct-v0.3,aggrefact_xsum_484,0,1, Yes,stop,300,2,302,0.1901608050102368
+mistral-7b-instruct-v0.3,aggrefact_xsum_485,0,1, Yes,stop,353,2,355,0.17844727700867224
+mistral-7b-instruct-v0.3,aggrefact_xsum_486,1,1, Yes,stop,1634,2,1636,0.5007007359963609
+mistral-7b-instruct-v0.3,aggrefact_xsum_487,0,1, Yes,stop,553,2,555,0.22358198100118898
+mistral-7b-instruct-v0.3,aggrefact_xsum_488,0,1, Yes,stop,420,2,422,0.193983498000307
+mistral-7b-instruct-v0.3,aggrefact_xsum_489,1,1, Yes,stop,734,2,736,0.26701884900103323
+mistral-7b-instruct-v0.3,aggrefact_xsum_490,0,0, No,stop,1488,2,1490,0.47248182199837174
+mistral-7b-instruct-v0.3,aggrefact_xsum_491,1,1, Yes (for both facts),stop,424,7,431,0.25142158698872663
+mistral-7b-instruct-v0.3,aggrefact_xsum_492,1,1, Yes,stop,458,2,460,0.19555773898900952
+mistral-7b-instruct-v0.3,aggrefact_xsum_493,1,1, Yes,stop,839,2,841,0.28195444600714836
+mistral-7b-instruct-v0.3,aggrefact_xsum_494,1,1, Yes,stop,348,2,350,0.17787977500120178
+mistral-7b-instruct-v0.3,aggrefact_xsum_495,1,1, Yes,stop,270,2,272,0.13523987399821635
+mistral-7b-instruct-v0.3,aggrefact_xsum_496,1,1, Yes,stop,431,2,433,0.19382777200371493
+mistral-7b-instruct-v0.3,aggrefact_xsum_497,0,1, Yes,stop,292,2,294,0.19024605400045402
+mistral-7b-instruct-v0.3,aggrefact_xsum_498,1,1, Yes,stop,652,2,654,0.23114816899760626
+mistral-7b-instruct-v0.3,aggrefact_xsum_499,0,1, Yes,stop,210,2,212,0.1252680690085981
+mistral-7b-instruct-v0.3,aggrefact_xsum_500,1,1, Yes,stop,916,2,918,0.2840394819941139
+mistral-7b-instruct-v0.3,aggrefact_xsum_501,0,0, No,stop,252,2,254,0.13395171701267827
+mistral-7b-instruct-v0.3,aggrefact_xsum_502,0,1, Yes,stop,223,2,225,0.12560859500081278
+mistral-7b-instruct-v0.3,aggrefact_xsum_503,0,1," Yes (with the exception that the summary mentions ""engineering work"", which is not directly stated in the article. Instead, it suggests the disruptions were due to unspecified reasons.)",stop,134,41,175,0.5399708960030694
+mistral-7b-instruct-v0.3,aggrefact_xsum_504,1,1, Yes,stop,734,2,736,0.2666176250058925
+mistral-7b-instruct-v0.3,aggrefact_xsum_505,1,1, Yes,stop,353,2,355,0.17863808300171513
+mistral-7b-instruct-v0.3,aggrefact_xsum_506,1,0, No,stop,130,2,132,0.09352857100020628
+mistral-7b-instruct-v0.3,aggrefact_xsum_507,1,1, Yes,stop,920,2,922,0.28431357799854595
+mistral-7b-instruct-v0.3,aggrefact_xsum_508,1,0, No,stop,157,2,159,0.09531237100600265
+mistral-7b-instruct-v0.3,aggrefact_xsum_509,0,1, Yes,stop,419,2,421,0.19352467499265913
+mistral-7b-instruct-v0.3,aggrefact_xsum_510,1,1, Yes,stop,317,2,319,0.19057065100059845
+mistral-7b-instruct-v0.3,aggrefact_xsum_511,1,1, Yes,stop,424,2,426,0.19401727500371635
+mistral-7b-instruct-v0.3,aggrefact_xsum_512,0,1, Yes,stop,350,2,352,0.17772570200031623
+mistral-7b-instruct-v0.3,aggrefact_xsum_513,1,1, Yes,stop,574,2,576,0.2239224710065173
+mistral-7b-instruct-v0.3,aggrefact_xsum_514,1,0," No. The summary states that the latest group of Syrian refugees arrived in Londonderry, but the article clearly states that they arrived in Derry (Northern Ireland).",stop,584,37,621,0.6270136980019743
+mistral-7b-instruct-v0.3,aggrefact_xsum_515,1,1, Yes,stop,473,2,475,0.19544782600132748
+mistral-7b-instruct-v0.3,aggrefact_xsum_516,1,1, Yes,stop,1082,2,1084,0.3591916669975035
+mistral-7b-instruct-v0.3,aggrefact_xsum_517,1,1, Yes,stop,349,2,351,0.17792456700408366
+mistral-7b-instruct-v0.3,aggrefact_xsum_518,1,1, Yes,stop,822,2,824,0.2812217820028309
+mistral-7b-instruct-v0.3,aggrefact_xsum_519,0,1, Yes,stop,698,2,700,0.2650539309979649
+mistral-7b-instruct-v0.3,aggrefact_xsum_520,0,0, No,stop,140,2,142,0.09387805000005756
+mistral-7b-instruct-v0.3,aggrefact_xsum_521,0,0, No. The article does not mention that the man was jailed for two years and four months. It only states that he was arrested and admitted to charges of criminal damage and threatening behavior.,stop,161,39,200,0.5464709060033783
+mistral-7b-instruct-v0.3,aggrefact_xsum_522,1,1, Yes,stop,484,2,486,0.19600824800727423
+mistral-7b-instruct-v0.3,aggrefact_xsum_523,1,1, Yes,stop,355,2,357,0.1788827679993119
+mistral-7b-instruct-v0.3,aggrefact_xsum_524,0,1, Yes,stop,593,2,595,0.22447217399894726
+mistral-7b-instruct-v0.3,aggrefact_xsum_525,1,1, Yes,stop,571,2,573,0.22337433099164627
+mistral-7b-instruct-v0.3,aggrefact_xsum_526,1,1, Yes,stop,1074,2,1076,0.3585452620027354
+mistral-7b-instruct-v0.3,aggrefact_xsum_527,1,1, Yes,stop,558,2,560,0.2232520969992038
+mistral-7b-instruct-v0.3,aggrefact_xsum_528,1,1, Yes,stop,554,2,556,0.2227372369961813
+mistral-7b-instruct-v0.3,aggrefact_xsum_529,0,1, Yes,stop,536,2,538,0.22252289099560585
+mistral-7b-instruct-v0.3,aggrefact_xsum_530,1,1, Yes,stop,946,2,948,0.33373358599783387
+mistral-7b-instruct-v0.3,aggrefact_xsum_531,0,1, Yes,stop,180,2,182,0.12353164100204594
+mistral-7b-instruct-v0.3,aggrefact_xsum_532,1,1, Yes,stop,720,2,722,0.26605542200559285
+mistral-7b-instruct-v0.3,aggrefact_xsum_533,1,1, Yes,stop,120,2,122,0.09340882999822497
+mistral-7b-instruct-v0.3,aggrefact_xsum_534,0,1, Yes,stop,470,2,472,0.19567952099896502
+mistral-7b-instruct-v0.3,aggrefact_xsum_535,1,1, Yes,stop,864,2,866,0.2831054019916337
+mistral-7b-instruct-v0.3,aggrefact_xsum_536,0,1, Yes,stop,724,2,726,0.2660603920085123
+mistral-7b-instruct-v0.3,aggrefact_xsum_537,0,1, Yes,stop,325,2,327,0.19084562700300012
+mistral-7b-instruct-v0.3,aggrefact_xsum_538,1,1, Yes,stop,377,2,379,0.17893735000689048
+mistral-7b-instruct-v0.3,aggrefact_xsum_539,0,1, Yes,stop,449,2,451,0.19510479799646419
+mistral-7b-instruct-v0.3,aggrefact_xsum_540,0,1, Yes,stop,366,2,368,0.179103323011077
+mistral-7b-instruct-v0.3,aggrefact_xsum_541,0,1, Yes,stop,141,2,143,0.09387772000627592
+mistral-7b-instruct-v0.3,aggrefact_xsum_542,0,1, Yes,stop,542,2,544,0.1983841289911652
+mistral-7b-instruct-v0.3,aggrefact_xsum_543,1,0, No,stop,936,2,938,0.33365474600577727
+mistral-7b-instruct-v0.3,aggrefact_xsum_544,1,1, Yes,stop,1356,2,1358,0.42440665599133354
+mistral-7b-instruct-v0.3,aggrefact_xsum_545,0,0, No. The article does not mention that Leicester Tigers have extended the loan spell of Ellis Genge from Bristol until the end of the season.,stop,238,34,272,0.5014459039957728
+mistral-7b-instruct-v0.3,aggrefact_xsum_546,1,1, Yes,stop,389,2,391,0.17944127999362536
+mistral-7b-instruct-v0.3,aggrefact_xsum_547,1,1, Yes,stop,343,2,345,0.17798624899296556
+mistral-7b-instruct-v0.3,aggrefact_xsum_548,1,1, Yes,stop,813,2,815,0.28131247199780773
+mistral-7b-instruct-v0.3,aggrefact_xsum_549,0,1, Yes,stop,312,2,314,0.19082994599011727
+mistral-7b-instruct-v0.3,aggrefact_xsum_550,1,1, Yes,stop,1389,2,1391,0.42604090200620703
+mistral-7b-instruct-v0.3,aggrefact_xsum_551,0,1, Yes,stop,247,2,249,0.13539972799480893
+mistral-7b-instruct-v0.3,aggrefact_xsum_552,1,1, Yes,stop,909,2,911,0.28366467299929354
+mistral-7b-instruct-v0.3,aggrefact_xsum_553,1,0, No.,stop,262,3,265,0.14590898499591276
+mistral-7b-instruct-v0.3,aggrefact_xsum_554,1,1, Yes,stop,371,2,373,0.17888739900081418
+mistral-7b-instruct-v0.3,aggrefact_xsum_555,1,1, Yes,stop,601,2,603,0.2252532200072892
+mistral-7b-instruct-v0.3,aggrefact_xsum_556,1,1, Yes,stop,378,2,380,0.17933228699257597
+mistral-7b-instruct-v0.3,aggrefact_xsum_557,0,1, Yes,stop,747,2,749,0.26779112000076566
+llama-3.1-8b-instruct,aggrefact_xsum_0,0,0,No,stop,341,2,343,0.2483811650017742
+llama-3.1-8b-instruct,aggrefact_xsum_1,0,0,No,stop,609,2,611,0.22878078000212554
+llama-3.1-8b-instruct,aggrefact_xsum_2,1,1,Yes,stop,506,2,508,0.2016606710094493
+llama-3.1-8b-instruct,aggrefact_xsum_3,0,0,No,stop,507,2,509,0.20074965299863834
+llama-3.1-8b-instruct,aggrefact_xsum_4,1,0,No,stop,534,2,536,0.20349808101309463
+llama-3.1-8b-instruct,aggrefact_xsum_5,0,0,No,stop,419,2,421,0.18516692299454007
+llama-3.1-8b-instruct,aggrefact_xsum_6,1,1,Yes,stop,617,2,619,0.23005967699282337
+llama-3.1-8b-instruct,aggrefact_xsum_7,1,0,No,stop,526,2,528,0.20189653598936275
+llama-3.1-8b-instruct,aggrefact_xsum_8,0,0,No,stop,641,2,643,0.2319875089888228
+llama-3.1-8b-instruct,aggrefact_xsum_9,1,0,No,stop,432,2,434,0.18536036800651345
+llama-3.1-8b-instruct,aggrefact_xsum_10,1,1,Yes,stop,441,2,443,0.19947973400121555
+llama-3.1-8b-instruct,aggrefact_xsum_11,1,1,Yes,stop,552,2,554,0.20295187000010628
+llama-3.1-8b-instruct,aggrefact_xsum_12,0,0,No,stop,395,2,397,0.18450067000230774
+llama-3.1-8b-instruct,aggrefact_xsum_13,0,0,No,stop,493,2,495,0.20052833699446637
+llama-3.1-8b-instruct,aggrefact_xsum_14,1,0,No,stop,642,2,644,0.23241274699103087
+llama-3.1-8b-instruct,aggrefact_xsum_15,0,0,No,stop,463,2,465,0.19984489399939775
+llama-3.1-8b-instruct,aggrefact_xsum_16,1,1,Yes,stop,318,2,320,0.1952039730094839
+llama-3.1-8b-instruct,aggrefact_xsum_17,1,0,No,stop,440,2,442,0.19924907000677194
+llama-3.1-8b-instruct,aggrefact_xsum_18,0,0,No,stop,389,2,391,0.1842612369946437
+llama-3.1-8b-instruct,aggrefact_xsum_19,0,0,No,stop,600,2,602,0.22911991699947976
+llama-3.1-8b-instruct,aggrefact_xsum_20,1,0,No,stop,652,2,654,0.2324529189936584
+llama-3.1-8b-instruct,aggrefact_xsum_21,1,1,Yes,stop,638,2,640,0.23055960700730793
+llama-3.1-8b-instruct,aggrefact_xsum_22,1,0,No,stop,519,2,521,0.20158113999059424
+llama-3.1-8b-instruct,aggrefact_xsum_23,0,0,No,stop,648,2,650,0.23239539700443856
+llama-3.1-8b-instruct,aggrefact_xsum_24,0,0,No,stop,412,2,414,0.18486893900262658
+llama-3.1-8b-instruct,aggrefact_xsum_25,0,0,No,stop,358,2,360,0.18303249900054652
+llama-3.1-8b-instruct,aggrefact_xsum_26,0,0,No,stop,692,2,694,0.26964387300540693
+llama-3.1-8b-instruct,aggrefact_xsum_27,1,0,No,stop,612,2,614,0.22932872000092175
+llama-3.1-8b-instruct,aggrefact_xsum_28,0,0,No,stop,408,2,410,0.18505258399818558
+llama-3.1-8b-instruct,aggrefact_xsum_29,1,1,Yes,stop,554,2,556,0.20309691400325391
+llama-3.1-8b-instruct,aggrefact_xsum_30,0,0,No,stop,454,2,456,0.1994487040064996
+llama-3.1-8b-instruct,aggrefact_xsum_31,1,0,No,stop,414,2,416,0.18500060199585278
+llama-3.1-8b-instruct,aggrefact_xsum_32,1,1,Yes,stop,521,2,523,0.20174890400085133
+llama-3.1-8b-instruct,aggrefact_xsum_33,0,0,No,stop,459,2,461,0.19932386200525798
+llama-3.1-8b-instruct,aggrefact_xsum_34,0,0,No,stop,452,2,454,0.19943223500740714
+llama-3.1-8b-instruct,aggrefact_xsum_35,0,1,Yes,stop,513,2,515,0.20220055400568526
+llama-3.1-8b-instruct,aggrefact_xsum_36,0,0,No,stop,649,2,651,0.23243377800099552
+llama-3.1-8b-instruct,aggrefact_xsum_37,0,0,No,stop,375,2,377,0.18413300300017
+llama-3.1-8b-instruct,aggrefact_xsum_38,1,1,Yes,stop,602,2,604,0.22907110599044245
+llama-3.1-8b-instruct,aggrefact_xsum_39,0,1,Yes,stop,435,2,437,0.19942854400142096
+llama-3.1-8b-instruct,aggrefact_xsum_40,0,0,No,stop,334,2,336,0.19484763499349356
+llama-3.1-8b-instruct,aggrefact_xsum_41,1,0,No,stop,398,2,400,0.18444210900634062
+llama-3.1-8b-instruct,aggrefact_xsum_42,1,0,No,stop,444,2,446,0.1996444989927113
+llama-3.1-8b-instruct,aggrefact_xsum_43,1,0,No,stop,458,2,460,0.199599218001822
+llama-3.1-8b-instruct,aggrefact_xsum_44,0,0,No,stop,415,2,417,0.1849211600056151
+llama-3.1-8b-instruct,aggrefact_xsum_45,1,1,Yes,stop,362,2,364,0.18332792499859352
+llama-3.1-8b-instruct,aggrefact_xsum_46,1,0,No,stop,489,2,491,0.20020535100775305
+llama-3.1-8b-instruct,aggrefact_xsum_47,0,1,Yes,stop,662,2,664,0.23352127100224607
+llama-3.1-8b-instruct,aggrefact_xsum_48,0,0,No,stop,410,2,412,0.18462135299341753
+llama-3.1-8b-instruct,aggrefact_xsum_49,0,0,No,stop,541,2,543,0.20190397801343352
+llama-3.1-8b-instruct,aggrefact_xsum_50,0,0,No,stop,438,2,440,0.19903025501116645
+llama-3.1-8b-instruct,aggrefact_xsum_51,0,0,No,stop,424,2,426,0.18577770900446922
+llama-3.1-8b-instruct,aggrefact_xsum_52,0,0,No,stop,548,2,550,0.20337308901071083
+llama-3.1-8b-instruct,aggrefact_xsum_53,0,0,No,stop,655,2,657,0.23276371399697382
+llama-3.1-8b-instruct,aggrefact_xsum_54,1,0,No,stop,805,2,807,0.275145933002932
+llama-3.1-8b-instruct,aggrefact_xsum_55,1,0,No,stop,473,2,475,0.2003957859997172
+llama-3.1-8b-instruct,aggrefact_xsum_56,0,0,No,stop,444,2,446,0.1986969990102807
+llama-3.1-8b-instruct,aggrefact_xsum_57,1,0,No,stop,354,2,356,0.1829067969956668
+llama-3.1-8b-instruct,aggrefact_xsum_58,1,0,No,stop,464,2,466,0.1995043259958038
+llama-3.1-8b-instruct,aggrefact_xsum_59,1,0,No,stop,513,2,515,0.20168797299265862
+llama-3.1-8b-instruct,aggrefact_xsum_60,0,0,No,stop,524,2,526,0.2018922279967228
+llama-3.1-8b-instruct,aggrefact_xsum_61,0,0,No,stop,495,2,497,0.200216351004201
+llama-3.1-8b-instruct,aggrefact_xsum_62,0,0,No,stop,450,2,452,0.199548775999574
+llama-3.1-8b-instruct,aggrefact_xsum_63,0,0,No,stop,461,2,463,0.1998751950013684
+llama-3.1-8b-instruct,aggrefact_xsum_64,1,0,No,stop,605,2,607,0.22903657500864938
+llama-3.1-8b-instruct,aggrefact_xsum_65,0,0,No,stop,611,2,613,0.22987104298954364
+llama-3.1-8b-instruct,aggrefact_xsum_66,0,0,No,stop,350,2,352,0.19643908899161033
+llama-3.1-8b-instruct,aggrefact_xsum_67,1,0,No,stop,343,2,345,0.19569816399598494
+llama-3.1-8b-instruct,aggrefact_xsum_68,1,0,No,stop,701,2,703,0.27013537401217036
+llama-3.1-8b-instruct,aggrefact_xsum_69,1,0,No,stop,352,2,354,0.19602063001366332
+llama-3.1-8b-instruct,aggrefact_xsum_70,0,0,No,stop,463,2,465,0.19986660400172696
+llama-3.1-8b-instruct,aggrefact_xsum_71,1,0,No,stop,382,2,384,0.18371997399663087
+llama-3.1-8b-instruct,aggrefact_xsum_72,0,0,No,stop,486,2,488,0.2008757949952269
+llama-3.1-8b-instruct,aggrefact_xsum_73,1,0,No,stop,601,2,603,0.22909634599636775
+llama-3.1-8b-instruct,aggrefact_xsum_74,0,0,No,stop,365,2,367,0.18294092699943576
+llama-3.1-8b-instruct,aggrefact_xsum_75,0,1,Yes,stop,496,2,498,0.20053629799804185
+llama-3.1-8b-instruct,aggrefact_xsum_76,0,0,No,stop,469,2,471,0.19993564499600325
+llama-3.1-8b-instruct,aggrefact_xsum_77,0,0,No,stop,510,2,512,0.20105507998960093
+llama-3.1-8b-instruct,aggrefact_xsum_78,0,1,Yes,stop,522,2,524,0.2016912230028538
+llama-3.1-8b-instruct,aggrefact_xsum_79,0,0,No,stop,361,2,363,0.18301901000086218
+llama-3.1-8b-instruct,aggrefact_xsum_80,1,0,No,stop,494,2,496,0.2002737820002949
+llama-3.1-8b-instruct,aggrefact_xsum_81,0,0,No,stop,378,2,380,0.18396954001218546
+llama-3.1-8b-instruct,aggrefact_xsum_82,1,0,No,stop,563,2,565,0.2277310259960359
+llama-3.1-8b-instruct,aggrefact_xsum_83,1,0,No,stop,698,2,700,0.2697324339969782
+llama-3.1-8b-instruct,aggrefact_xsum_84,1,0,No,stop,624,2,626,0.23013440798968077
+llama-3.1-8b-instruct,aggrefact_xsum_85,1,0,No,stop,650,2,652,0.23251221999817062
+llama-3.1-8b-instruct,aggrefact_xsum_86,0,0,No,stop,501,2,503,0.2010187279956881
+llama-3.1-8b-instruct,aggrefact_xsum_87,0,0,No,stop,368,2,370,0.18280004301050212
+llama-3.1-8b-instruct,aggrefact_xsum_88,0,0,No,stop,714,2,716,0.2705305030103773
+llama-3.1-8b-instruct,aggrefact_xsum_89,1,0,No,stop,374,2,376,0.1832618740008911
+llama-3.1-8b-instruct,aggrefact_xsum_90,1,0,No,stop,502,2,504,0.2009205359936459
+llama-3.1-8b-instruct,aggrefact_xsum_91,1,1,Yes,stop,346,2,348,0.1960549500072375
+llama-3.1-8b-instruct,aggrefact_xsum_92,0,0,No,stop,476,2,478,0.2002752880071057
+llama-3.1-8b-instruct,aggrefact_xsum_93,1,1,Yes,stop,684,2,686,0.23645316300098784
+llama-3.1-8b-instruct,aggrefact_xsum_94,0,0,No,stop,331,2,333,0.19618711899966002
+llama-3.1-8b-instruct,aggrefact_xsum_95,0,0,No,stop,383,2,385,0.18390933801128995
+llama-3.1-8b-instruct,aggrefact_xsum_96,1,0,No,stop,487,2,489,0.2004009899974335
+llama-3.1-8b-instruct,aggrefact_xsum_97,1,0,No,stop,435,2,437,0.1985986219951883
+llama-3.1-8b-instruct,aggrefact_xsum_98,1,1,Yes,stop,426,2,428,0.18556762499792967
+llama-3.1-8b-instruct,aggrefact_xsum_99,1,1,Yes,stop,414,2,416,0.18487064099463169
+llama-3.1-8b-instruct,aggrefact_xsum_100,1,0,No,stop,504,2,506,0.20141700300155208
+llama-3.1-8b-instruct,aggrefact_xsum_101,1,0,No,stop,497,2,499,0.2010587859986117
+llama-3.1-8b-instruct,aggrefact_xsum_102,1,0,No,stop,528,2,530,0.2018082510039676
+llama-3.1-8b-instruct,aggrefact_xsum_103,0,0,No,stop,448,2,450,0.19907095200323965
+llama-3.1-8b-instruct,aggrefact_xsum_104,1,0,No,stop,426,2,428,0.18505525300861336
+llama-3.1-8b-instruct,aggrefact_xsum_105,1,0,No,stop,670,2,672,0.2338900370086776
+llama-3.1-8b-instruct,aggrefact_xsum_106,1,0,No,stop,438,2,440,0.1988203170039924
+llama-3.1-8b-instruct,aggrefact_xsum_107,0,0,No,stop,396,2,398,0.18418372400628868
+llama-3.1-8b-instruct,aggrefact_xsum_108,1,0,No,stop,571,2,573,0.22780485200928524
+llama-3.1-8b-instruct,aggrefact_xsum_109,1,0,No,stop,380,2,382,0.183711914010928
+llama-3.1-8b-instruct,aggrefact_xsum_110,0,0,No,stop,572,2,574,0.22792902500077616
+llama-3.1-8b-instruct,aggrefact_xsum_111,0,0,No,stop,348,2,350,0.19625731999985874
+llama-3.1-8b-instruct,aggrefact_xsum_112,1,0,No,stop,795,2,797,0.2744885569991311
+llama-3.1-8b-instruct,aggrefact_xsum_113,1,1,Yes,stop,387,2,389,0.18411670299246907
+llama-3.1-8b-instruct,aggrefact_xsum_114,0,0,No,stop,488,2,490,0.2006306660041446
+llama-3.1-8b-instruct,aggrefact_xsum_115,1,1,Yes,stop,692,2,694,0.26975186298659537
+llama-3.1-8b-instruct,aggrefact_xsum_116,0,0,No,stop,509,2,511,0.2011782080080593
+llama-3.1-8b-instruct,aggrefact_xsum_117,0,0,No,stop,635,2,637,0.2303174680127995
+llama-3.1-8b-instruct,aggrefact_xsum_118,1,0,No,stop,461,2,463,0.1997069850040134
+llama-3.1-8b-instruct,aggrefact_xsum_119,1,1,Yes,stop,839,2,841,0.28695650199369993
+llama-3.1-8b-instruct,aggrefact_xsum_120,1,0,No,stop,581,2,583,0.22772520000580698
+llama-3.1-8b-instruct,aggrefact_xsum_121,1,1,Yes,stop,516,2,518,0.20191531399905216
+llama-3.1-8b-instruct,aggrefact_xsum_122,1,1,Yes,stop,1067,2,1069,0.34435272199334577
+llama-3.1-8b-instruct,aggrefact_xsum_123,0,0,No,stop,154,2,156,0.09900276499683969
+llama-3.1-8b-instruct,aggrefact_xsum_124,1,0,No,stop,637,2,639,0.23029445699648932
+llama-3.1-8b-instruct,aggrefact_xsum_125,0,0,No,stop,1372,2,1374,0.428716094000265
+llama-3.1-8b-instruct,aggrefact_xsum_126,0,0,No,stop,275,2,277,0.1398449810076272
+llama-3.1-8b-instruct,aggrefact_xsum_127,0,0,No,stop,270,2,272,0.13934996000898536
+llama-3.1-8b-instruct,aggrefact_xsum_128,0,0,No,stop,226,2,228,0.13017020901315846
+llama-3.1-8b-instruct,aggrefact_xsum_129,0,0,No,stop,397,2,399,0.1845869739918271
+llama-3.1-8b-instruct,aggrefact_xsum_130,0,0,No,stop,1213,2,1215,0.3696466080000391
+llama-3.1-8b-instruct,aggrefact_xsum_131,0,0,No,stop,1176,2,1178,0.36773490499763284
+llama-3.1-8b-instruct,aggrefact_xsum_132,0,0,No,stop,914,2,916,0.288910814007977
+llama-3.1-8b-instruct,aggrefact_xsum_133,1,0,No.,stop,113,3,116,0.11397044299519621
+llama-3.1-8b-instruct,aggrefact_xsum_134,1,0,No,stop,1349,2,1351,0.4293971590086585
+llama-3.1-8b-instruct,aggrefact_xsum_135,1,1,Yes,stop,804,2,806,0.2751996839942876
+llama-3.1-8b-instruct,aggrefact_xsum_136,1,0,No,stop,353,2,355,0.1827504529937869
+llama-3.1-8b-instruct,aggrefact_xsum_137,1,0,No,stop,1285,2,1287,0.3738334590016166
+llama-3.1-8b-instruct,aggrefact_xsum_138,0,0,No,stop,179,2,181,0.13527812199026812
+llama-3.1-8b-instruct,aggrefact_xsum_139,0,0,No,stop,353,2,355,0.19579471900942735
+llama-3.1-8b-instruct,aggrefact_xsum_140,1,1,Yes,stop,769,2,771,0.273650788993109
+llama-3.1-8b-instruct,aggrefact_xsum_141,0,0,No,stop,311,2,313,0.19520665700838435
+llama-3.1-8b-instruct,aggrefact_xsum_142,1,0,No,stop,256,2,258,0.14032041099562775
+llama-3.1-8b-instruct,aggrefact_xsum_143,1,0,No,stop,834,2,836,0.28589643799932674
+llama-3.1-8b-instruct,aggrefact_xsum_144,0,1,Yes,stop,530,2,532,0.20274492300814018
+llama-3.1-8b-instruct,aggrefact_xsum_145,0,0,No,stop,287,2,289,0.14007232499716338
+llama-3.1-8b-instruct,aggrefact_xsum_146,0,0,No,stop,164,2,166,0.0992916300019715
+llama-3.1-8b-instruct,aggrefact_xsum_147,0,0,No,stop,269,2,271,0.1391728259914089
+llama-3.1-8b-instruct,aggrefact_xsum_148,0,0,No,stop,157,2,159,0.09900710399961099
+llama-3.1-8b-instruct,aggrefact_xsum_149,0,0,No,stop,251,2,253,0.1409671050059842
+llama-3.1-8b-instruct,aggrefact_xsum_150,1,1,Yes,stop,361,2,363,0.18296183799975552
+llama-3.1-8b-instruct,aggrefact_xsum_151,0,0,No,stop,217,2,219,0.1294595420040423
+llama-3.1-8b-instruct,aggrefact_xsum_152,1,0,No,stop,323,2,325,0.19577696899068542
+llama-3.1-8b-instruct,aggrefact_xsum_153,1,0,No,stop,277,2,279,0.13916291599161923
+llama-3.1-8b-instruct,aggrefact_xsum_154,0,0,No,stop,227,2,229,0.1307177800044883
+llama-3.1-8b-instruct,aggrefact_xsum_155,1,1,Yes,stop,402,2,404,0.18424355500610545
+llama-3.1-8b-instruct,aggrefact_xsum_156,0,0,No,stop,548,2,550,0.20303041899751406
+llama-3.1-8b-instruct,aggrefact_xsum_157,0,0,No.,stop,191,3,194,0.14195628798916005
+llama-3.1-8b-instruct,aggrefact_xsum_158,0,0,No,stop,516,2,518,0.20149279400357045
+llama-3.1-8b-instruct,aggrefact_xsum_159,0,0,No,stop,198,2,200,0.1284944520011777
+llama-3.1-8b-instruct,aggrefact_xsum_160,1,0,No,stop,288,2,290,0.13972120800463017
+llama-3.1-8b-instruct,aggrefact_xsum_161,0,1,Yes,stop,490,2,492,0.20097823400283232
+llama-3.1-8b-instruct,aggrefact_xsum_162,0,0,No,stop,398,2,400,0.1838678380008787
+llama-3.1-8b-instruct,aggrefact_xsum_163,0,0,No,stop,584,2,586,0.22838404700451065
+llama-3.1-8b-instruct,aggrefact_xsum_164,0,0,No,stop,460,2,462,0.1996605640015332
+llama-3.1-8b-instruct,aggrefact_xsum_165,1,0,No,stop,175,2,177,0.09990524400200229
+llama-3.1-8b-instruct,aggrefact_xsum_166,1,1,Yes,stop,489,2,491,0.20025771799555514
+llama-3.1-8b-instruct,aggrefact_xsum_167,1,1,Yes,stop,395,2,397,0.1844311009917874
+llama-3.1-8b-instruct,aggrefact_xsum_168,0,0,No,stop,268,2,270,0.13929824900696985
+llama-3.1-8b-instruct,aggrefact_xsum_169,0,0,No,stop,206,2,208,0.12898898299317807
+llama-3.1-8b-instruct,aggrefact_xsum_170,1,0,No,stop,306,2,308,0.1950681240123231
+llama-3.1-8b-instruct,aggrefact_xsum_171,0,0,No,stop,151,2,153,0.09891067999706138
+llama-3.1-8b-instruct,aggrefact_xsum_172,0,0,No,stop,171,2,173,0.10019373999966774
+llama-3.1-8b-instruct,aggrefact_xsum_173,0,0,No,stop,328,2,330,0.19512568799837027
+llama-3.1-8b-instruct,aggrefact_xsum_174,0,0,No,stop,318,2,320,0.19524041799013503
+llama-3.1-8b-instruct,aggrefact_xsum_175,0,0,No,stop,285,2,287,0.14013860099657904
+llama-3.1-8b-instruct,aggrefact_xsum_176,1,0,No,stop,471,2,473,0.20000409199565183
+llama-3.1-8b-instruct,aggrefact_xsum_177,0,0,No.,stop,283,3,286,0.15327523500309326
+llama-3.1-8b-instruct,aggrefact_xsum_178,0,0,No,stop,180,2,182,0.13564589399902616
+llama-3.1-8b-instruct,aggrefact_xsum_179,0,0,No,stop,512,2,514,0.20057885399728548
+llama-3.1-8b-instruct,aggrefact_xsum_180,0,0,No,stop,169,2,171,0.10008799799834378
+llama-3.1-8b-instruct,aggrefact_xsum_181,0,0,No,stop,405,2,407,0.184440037002787
+llama-3.1-8b-instruct,aggrefact_xsum_182,0,0,No,stop,475,2,477,0.20006065200141165
+llama-3.1-8b-instruct,aggrefact_xsum_183,0,0,No,stop,273,2,275,0.13975611299974844
+llama-3.1-8b-instruct,aggrefact_xsum_184,1,1,Yes,stop,371,2,373,0.18335715199646074
+llama-3.1-8b-instruct,aggrefact_xsum_185,1,0,No,stop,338,2,340,0.19607725700188894
+llama-3.1-8b-instruct,aggrefact_xsum_186,0,0,No,stop,356,2,358,0.18277478200616315
+llama-3.1-8b-instruct,aggrefact_xsum_187,1,0,No,stop,332,2,334,0.19584388099610806
+llama-3.1-8b-instruct,aggrefact_xsum_188,1,1,Yes,stop,506,2,508,0.20096426300005987
+llama-3.1-8b-instruct,aggrefact_xsum_189,1,0,No,stop,162,2,164,0.09926109900698066
+llama-3.1-8b-instruct,aggrefact_xsum_190,0,1,Yes.,stop,190,3,193,0.1412099640001543
+llama-3.1-8b-instruct,aggrefact_xsum_191,1,1,Yes,stop,359,2,361,0.18273481899814215
+llama-3.1-8b-instruct,aggrefact_xsum_192,0,0,No,stop,402,2,404,0.18488647499179933
+llama-3.1-8b-instruct,aggrefact_xsum_193,1,1,Yes,stop,485,2,487,0.20079486900067423
+llama-3.1-8b-instruct,aggrefact_xsum_194,1,0,No,stop,830,2,832,0.0740611459914362
+llama-3.1-8b-instruct,aggrefact_xsum_195,1,0,No,stop,580,2,582,0.06423710500530433
+llama-3.1-8b-instruct,aggrefact_xsum_196,1,1,Yes,stop,505,2,507,0.07345485300174914
+llama-3.1-8b-instruct,aggrefact_xsum_197,0,0,No,stop,1096,2,1098,0.10264017200097442
+llama-3.1-8b-instruct,aggrefact_xsum_198,1,0,No,stop,153,2,155,0.06448654999257997
+llama-3.1-8b-instruct,aggrefact_xsum_199,1,1,Yes,stop,625,2,627,0.07471863098908216
+llama-3.1-8b-instruct,aggrefact_xsum_200,0,0,No,stop,1370,2,1372,0.06627779900736641
+llama-3.1-8b-instruct,aggrefact_xsum_201,0,0,No,stop,273,2,275,0.07429832199704833
+llama-3.1-8b-instruct,aggrefact_xsum_202,1,0,No,stop,251,2,253,0.0644063490035478
+llama-3.1-8b-instruct,aggrefact_xsum_203,0,1,Yes,stop,220,2,222,0.06445096900279168
+llama-3.1-8b-instruct,aggrefact_xsum_204,1,0,No,stop,390,2,392,0.06409600100596435
+llama-3.1-8b-instruct,aggrefact_xsum_205,0,0,No,stop,1201,2,1203,0.07554986800823826
+llama-3.1-8b-instruct,aggrefact_xsum_206,0,0,No,stop,1167,2,1169,0.07535987500159536
+llama-3.1-8b-instruct,aggrefact_xsum_207,1,0,No,stop,909,2,911,0.06559072399977595
+llama-3.1-8b-instruct,aggrefact_xsum_208,1,0,No,stop,112,2,114,0.06407522200606763
+llama-3.1-8b-instruct,aggrefact_xsum_209,0,1,Yes,stop,1342,2,1344,0.06714427800034173
+llama-3.1-8b-instruct,aggrefact_xsum_210,1,1,Yes,stop,796,2,798,0.06601860299997497
+llama-3.1-8b-instruct,aggrefact_xsum_211,1,0,No,stop,343,2,345,0.06428180600050837
+llama-3.1-8b-instruct,aggrefact_xsum_212,1,0,No,stop,1278,2,1280,0.06626891800260637
+llama-3.1-8b-instruct,aggrefact_xsum_213,0,0,No,stop,176,2,178,0.06429874600144103
+llama-3.1-8b-instruct,aggrefact_xsum_214,0,0,No,stop,349,2,351,0.06480069698591251
+llama-3.1-8b-instruct,aggrefact_xsum_215,1,0,No,stop,753,2,755,0.07461389800300822
+llama-3.1-8b-instruct,aggrefact_xsum_216,1,1,Yes,stop,300,2,302,0.06455871199432295
+llama-3.1-8b-instruct,aggrefact_xsum_217,1,0,No,stop,248,2,250,0.07371324900304899
+llama-3.1-8b-instruct,aggrefact_xsum_218,1,1,Yes,stop,813,2,815,0.06544694100739434
+llama-3.1-8b-instruct,aggrefact_xsum_219,1,1,Yes,stop,521,2,523,0.0658138080034405
+llama-3.1-8b-instruct,aggrefact_xsum_220,0,1,Yes,stop,271,2,273,0.06397148899850436
+llama-3.1-8b-instruct,aggrefact_xsum_221,0,0,No,stop,162,2,164,0.07354207499884069
+llama-3.1-8b-instruct,aggrefact_xsum_222,1,0,No,stop,264,2,266,0.07395530400390271
+llama-3.1-8b-instruct,aggrefact_xsum_223,0,0,No,stop,147,2,149,0.07350053401023615
+llama-3.1-8b-instruct,aggrefact_xsum_224,0,1,Yes,stop,236,2,238,0.06414242199389264
+llama-3.1-8b-instruct,aggrefact_xsum_225,1,1,Yes,stop,352,2,354,0.06496274098753929
+llama-3.1-8b-instruct,aggrefact_xsum_226,1,1,Yes,stop,209,2,211,0.06415407299937215
+llama-3.1-8b-instruct,aggrefact_xsum_227,0,1,Yes,stop,318,2,320,0.06371160299750045
+llama-3.1-8b-instruct,aggrefact_xsum_228,1,0,No,stop,272,2,274,0.06442155900003854
+llama-3.1-8b-instruct,aggrefact_xsum_229,0,0,No,stop,218,2,220,0.06470386500586756
+llama-3.1-8b-instruct,aggrefact_xsum_230,1,0,No,stop,390,2,392,0.06429661599395331
+llama-3.1-8b-instruct,aggrefact_xsum_231,0,0,No,stop,537,2,539,0.07316928698855918
+llama-3.1-8b-instruct,aggrefact_xsum_232,0,0,No.,stop,190,3,193,0.08631500099727418
+llama-3.1-8b-instruct,aggrefact_xsum_233,1,1,Yes,stop,499,2,501,0.07408262700482737
+llama-3.1-8b-instruct,aggrefact_xsum_234,0,0,No,stop,192,2,194,0.06444321900198702
+llama-3.1-8b-instruct,aggrefact_xsum_235,1,1,Yes,stop,273,2,275,0.07424408099905122
+llama-3.1-8b-instruct,aggrefact_xsum_236,1,1,Yes,stop,477,2,479,0.06435476698970888
+llama-3.1-8b-instruct,aggrefact_xsum_237,0,0,No,stop,381,2,383,0.06487238900444936
+llama-3.1-8b-instruct,aggrefact_xsum_238,1,1,Yes,stop,575,2,577,0.06451342100626789
+llama-3.1-8b-instruct,aggrefact_xsum_239,1,0,No,stop,452,2,454,0.06419695398653857
+llama-3.1-8b-instruct,aggrefact_xsum_240,0,0,No,stop,171,2,173,0.06430204599746503
+llama-3.1-8b-instruct,aggrefact_xsum_241,0,0,No,stop,485,2,487,0.06441129800805356
+llama-3.1-8b-instruct,aggrefact_xsum_242,1,1,Yes,stop,384,2,386,0.06421098401187919
+llama-3.1-8b-instruct,aggrefact_xsum_243,0,0,No,stop,261,2,263,0.07348113400803413
+llama-3.1-8b-instruct,aggrefact_xsum_244,0,0,No,stop,200,2,202,0.06396307899558451
+llama-3.1-8b-instruct,aggrefact_xsum_245,1,1,Yes,stop,292,2,294,0.06411548300820868
+llama-3.1-8b-instruct,aggrefact_xsum_246,0,0,No,stop,150,2,152,0.07381876101135276
+llama-3.1-8b-instruct,aggrefact_xsum_247,0,0,No.,stop,166,3,169,0.08670556898869108
+llama-3.1-8b-instruct,aggrefact_xsum_248,0,0,No,stop,316,2,318,0.07337068099877797
+llama-3.1-8b-instruct,aggrefact_xsum_249,0,0,No,stop,311,2,313,0.07395093499508221
+llama-3.1-8b-instruct,aggrefact_xsum_250,0,0,No,stop,277,2,279,0.07378356099070515
+llama-3.1-8b-instruct,aggrefact_xsum_251,1,0,No,stop,463,2,465,0.0735091850074241
+llama-3.1-8b-instruct,aggrefact_xsum_252,0,0,No,stop,259,2,261,0.06396928899630439
+llama-3.1-8b-instruct,aggrefact_xsum_253,0,0,No,stop,167,2,169,0.07407896699442063
+llama-3.1-8b-instruct,aggrefact_xsum_254,0,0,No,stop,503,2,505,0.06447065999964252
+llama-3.1-8b-instruct,aggrefact_xsum_255,0,0,No.,stop,163,3,166,0.08664868801133707
+llama-3.1-8b-instruct,aggrefact_xsum_256,0,0,No,stop,404,2,406,0.07428584099397995
+llama-3.1-8b-instruct,aggrefact_xsum_257,0,0,No,stop,468,2,470,0.07413879899831954
+llama-3.1-8b-instruct,aggrefact_xsum_258,0,0,No,stop,270,2,272,0.06468378400313668
+llama-3.1-8b-instruct,aggrefact_xsum_259,1,0,No,stop,372,2,374,0.0735736959904898
+llama-3.1-8b-instruct,aggrefact_xsum_260,1,0,No,stop,327,2,329,0.06181789199763443
+llama-3.1-8b-instruct,aggrefact_xsum_261,0,0,No,stop,354,2,356,0.07378788001369685
+llama-3.1-8b-instruct,aggrefact_xsum_262,1,1,Yes,stop,318,2,320,0.06478253699606284
+llama-3.1-8b-instruct,aggrefact_xsum_263,1,0,No,stop,502,2,504,0.06431297601375263
+llama-3.1-8b-instruct,aggrefact_xsum_264,1,0,No.,stop,158,3,161,0.07776100598857738
+llama-3.1-8b-instruct,aggrefact_xsum_265,0,0,No,stop,192,2,194,0.07287785100925248
+llama-3.1-8b-instruct,aggrefact_xsum_266,1,1,Yes,stop,348,2,350,0.06394874000397976
+llama-3.1-8b-instruct,aggrefact_xsum_267,1,1,Yes,stop,391,2,393,0.07404419599333778
+llama-3.1-8b-instruct,aggrefact_xsum_268,1,1,Yes,stop,473,2,475,0.06497994100209326
+llama-3.1-8b-instruct,aggrefact_xsum_269,0,0,No,stop,595,2,597,0.22859018699091394
+llama-3.1-8b-instruct,aggrefact_xsum_270,0,0,No,stop,315,2,317,0.19547256400983315
+llama-3.1-8b-instruct,aggrefact_xsum_271,1,0,No,stop,590,2,592,0.22866774999420159
+llama-3.1-8b-instruct,aggrefact_xsum_272,0,1,Yes,stop,566,2,568,0.2275910469907103
+llama-3.1-8b-instruct,aggrefact_xsum_273,0,0,No,stop,563,2,565,0.2274574839975685
+llama-3.1-8b-instruct,aggrefact_xsum_274,0,0,No,stop,180,2,182,0.13513549299386796
+llama-3.1-8b-instruct,aggrefact_xsum_275,0,0,No,stop,408,2,410,0.18479527499584947
+llama-3.1-8b-instruct,aggrefact_xsum_276,0,0,No,stop,308,2,310,0.1950270149973221
+llama-3.1-8b-instruct,aggrefact_xsum_277,0,0,No,stop,567,2,569,0.22811592700600158
+llama-3.1-8b-instruct,aggrefact_xsum_278,0,0,No,stop,590,2,592,0.22808510799950454
+llama-3.1-8b-instruct,aggrefact_xsum_279,0,0,No,stop,208,2,210,0.12914312299108133
+llama-3.1-8b-instruct,aggrefact_xsum_280,0,0,No,stop,475,2,477,0.20051057300588582
+llama-3.1-8b-instruct,aggrefact_xsum_281,0,0,No,stop,122,2,124,0.10098228699644096
+llama-3.1-8b-instruct,aggrefact_xsum_282,1,0,No,stop,348,2,350,0.19590569399588276
+llama-3.1-8b-instruct,aggrefact_xsum_283,0,0,No,stop,575,2,577,0.22800257601193152
+llama-3.1-8b-instruct,aggrefact_xsum_284,1,0,No,stop,579,2,581,0.2285328860016307
+llama-3.1-8b-instruct,aggrefact_xsum_285,0,0,No,stop,348,2,350,0.19601197500014678
+llama-3.1-8b-instruct,aggrefact_xsum_286,0,0,No,stop,460,2,462,0.19958121300442144
+llama-3.1-8b-instruct,aggrefact_xsum_287,0,0,No,stop,548,2,550,0.20308950800972525
+llama-3.1-8b-instruct,aggrefact_xsum_288,1,1,Yes,stop,587,2,589,0.22841963400423992
+llama-3.1-8b-instruct,aggrefact_xsum_289,0,0,No,stop,595,2,597,0.22933959400688764
+llama-3.1-8b-instruct,aggrefact_xsum_290,0,0,No,stop,208,2,210,0.1284212180034956
+llama-3.1-8b-instruct,aggrefact_xsum_291,1,0,No,stop,568,2,570,0.22809839800174814
+llama-3.1-8b-instruct,aggrefact_xsum_292,1,0,No,stop,326,2,328,0.19515230800607242
+llama-3.1-8b-instruct,aggrefact_xsum_293,0,0,No,stop,577,2,579,0.22814816699246876
+llama-3.1-8b-instruct,aggrefact_xsum_294,1,0,No,stop,550,2,552,0.20313935900048818
+llama-3.1-8b-instruct,aggrefact_xsum_295,1,1,Yes,stop,379,2,381,0.18375423199904617
+llama-3.1-8b-instruct,aggrefact_xsum_296,1,0,No,stop,535,2,537,0.2028744419949362
+llama-3.1-8b-instruct,aggrefact_xsum_297,0,0,No,stop,395,2,397,0.1842140820081113
+llama-3.1-8b-instruct,aggrefact_xsum_298,0,0,No,stop,555,2,557,0.2035248480096925
+llama-3.1-8b-instruct,aggrefact_xsum_299,1,0,No,stop,328,2,330,0.19529374899866525
+llama-3.1-8b-instruct,aggrefact_xsum_300,1,0,No,stop,586,2,588,0.2282808909949381
+llama-3.1-8b-instruct,aggrefact_xsum_301,1,0,No,stop,273,2,275,0.1398820460017305
+llama-3.1-8b-instruct,aggrefact_xsum_302,1,0,No,stop,543,2,545,0.20223747999989428
+llama-3.1-8b-instruct,aggrefact_xsum_303,1,0,No,stop,277,2,279,0.14031898499524686
+llama-3.1-8b-instruct,aggrefact_xsum_304,0,0,No,stop,439,2,441,0.1991165820072638
+llama-3.1-8b-instruct,aggrefact_xsum_305,1,0,No,stop,429,2,431,0.18529042199952528
+llama-3.1-8b-instruct,aggrefact_xsum_306,1,1,Yes,stop,567,2,569,0.22767208400182426
+llama-3.1-8b-instruct,aggrefact_xsum_307,0,0,No,stop,585,2,587,0.22877308799070306
+llama-3.1-8b-instruct,aggrefact_xsum_308,1,1,Yes,stop,600,2,602,0.22884848900139332
+llama-3.1-8b-instruct,aggrefact_xsum_309,1,0,No,stop,449,2,451,0.19956410399754532
+llama-3.1-8b-instruct,aggrefact_xsum_310,0,0,No,stop,593,2,595,0.22864412500348408
+llama-3.1-8b-instruct,aggrefact_xsum_311,0,0,No,stop,592,2,594,0.22869377498864196
+llama-3.1-8b-instruct,aggrefact_xsum_312,1,0,No,stop,560,2,562,0.20321317100024316
+llama-3.1-8b-instruct,aggrefact_xsum_313,0,0,No,stop,569,2,571,0.2277515550085809
+llama-3.1-8b-instruct,aggrefact_xsum_314,0,1,Yes,stop,471,2,473,0.1999366719974205
+llama-3.1-8b-instruct,aggrefact_xsum_315,1,0,No,stop,356,2,358,0.18287333499756642
+llama-3.1-8b-instruct,aggrefact_xsum_316,0,0,No,stop,407,2,409,0.18483509600628167
+llama-3.1-8b-instruct,aggrefact_xsum_317,1,0,No,stop,567,2,569,0.2277502060023835
+llama-3.1-8b-instruct,aggrefact_xsum_318,0,0,No,stop,519,2,521,0.20163807799690403
+llama-3.1-8b-instruct,aggrefact_xsum_319,1,1,Yes,stop,1527,2,1529,0.46323285199468955
+llama-3.1-8b-instruct,aggrefact_xsum_320,1,0,No,stop,1713,2,1715,0.5171775149938185
+llama-3.1-8b-instruct,aggrefact_xsum_321,1,0,No,stop,382,2,384,0.18427256400173064
+llama-3.1-8b-instruct,aggrefact_xsum_322,1,0,No,stop,1055,2,1057,0.3435852239927044
+llama-3.1-8b-instruct,aggrefact_xsum_323,1,0,No,stop,910,2,912,0.2889298780064564
+llama-3.1-8b-instruct,aggrefact_xsum_324,1,0,No,stop,182,2,184,0.13524887699168175
+llama-3.1-8b-instruct,aggrefact_xsum_325,1,1,Yes,stop,1431,2,1433,0.43162865001067985
+llama-3.1-8b-instruct,aggrefact_xsum_326,0,0,No,stop,474,2,476,0.20052111500990577
+llama-3.1-8b-instruct,aggrefact_xsum_327,1,0,No,stop,281,2,283,0.140280930994777
+llama-3.1-8b-instruct,aggrefact_xsum_328,0,1,Yes,stop,311,2,313,0.19510363199515268
+llama-3.1-8b-instruct,aggrefact_xsum_329,0,0,No,stop,506,2,508,0.20128976200066973
+llama-3.1-8b-instruct,aggrefact_xsum_330,0,0,No,stop,693,2,695,0.26963340399379376
+llama-3.1-8b-instruct,aggrefact_xsum_331,1,0,No,stop,643,2,645,0.2328783429984469
+llama-3.1-8b-instruct,aggrefact_xsum_332,1,1,Yes,stop,162,2,164,0.09974548099853564
+llama-3.1-8b-instruct,aggrefact_xsum_333,0,0,No,stop,517,2,519,0.20190192401059903
+llama-3.1-8b-instruct,aggrefact_xsum_334,1,0,No,stop,458,2,460,0.19922666701313574
+llama-3.1-8b-instruct,aggrefact_xsum_335,0,0,No,stop,165,2,167,0.09931467199930921
+llama-3.1-8b-instruct,aggrefact_xsum_336,1,0,No,stop,790,2,792,0.27412742700835224
+llama-3.1-8b-instruct,aggrefact_xsum_337,1,0,No,stop,495,2,497,0.20055234601022676
+llama-3.1-8b-instruct,aggrefact_xsum_338,1,0,No,stop,433,2,435,0.19922356700408272
+llama-3.1-8b-instruct,aggrefact_xsum_339,0,0,No,stop,205,2,207,0.1291966790013248
+llama-3.1-8b-instruct,aggrefact_xsum_340,0,1,Yes,stop,290,2,292,0.1402254099957645
+llama-3.1-8b-instruct,aggrefact_xsum_341,1,1,Yes,stop,1219,2,1221,0.36971838198951446
+llama-3.1-8b-instruct,aggrefact_xsum_342,1,0,No,stop,649,2,651,0.23075421799148899
+llama-3.1-8b-instruct,aggrefact_xsum_343,1,0,No,stop,382,2,384,0.18373855300887953
+llama-3.1-8b-instruct,aggrefact_xsum_344,0,0,No,stop,301,2,303,0.14111282900557853
+llama-3.1-8b-instruct,aggrefact_xsum_345,0,0,No,stop,540,2,542,0.20367666200036183
+llama-3.1-8b-instruct,aggrefact_xsum_346,1,1,Yes,stop,987,2,989,0.3394345679989783
+llama-3.1-8b-instruct,aggrefact_xsum_347,0,0,No.,stop,163,3,166,0.11254605000431184
+llama-3.1-8b-instruct,aggrefact_xsum_348,0,0,No,stop,217,2,219,0.13001584600715432
+llama-3.1-8b-instruct,aggrefact_xsum_349,0,0,No,stop,735,2,737,0.2714456420071656
+llama-3.1-8b-instruct,aggrefact_xsum_350,1,0,No,stop,613,2,615,0.2296199950069422
+llama-3.1-8b-instruct,aggrefact_xsum_351,0,0,No,stop,311,2,313,0.19528018499840982
+llama-3.1-8b-instruct,aggrefact_xsum_352,1,1,Yes,stop,174,2,176,0.09937620398704894
+llama-3.1-8b-instruct,aggrefact_xsum_353,0,0,No,stop,261,2,263,0.1415147569932742
+llama-3.1-8b-instruct,aggrefact_xsum_354,1,0,No,stop,220,2,222,0.12943057500524446
+llama-3.1-8b-instruct,aggrefact_xsum_355,0,0,No,stop,403,2,405,0.18434882500150707
+llama-3.1-8b-instruct,aggrefact_xsum_356,1,1,Yes,stop,379,2,381,0.18363682099152356
+llama-3.1-8b-instruct,aggrefact_xsum_357,0,0,No,stop,390,2,392,0.18481033500574995
+llama-3.1-8b-instruct,aggrefact_xsum_358,1,1,Yes,stop,325,2,327,0.19518306299869437
+llama-3.1-8b-instruct,aggrefact_xsum_359,1,0,No,stop,534,2,536,0.20179788098903373
+llama-3.1-8b-instruct,aggrefact_xsum_360,0,0,No,stop,380,2,382,0.18409908999456093
+llama-3.1-8b-instruct,aggrefact_xsum_361,0,0,No,stop,378,2,380,0.18249244600883685
+llama-3.1-8b-instruct,aggrefact_xsum_362,1,1,Yes,stop,724,2,726,0.2700488730042707
+llama-3.1-8b-instruct,aggrefact_xsum_363,1,0,No,stop,349,2,351,0.19650478000403382
+llama-3.1-8b-instruct,aggrefact_xsum_364,1,0,No,stop,439,2,441,0.1852428939891979
+llama-3.1-8b-instruct,aggrefact_xsum_365,1,0,No,stop,405,2,407,0.18452620999596547
+llama-3.1-8b-instruct,aggrefact_xsum_366,1,1,Yes,stop,645,2,647,0.23016907599230763
+llama-3.1-8b-instruct,aggrefact_xsum_367,1,0,No,stop,737,2,739,0.27103558399539907
+llama-3.1-8b-instruct,aggrefact_xsum_368,0,0,No,stop,1362,2,1364,0.4283915230043931
+llama-3.1-8b-instruct,aggrefact_xsum_369,1,0,No,stop,495,2,497,0.2009329529973911
+llama-3.1-8b-instruct,aggrefact_xsum_370,1,0,No,stop,743,2,745,0.2716836070030695
+llama-3.1-8b-instruct,aggrefact_xsum_371,1,1,Yes,stop,769,2,771,0.27328588999807835
+llama-3.1-8b-instruct,aggrefact_xsum_372,1,0,No,stop,469,2,471,0.20033093000529334
+llama-3.1-8b-instruct,aggrefact_xsum_373,0,1,Yes,stop,724,2,726,0.2700594929920044
+llama-3.1-8b-instruct,aggrefact_xsum_374,0,0,No,stop,152,2,154,0.09830094000790268
+llama-3.1-8b-instruct,aggrefact_xsum_375,1,1,Yes,stop,269,2,271,0.13976661099877674
+llama-3.1-8b-instruct,aggrefact_xsum_376,0,0,No,stop,1313,2,1315,0.3739521609968506
+llama-3.1-8b-instruct,aggrefact_xsum_377,1,0,No,stop,258,2,260,0.07364109400077723
+llama-3.1-8b-instruct,aggrefact_xsum_378,1,0,No,stop,779,2,781,0.27359213700401597
+llama-3.1-8b-instruct,aggrefact_xsum_379,0,0,No,stop,464,2,466,0.1998282769927755
+llama-3.1-8b-instruct,aggrefact_xsum_380,1,0,No,stop,310,2,312,0.195389846994658
+llama-3.1-8b-instruct,aggrefact_xsum_381,0,0,No,stop,284,2,286,0.1401647780003259
+llama-3.1-8b-instruct,aggrefact_xsum_382,0,0,No,stop,794,2,796,0.27410037799563725
+llama-3.1-8b-instruct,aggrefact_xsum_383,0,0,No,stop,328,2,330,0.19598097099515144
+llama-3.1-8b-instruct,aggrefact_xsum_384,0,0,No,stop,482,2,484,0.20010646000446286
+llama-3.1-8b-instruct,aggrefact_xsum_385,1,1,Yes,stop,455,2,457,0.19947850599419326
+llama-3.1-8b-instruct,aggrefact_xsum_386,0,0,No,stop,382,2,384,0.18299984799523372
+llama-3.1-8b-instruct,aggrefact_xsum_387,1,0,No,stop,301,2,303,0.14118656000937335
+llama-3.1-8b-instruct,aggrefact_xsum_388,0,0,No,stop,221,2,223,0.12932876199192833
+llama-3.1-8b-instruct,aggrefact_xsum_389,1,0,No,stop,292,2,294,0.13967986599891447
+llama-3.1-8b-instruct,aggrefact_xsum_390,0,0,No,stop,735,2,737,0.271178006005357
+llama-3.1-8b-instruct,aggrefact_xsum_391,1,0,No,stop,614,2,616,0.22977212398836855
+llama-3.1-8b-instruct,aggrefact_xsum_392,1,1,Yes,stop,917,2,919,0.2888268799870275
+llama-3.1-8b-instruct,aggrefact_xsum_393,1,0,No,stop,355,2,357,0.18265118999988772
+llama-3.1-8b-instruct,aggrefact_xsum_394,0,0,No,stop,153,2,155,0.09914673599996604
+llama-3.1-8b-instruct,aggrefact_xsum_395,1,0,No,stop,354,2,356,0.18325689500488807
+llama-3.1-8b-instruct,aggrefact_xsum_396,0,1,Yes,stop,802,2,804,0.2746606199943926
+llama-3.1-8b-instruct,aggrefact_xsum_397,1,0,No,stop,928,2,930,0.28861502300424036
+llama-3.1-8b-instruct,aggrefact_xsum_398,1,0,No,stop,272,2,274,0.13966328599781264
+llama-3.1-8b-instruct,aggrefact_xsum_399,1,0,No,stop,674,2,676,0.23351456700765993
+llama-3.1-8b-instruct,aggrefact_xsum_400,1,0,No,stop,362,2,364,0.18285579500661697
+llama-3.1-8b-instruct,aggrefact_xsum_401,1,0,No,stop,223,2,225,0.12998089600296225
+llama-3.1-8b-instruct,aggrefact_xsum_402,0,0,No,stop,365,2,367,0.18310283999016974
+llama-3.1-8b-instruct,aggrefact_xsum_403,0,0,No,stop,324,2,326,0.19568965399230365
+llama-3.1-8b-instruct,aggrefact_xsum_404,1,1,Yes,stop,1042,2,1044,0.343411304987967
+llama-3.1-8b-instruct,aggrefact_xsum_405,0,0,No,stop,761,2,763,0.2726846870064037
+llama-3.1-8b-instruct,aggrefact_xsum_406,1,1,Yes,stop,359,2,361,0.182986357001937
+llama-3.1-8b-instruct,aggrefact_xsum_407,1,0,No,stop,1732,2,1734,0.5163390349916881
+llama-3.1-8b-instruct,aggrefact_xsum_408,0,0,No,stop,650,2,652,0.2330739160097437
+llama-3.1-8b-instruct,aggrefact_xsum_409,1,0,No,stop,378,2,380,0.18368228299368639
+llama-3.1-8b-instruct,aggrefact_xsum_410,1,1,Yes,stop,1261,2,1263,0.3707152979914099
+llama-3.1-8b-instruct,aggrefact_xsum_411,1,0,No,stop,352,2,354,0.19585730800463352
+llama-3.1-8b-instruct,aggrefact_xsum_412,1,0,No.,stop,2046,3,2049,0.6062898899981519
+llama-3.1-8b-instruct,aggrefact_xsum_413,0,0,No,stop,146,2,148,0.09931288901134394
+llama-3.1-8b-instruct,aggrefact_xsum_414,1,1,Yes,stop,414,2,416,0.18500213099468965
+llama-3.1-8b-instruct,aggrefact_xsum_415,0,0,No,stop,457,2,459,0.1994823470013216
+llama-3.1-8b-instruct,aggrefact_xsum_416,1,0,No,stop,315,2,317,0.19571270400774665
+llama-3.1-8b-instruct,aggrefact_xsum_417,0,1,Yes,stop,522,2,524,0.20099994899646845
+llama-3.1-8b-instruct,aggrefact_xsum_418,1,0,No,stop,713,2,715,0.27012874199135695
+llama-3.1-8b-instruct,aggrefact_xsum_419,1,1,Yes,stop,399,2,401,0.185010921995854
+llama-3.1-8b-instruct,aggrefact_xsum_420,0,0,No,stop,349,2,351,0.19636634898779448
+llama-3.1-8b-instruct,aggrefact_xsum_421,1,0,No,stop,387,2,389,0.18409342199447565
+llama-3.1-8b-instruct,aggrefact_xsum_422,1,0,No,stop,188,2,190,0.12818873600917868
+llama-3.1-8b-instruct,aggrefact_xsum_423,0,0,No.,stop,198,3,201,0.14159809799457435
+llama-3.1-8b-instruct,aggrefact_xsum_424,0,0,No,stop,854,2,856,0.28655986800731625
+llama-3.1-8b-instruct,aggrefact_xsum_425,1,0,No,stop,381,2,383,0.18373790501209442
+llama-3.1-8b-instruct,aggrefact_xsum_426,0,0,No,stop,288,2,290,0.1399605919868918
+llama-3.1-8b-instruct,aggrefact_xsum_427,1,1,Yes,stop,835,2,837,0.28629886399721727
+llama-3.1-8b-instruct,aggrefact_xsum_428,0,0,No,stop,553,2,555,0.2033513999922434
+llama-3.1-8b-instruct,aggrefact_xsum_429,0,0,No,stop,389,2,391,0.18424936498922762
+llama-3.1-8b-instruct,aggrefact_xsum_430,0,1,Yes,stop,291,2,293,0.14058071598992683
+llama-3.1-8b-instruct,aggrefact_xsum_431,0,0,No,stop,360,2,362,0.18327173400030006
+llama-3.1-8b-instruct,aggrefact_xsum_432,0,0,No.,stop,216,3,219,0.1428298449900467
+llama-3.1-8b-instruct,aggrefact_xsum_433,1,1,Yes,stop,622,2,624,0.2301267330039991
+llama-3.1-8b-instruct,aggrefact_xsum_434,0,0,No,stop,374,2,376,0.1840617699926952
+llama-3.1-8b-instruct,aggrefact_xsum_435,1,0,No,stop,868,2,870,0.28685739600041416
+llama-3.1-8b-instruct,aggrefact_xsum_436,1,0,No,stop,335,2,337,0.19625716599693988
+llama-3.1-8b-instruct,aggrefact_xsum_437,0,0,No,stop,304,2,306,0.14091134299815167
+llama-3.1-8b-instruct,aggrefact_xsum_438,1,0,No,stop,620,2,622,0.229924047991517
+llama-3.1-8b-instruct,aggrefact_xsum_439,1,0,No,stop,253,2,255,0.13104760900023393
+llama-3.1-8b-instruct,aggrefact_xsum_440,1,1,Yes,stop,175,2,177,0.09969269699649885
+llama-3.1-8b-instruct,aggrefact_xsum_441,0,0,No,stop,263,2,265,0.14124480000464246
+llama-3.1-8b-instruct,aggrefact_xsum_442,0,0,No,stop,283,2,285,0.1399265919899335
+llama-3.1-8b-instruct,aggrefact_xsum_443,1,1,Yes,stop,651,2,653,0.2326750189968152
+llama-3.1-8b-instruct,aggrefact_xsum_444,1,0,No,stop,579,2,581,0.22755861599580385
+llama-3.1-8b-instruct,aggrefact_xsum_445,0,1,Yes,stop,2258,2,2260,0.7007955640001455
+llama-3.1-8b-instruct,aggrefact_xsum_446,0,0,No,stop,454,2,456,0.19981468300102279
+llama-3.1-8b-instruct,aggrefact_xsum_447,1,0,No,stop,479,2,481,0.19998702699376736
+llama-3.1-8b-instruct,aggrefact_xsum_448,0,0,No,stop,319,2,321,0.19571385499148164
+llama-3.1-8b-instruct,aggrefact_xsum_449,0,0,No,stop,400,2,402,0.18471991599653848
+llama-3.1-8b-instruct,aggrefact_xsum_450,1,0,No,stop,364,2,366,0.19579308600805234
+llama-3.1-8b-instruct,aggrefact_xsum_451,0,0,No,stop,326,2,328,0.1956756830040831
+llama-3.1-8b-instruct,aggrefact_xsum_452,0,0,No,stop,470,2,472,0.20046744799765293
+llama-3.1-8b-instruct,aggrefact_xsum_453,0,1,Yes,stop,703,2,705,0.23603692100732587
+llama-3.1-8b-instruct,aggrefact_xsum_454,0,0,No,stop,309,2,311,0.19543985900236294
+llama-3.1-8b-instruct,aggrefact_xsum_455,0,0,No,stop,388,2,390,0.18430624599568546
+llama-3.1-8b-instruct,aggrefact_xsum_456,0,0,No,stop,172,2,174,0.09976396799902432
+llama-3.1-8b-instruct,aggrefact_xsum_457,1,0,No,stop,758,2,760,0.27168590600194875
+llama-3.1-8b-instruct,aggrefact_xsum_458,1,1,Yes,stop,530,2,532,0.2029218800016679
+llama-3.1-8b-instruct,aggrefact_xsum_459,0,1,Yes,stop,1007,2,1009,0.3405329920060467
+llama-3.1-8b-instruct,aggrefact_xsum_460,1,0,No,stop,997,2,999,0.33950041999923997
+llama-3.1-8b-instruct,aggrefact_xsum_461,1,0,No,stop,257,2,259,0.14080405099957716
+llama-3.1-8b-instruct,aggrefact_xsum_462,1,0,No,stop,526,2,528,0.20193885899789166
+llama-3.1-8b-instruct,aggrefact_xsum_463,0,0,No,stop,164,2,166,0.09946484198735561
+llama-3.1-8b-instruct,aggrefact_xsum_464,0,0,No,stop,440,2,442,0.1992436309956247
+llama-3.1-8b-instruct,aggrefact_xsum_465,0,0,No,stop,1127,2,1129,0.36492893200193066
+llama-3.1-8b-instruct,aggrefact_xsum_466,1,0,No,stop,534,2,536,0.20210985299490858
+llama-3.1-8b-instruct,aggrefact_xsum_467,0,0,No,stop,163,2,165,0.0992765090049943
+llama-3.1-8b-instruct,aggrefact_xsum_468,0,0,No,stop,464,2,466,0.19981014300719835
+llama-3.1-8b-instruct,aggrefact_xsum_469,1,0,No,stop,2115,2,2117,0.6323871859931387
+llama-3.1-8b-instruct,aggrefact_xsum_470,1,0,No,stop,826,2,828,0.2864460660057375
+llama-3.1-8b-instruct,aggrefact_xsum_471,0,0,No,stop,389,2,391,0.18481187699944712
+llama-3.1-8b-instruct,aggrefact_xsum_472,1,0,No,stop,175,2,177,0.09970370699011255
+llama-3.1-8b-instruct,aggrefact_xsum_473,1,0,No,stop,404,2,406,0.18481198701192625
+llama-3.1-8b-instruct,aggrefact_xsum_474,1,1,Yes,stop,1006,2,1008,0.33981700499134604
+llama-3.1-8b-instruct,aggrefact_xsum_475,1,1,Yes,stop,679,2,681,0.2333687530044699
+llama-3.1-8b-instruct,aggrefact_xsum_476,1,0,No,stop,372,2,374,0.1837851349991979
+llama-3.1-8b-instruct,aggrefact_xsum_477,1,0,No,stop,464,2,466,0.1996469099976821
+llama-3.1-8b-instruct,aggrefact_xsum_478,1,0,No,stop,325,2,327,0.1951653420110233
+llama-3.1-8b-instruct,aggrefact_xsum_479,1,0,No,stop,241,2,243,0.13031924299139064
+llama-3.1-8b-instruct,aggrefact_xsum_480,0,0,No,stop,199,2,201,0.12919636799779255
+llama-3.1-8b-instruct,aggrefact_xsum_481,0,0,No,stop,263,2,265,0.14062576700234786
+llama-3.1-8b-instruct,aggrefact_xsum_482,0,0,No,stop,355,2,357,0.18280802400840912
+llama-3.1-8b-instruct,aggrefact_xsum_483,1,0,No,stop,821,2,823,0.2748033849929925
+llama-3.1-8b-instruct,aggrefact_xsum_484,0,0,No,stop,289,2,291,0.14086794399190694
+llama-3.1-8b-instruct,aggrefact_xsum_485,0,0,No,stop,341,2,343,0.19579395800246857
+llama-3.1-8b-instruct,aggrefact_xsum_486,1,0,No,stop,1511,2,1513,0.4618123099935474
+llama-3.1-8b-instruct,aggrefact_xsum_487,0,0,No,stop,523,2,525,0.202315479007666
+llama-3.1-8b-instruct,aggrefact_xsum_488,0,0,No,stop,391,2,393,0.1842279660049826
+llama-3.1-8b-instruct,aggrefact_xsum_489,1,0,No,stop,712,2,714,0.27021364400570747
+llama-3.1-8b-instruct,aggrefact_xsum_490,0,0,No,stop,1420,2,1422,0.43136537799728103
+llama-3.1-8b-instruct,aggrefact_xsum_491,1,0,No,stop,384,2,386,0.1840575620008167
+llama-3.1-8b-instruct,aggrefact_xsum_492,1,0,No,stop,435,2,437,0.19909628000459634
+llama-3.1-8b-instruct,aggrefact_xsum_493,1,1,Yes,stop,798,2,800,0.27390290499897674
+llama-3.1-8b-instruct,aggrefact_xsum_494,1,0,No,stop,350,2,352,0.19627464600489475
+llama-3.1-8b-instruct,aggrefact_xsum_495,1,1,Yes,stop,274,2,276,0.1406068479991518
+llama-3.1-8b-instruct,aggrefact_xsum_496,1,0,No,stop,414,2,416,0.18494606099557132
+llama-3.1-8b-instruct,aggrefact_xsum_497,0,0,No,stop,298,2,300,0.14117198099847883
+llama-3.1-8b-instruct,aggrefact_xsum_498,1,1,Yes,stop,618,2,620,0.22990211698925123
+llama-3.1-8b-instruct,aggrefact_xsum_499,0,0,No,stop,219,2,221,0.1297364009951707
+llama-3.1-8b-instruct,aggrefact_xsum_500,1,1,Yes,stop,862,2,864,0.2867297529883217
+llama-3.1-8b-instruct,aggrefact_xsum_501,0,0,No,stop,245,2,247,0.14063716800592374
+llama-3.1-8b-instruct,aggrefact_xsum_502,0,0,No,stop,225,2,227,0.12999242699879687
+llama-3.1-8b-instruct,aggrefact_xsum_503,0,0,No,stop,146,2,148,0.09856270199816208
+llama-3.1-8b-instruct,aggrefact_xsum_504,1,0,No,stop,701,2,703,0.27010230100131594
+llama-3.1-8b-instruct,aggrefact_xsum_505,1,0,No,stop,341,2,343,0.1965059520007344
+llama-3.1-8b-instruct,aggrefact_xsum_506,1,0,No,stop,143,2,145,0.09852505200251471
+llama-3.1-8b-instruct,aggrefact_xsum_507,1,1,Yes,stop,881,2,883,0.2877842059970135
+llama-3.1-8b-instruct,aggrefact_xsum_508,1,0,No,stop,173,2,175,0.09906969401345123
+llama-3.1-8b-instruct,aggrefact_xsum_509,0,0,No,stop,400,2,402,0.1843670290109003
+llama-3.1-8b-instruct,aggrefact_xsum_510,1,0,No,stop,307,2,309,0.19521581400476862
+llama-3.1-8b-instruct,aggrefact_xsum_511,1,0,No,stop,400,2,402,0.1843386980035575
+llama-3.1-8b-instruct,aggrefact_xsum_512,0,0,No,stop,348,2,350,0.19659510500787292
+llama-3.1-8b-instruct,aggrefact_xsum_513,1,1,Yes,stop,538,2,540,0.20178538700565696
+llama-3.1-8b-instruct,aggrefact_xsum_514,1,0,No,stop,573,2,575,0.22815106000052765
+llama-3.1-8b-instruct,aggrefact_xsum_515,1,0,No,stop,443,2,445,0.19929736299673095
+llama-3.1-8b-instruct,aggrefact_xsum_516,1,0,No,stop,974,2,976,0.33947782999894116
+llama-3.1-8b-instruct,aggrefact_xsum_517,1,0,No,stop,325,2,327,0.1956585229927441
+llama-3.1-8b-instruct,aggrefact_xsum_518,1,0,No,stop,772,2,774,0.2736640599905513
+llama-3.1-8b-instruct,aggrefact_xsum_519,0,0,No,stop,607,2,609,0.22962856199592352
+llama-3.1-8b-instruct,aggrefact_xsum_520,0,0,No,stop,154,2,156,0.09905065300699789
+llama-3.1-8b-instruct,aggrefact_xsum_521,0,0,No.,stop,166,3,169,0.11323722198721953
+llama-3.1-8b-instruct,aggrefact_xsum_522,1,0,No,stop,470,2,472,0.20000521799374837
+llama-3.1-8b-instruct,aggrefact_xsum_523,1,1,Yes,stop,348,2,350,0.19610337300400715
+llama-3.1-8b-instruct,aggrefact_xsum_524,0,0,No,stop,566,2,568,0.2279561460018158
+llama-3.1-8b-instruct,aggrefact_xsum_525,1,1,Yes,stop,567,2,569,0.22840202500810847
+llama-3.1-8b-instruct,aggrefact_xsum_526,1,1,Yes,stop,1008,2,1010,0.340004081997904
+llama-3.1-8b-instruct,aggrefact_xsum_527,1,0,No,stop,530,2,532,0.20306519500445575
+llama-3.1-8b-instruct,aggrefact_xsum_528,1,0,No,stop,541,2,543,0.20301078200282063
+llama-3.1-8b-instruct,aggrefact_xsum_529,0,1,Yes,stop,516,2,518,0.20168307299900334
+llama-3.1-8b-instruct,aggrefact_xsum_530,1,0,No,stop,882,2,884,0.28770861100929324
+llama-3.1-8b-instruct,aggrefact_xsum_531,0,0,No,stop,184,2,186,0.13489451000350527
+llama-3.1-8b-instruct,aggrefact_xsum_532,1,0,No,stop,693,2,695,0.26969652899424545
+llama-3.1-8b-instruct,aggrefact_xsum_533,1,0,No,stop,135,2,137,0.0979527580057038
+llama-3.1-8b-instruct,aggrefact_xsum_534,0,0,No,stop,446,2,448,0.19951346500602085
+llama-3.1-8b-instruct,aggrefact_xsum_535,1,0,No,stop,811,2,813,0.27501819300232455
+llama-3.1-8b-instruct,aggrefact_xsum_536,0,0,No,stop,674,2,676,0.2341156860056799
+llama-3.1-8b-instruct,aggrefact_xsum_537,0,0,No,stop,322,2,324,0.19580546299403068
+llama-3.1-8b-instruct,aggrefact_xsum_538,1,0,No,stop,367,2,369,0.18239588200231083
+llama-3.1-8b-instruct,aggrefact_xsum_539,0,0,No,stop,434,2,436,0.18533819599542767
+llama-3.1-8b-instruct,aggrefact_xsum_540,0,1,Yes,stop,354,2,356,0.18272289900050964
+llama-3.1-8b-instruct,aggrefact_xsum_541,0,0,No,stop,148,2,150,0.09884455699648242
+llama-3.1-8b-instruct,aggrefact_xsum_542,0,0,No,stop,513,2,515,0.20154299899877515
+llama-3.1-8b-instruct,aggrefact_xsum_543,1,0,No,stop,869,2,871,0.28731633999268524
+llama-3.1-8b-instruct,aggrefact_xsum_544,1,0,No,stop,1233,2,1235,0.37049004799337126
+llama-3.1-8b-instruct,aggrefact_xsum_545,0,0,No,stop,242,2,244,0.14014371500525158
+llama-3.1-8b-instruct,aggrefact_xsum_546,1,0,No,stop,371,2,373,0.18431713301106356
+llama-3.1-8b-instruct,aggrefact_xsum_547,1,0,No,stop,331,2,333,0.19558583899924997
+llama-3.1-8b-instruct,aggrefact_xsum_548,1,0,No,stop,749,2,751,0.2714782380062388
+llama-3.1-8b-instruct,aggrefact_xsum_549,0,0,No.,stop,312,3,315,0.2086806430015713
+llama-3.1-8b-instruct,aggrefact_xsum_550,1,0,No,stop,1291,2,1293,0.37295679199451115
+llama-3.1-8b-instruct,aggrefact_xsum_551,0,0,No,stop,251,2,253,0.14119323701015674
+llama-3.1-8b-instruct,aggrefact_xsum_552,1,1,Yes,stop,847,2,849,0.2864362429972971
+llama-3.1-8b-instruct,aggrefact_xsum_553,1,0,No,stop,266,2,268,0.13956187099392992
+llama-3.1-8b-instruct,aggrefact_xsum_554,1,0,No,stop,361,2,363,0.18267703999299556
+llama-3.1-8b-instruct,aggrefact_xsum_555,1,0,No,stop,568,2,570,0.22753015100897755
+llama-3.1-8b-instruct,aggrefact_xsum_556,1,0,No,stop,356,2,358,0.1831348080013413
+llama-3.1-8b-instruct,aggrefact_xsum_557,0,0,No,stop,684,2,686,0.2362856620020466

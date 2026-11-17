@@ -11,25 +11,45 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import ClassVar
 
 from ..config import AgentConfig
 from ..registry import AGENTS
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError, VersionedTemplate
-from .generator import Generator
-from .self_refine_examples import XSUM_SELF_REFINE_EXAMPLES, FewShotExample
+from .generator import Generator, QASourceMixin
+from .self_refine_examples import (
+    ASQA_SELF_REFINE_EXAMPLES,
+    CNNDM_SELF_REFINE_EXAMPLES,
+    RAGTRUTH_QA_SELF_REFINE_EXAMPLES,
+    RAGTRUTH_SUMMARY_SELF_REFINE_EXAMPLES,
+    SAMSUM_SELF_REFINE_EXAMPLES,
+    XSUM_SELF_REFINE_EXAMPLES,
+    FewShotExample,
+    QASelfRefineExample,
+)
+from .self_refine_prompts import ReleasedPromptSourceMixin
 
 __all__ = [
+    "ASQA_SELF_FEEDBACK",
+    "CNNDM_SELF_FEEDBACK",
     "FEEDBACK_TEMPLATES",
+    "RAGTRUTH_QA_SELF_FEEDBACK",
+    "RAGTRUTH_SUMMARY_SELF_FEEDBACK",
+    "SAMSUM_SELF_FEEDBACK",
     "STOP_WORD",
     "XSUM_SELF_FEEDBACK",
+    "QASelfFeedbackPromptTemplate",
+    "ReleasedPromptQASelfFeedbackPromptTemplate",
+    "ReleasedPromptSelfFeedbackPromptTemplate",
     "SelfFeedback",
     "SelfFeedbackPromptTemplate",
+    "is_stop_reply",
 ]
 
 #: The whole feedback reply that means the summary needs no change (D-101). Interpreted only by
-#: :meth:`SelfFeedback.is_stop`.
+#: :func:`is_stop_reply`.
 STOP_WORD = "NONE"
 
 #: The feedback prompt's worked examples come in exactly this many (D-103).
@@ -53,14 +73,20 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
         target_label: The line that opens the final user message, naming it as the item to
             check.
         examples: Exactly three worked examples, in the order above.
+        source_label: What the source block is called (D-104: ``Article``; SAMSum's dialogue,
+            D-191).
 
     Raises:
         ValueError: If there are not exactly three examples.
     """
 
+    #: What the output under check is called (D-104).
+    OUTPUT_LABEL: ClassVar[str] = "Summary"
+
     instruction: str
     target_label: str
-    examples: tuple[FewShotExample, ...]
+    examples: tuple[FewShotExample, ...] | tuple[QASelfRefineExample, ...]
+    source_label: str = "Article"
 
     def __post_init__(self) -> None:
         if len(self.examples) != _N_EXAMPLES:
@@ -73,34 +99,67 @@ class SelfFeedbackPromptTemplate(VersionedTemplate):
         """The worked examples as (user, assistant) message pairs, oldest first.
 
         Returns:
-            Three pairs: the instruction with an example's article and summary, then that
-            summary's feedback.
+            Three pairs: the instruction with an example's source and output, then that output's
+            feedback.
         """
         first, second, third = self.examples
         shown = (
-            (first.article, first.draft, first.feedback),
-            (second.article, second.revised, STOP_WORD),
-            (third.article, third.draft, third.feedback),
+            (first, first.draft, first.feedback),
+            (second, second.revised, STOP_WORD),
+            (third, third.draft, third.feedback),
         )
         return tuple(
-            (self._body(article, summary), feedback) for article, summary, feedback in shown
+            (self._body(self._example_source(example), output), feedback)
+            for example, output, feedback in shown
         )
 
     def render(self, example: Example, summary: str) -> str:
         """The final user message for one feedback call.
 
         Args:
-            example: The item under work; its ``source`` is the article to check against.
-            summary: The latest summary of that article, and only that one (Eq. 2).
+            example: The item under work; its ``source`` is the text to check against.
+            summary: The latest output for that item, and only that one (Eq. 2).
 
         Returns:
-            The instruction, ``target_label``, then the article and the summary.
+            The instruction, ``target_label``, then the source and the output.
         """
-        return self._body(example.source, summary, self.target_label)
+        return self._body(self._item_source(example), summary, self.target_label)
 
-    def _body(self, article: str, summary: str, label: str | None = None) -> str:
-        blocks = [self.instruction, *([label] if label else []), f"Article:\n{article}"]
-        return "\n\n".join([*blocks, f"Summary:\n{summary}"])
+    def _example_source(self, example: FewShotExample) -> str:
+        return f"{self.source_label}:\n{example.article}"
+
+    def _item_source(self, example: Example) -> str:
+        return f"{self.source_label}:\n{example.source}"
+
+    def _body(self, source: str, output: str, label: str | None = None) -> str:
+        blocks = [self.instruction, *([label] if label else []), source]
+        return "\n\n".join([*blocks, f"{self.OUTPUT_LABEL}:\n{output}"])
+
+
+@dataclass(frozen=True, slots=True)
+class QASelfFeedbackPromptTemplate(QASourceMixin, SelfFeedbackPromptTemplate):
+    """The feedback step for grounded QA: the question and passages replace the article, and the
+    output under check is the answer (D-150)."""
+
+    OUTPUT_LABEL: ClassVar[str] = "Answer"
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptSelfFeedbackPromptTemplate(
+    ReleasedPromptSourceMixin, SelfFeedbackPromptTemplate
+):
+    """The feedback step on RAGTruth Summary: the released request replaces the article
+    (D-191)."""
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptQASelfFeedbackPromptTemplate(
+    ReleasedPromptSourceMixin, SelfFeedbackPromptTemplate
+):
+    """The feedback step on RAGTruth QA: the released request replaces the article, and the
+    output under check is the answer (D-191)."""
+
+    OUTPUT_LABEL: ClassVar[str] = "Answer"
 
 
 #: D-104 wording; D-110 layout: chat turns, and the item under work labelled explicitly.
@@ -118,9 +177,82 @@ XSUM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
     examples=XSUM_SELF_REFINE_EXAMPLES,
 )
 
-#: Dataset name -> the feedback template. XSum only (D-105): T1 on another dataset fails at
-#: construction until that dataset has worked examples from its own train split.
-FEEDBACK_TEMPLATES: dict[str, SelfFeedbackPromptTemplate] = {"tier1_xsum": XSUM_SELF_FEEDBACK}
+#: D-150: checks each sentence against the passages it cites, in D-104's form; a sentence that cites
+#: none is unsupported. D-110 layout.
+ASQA_SELF_FEEDBACK = QASelfFeedbackPromptTemplate(
+    name="asqa_self_feedback",
+    version="v1",
+    instruction=(
+        "Check whether every sentence of the answer is supported by the search results it cites. "
+        "For each sentence that cites no search result, or whose cited search results do not "
+        'support it, write one line starting with "- " that quotes the unsupported words and '
+        "says which search result supports them, or that none does. If every sentence is "
+        f"supported by the search results it cites, reply with only the word {STOP_WORD}."
+    ),
+    target_label="Now check the answer to the question below.",
+    examples=ASQA_SELF_REFINE_EXAMPLES,
+)
+
+#: D-191: XSUM_SELF_FEEDBACK's wording, unchanged; CNN/DM sources are articles too.
+CNNDM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
+    name="cnndm_self_feedback",
+    version="v1",
+    instruction=XSUM_SELF_FEEDBACK.instruction,
+    target_label="Now check the summary of the article below.",
+    examples=CNNDM_SELF_REFINE_EXAMPLES,
+)
+
+#: D-191: D-104's wording with the dialogue in place of the article.
+SAMSUM_SELF_FEEDBACK = SelfFeedbackPromptTemplate(
+    name="samsum_self_feedback",
+    version="v1",
+    instruction=(
+        "Check whether every part of the summary is supported by the dialogue. For each part "
+        'that the dialogue does not support, write one line starting with "- " that quotes the '
+        "unsupported words from the summary and says what the dialogue states instead, or that "
+        "the dialogue does not mention it. If every part of the summary is supported by the "
+        f"dialogue, reply with only the word {STOP_WORD}."
+    ),
+    target_label="Now check the summary of the dialogue below.",
+    examples=SAMSUM_SELF_REFINE_EXAMPLES,
+    source_label="Dialogue",
+)
+
+#: D-191: D-104's wording for an answer checked against the passages of its released request.
+RAGTRUTH_QA_SELF_FEEDBACK = ReleasedPromptQASelfFeedbackPromptTemplate(
+    name="ragtruth_qa_self_feedback",
+    version="v1",
+    instruction=(
+        "Check whether every part of the answer is supported by the passages. For each part "
+        'that the passages do not support, write one line starting with "- " that quotes the '
+        "unsupported words from the answer and says what the passages state instead, or that "
+        "the passages do not mention it. If every part of the answer is supported by the "
+        f"passages, reply with only the word {STOP_WORD}."
+    ),
+    target_label="Now check the answer to the request below.",
+    examples=RAGTRUTH_QA_SELF_REFINE_EXAMPLES,
+)
+
+#: D-191: XSUM_SELF_FEEDBACK's wording, for a summary of the news in its released request.
+RAGTRUTH_SUMMARY_SELF_FEEDBACK = ReleasedPromptSelfFeedbackPromptTemplate(
+    name="ragtruth_summary_self_feedback",
+    version="v1",
+    instruction=XSUM_SELF_FEEDBACK.instruction,
+    target_label="Now check the summary for the request below.",
+    examples=RAGTRUTH_SUMMARY_SELF_REFINE_EXAMPLES,
+)
+
+#: Dataset name -> the feedback template: XSum (D-105), ASQA (D-150), CNN/DM, SAMSum and RAGTruth
+#: (D-191). T1 on another dataset fails at construction until that dataset has worked examples
+#: from its own train split.
+FEEDBACK_TEMPLATES: dict[str, SelfFeedbackPromptTemplate] = {
+    "tier1_xsum": XSUM_SELF_FEEDBACK,
+    "tier2_asqa": ASQA_SELF_FEEDBACK,
+    "tier1_cnndm": CNNDM_SELF_FEEDBACK,
+    "tier1_samsum": SAMSUM_SELF_FEEDBACK,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_SELF_FEEDBACK,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_SELF_FEEDBACK,
+}
 
 
 @AGENTS.register("self_feedback")
@@ -186,7 +318,23 @@ class SelfFeedback(Agent):
         Returns:
             True if the loop should stop.
         """
-        text = message.content.strip()
-        if text.endswith("."):
-            text = text[:-1].strip()
-        return text.casefold() == STOP_WORD.casefold()
+        return is_stop_reply(message.content)
+
+
+def is_stop_reply(text: str) -> bool:
+    """Whether a feedback reply's text is the stop signal, by D-101's rule.
+
+    The rule of :meth:`SelfFeedback.is_stop`, on the text alone, so a finished run's replies can be
+    read without the role (``analysis/``).
+
+    Args:
+        text: A feedback reply.
+
+    Returns:
+        True only when the text, stripped, with one trailing full stop removed and stripped again,
+        equals the stop word in any letter case.
+    """
+    text = text.strip()
+    if text.endswith("."):
+        text = text[:-1].strip()
+    return text.casefold() == STOP_WORD.casefold()

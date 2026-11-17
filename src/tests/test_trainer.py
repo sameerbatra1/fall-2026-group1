@@ -32,7 +32,7 @@ from factagent_bench.config import (
 )
 from factagent_bench.datasets import CnnDailyMailAdapter, DatasetError, XSumAdapter
 from factagent_bench.metrics import Metric
-from factagent_bench.rl import AlignScoreReward
+from factagent_bench.registry import DATASETS
 from factagent_bench.rl import trainer as trainer_module
 from factagent_bench.rl.trainer import (
     STEP_COLUMNS,
@@ -136,8 +136,8 @@ class OfflineRun(GRPOTrainingRun):
     def _build_adapter(self):
         return self.adapter_class(self._cfg.data)
 
-    def _build_reward(self):
-        return AlignScoreReward(self._cfg.reward, StubAlignScore())
+    def _build_metric(self, name):
+        return StubAlignScore()
 
     def _load_model(self, backbone):
         self.model_loaded = True
@@ -182,6 +182,13 @@ class TestTierGate:
         run.adapter_class = FixtureTier3
         self._refused(tmp_path, run, "Tier 3 is never trainable")
 
+    @pytest.mark.parametrize("name", ["tier3_ragtruth_qa", "tier3_ragtruth_summary"])
+    def test_every_real_tier3_dataset_is_refused(self, tmp_path, name):
+        data = DataConfig(name=name, split="test", n_samples=1, n_strata=1)
+        run = OfflineRun(_config(tmp_path, data), BACKBONE, tmp_path)
+        run.adapter_class = DATASETS.get(name)
+        self._refused(tmp_path, run, "Tier 3 is never trainable")
+
     def test_evaluation_split_is_refused(self, tmp_path):
         cfg = _config(tmp_path, _data(split="test"))
         self._refused(tmp_path, OfflineRun(cfg, BACKBONE, tmp_path), "not trainable")
@@ -205,12 +212,13 @@ class TestTrlWiring:
         adapter = FixtureXSum(cfg.data)
         examples = [adapter.as_example(row) for row in adapter.build()]
         dataset = training_dataset(examples, TEMPLATES["tier1_xsum"])
-        assert dataset.column_names == ["prompt", "evidence", "reference", "id"]
+        assert dataset.column_names == ["prompt", "evidence", "reference", "gold", "id"]
         for row, example in zip(dataset, examples, strict=True):
             content = TEMPLATES["tier1_xsum"].render(example)
             assert row["prompt"] == [{"role": "user", "content": content}]
             assert row["evidence"] == example.evidence
             assert row["reference"] == example.reference
+            assert row["gold"] is None
             assert row["id"] == example.id
 
     def test_completions_are_generated_one_forward_pass_at_a_time(self, tmp_path):

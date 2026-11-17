@@ -1,9 +1,16 @@
-"""Reproduce the published validation number of each metric port (D-018, D-023 to D-025).
+"""Reproduce the published validation number of each metric port (D-018, D-023 to D-025, D-124).
 
     python3 src/validate_metrics.py --metric summac --metric alignscore
 
 This checks the ports; it is not a run, so nothing goes to ``results/``. The summary and every
 per-item score go to ``<metrics.cache_dir>/validation/`` so each reported number can be traced.
+
+The Tier 3 judge checks (D-163) read settings kept in the Tier 3 config (D-166):
+
+    python3 src/validate_metrics.py --config src/configs/data/tier3_ragtruth.yaml \
+        --metric minicheck_ragtruth --metric minicheck_halueval
+
+Two of them have no published target; their ``target`` is None.
 """
 
 from __future__ import annotations
@@ -16,21 +23,27 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 
 from ..config import ConfigError, LoggingConfig, MetricsConfig, ServingConfig, load_group
 from ..env import EnvFileError, load_env_file
 from ..logging_utils import configure_logging, get_logger
 from .base import MetricError
+from .minicheck import sentence_min
 from .validation import (
+    HALUEVAL_SUBSETS,
     balanced_accuracy,
     choose_best_threshold,
+    form_statistics,
     load_aggrefact,
+    load_halueval,
+    load_ragtruth_responses,
     load_xsumfaith,
     roc_auc,
 )
 
-__all__ = ["Reproduction", "main", "reproduce"]
+__all__ = ["Reproduction", "main", "reproduce", "unset_settings"]
 
 logger = get_logger(__name__)
 
@@ -46,7 +59,7 @@ class Reproduction:
         dataset: Evaluation data.
         statistic: What was computed, including how any threshold was set.
         achieved: Value this port produced.
-        target: Published value.
+        target: Published value; None where none is published for this setting.
         n_items: Items the value was computed over.
     """
 
@@ -54,13 +67,13 @@ class Reproduction:
     dataset: str
     statistic: str
     achieved: float
-    target: float
+    target: float | None
     n_items: int
 
     @property
-    def gap(self) -> float:
-        """Achieved minus target, in percentage points."""
-        return self.achieved - self.target
+    def gap(self) -> float | None:
+        """Achieved minus target, in percentage points; None without a target."""
+        return None if self.target is None else self.achieved - self.target
 
 
 Details = dict[str, object]
@@ -165,12 +178,226 @@ def _reproduce_minicheck(
     return [result], {"labels": labels, "scores": scores}
 
 
+def _aggrefact_reproducer(key: str, subsets_field: str, targets: str) -> Reproducer:
+    """MiniCheck or AlignScore on named LLM-AggreFact subsets.
+
+    The long-form QA subsets check ASQA's judges (D-124); the RAGTruth subset checks Tier 3's
+    (D-163). Balanced accuracy at a fixed threshold, the setting of Tang et al. 2024, Table 2:
+    MiniCheck's configured threshold, and AlignScore's ``validation.alignscore_threshold``.
+
+    Args:
+        key: ``minicheck`` or ``alignscore``.
+        subsets_field: ``metrics.validation`` field listing the subsets.
+        targets: Middle of the target fields' names, ``target_<key>_<targets>_bacc``.
+    """
+
+    def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        from .alignscore import AlignScore
+        from .minicheck import MiniCheck
+
+        validation = cfg.validation
+        published = getattr(validation, f"target_{key}_{targets}_bacc")
+        if key == "minicheck":
+            checker = MiniCheck(cfg)
+            threshold = cfg.minicheck.threshold
+
+            def scores_of(docs: list, claims: list) -> list[float]:
+                return [checker.claim_support(d, c) for d, c in zip(docs, claims, strict=True)]
+
+        else:
+            aligner = AlignScore(cfg)
+            threshold = validation.alignscore_threshold
+
+            def scores_of(docs: list, claims: list) -> list[float]:
+                return [float(s) for s in aligner.pair_scores(docs, claims)]
+
+        results, details = [], {}
+        subsets = getattr(validation, subsets_field)
+        for subset, target in zip(subsets, published, strict=True):
+            docs, claims, labels = _columns(load_aggrefact(validation, subset), "claim")
+            scores = scores_of(docs, claims)
+            predictions = [int(score > threshold) for score in scores]
+            results.append(
+                Reproduction(
+                    score=key,
+                    dataset=f"LLM-AggreFact {subset}, test split",
+                    statistic=f"balanced accuracy, fixed threshold {threshold}",
+                    achieved=100.0 * balanced_accuracy(labels, predictions),
+                    target=target,
+                    n_items=len(labels),
+                )
+            )
+            details[subset] = {"labels": labels, "scores": scores}
+        return results, details
+
+    return run
+
+
+def _judge(key: str, cfg: MetricsConfig) -> tuple[Callable[[str, str], float], float]:
+    """One judge's support for a (document, claim) pair, and its fixed threshold (D-163)."""
+    if key == "minicheck":
+        from .minicheck import MiniCheck
+
+        return MiniCheck(cfg).claim_support, cfg.minicheck.threshold
+    from .alignscore import AlignScore
+
+    return AlignScore(cfg).claim_support, cfg.validation.alignscore_threshold
+
+
+def _judged(
+    items: list[dict[str, object]], support: Callable[[str, str], float], by_sentence: bool
+) -> list[float]:
+    """Each item's score: its weakest sentence's support (D-163), or the support of its claim."""
+    if by_sentence:
+        return [sentence_min(item["claim"], partial(support, item["document"])) for item in items]
+    return [support(item["document"], item["claim"]) for item in items]
+
+
+def _cached(cache: dict[str, object], key: str, load: Callable[[], list]) -> list:
+    if key not in cache:
+        cache[key] = load()
+    return cache[key]
+
+
+def _ragtruth_reproducer(key: str) -> Reproducer:
+    """MiniCheck or AlignScore on RAGTruth's labelled responses, one result per task type (D-163).
+
+    A response is accepted only if every sentence is: its weakest sentence must score above the
+    judge's fixed threshold. Balanced accuracy against the human labels; no published target.
+    """
+
+    def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        validation = cfg.validation
+        cache_dir = Path(cfg.cache_dir).expanduser()
+        support, threshold = _judge(key, cfg)
+        results, details = [], {}
+        for task_type in validation.ragtruth_task_types:
+            items = _cached(
+                cache,
+                f"ragtruth:{task_type}",
+                partial(load_ragtruth_responses, validation, cache_dir, task_type),
+            )
+            scores = _judged(items, support, by_sentence=True)
+            labels = [item["label"] for item in items]
+            predictions = [int(score > threshold) for score in scores]
+            results.append(
+                Reproduction(
+                    score=key,
+                    dataset=f"RAGTruth {task_type}, {validation.ragtruth_split} split responses",
+                    statistic=(
+                        f"balanced accuracy, fixed threshold {threshold}, "
+                        "accepted only if every sentence is"
+                    ),
+                    achieved=100.0 * balanced_accuracy(labels, predictions),
+                    target=None,
+                    n_items=len(items),
+                )
+            )
+            details[task_type] = {
+                "ids": [item["id"] for item in items],
+                "labels": labels,
+                "scores": scores,
+            }
+        return results, details
+
+    return run
+
+
+def _halueval_reproducer(key: str) -> Reproducer:
+    """MiniCheck or AlignScore on HaluEval's QA and summarization pairs (D-163).
+
+    Every row gives two items, its right and its hallucinated output, so the classes are balanced
+    and balanced accuracy equals Li et al. 2023's accuracy (§3.2.1). A QA claim is judged as one;
+    a summary is accepted only if every sentence is. Each subset's length report goes in the
+    details; no published target.
+    """
+
+    def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        validation = cfg.validation
+        cache_dir = Path(cfg.cache_dir).expanduser()
+        support, threshold = _judge(key, cfg)
+        results, details = [], {}
+        for subset in validation.halueval_subsets:
+            items = _cached(
+                cache, f"halueval:{subset}", partial(load_halueval, validation, cache_dir, subset)
+            )
+            by_sentence = HALUEVAL_SUBSETS[subset].by_sentence
+            scores = _judged(items, support, by_sentence)
+            labels = [item["label"] for item in items]
+            predictions = [int(score > threshold) for score in scores]
+            form = form_statistics(items, predictions, validation.halueval_short_answer_words)
+            unit = "accepted only if every sentence is" if by_sentence else "one claim per output"
+            results.append(
+                Reproduction(
+                    score=key,
+                    dataset=f"HaluEval {subset}, every row, both outputs",
+                    statistic=f"accuracy (balanced classes), fixed threshold {threshold}, {unit}",
+                    achieved=100.0 * balanced_accuracy(labels, predictions),
+                    target=None,
+                    n_items=len(items),
+                )
+            )
+            logger.info("HaluEval %s, %s, by output length: %s", subset, key, form)
+            details[subset] = {
+                "ids": [item["id"] for item in items],
+                "labels": labels,
+                "scores": scores,
+                "form": form,
+            }
+        return results, details
+
+    return run
+
+
 REPRODUCERS: dict[str, Reproducer] = {
     "summac": _reproduce_summac,
     "alignscore": _auc_reproducer("alignscore", "target_alignscore_auc"),
     "factcc": _auc_reproducer("factcc", "target_factcc_auc"),
     "minicheck": _reproduce_minicheck,
+    "minicheck_qa": _aggrefact_reproducer("minicheck", "aggrefact_qa_subsets", "qa"),
+    "alignscore_qa": _aggrefact_reproducer("alignscore", "aggrefact_qa_subsets", "qa"),
+    "minicheck_aggrefact_ragtruth": _aggrefact_reproducer(
+        "minicheck", "aggrefact_ragtruth_subsets", "ragtruth"
+    ),
+    "alignscore_aggrefact_ragtruth": _aggrefact_reproducer(
+        "alignscore", "aggrefact_ragtruth_subsets", "ragtruth"
+    ),
+    "minicheck_ragtruth": _ragtruth_reproducer("minicheck"),
+    "alignscore_ragtruth": _ragtruth_reproducer("alignscore"),
+    "minicheck_halueval": _halueval_reproducer("minicheck"),
+    "alignscore_halueval": _halueval_reproducer("alignscore"),
 }
+
+_RAGTRUTH_SETTINGS = ("ragtruth_files", "ragtruth_split", "ragtruth_task_types")
+_HALUEVAL_SETTINGS = (
+    "halueval_files",
+    "halueval_subsets",
+    "halueval_qa_join",
+    "halueval_short_answer_words",
+)
+#: ``metrics.validation`` settings each Tier 3 check reads. They are set in the Tier 3 config, not
+#: in ``base.yaml`` (D-166), so these checks are skipped by default and refused when unset.
+_TIER3_SETTINGS: dict[str, tuple[str, ...]] = {
+    "minicheck_aggrefact_ragtruth": ("aggrefact_ragtruth_subsets",),
+    "alignscore_aggrefact_ragtruth": ("aggrefact_ragtruth_subsets",),
+    "minicheck_ragtruth": _RAGTRUTH_SETTINGS,
+    "alignscore_ragtruth": _RAGTRUTH_SETTINGS,
+    "minicheck_halueval": _HALUEVAL_SETTINGS,
+    "alignscore_halueval": _HALUEVAL_SETTINGS,
+}
+
+
+def unset_settings(cfg: MetricsConfig, name: str) -> list[str]:
+    """The ``metrics.validation`` settings a reproduction needs that are empty in ``cfg``.
+
+    Args:
+        cfg: Metric configuration.
+        name: Key of :data:`REPRODUCERS`.
+
+    Returns:
+        Field names, in order; empty when the reproduction can run.
+    """
+    return [f for f in _TIER3_SETTINGS.get(name, ()) if getattr(cfg.validation, f) in (None, ())]
 
 
 def reproduce(cfg: MetricsConfig, names: list[str], out_dir: Path) -> list[Reproduction]:
@@ -185,10 +412,18 @@ def reproduce(cfg: MetricsConfig, names: list[str], out_dir: Path) -> list[Repro
         Every achieved number with its target.
 
     Raises:
-        MetricError: If a download, digest check or scorer fails.
+        MetricError: If a requested reproduction's settings are unset (checked before any model
+            loads), or a download, digest check or scorer fails.
     """
     import torch
 
+    unset = {name: fields for name in names if (fields := unset_settings(cfg, name))}
+    if unset:
+        listed = "; ".join(f"{name}: {', '.join(fields)}" for name, fields in unset.items())
+        raise MetricError(
+            f"metrics.validation settings unset ({listed}); the Tier 3 checks run with the "
+            "Tier 3 config (D-166)"
+        )
     out_dir.mkdir(parents=True, exist_ok=True)
     cache: dict[str, object] = {}
     everything: list[Reproduction] = []
@@ -212,13 +447,13 @@ def reproduce(cfg: MetricsConfig, names: list[str], out_dir: Path) -> list[Repro
         path.write_text(json.dumps(record, indent=1), encoding="utf-8")
         for r in results:
             logger.info(
-                "%s | %s | %s: achieved %.1f, target %.1f, gap %+.1f (n=%d, %.0f s) -> %s",
+                "%s | %s | %s: achieved %.1f, target %s, gap %s (n=%d, %.0f s) -> %s",
                 r.score,
                 r.dataset,
                 r.statistic,
                 r.achieved,
-                r.target,
-                r.gap,
+                "none published" if r.target is None else f"{r.target:.1f}",
+                "-" if r.gap is None else f"{r.gap:+.1f}",
                 r.n_items,
                 elapsed,
                 path,
@@ -247,7 +482,7 @@ def main(argv: list[str] | None, repo_root: Path, default_config: Path) -> int:
         dest="metrics",
         action="append",
         choices=sorted(REPRODUCERS),
-        help="metric to validate; repeat for several; default all",
+        help="metric to validate; repeat for several; default every one the config sets up",
     )
     parser.add_argument("--config", type=Path, default=default_config, help="config file to use")
     parser.add_argument("--set", dest="overrides", action="append", help="key.path=value")
@@ -258,7 +493,7 @@ def main(argv: list[str] | None, repo_root: Path, default_config: Path) -> int:
         serving = load_group(args.config, "serving", ServingConfig, args.overrides)
         # LLM-AggreFact is gated; the HuggingFace token comes from the same .env serving uses.
         load_env_file(repo_root / serving.env_file)
-        names = args.metrics or list(REPRODUCERS)
+        names = args.metrics or [name for name in REPRODUCERS if not unset_settings(cfg, name)]
         reproduce(cfg, names, Path(cfg.cache_dir).expanduser() / "validation")
     except (ConfigError, EnvFileError, MetricError) as exc:
         logger.error("metric validation failed: %s", exc)

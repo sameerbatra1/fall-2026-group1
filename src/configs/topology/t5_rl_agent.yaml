@@ -16,3 +16,8 @@ serving:
     - llama-3.1-8b-instruct=~/.cache/factagent_bench/adapters/20261011_064822_grpo_xsum_llama-3.1-8b-instruct_seed0/checkpoint-625
     - mistral-7b-instruct-v0.3=~/.cache/factagent_bench/adapters/20261012_185905_grpo_xsum_mistral-7b-instruct-v0.3_seed0/checkpoint-625
     - qwen2.5-7b-instruct=~/.cache/factagent_bench/adapters/20261009_214506_grpo_xsum_qwen2.5-7b-instruct_seed0/checkpoint-625
+    # D-171: the small-model arm (D-170).
+    - qwen2.5-1.5b-instruct=~/.cache/factagent_bench/adapters/20261101_203902_grpo_xsum_qwen2.5-1.5b-instruct_seed0/checkpoint-625
+    # D-199: the second small-model family (D-195), training seed 0. The other training seeds'
+    # adapters are passed with --set serving.lora_adapters (D-194, D-195).
+    - llama-3.2-1b-instruct=~/.cache/factagent_bench/adapters/20261108_220313_grpo_xsum_llama-3.2-1b-instruct_seed0/checkpoint-625

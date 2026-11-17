@@ -276,3 +276,76 @@ class TestMetricsConfig:
     def test_invalid_summac_values_rejected(self, kwargs):
         with pytest.raises(ConfigError):
             SummaCConfig(**kwargs)
+
+
+class TestLongFormQAValidation:
+    """D-124: MiniCheck and AlignScore on LLM-AggreFact's long-form QA subsets, stubbed."""
+
+    ITEMS = {
+        "Lfqa": [("doc", "supported", 1), ("doc", "unsupported", 0), ("doc", "supported", 0)],
+        "ClaimVerify": [("doc", "supported", 1), ("doc", "unsupported", 0)],
+    }
+
+    @pytest.fixture
+    def stubbed(self, monkeypatch):
+        from factagent_bench.metrics import alignscore, minicheck, reproduce
+
+        loaded = []
+
+        def fake_load(cfg, subset=None):
+            loaded.append(subset)
+            return [{"document": d, "claim": c, "label": y} for d, c, y in self.ITEMS[subset]]
+
+        class FakeMiniCheck:
+            def __init__(self, cfg):
+                pass
+
+            def claim_support(self, document, claim):
+                return 0.9 if claim == "supported" else 0.1
+
+        class FakeAlignScore:
+            def __init__(self, cfg):
+                pass
+
+            def pair_scores(self, documents, summaries):
+                return [0.7 if s == "supported" else 0.2 for s in summaries]
+
+        monkeypatch.setattr(reproduce, "load_aggrefact", fake_load)
+        monkeypatch.setattr(minicheck, "MiniCheck", FakeMiniCheck)
+        monkeypatch.setattr(alignscore, "AlignScore", FakeAlignScore)
+        return reproduce, loaded
+
+    @pytest.mark.parametrize(
+        ("name", "targets"), [("minicheck_qa", (85.2, 74.6)), ("alignscore_qa", (84.5, 69.6))]
+    )
+    def test_each_subset_against_its_published_target(self, stubbed, name, targets):
+        reproduce, loaded = stubbed
+        results, details = reproduce.REPRODUCERS[name](MetricsConfig(device="cpu"), {})
+        assert loaded == ["Lfqa", "ClaimVerify"]
+        assert [r.dataset for r in results] == [
+            "LLM-AggreFact Lfqa, test split",
+            "LLM-AggreFact ClaimVerify, test split",
+        ]
+        assert tuple(r.target for r in results) == targets
+        # Lfqa: one true positive, one false positive, one true negative -> BAcc (1 + 0.5) / 2.
+        assert results[0].achieved == pytest.approx(75.0)
+        assert results[1].achieved == pytest.approx(100.0)
+        assert all("fixed threshold 0.5" in r.statistic for r in results)
+        assert set(details) == {"Lfqa", "ClaimVerify"}
+
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"aggrefact_qa_subsets": ()},
+            {"aggrefact_qa_subsets": ("Lfqa", "")},
+            {"target_minicheck_qa_bacc": (85.2,)},
+            {"target_alignscore_qa_bacc": (84.5, 69.6, 1.0)},
+            {"alignscore_threshold": 1.0},
+            {"alignscore_threshold": 0.0},
+        ],
+    )
+    def test_invalid_validation_settings_raise(self, values):
+        from factagent_bench.config import MetricValidationConfig
+
+        with pytest.raises(ConfigError):
+            MetricValidationConfig(**values)

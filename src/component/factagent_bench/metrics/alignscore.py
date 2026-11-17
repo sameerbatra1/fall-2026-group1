@@ -148,6 +148,23 @@ class AlignScore(Metric):
             for document, summary in zip(documents, summaries, strict=True)
         ]
 
+    def claim_support(self, document: str, claim: str) -> float:
+        """AlignScore of one claim against one document, as the citation metric's judge (D-135).
+
+        A claim with no text, such as a sentence that was only citation markers (``[2]``), states
+        nothing the document could support and scores 0.0, the bottom of the range (D-137).
+
+        Args:
+            document: Grounding document.
+            claim: Claim, scored as a summary is: per sentence, then averaged.
+
+        Returns:
+            The score; in [0, 1].
+        """
+        if not claim.strip():
+            return 0.0
+        return self._pair_score(document, claim)
+
     def _pair_score(self, document: str, summary: str) -> float:
         import nltk
 

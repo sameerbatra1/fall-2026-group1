@@ -42,7 +42,7 @@ class CritiquePromptTemplate:
         version: Version string recorded in the run manifest.
         instruction: The line sent before the article, the draft, and any flagged sentences.
         source_noun: What the source text is called in the prompt: its block label and the
-            fact-checker's line. Taken word for word from the dataset's T0 prompt (D-179).
+            fact-checker's line. Taken word for word from the dataset's T0 prompt (D-227).
     """
 
     name: str
@@ -98,7 +98,7 @@ CNNDM_CRITIQUE = CritiquePromptTemplate(
     ),
 )
 
-#: D-179: XSUM_CRITIQUE's wording with D-043's source noun, "dialogue snippet", in every place
+#: D-227: XSUM_CRITIQUE's wording with D-043's source noun, "dialogue snippet", in every place
 #: the article is named.
 SAMSUM_CRITIQUE = CritiquePromptTemplate(
     name="samsum_critique",
@@ -169,7 +169,7 @@ class Critic(Agent):
         A subclass overrides this to return ``None`` and critique from the article and draft
         alone, with no deterministic checker's findings spliced in (D-049).
         """
-        # D-185: on the GPU beside vLLM, batched. It was forced to CPU after vLLM refused to start
+        # D-228: on the GPU beside vLLM, batched. It was forced to CPU after vLLM refused to start
         # with this model on the GPU (A10G, 2026-10-05: 20.03/22.06 GiB left, under vLLM's 0.92
         # target); on CPU, NLI was 75-95% of a run's time. t2_critique_revise.yaml now lowers
         # vLLM's memory share to 0.75 so both fit.

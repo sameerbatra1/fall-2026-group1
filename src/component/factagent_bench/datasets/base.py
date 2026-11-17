@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import hashlib
+import tarfile
 from abc import ABC, abstractmethod
 from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import asdict, fields
 from operator import itemgetter
+from pathlib import Path
 from typing import Any, ClassVar
 
 import numpy as np
 from datasets import Dataset, Features, Value, load_dataset
+from huggingface_hub import hf_hub_download
 
 from ..config import DataConfig
 from ..logging_utils import get_logger
@@ -46,15 +50,24 @@ class DatasetAdapter(ABC):
         self._hf_path = cfg.hf_path
         self._hf_revision = cfg.hf_revision
         self._hf_config = cfg.hf_config
+        self._hf_filename = cfg.hf_filename
+        self._hf_file_sha256 = cfg.hf_file_sha256
+        self._archive_member = cfg.archive_member
+        self._n_passages = cfg.n_passages
         self._dedupe_sources = cfg.dedupe_sources
         self._exclude_split = cfg.exclude_sources_from_split
         self._split = cfg.split
         self._n_samples = cfg.n_samples
         self._n_strata = cfg.n_strata
+        self._stratify_by = cfg.stratify_by
+        self._strata = cfg.strata
         self._sample_seed = cfg.sample_seed
         self._minimum = cfg.min_source_words
         self._maximum = cfg.max_source_words
         self._sample_ids = cfg.sample_ids
+        self._source_files = {entry.name: entry for entry in cfg.source_files or ()}
+        self._cache_dir = Path(cfg.cache_dir).expanduser()
+        self._exclude_ids = cfg.exclude_ids
         self._tier = self.TIER
         self._task = self.TASK
         if type(self._tier) is not int or self._tier not in (1, 2, 3) or not self._task:
@@ -199,6 +212,8 @@ class DatasetAdapter(ABC):
             seen.add(row["id"])
             rows.append(row)
         rows.sort(key=itemgetter("id"))
+        if self._exclude_ids is not None:
+            rows = self._drop_excluded_ids(rows)
         if self._dedupe_sources:
             rows = self._drop_duplicate_sources(rows)
         if self._exclude_split is not None:
@@ -221,6 +236,18 @@ class DatasetAdapter(ABC):
         if not kept:
             raise DatasetError("no examples remain after source-word filtering")
         return Dataset.from_list(kept, features=self._features)
+
+    def _drop_excluded_ids(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Drop ``data.exclude_ids``; each must exist, so a mistyped ID cannot pass silently."""
+        excluded = set(self._exclude_ids or ())
+        missing = excluded - {row["id"] for row in rows}
+        if missing:
+            raise DatasetError(f"data.exclude_ids not in {self._name}: {sorted(missing)}")
+        kept = [row for row in rows if row["id"] not in excluded]
+        logger.info(
+            "%s/%s removal of excluded IDs: %s → %s", self._name, self._split, len(rows), len(kept)
+        )
+        return kept
 
     def _drop_duplicate_sources(self, rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         """Keep the first row per identical source text; rows arrive sorted by id (D-035)."""
@@ -284,6 +311,8 @@ class DatasetAdapter(ABC):
 
     def _partition(self, pool: Dataset) -> tuple[tuple[int, ...], ...]:
         """Partition the filtered pool by linear empirical quantiles; boundary ties go lower."""
+        if self._stratify_by != "whitespace_words":
+            raise DatasetError(f"{self._name} cannot stratify by {self._stratify_by!r}")
         lengths = pool["source_words"]
         fractions = np.arange(1, self._n_strata) / self._n_strata
         boundaries = np.quantile(lengths, fractions, method="linear").tolist()
@@ -331,6 +360,82 @@ class DatasetAdapter(ABC):
         if not isinstance(raw, Dataset):
             raise DatasetError(f"{self._name} requires one non-streaming dataset split")
         return raw
+
+    def _read_pinned_file(self) -> bytes:
+        """Read ``data.hf_filename`` at the pinned revision, verified, for file-shipped datasets.
+
+        The file is downloaded into the local Hub cache, its SHA-256 is checked against
+        ``data.hf_file_sha256``, and either its bytes or, for a tar archive, the bytes of
+        ``data.archive_member`` are returned. Nothing is extracted to disk (D-116).
+
+        Returns:
+            The file's or the archive member's content.
+
+        Raises:
+            DatasetError: If no file is configured, the checksum differs, or the member is missing
+                or not a regular file.
+        """
+        if self._hf_filename is None:
+            raise DatasetError(f"{self._name} has no data.hf_filename to read")
+        path = Path(
+            hf_hub_download(
+                repo_id=self._hf_path,
+                filename=self._hf_filename,
+                repo_type="dataset",
+                revision=self._hf_revision,
+                token=False,
+            )
+        )
+        with path.open("rb") as handle:
+            digest = hashlib.file_digest(handle, "sha256").hexdigest()
+        if digest != self._hf_file_sha256:
+            raise DatasetError(
+                f"{self._hf_path}/{self._hf_filename} at {self._hf_revision} has SHA-256 {digest}, "
+                f"expected {self._hf_file_sha256}; refusing to load a changed file"
+            )
+        if self._archive_member is None:
+            return path.read_bytes()
+        with tarfile.open(path) as archive:
+            try:
+                member = archive.getmember(self._archive_member)
+            except KeyError as exc:
+                raise DatasetError(
+                    f"{self._hf_filename} has no member {self._archive_member}"
+                ) from exc
+            handle = archive.extractfile(member) if member.isfile() else None
+            if handle is None:
+                raise DatasetError(f"{self._archive_member} is not a regular file")
+            with handle:
+                return handle.read()
+
+    def _read_source_file(self, name: str) -> bytes:
+        """Read one of ``data.source_files``, fetched from its address and verified (D-132).
+
+        The file is downloaded once into ``data.cache_dir`` and its SHA-256 is checked on every
+        read, so a changed or corrupted copy is refused. A copy placed in the cache by hand (a
+        backup) is accepted when its checksum matches.
+
+        Args:
+            name: The file's configured name.
+
+        Returns:
+            The file's bytes.
+
+        Raises:
+            DatasetError: If the file is not configured, cannot be fetched, or its checksum differs.
+        """
+        # Imported here: metrics/ imports datasets/ at module level (the citation metric).
+        from ..metrics.artifacts import fetch_pinned
+        from ..metrics.base import MetricError
+
+        entry = self._source_files.get(name)
+        if entry is None:
+            raise DatasetError(f"{self._name} needs data.source_files to include {name!r}")
+        try:
+            path = fetch_pinned(entry.url, entry.sha256, self._cache_dir, filename=entry.name)
+        except MetricError as exc:
+            raise DatasetError(f"{self._name} could not read {name!r}: {exc}") from exc
+        return path.read_bytes()
 
     @abstractmethod
     def _map_row(self, row: Mapping[str, Any]) -> Mapping[str, Any]:
