@@ -1,0 +1,7 @@
+pair,run_id,planner,executor,mean_minicheck,total_tokens
+qwen2.5-7b-instruct+llama-3.1-8b-instruct,20261116_210207_t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct_seed0,qwen2.5-7b-instruct,llama-3.1-8b-instruct,0.7098983941040933,607051
+llama-3.1-8b-instruct+qwen2.5-7b-instruct,20261116_210255_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0,llama-3.1-8b-instruct,qwen2.5-7b-instruct,0.6282558505889029,719165
+llama-3.1-8b-instruct+mistral-7b-instruct-v0.3,20261116_210459_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0,llama-3.1-8b-instruct,mistral-7b-instruct-v0.3,0.6217365602677067,1158211
+mistral-7b-instruct-v0.3+qwen2.5-7b-instruct,20261116_213022_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0,mistral-7b-instruct-v0.3,qwen2.5-7b-instruct,0.672417122805491,667406
+qwen2.5-7b-instruct+mistral-7b-instruct-v0.3,20261116_215710_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0,qwen2.5-7b-instruct,mistral-7b-instruct-v0.3,0.6141236506939555,1102843
+mistral-7b-instruct-v0.3+llama-3.1-8b-instruct,20261116_221417_t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct_seed0,mistral-7b-instruct-v0.3,llama-3.1-8b-instruct,0.749014863986522,580880

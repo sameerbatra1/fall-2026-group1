@@ -1,0 +1,289 @@
+run:
+  owner: sameer
+  seed: 0
+  output_root: results
+  known_owners:
+  - sameer
+  - kartik
+  - siddhanth
+name: t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct
+logging:
+  console_level: INFO
+  file_level: DEBUG
+  flush_metrics_every: 1
+seeding:
+  deterministic: false
+sampling:
+  max_tokens: 256
+serving:
+  client: vllm_openai
+  model_registry: src/model_registry.csv
+  env_file: .env
+  endpoint_env: FACTAGENT_VLLM_URL
+  token_env: HF_TOKEN
+  request_timeout_s: 120.0
+  startup_timeout_s: 600.0
+  check_prompt: 'Reply with one word: ready.'
+  lora_adapters: []
+  max_lora_rank: 16
+  gpu_memory_utilization: 0.75
+  weight_edits: []
+metrics:
+  device: cuda
+  cache_dir: ~/.cache/factagent_bench/metrics
+  suite:
+  - minicheck
+  summac:
+    nli_model: tals/albert-xlarge-vitaminc-mnli
+    nli_revision: 3082ba54344bd9ddada2be1c5e9b4131721d2a5d
+    entailment_index: 0
+    contradiction_index: 1
+    min_sentence_chars: 10
+    max_document_sentences: 100
+    max_input_tokens: 500
+    truncation: longest_first
+    half_precision: true
+    batch_size: 128
+    conv_bins:
+    - 0.0
+    - 0.01
+    - 0.02
+    - 0.03
+    - 0.04
+    - 0.07
+    - 0.13
+    - 0.37
+    - 0.9
+    - 0.91
+    - 0.92
+    - 0.93
+    - 0.94
+    - 0.95
+    - 0.955
+    - 0.96
+    - 0.965
+    - 0.97
+    - 0.975
+    - 0.98
+    - 0.985
+    - 0.99
+    - 0.995
+    - 1.0
+    conv_max_summary_sentences: 10
+    conv_checkpoint_url: https://raw.githubusercontent.com/tingofurro/summac/525cb081993ad1c872d73a9d5d46ea3c3f73c24f/summac_conv_vitc_sent_perc_e.bin
+    conv_checkpoint_sha256: cd880581f59bd47b8968c7f48d754cd617dfe9b256d8d76fdcbc0fa4a3b3c6fe
+  alignscore:
+    checkpoint_repo: yzha/AlignScore
+    checkpoint_revision: 8509e78d25bb914939fc585c626500c9b2944249
+    checkpoint_file: AlignScore-large.ckpt
+    checkpoint_sha256: ff4336312b377edcbcdad5694a2d09d73dc4225422c0422d810aa7e78485e32d
+    backbone: FacebookAI/roberta-large
+    backbone_revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
+    chunk_words: 350
+    batch_size: 32
+    threshold: 0.5
+  minicheck:
+    model: lytang/MiniCheck-Flan-T5-Large
+    revision: 96eafd01cee2d16cf81aaa2fb226b14f422a37b3
+    chunk_words: 500
+    max_input_tokens: 2048
+    batch_size: 16
+    threshold: 0.5
+  factcc:
+    model: manueldeprada/FactCC
+    revision: c7b3148015d4ddc263f6e2acb2689e90ac061669
+    max_input_tokens: 512
+    batch_size: 16
+  rouge_l:
+    use_stemmer: false
+  bertscore:
+    model: FacebookAI/roberta-large
+    revision: 722cf37b1afa9454edce342e7895e588b6ff1d59
+    num_layers: 17
+  worked_example_overlap:
+    ngram: 8
+  citation:
+    max_citations_per_sentence: 3
+    judge: minicheck
+  refusal:
+    fallback: ''
+  validation:
+    xsumfaith_url: https://raw.githubusercontent.com/google-research-datasets/xsum_hallucination_annotations/4abdbb2c807cb93c1df1188a1992d20a55cdcc34/hallucination_annotations_xsum_summaries.csv
+    xsumfaith_sha256: fa7fb66a36cc0f32ede4135985d0d65591dc2a8d21103a0bacd0583d77d4c8ea
+    xsum_path: EdinburghNLP/xsum
+    xsum_revision: 7d4d486c2f8ef850b1a11aead99b894ff3dd7da9
+    threshold_percentile_step: 0.2
+    aggrefact_repo: lytang/LLM-AggreFact
+    aggrefact_revision: 981dfd0bd8e58e7238a9ab92b2e6ea44bce918e4
+    aggrefact_file: data/test-00000-of-00001.parquet
+    aggrefact_sha256: ba6976c3da990a9d7b11670efaf4e3c93c1bd0530061ec742afd6b2d5bce698c
+    aggrefact_dataset: AggreFact-XSum
+    target_summac_zs_bacc: 58.4
+    target_summac_conv_bacc: 66.4
+    target_alignscore_auc: 75.8
+    target_factcc_auc: 55.1
+    target_minicheck_bacc: 74.3
+    aggrefact_qa_subsets:
+    - Lfqa
+    - ClaimVerify
+    target_minicheck_qa_bacc:
+    - 85.2
+    - 74.6
+    target_alignscore_qa_bacc:
+    - 84.5
+    - 69.6
+    alignscore_threshold: 0.5
+    aggrefact_ragtruth_subsets: []
+    target_minicheck_ragtruth_bacc: []
+    target_alignscore_ragtruth_bacc: []
+    ragtruth_files: null
+    ragtruth_split: null
+    ragtruth_task_types: []
+    halueval_files: null
+    halueval_subsets: []
+    halueval_qa_join: null
+    halueval_short_answer_words: null
+topology:
+  name: t4_pev_hetero
+  max_rounds: 4
+  requires_adapter: false
+  requires_weight_edit: false
+  role_backbones:
+  - planner=mistral-7b-instruct-v0.3
+  - executor=llama-3.1-8b-instruct
+  - verifier=llama-3.1-8b-instruct
+  prompt_template: null
+data:
+  name: tier1_xsum
+  hf_path: EdinburghNLP/xsum
+  hf_revision: 7d4d486c2f8ef850b1a11aead99b894ff3dd7da9
+  split: validation
+  hf_config: null
+  hf_filename: null
+  hf_file_sha256: null
+  archive_member: null
+  n_passages: null
+  source_files: null
+  cache_dir: ~/.cache/factagent_bench/data
+  exclude_ids: null
+  dedupe_sources: false
+  exclude_sources_from_split: null
+  n_samples: 100
+  n_strata: 3
+  stratify_by: whitespace_words
+  strata: null
+  sample_seed: 123
+  min_source_words: 20
+  max_source_words: null
+  strip_citations: false
+  sample_ids:
+  - '27720863'
+  - '34635262'
+  - '30491642'
+  - '39292710'
+  - '35796605'
+  - '34626131'
+  - '31551447'
+  - '40070289'
+  - '40744373'
+  - '40438885'
+  - '24649656'
+  - '35596220'
+  - '36807889'
+  - '37052196'
+  - '35233185'
+  - '35310125'
+  - '40197265'
+  - '27707638'
+  - '32841685'
+  - '32282587'
+  - '35271371'
+  - '37038197'
+  - '35241244'
+  - '38665241'
+  - '34309231'
+  - '32918048'
+  - '10906828'
+  - '40825923'
+  - '35992931'
+  - '39368090'
+  - '30496644'
+  - '40468694'
+  - '37372445'
+  - '35595022'
+  - '24864436'
+  - '12673330'
+  - '34538992'
+  - '38887453'
+  - '35799176'
+  - '28390947'
+  - '40813681'
+  - '21259533'
+  - '27652832'
+  - '38148520'
+  - '30693139'
+  - '29956188'
+  - '39458733'
+  - '40831258'
+  - '17472698'
+  - '34220944'
+  - '40935806'
+  - '35652095'
+  - '37046361'
+  - '36041826'
+  - '33822545'
+  - '35970160'
+  - '40022052'
+  - '20030610'
+  - '39233844'
+  - '34384669'
+  - '34865300'
+  - '36468012'
+  - '39576544'
+  - '36083635'
+  - '32781882'
+  - '39841987'
+  - '37440728'
+  - '37746288'
+  - '36433114'
+  - '36909862'
+  - '39643112'
+  - '33921047'
+  - '13275291'
+  - '35111293'
+  - '40659910'
+  - '39281754'
+  - '37850092'
+  - '36325609'
+  - '35528412'
+  - '38360755'
+  - '36546547'
+  - '37737104'
+  - '39538076'
+  - '38171096'
+  - '37284114'
+  - '40643413'
+  - '39948082'
+  - '36037490'
+  - '36392015'
+  - '38186397'
+  - '35348065'
+  - '34805541'
+  - '36292393'
+  - '17123464'
+  - '40171088'
+  - '39138368'
+  - '37824297'
+  - '29746239'
+  - '38826231'
+  - '39766096'
+reward: null
+training: null
+measurement: null
+pool: null
+analysis: null
+weightedit: null
+framing: null
+lead_control: null
+weight_parts: null
+claim_check: null

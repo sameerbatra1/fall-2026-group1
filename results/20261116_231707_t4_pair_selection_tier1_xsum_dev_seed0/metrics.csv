@@ -1,0 +1,3 @@
+pair,run_id,planner,executor,mean_minicheck,total_tokens
+mistral-7b-instruct-v0.3+qwen2.5-7b-instruct,20261116_213022_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0,mistral-7b-instruct-v0.3,qwen2.5-7b-instruct,0.672417122805491,667406
+qwen2.5-7b-instruct+mistral-7b-instruct-v0.3,20261116_215710_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0,qwen2.5-7b-instruct,mistral-7b-instruct-v0.3,0.6141236506939555,1102843
