@@ -8587,3 +8587,127 @@ them reached this case, since it would have failed them.
 **Approved:** Sameer, 2026-11-18
 **Config:** none; `metrics/factcc.py`, `agents/verifier.py`, `agents/tools.py`
 **Supersedes:** —
+
+### D-232 · 2026-11-18 · T4 on RAGTruth results: heterogeneous T4 above T3 and above T0 on QA; on Summary above T3, level with T0 Llama, below homogeneous T4 on Llama; homogeneous T4's QA gain on Llama is mostly fewer refusals
+
+*Results of D-230's 24 runs: homogeneous T4 on Qwen, Llama and Mistral, and heterogeneous T4
+(D-225's roles), on RAGTruth QA and Summary, seeds 0–2.*
+
+All 24 runs finished on the 150 frozen items with no blank output, none dirty, one seed per
+machine. 21 ran at `3266c49`. The three Summary runs that failed (D-231) were rerun at `718bf60`:
+Qwen seed 2, Llama seeds 1 and 2. The D-231 fallback cut 3 pairs in them, counted from each
+run's `run.log` (not tracked): Qwen seed 2 0, Llama seed 1 2, Llama seed 2 1.
+
+**Method:** as D-226 (D-115): MiniCheck per item averaged over the seeds, mean per-item
+difference, 95% percentile bootstrap over items (10,000 resamples, seed 123). **QA headline
+(D-162):** paired only on items neither output refuses, per seed then averaged, as the T1 RAGTruth
+entry; n = items with at least one such seed. All 150 items are the secondary figure. Computed
+2026-11-18 from each run's `metrics.csv` and `summary.json`.
+
+**Mean MiniCheck over all 150 items** (tokens per item), and the QA refusal rate:
+
+| | QA | QA refusal | Summary |
+| --- | --- | --- | --- |
+| T4 hetero | 0.719 (18,588) | .053 | 0.895 (23,442) |
+| T3 | 0.614 (6,860) | .036 | 0.802 (10,155) |
+| T4 Qwen | 0.688 (12,507) | .129 | 0.875 (22,838) |
+| T4 Llama | 0.700 (11,537) | .087 | 0.916 (24,924) |
+| T4 Mistral | 0.698 (16,328) | .024 | 0.814 (34,130) |
+| T1 Qwen | 0.624 (3,833) | .173 | 0.830 (4,267) |
+| T1 Llama | 0.589 (15,702) | .269 | 0.908 (31,666) |
+| T1 Mistral | 0.634 (7,600) | .084 | 0.828 (19,583) |
+| T0 Qwen | 0.627 (515) | .153 | 0.833 (852) |
+| T0 Llama | 0.473 (473) | .429 | 0.895 (886) |
+| T0 Mistral | 0.652 (591) | .049 | 0.850 (1,016) |
+
+A refusal scores about 0.10 on MiniCheck (0.10–0.13 across these runs; 0.32–0.38 for Mistral's
+T1/T0, whose refusals carry explanations), so on QA the all-items mean mostly counts refusals.
+
+**Heterogeneous T4 minus each** (bold: interval excludes 0):
+
+| | QA, answered items (n) | QA, all items | Summary |
+| --- | --- | --- | --- |
+| − T3 | **+0.118** [+0.088, +0.148] (146) | **+0.105** [+0.074, +0.136] | **+0.092** [+0.073, +0.111] |
+| − T4 Qwen | −0.012 [−0.043, +0.021] (135) | +0.030 [−0.008, +0.070] | **+0.020** [+0.005, +0.035] |
+| − T4 Llama | +0.005 [−0.030, +0.041] (145) | +0.018 [−0.018, +0.055] | **−0.022** [−0.033, −0.010] |
+| − T4 Mistral | **+0.042** [+0.016, +0.068] (148) | +0.020 [−0.007, +0.048] | **+0.080** [+0.065, +0.096] |
+| − T0 Qwen | **+0.039** [+0.012, +0.067] (129) | **+0.092** [+0.055, +0.130] | **+0.062** [+0.046, +0.078] |
+| − T0 Llama | **+0.044** [+0.004, +0.081] (98) | **+0.246** [+0.199, +0.293] | −0.001 [−0.016, +0.016] |
+| − T0 Mistral | **+0.097** [+0.069, +0.126] (145) | **+0.067** [+0.038, +0.096] | **+0.045** [+0.030, +0.060] |
+
+**Homogeneous T4 minus T0 and T1, same backbone:**
+
+| | QA, answered items (n) | QA, all items | Summary |
+| --- | --- | --- | --- |
+| Qwen − T0 | **+0.057** [+0.029, +0.085] (126) | **+0.062** [+0.028, +0.094] | **+0.042** [+0.024, +0.060] |
+| Qwen − T1 | **+0.053** [+0.024, +0.082] (126) | **+0.064** [+0.030, +0.097] | **+0.045** [+0.028, +0.062] |
+| Llama − T0 | +0.020 [−0.019, +0.055] (96) | **+0.227** [+0.180, +0.276] | **+0.021** [+0.007, +0.037] |
+| Llama − T1 | −0.018 [−0.056, +0.019] (124) | **+0.111** [+0.069, +0.155] | +0.009 [−0.002, +0.019] |
+| Mistral − T0 | **+0.049** [+0.020, +0.079] (145) | **+0.047** [+0.019, +0.076] | **−0.036** [−0.052, −0.020] |
+| Mistral − T1 | **+0.054** [+0.028, +0.081] (146) | **+0.064** [+0.036, +0.092] | −0.014 [−0.030, +0.002] |
+
+**AlignScore, QA answered items** (D-162), same pairs and n: hetero − T3 **+0.109**, − T4 Qwen
+**−0.031**, − T4 Llama −0.004, − T4 Mistral **+0.038**, − T0 Qwen **+0.057**, − T0 Llama
+**+0.062**, − T0 Mistral **+0.093**; T4 − T0 Qwen **+0.094**, Llama **+0.072**, Mistral
+**+0.055**; T4 − T1 Qwen **+0.094**, Llama +0.022, Mistral **+0.067**. It agrees with MiniCheck in
+sign except hetero − T4 Qwen (MiniCheck level, AlignScore lower) and T4 Llama − T0 Llama
+(MiniCheck level, AlignScore higher).
+
+**What the runs say:**
+- **Against T3:** higher on both sets, at about 2.7× (QA) and 2.3× (Summary) T3's tokens.
+- **Against homogeneous T4:** QA level with Qwen and Llama, higher than Mistral. Summary higher
+  than Qwen and Mistral, lower than Llama, as on XSum and CNN/DM (D-226).
+- **Against T0:** QA higher than all three backbones on answered items. Summary higher than Qwen
+  and Mistral, level with Llama, at about 26× T0 Llama's tokens. Unlike Tier 1 (D-226), here
+  heterogeneous T4 is above every T0 on QA.
+- **Homogeneous T4 against T0 and T1:** Qwen gains on both sets over both. On QA, Llama's
+  all-items gain (+0.227) is mostly answering what T0 refused (refusal .429 → .087); on answered
+  items it is +0.020, interval includes 0. Mistral gains on QA and loses on Summary to T0.
+- **Refusals:** T4 refuses less than T0 and T1 on every backbone. One reading, not tested: the
+  Planner finds a passage that partly answers, and the Executor answers from it. Whether the
+  extra answers should have been refusals is not measured here (D-230).
+
+**Verifier passes** (of 150, seeds 0/1/2): QA hetero 65/76/71, Qwen 95/94/95, Llama
+114/110/118, Mistral 78/83/88. Summary hetero 61/72/62, Qwen 63/67/62, Llama 93/88/95, Mistral
+24/25/19.
+
+**Decision:** these 24 runs are T4's RAGTruth result. Results report them beside T3, T1 and T0 as
+above, the QA headline on answered items with n.
+
+**Known limitations:**
+- Seed and machine are not separated (one seed per machine).
+- Three Summary runs are on a later commit (D-231); the change touches only pairs that used to
+  fail.
+- n differs between QA comparisons, since each pairs on its own answered items.
+- The heterogeneous roles were chosen on XSum (D-225).
+
+**Source:** the 24 runs:
+`20261117_221845_t4_pev_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0`,
+`20261117_222029_t4_pev_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed1`,
+`20261117_222045_t4_pev_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2`,
+`20261117_225149_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0`,
+`20261117_225943_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed1`,
+`20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2`,
+`20261117_233227_t4_pev_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed0`,
+`20261117_233730_t4_pev_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1`,
+`20261117_233509_t4_pev_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed2`,
+`20261118_003448_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0`,
+`20261118_004012_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1`,
+`20261118_152156_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2`,
+`20261118_020941_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0`,
+`20261118_152310_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1`,
+`20261118_152332_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2`,
+`20261118_042105_t4_pev_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0`,
+`20261118_041853_t4_pev_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1`,
+`20261118_040853_t4_pev_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2`,
+`20261118_075126_t4_pev_hetero_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0`,
+`20261118_073511_t4_pev_hetero_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed1`,
+`20261118_073716_t4_pev_hetero_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2`,
+`20261118_091916_t4_pev_hetero_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0`,
+`20261118_090130_t4_pev_hetero_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1`,
+`20261118_090330_t4_pev_hetero_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2`;
+compared against the T0, T1 and T3 RAGTruth runs in `run_matrix.csv` (rows `tier3_{qa,summary}_t0_*`,
+`t1x_tier3_ragtruth_*`, `t3_ragtruth_*`), all clean; D-115, D-162, D-169, D-225, D-226, D-230, D-231
+**Approved:** Sameer, 2026-11-18
+**Config:** none
+**Supersedes:** —
