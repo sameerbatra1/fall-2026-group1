@@ -6599,9 +6599,41 @@ sweep across machines by backbone (as ASQA was, 2026-11-16).
 differ from T0's and T1's there as they do on Tier 1. The request carries T0's constraints (brevity,
 the word limit, the fallback) in RAGTruth's own words, as T1 restates it (D-191).
 
-**Not verified:** a pilot on the run machine (Qwen, seed 0, QA then Summary): the Critic opens with
-the stop phrase when nothing is wrong, declined answers stay declined, Summary revisions keep the
-word limit, and the time per run (estimated 0.2–0.56 h, about 6.8 h for all 18).
+**Pilot and runs (2026-11-18):** Qwen and Llama, seeds 0–2, on the A10G: all 12 runs succeeded,
+none dirty, 150 of 150 items each, 7–25 min per run (3 h 15 min in all). Means of three seeds:
+
+| Task | Backbone | T0 AlignScore / MiniCheck / refusal | T1 | T2 | T2 drafts → finals declining (450 answers) |
+| --- | --- | --- | --- | --- | --- |
+| QA | Qwen | 0.647 / 0.627 / 0.153 | 0.634 / 0.624 / 0.173 | 0.488 / 0.486 / 0.438 | 197 → 197 |
+| QA | Llama | 0.465 / 0.473 / 0.429 | 0.593 / 0.589 / 0.269 | 0.454 / 0.472 / 0.458 | 145 → 206 |
+| Summary | Qwen | 0.870 / 0.833 | 0.871 / 0.830 | 0.889 / 0.852 | — |
+| Summary | Llama | 0.901 / 0.895 | 0.917 / 0.908 | 0.910 / 0.897 | — |
+
+Runs: T0 `20261031_190450`, `_200109`, `_205446` (Qwen QA), `20261031_160937`, `_170739`, `_180603`
+(Llama QA), `20261031_192817`, `_202218`, `_211554` (Qwen Summary), `20261031_162518`, `_172307`,
+`_182153` (Llama Summary); T1 `20261108_063747`, `_064555`, `_065340`, `20261108_015517`, `_021622`,
+`_023655`, `20261108_070216`, `_071312`, `_072409`, `20261108_025803`, `_035325`, `_044756` (same
+order); T2 `20261117_211145`, `_221718`, `_232201`, `20261117_213210`, `_223737`, `_234253`,
+`20261117_211948`, `_222527`, `_233008`, `20261117_215241`, `_225700`, `20261118_000124` (same
+order).
+
+- *Qwen QA declines in the first draft, not in the loop.* T2's drafts decline 197 of 450 times
+  against T0's 69; on seed 0, 44 questions T0 answered are declined in T2's draft. The loop leaves
+  every one unchanged (197 → 197). The one difference between the two first prompts is T2's persona
+  line (D-044, D-048), "Follow the instruction exactly and reply with only the requested answer",
+  which Qwen reads as licence to take the request's fallback.
+- *Llama's loop moves toward declining.* 145 → 206 declined answers over the rounds; the QA Critic
+  rarely stops (seed 0: 93 of 150 items use all four rounds).
+- *Summary is unaffected:* T2 is at or above T0 on both backbones.
+
+**Decision on the pilot: keep the runs; no re-run.** The persona line is part of T2 on every tier
+(D-044, D-048: every T2 Generator call carries it, the first draft included). Removing it from
+RAGTruth's first draft alone would make T2 a different topology on Tier 3 than on Tiers 1 and 2;
+removing it everywhere would re-run all of T2. The saved round-0 drafts separate the two effects
+instead, so RAGTruth QA is reported three ways: T2 − T0 (the topology as defined), T2's draft − T0
+(the persona line), and T2's final − T2's draft (the critique loop). Declines are counted from the
+traces above; scoring the drafts with the judges is a follow-up analysis run on the saved traces,
+no generation.
 
 **Source:** D-069, D-070, D-071, D-159, D-160, D-161, D-191; RAGTruth `source_info.jsonl` at
 `c103204` (checked 2026-11-17); T0 RAGTruth QA runs `20261031_160937`, `20261031_190450`,
