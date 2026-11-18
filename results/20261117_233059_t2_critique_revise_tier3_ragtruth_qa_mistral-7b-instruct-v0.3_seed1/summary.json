@@ -1,0 +1,29 @@
+{
+  "run_id": "20261117_233059_t2_critique_revise_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1",
+  "status": "success",
+  "owner": "siddhanth",
+  "seed": 1,
+  "started_at": "2026-11-17T23:30:59.238906+00:00",
+  "ended_at": "2026-11-18T00:11:33.220019+00:00",
+  "wall_clock_s": 2433.981,
+  "records_written": 150,
+  "peak_vram_gib": 4.82,
+  "error": null,
+  "n_examples": 150,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.32666666666666666,
+  "mean_output_tokens": 132.44,
+  "prompt_tokens": 780363,
+  "completion_tokens": 147538,
+  "total_tokens": 927901,
+  "generation_wall_clock_s": 2113.736544343981,
+  "mean_example_wall_clock_s": 14.091576962293209,
+  "metric_means": {
+    "alignscore": 0.6080519207877417,
+    "minicheck": 0.5700331256763586,
+    "refusal": 0.20666666666666667,
+    "refusal_mention": 0.20666666666666667,
+    "self_refine_example_overlap": 0.0
+  }
+}
