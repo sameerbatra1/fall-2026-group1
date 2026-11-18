@@ -8554,3 +8554,36 @@ D-220, D-224, D-225, D-226
 `src/configs/data/tier3_ragtruth_{qa,summary}.yaml`, all unchanged; prompts in
 `agents/planner.py`, `agents/executor.py`, `agents/verifier.py`
 **Supersedes:** —
+
+### D-231 · 2026-11-18 · FactCC and T4's NLI check cut both sides of a pair whose second text alone is longer than the input cap, instead of failing the run
+
+**What failed:** three of D-230's 24 runs stopped with the tokenizer error "Sequence to truncate
+too short to respect the provided max_length", and wrote no outputs: RAGTruth Summary Qwen seed 2
+(in the Verifier's NLI check, during generation) and Llama seeds 1 and 2 (in FactCC, after
+generation). Both encode (premise, hypothesis) pairs cutting only the premise (`only_first`) to
+512 tokens. When the hypothesis alone is longer (a summary near the 512-token generation cap,
+counted in FactCC's BERT tokens, or one very long fact), there is nothing left to cut. Which item
+did it is unknown: the failed runs saved no trace.
+
+**Change:** such a pair is encoded with both sides cut (`longest_first`), as AlignScore already
+falls back, following its official code (`metrics/alignscore.py`). Only that pair changes: FactCC encodes the batch's pairs one at a time on a
+failure, each padded to 512 as before; in the NLI check every pair of a batch shares the fact, so
+either all fit or none does. Every pair that fit before is encoded exactly as before, so no
+earlier run's scores or Verifier reports would change. Each cut pair logs a warning ("both sides
+cut (D-231)") in the run's `run.log`, which is where the count is read from.
+
+**Reruns:** only the three failed runs, on the new commit. D-230's other 21 runs stand: none of
+them reached this case, since it would have failed them.
+
+**Known limitations:**
+- A cut pair is scored on part of the article and part of the summary or fact; its FactCC score or
+  NLI result is less reliable than the others.
+- The reruns sample again, so they need not produce the outputs that failed.
+
+**Source:** `summary.json` of `20261118_003816_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2`,
+`20261118_020400_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2`,
+`20261118_021124_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1` (status failed);
+`src/tests/test_truncation_fallback.py`; D-029, D-043, D-230
+**Approved:** Sameer, 2026-11-18
+**Config:** none; `metrics/factcc.py`, `agents/verifier.py`, `agents/tools.py`
+**Supersedes:** —

@@ -13,11 +13,13 @@ import re
 import time
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
 from ..config import AgentConfig
 from ..datasets.asqa import parse_passages
+from ..logging_utils import get_logger
 from ..registry import AGENTS
 from ..serving.base import ChatClient, Completion
 from ..types import AgentState, Example, Message, TokenCost
@@ -27,6 +29,7 @@ from .tools import (
     NLIFactCheckTool,
     WeakClaim,
     classify_claim,
+    is_truncation_error,
     rank_entailment,
 )
 
@@ -57,6 +60,8 @@ __all__ = [
     "passage_premises",
     "ragtruth_passages",
 ]
+
+logger = get_logger(__name__)
 
 #: D-216: article sentences scored in one NLI forward pass. Beside vLLM at a 0.75 memory share,
 #: the smoke runs left at least 2.4 GiB of the GPU free; 8 pairs at the 512-token cap peak at
@@ -468,18 +473,26 @@ class BatchedNLIFactCheckTool(NLIFactCheckTool):
         chunks = []
         for start in range(0, len(premises), self._batch_size):
             batch = premises[start : start + self._batch_size]
-            tokens = self._tokenizer(
-                batch,
-                [claim] * len(batch),
-                padding=True,
-                truncation="only_first",
-                max_length=MAX_INPUT_TOKENS,
-                return_tensors="pt",
-            )
+            tokens = self._encode(batch, claim)
             with torch.inference_mode():
                 logits = self._model(**{k: v.to(self._device) for k, v in tokens.items()}).logits
             chunks.append(torch.softmax(logits, dim=-1).float().cpu().numpy())
         return np.concatenate(chunks)
+
+    def _encode(self, premises: list[str], claim: str) -> Any:
+        """Premise side truncated; a claim too long to fit on its own cuts both sides (D-231).
+
+        Every pair in a batch shares the claim, so either all of them fit or none does.
+        """
+        kwargs = {"padding": True, "max_length": MAX_INPUT_TOKENS, "return_tensors": "pt"}
+        hypotheses = [claim] * len(premises)
+        try:
+            return self._tokenizer(premises, hypotheses, truncation="only_first", **kwargs)
+        except Exception as error:  # the tokenizers library raises a bare Exception
+            if not is_truncation_error(error):
+                raise
+        logger.warning("Verifier: fact longer than the NLI input cap; both sides cut (D-231)")
+        return self._tokenizer(premises, hypotheses, truncation="longest_first", **kwargs)
 
 
 def _windows(sentences: list[str], sizes: tuple[int, ...]) -> list[str]:
