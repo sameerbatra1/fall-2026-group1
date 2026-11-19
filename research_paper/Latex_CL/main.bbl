@@ -1,0 +1,238 @@
+\begin{thebibliography}{29}
+\expandafter\ifx\csname natexlab\endcsname\relax\def\natexlab#1{#1}\fi
+
+\bibitem[{Chan et~al.(2024)Chan, Chen, Su, Yu, Xue, Zhang, Fu, and
+  Liu}]{chan2024chateval}
+Chan, Chi-Min, Weize Chen, Yusheng Su, Jianxuan Yu, Wei Xue, Shanghang Zhang,
+  Jie Fu, and Zhiyuan Liu. 2024.
+\newblock {ChatEval}: Towards better {LLM}-based evaluators through multi-agent
+  debate.
+\newblock In \emph{International Conference on Learning Representations},
+  volume 2024, pages 9079--9093.
+
+\bibitem[{Dettmers et~al.(2023)Dettmers, Pagnoni, Holtzman, and
+  Zettlemoyer}]{dettmers2023qlora}
+Dettmers, Tim, Artidoro Pagnoni, Ari Holtzman, and Luke Zettlemoyer. 2023.
+\newblock {QLoRA}: Efficient finetuning of quantized {LLMs}.
+\newblock In \emph{Advances in Neural Information Processing Systems}.
+
+\bibitem[{Du et~al.(2024)Du, Li, Torralba, Tenenbaum, and
+  Mordatch}]{du2024debate}
+Du, Yilun, Shuang Li, Antonio Torralba, Joshua~B. Tenenbaum, and Igor Mordatch.
+  2024.
+\newblock Improving factuality and reasoning in language models through
+  multiagent debate.
+\newblock In \emph{Proceedings of the 41st International Conference on Machine
+  Learning}, volume 235 of \emph{Proceedings of Machine Learning Research},
+  pages 11733--11763, PMLR.
+
+\bibitem[{Efron and Tibshirani(1993)}]{efron1993bootstrap}
+Efron, Bradley and Robert~J. Tibshirani. 1993.
+\newblock \emph{An Introduction to the Bootstrap}.
+\newblock Chapman \& Hall.
+
+\bibitem[{Gao et~al.(2023)Gao, Yen, Yu, and Chen}]{gao-etal-2023-enabling}
+Gao, Tianyu, Howard Yen, Jiatong Yu, and Danqi Chen. 2023.
+\newblock Enabling large language models to generate text with citations.
+\newblock In \emph{Proceedings of the 2023 Conference on Empirical Methods in
+  Natural Language Processing}, pages 6465--6488, Association for Computational
+  Linguistics, Singapore.
+
+\bibitem[{Gliwa et~al.(2019)Gliwa, Mochol, Biesek, and
+  Wawer}]{gliwa-etal-2019-samsum}
+Gliwa, Bogdan, Iwona Mochol, Maciej Biesek, and Aleksander Wawer. 2019.
+\newblock {SAMS}um corpus: A human-annotated dialogue dataset for abstractive
+  summarization.
+\newblock In \emph{Proceedings of the 2nd Workshop on New Frontiers in
+  Summarization}, pages 70--79, Association for Computational Linguistics, Hong
+  Kong, China.
+
+\bibitem[{Gou et~al.(2024)Gou, Shao, Gong, Shen, Yang, Duan, and
+  Chen}]{gou2024critic}
+Gou, Zhibin, Zhihong Shao, Yeyun Gong, Yelong Shen, Yujiu Yang, Nan Duan, and
+  Weizhu Chen. 2024.
+\newblock {CRITIC}: Large language models can self-correct with
+  tool-interactive critiquing.
+\newblock In \emph{International Conference on Learning Representations},
+  volume 2024, pages 57734--57811.
+
+\bibitem[{Grusky, Naaman, and Artzi(2018)}]{grusky-etal-2018-newsroom}
+Grusky, Max, Mor Naaman, and Yoav Artzi. 2018.
+\newblock Newsroom: A dataset of 1.3 million summaries with diverse extractive
+  strategies.
+\newblock In \emph{Proceedings of the 2018 Conference of the North American
+  Chapter of the Association for Computational Linguistics: Human Language
+  Technologies}, pages 708--719.
+
+\bibitem[{He et~al.(2021)He, Liu, Gao, and Chen}]{he2021deberta}
+He, Pengcheng, Xiaodong Liu, Jianfeng Gao, and Weizhu Chen. 2021.
+\newblock {DeBERTa}: Decoding-enhanced {BERT} with disentangled attention.
+\newblock In \emph{International Conference on Learning Representations}.
+
+\bibitem[{Hermann et~al.(2015)Hermann, Kocisky, Grefenstette, Espeholt, Kay,
+  Suleyman, and Blunsom}]{hermann2015teaching}
+Hermann, Karl~Moritz, Tomas Kocisky, Edward Grefenstette, Lasse Espeholt, Will
+  Kay, Mustafa Suleyman, and Phil Blunsom. 2015.
+\newblock Teaching machines to read and comprehend.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~28, Curran Associates, Inc.
+
+\bibitem[{Hu et~al.(2022)Hu, Shen, Wallis, Allen-Zhu, Li, Wang, Wang, and
+  Chen}]{hu2022lora}
+Hu, Edward~J., Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean
+  Wang, Lu~Wang, and Weizhu Chen. 2022.
+\newblock {LoRA}: Low-rank adaptation of large language models.
+\newblock In \emph{International Conference on Learning Representations}.
+
+\bibitem[{Kryscinski et~al.(2020)Kryscinski, McCann, Xiong, and
+  Socher}]{kryscinski-etal-2020-evaluating}
+Kryscinski, Wojciech, Bryan McCann, Caiming Xiong, and Richard Socher. 2020.
+\newblock Evaluating the factual consistency of abstractive text summarization.
+\newblock In \emph{Proceedings of the 2020 Conference on Empirical Methods in
+  Natural Language Processing (EMNLP)}, pages 9332--9346, Association for
+  Computational Linguistics, Online.
+
+\bibitem[{Kwon et~al.(2023)Kwon, Li, Zhuang, Sheng, Zheng, Yu, Gonzalez, Zhang,
+  and Stoica}]{kwon2023vllm}
+Kwon, Woosuk, Zhuohan Li, Siyuan Zhuang, Ying Sheng, Lianmin Zheng, Cody~Hao
+  Yu, Joseph~E. Gonzalez, Hao Zhang, and Ion Stoica. 2023.
+\newblock Efficient memory management for large language model serving with
+  {PagedAttention}.
+\newblock In \emph{Proceedings of the 29th Symposium on Operating Systems
+  Principles (SOSP)}.
+
+\bibitem[{Laban et~al.(2022)Laban, Schnabel, Bennett, and
+  Hearst}]{laban-etal-2022-summac}
+Laban, Philippe, Tobias Schnabel, Paul~N. Bennett, and Marti~A. Hearst. 2022.
+\newblock {S}umma{C}: Re-visiting {NLI}-based models for inconsistency
+  detection in summarization.
+\newblock \emph{Transactions of the Association for Computational Linguistics},
+  10:163--177.
+
+\bibitem[{Li et~al.(2023)Li, Cheng, Zhao, Nie, and Wen}]{li-etal-2023-halueval}
+Li, Junyi, Xiaoxue Cheng, Xin Zhao, Jian-Yun Nie, and Ji-Rong Wen. 2023.
+\newblock {H}alu{E}val: A large-scale hallucination evaluation benchmark for
+  large language models.
+\newblock In \emph{Proceedings of the 2023 Conference on Empirical Methods in
+  Natural Language Processing}, pages 6449--6464, Association for Computational
+  Linguistics, Singapore.
+
+\bibitem[{Lin(2004)}]{lin-2004-rouge}
+Lin, Chin-Yew. 2004.
+\newblock {ROUGE}: A package for automatic evaluation of summaries.
+\newblock In \emph{Text Summarization Branches Out}, pages 74--81.
+
+\bibitem[{Madaan et~al.(2023)Madaan, Tandon, Gupta, Hallinan, Gao, Wiegreffe,
+  Alon, Dziri, Prabhumoye, Yang, Gupta, Majumder, Hermann, Welleck,
+  Yazdanbakhsh, and Clark}]{madaan2023selfrefine}
+Madaan, Aman, Niket Tandon, Prakhar Gupta, Skyler Hallinan, Luyu Gao, Sarah
+  Wiegreffe, Uri Alon, Nouha Dziri, Shrimai Prabhumoye, Yiming Yang, Shashank
+  Gupta, Bodhisattwa~Prasad Majumder, Katherine Hermann, Sean Welleck, Amir
+  Yazdanbakhsh, and Peter Clark. 2023.
+\newblock {Self-Refine}: Iterative refinement with self-feedback.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~36, pages 46534--46594, Curran Associates, Inc.
+
+\bibitem[{Maynez et~al.(2020)Maynez, Narayan, Bohnet, and
+  McDonald}]{maynez-etal-2020-faithfulness}
+Maynez, Joshua, Shashi Narayan, Bernd Bohnet, and Ryan McDonald. 2020.
+\newblock On faithfulness and factuality in abstractive summarization.
+\newblock In \emph{Proceedings of the 58th Annual Meeting of the Association
+  for Computational Linguistics}, pages 1906--1919, Association for
+  Computational Linguistics, Online.
+
+\bibitem[{Narayan, Cohen, and Lapata(2018)}]{narayan-etal-2018-dont}
+Narayan, Shashi, Shay~B. Cohen, and Mirella Lapata. 2018.
+\newblock Don{'}t give me the details, just the summary! topic-aware
+  convolutional neural networks for extreme summarization.
+\newblock In \emph{Proceedings of the 2018 Conference on Empirical Methods in
+  Natural Language Processing}, pages 1797--1807, Association for Computational
+  Linguistics, Brussels, Belgium.
+
+\bibitem[{Niu et~al.(2024)Niu, Wu, Zhu, Xu, Shum, Zhong, Song, and
+  Zhang}]{niu-etal-2024-ragtruth}
+Niu, Cheng, Yuanhao Wu, Juno Zhu, Siliang Xu, KaShun Shum, Randy Zhong, Juntong
+  Song, and Tong Zhang. 2024.
+\newblock {RAGT}ruth: A hallucination corpus for developing trustworthy
+  retrieval-augmented language models.
+\newblock In \emph{Proceedings of the 62nd Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pages 10862--10878,
+  Association for Computational Linguistics, Bangkok, Thailand.
+
+\bibitem[{Ramprasad, Ferracane, and
+  Lipton(2024)}]{ramprasad-etal-2024-analyzing}
+Ramprasad, Sanjana, Elisa Ferracane, and Zachary Lipton. 2024.
+\newblock Analyzing {LLM} behavior in dialogue summarization: Unveiling
+  circumstantial hallucination trends.
+\newblock In \emph{Proceedings of the 62nd Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pages 12549--12561,
+  Association for Computational Linguistics, Bangkok, Thailand.
+
+\bibitem[{Roit et~al.(2023)Roit, Ferret, Shani, Aharoni, Cideron, Dadashi,
+  Geist, Girgin, Hussenot, Keller, Momchev, Ramos~Garea, Stanczyk, Vieillard,
+  Bachem, Elidan, Hassidim, Pietquin, and Szpektor}]{roit-etal-2023-factually}
+Roit, Paul, Johan Ferret, Lior Shani, Roee Aharoni, Geoffrey Cideron, Robert
+  Dadashi, Matthieu Geist, Sertan Girgin, Leonard Hussenot, Orgad Keller,
+  Nikola Momchev, Sabela Ramos~Garea, Piotr Stanczyk, Nino Vieillard, Olivier
+  Bachem, Gal Elidan, Avinatan Hassidim, Olivier Pietquin, and Idan Szpektor.
+  2023.
+\newblock Factually consistent summarization via reinforcement learning with
+  textual entailment feedback.
+\newblock In \emph{Proceedings of the 61st Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pages 6252--6272,
+  Association for Computational Linguistics, Toronto, Canada.
+
+\bibitem[{See, Liu, and Manning(2017)}]{see-etal-2017-get}
+See, Abigail, Peter~J. Liu, and Christopher~D. Manning. 2017.
+\newblock Get to the point: Summarization with pointer-generator networks.
+\newblock In \emph{Proceedings of the 55th Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pages 1073--1083,
+  Association for Computational Linguistics, Vancouver, Canada.
+
+\bibitem[{Shao et~al.(2024)Shao, Wang, Zhu, Xu, Song, Bi, Zhang, Zhang, Li, Wu,
+  and Guo}]{shao2024deepseekmath}
+Shao, Zhihong, Peiyi Wang, Qihao Zhu, Runxin Xu, Junxiao Song, Xiao Bi, Haowei
+  Zhang, Mingchuan Zhang, Y.~K. Li, Y.~Wu, and Daya Guo. 2024.
+\newblock {DeepSeekMath}: Pushing the limits of mathematical reasoning in open
+  language models.
+
+\bibitem[{Shinn et~al.(2023)Shinn, Cassano, Gopinath, Narasimhan, and
+  Yao}]{shinn2023reflexion}
+Shinn, Noah, Federico Cassano, Ashwin Gopinath, Karthik Narasimhan, and Shunyu
+  Yao. 2023.
+\newblock Reflexion: language agents with verbal reinforcement learning.
+\newblock In \emph{Advances in Neural Information Processing Systems},
+  volume~36, pages 8634--8652, Curran Associates, Inc.
+
+\bibitem[{Stelmakh et~al.(2022)Stelmakh, Luan, Dhingra, and
+  Chang}]{stelmakh-etal-2022-asqa}
+Stelmakh, Ivan, Yi~Luan, Bhuwan Dhingra, and Ming-Wei Chang. 2022.
+\newblock {ASQA}: Factoid questions meet long-form answers.
+\newblock In \emph{Proceedings of the 2022 Conference on Empirical Methods in
+  Natural Language Processing}, pages 8273--8288, Association for Computational
+  Linguistics, Abu Dhabi, United Arab Emirates.
+
+\bibitem[{Tang, Laban, and Durrett(2024)}]{tang-etal-2024-minicheck}
+Tang, Liyan, Philippe Laban, and Greg Durrett. 2024.
+\newblock {M}ini{C}heck: Efficient fact-checking of {LLM}s on grounding
+  documents.
+\newblock In \emph{Proceedings of the 2024 Conference on Empirical Methods in
+  Natural Language Processing}, pages 8818--8847, Association for Computational
+  Linguistics, Miami, Florida, USA.
+
+\bibitem[{Zha et~al.(2023)Zha, Yang, Li, and Hu}]{zha-etal-2023-alignscore}
+Zha, Yuheng, Yichi Yang, Ruichen Li, and Zhiting Hu. 2023.
+\newblock {A}lign{S}core: Evaluating factual consistency with a unified
+  alignment function.
+\newblock In \emph{Proceedings of the 61st Annual Meeting of the Association
+  for Computational Linguistics (Volume 1: Long Papers)}, pages 11328--11348,
+  Association for Computational Linguistics, Toronto, Canada.
+
+\bibitem[{Zhang et~al.(2020)Zhang, Kishore, Wu, Weinberger, and
+  Artzi}]{zhang2020bertscore}
+Zhang, Tianyi, Varsha Kishore, Felix Wu, Kilian~Q. Weinberger, and Yoav Artzi.
+  2020.
+\newblock {BERTScore}: Evaluating text generation with {BERT}.
+\newblock In \emph{International Conference on Learning Representations}.
+
+\end{thebibliography}
