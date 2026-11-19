@@ -20,10 +20,12 @@ __all__ = [
     "NLI_MODEL",
     "NLI_REVISION",
     "MAX_INPUT_TOKENS",
+    "NLI_BATCH_SIZE",
     "WeakClaim",
     "classify_claim",
     "rank_entailment",
     "NLIFactCheckTool",
+    "is_truncation_error",
 ]
 
 logger = get_logger(__name__)
@@ -32,6 +34,15 @@ logger = get_logger(__name__)
 NLI_MODEL = "microsoft/deberta-large-mnli"
 NLI_REVISION = "7296194b9009373def4f7c5dad292651e4b5cf4e"
 MAX_INPUT_TOKENS = 512
+#: D-228: premises per forward pass. 8 pairs at the 512-token cap peak at 2.84 GiB with the model's
+#: weights (A10G, D-216), inside what vLLM leaves free at a 0.75 memory share.
+NLI_BATCH_SIZE = 8
+
+
+def is_truncation_error(error: Exception) -> bool:
+    """Whether a tokenizer call failed because the second sequence alone exceeds ``max_length``
+    under ``only_first`` truncation (D-231)."""
+    return "Sequence to truncate too short" in str(error)
 
 
 @dataclass(frozen=True, slots=True)
@@ -100,12 +111,21 @@ class NLIFactCheckTool:
             not given: this tool loads alongside the backbone during generation, not during the
             separate scoring phase, so it makes its own device choice rather than reading
             ``MetricsConfig``.
+        batch_size: Article sentences scored per forward pass (D-228). Padding is per batch and
+            masked, so the result matches one whole-article pass up to float rounding. Safe
+            range: >= 1.
+
+    Raises:
+        ValueError: If ``batch_size`` is below 1.
     """
 
-    def __init__(self, device: str | None = None) -> None:
+    def __init__(self, device: str | None = None, batch_size: int = NLI_BATCH_SIZE) -> None:
+        if batch_size < 1:
+            raise ValueError(f"NLI batch size must be >= 1, got {batch_size!r}")
         import torch
         from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
+        self._batch_size = batch_size
         self._device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self._tokenizer = AutoTokenizer.from_pretrained(NLI_MODEL, revision=NLI_REVISION)
         model = AutoModelForSequenceClassification.from_pretrained(
@@ -130,18 +150,48 @@ class NLIFactCheckTool:
             sentence is entailed by some article sentence, or if either text has no sentences.
         """
         import nltk
-        import torch
+
+        return self.check_claims(article, nltk.tokenize.sent_tokenize(draft))
+
+    def check_claims(self, article: str, claims: list[str]) -> list[WeakClaim]:
+        """Flag every claim not clearly entailed by some article sentence.
+
+        The same check as :meth:`find_weak_claims`, on claims given directly: T4's Verifier
+        passes the atomic facts of a draft rather than its sentences.
+
+        Args:
+            article: The source article.
+            claims: The claims to check, each against every article sentence.
+
+        Returns:
+            One ``WeakClaim`` per weak claim, in the given order. Empty if every claim is
+            entailed by some article sentence, or if there are no claims or no article sentences.
+        """
+        import nltk
 
         article_sentences = nltk.tokenize.sent_tokenize(article)
-        draft_sentences = nltk.tokenize.sent_tokenize(draft)
-        if not article_sentences or not draft_sentences:
+        if not article_sentences or not claims:
             return []
 
         weak: list[WeakClaim] = []
-        for sentence in draft_sentences:
+        for sentence in claims:
+            probs = self._sentence_probs(article_sentences, sentence)
+            best_row = rank_entailment(probs, self._entailment)
+            claim = classify_claim(sentence, probs[best_row], self._entailment, self._contradiction)
+            if claim is not None:
+                weak.append(claim)
+        return weak
+
+    def _sentence_probs(self, article_sentences: list[str], sentence: str) -> np.ndarray:
+        """NLI probabilities of ``sentence`` against every article sentence, shape (n, 3)."""
+        import torch
+
+        chunks = []
+        for start in range(0, len(article_sentences), self._batch_size):
+            batch = article_sentences[start : start + self._batch_size]
             tokens = self._tokenizer(
-                article_sentences,
-                [sentence] * len(article_sentences),
+                batch,
+                [sentence] * len(batch),
                 padding=True,
                 truncation="only_first",
                 max_length=MAX_INPUT_TOKENS,
@@ -149,9 +199,5 @@ class NLIFactCheckTool:
             )
             with torch.inference_mode():
                 logits = self._model(**{k: v.to(self._device) for k, v in tokens.items()}).logits
-            probs = torch.softmax(logits, dim=-1).float().cpu().numpy()
-            best_row = rank_entailment(probs, self._entailment)
-            claim = classify_claim(sentence, probs[best_row], self._entailment, self._contradiction)
-            if claim is not None:
-                weak.append(claim)
-        return weak
+            chunks.append(torch.softmax(logits, dim=-1).float().cpu().numpy())
+        return np.concatenate(chunks)

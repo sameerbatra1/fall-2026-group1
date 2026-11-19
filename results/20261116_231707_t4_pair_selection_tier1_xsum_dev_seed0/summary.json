@@ -1,0 +1,42 @@
+{
+  "run_id": "20261116_231707_t4_pair_selection_tier1_xsum_dev_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-16T23:17:07.619496+00:00",
+  "ended_at": "2026-11-16T23:17:08.912910+00:00",
+  "wall_clock_s": 1.293,
+  "records_written": 2,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "pairs": {
+    "mistral-7b-instruct-v0.3+qwen2.5-7b-instruct": {
+      "run_id": "20261116_213022_t4_pev_hetero_tier1_xsum_dev_qwen2.5-7b-instruct_seed0",
+      "planner": "mistral-7b-instruct-v0.3",
+      "executor": "qwen2.5-7b-instruct",
+      "mean_minicheck": 0.672417122805491,
+      "total_tokens": 667406
+    },
+    "qwen2.5-7b-instruct+mistral-7b-instruct-v0.3": {
+      "run_id": "20261116_215710_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0",
+      "planner": "qwen2.5-7b-instruct",
+      "executor": "mistral-7b-instruct-v0.3",
+      "mean_minicheck": 0.6141236506939555,
+      "total_tokens": 1102843
+    }
+  },
+  "verifier": "llama-3.1-8b-instruct",
+  "n_articles": 100,
+  "ranking": [
+    "mistral-7b-instruct-v0.3+qwen2.5-7b-instruct",
+    "qwen2.5-7b-instruct+mistral-7b-instruct-v0.3"
+  ],
+  "top_two_difference": {
+    "estimate": 0.05829347211153557,
+    "low": -0.019088657047483127,
+    "high": 0.13470723078528732
+  },
+  "tied": true,
+  "chosen": "mistral-7b-instruct-v0.3+qwen2.5-7b-instruct",
+  "chosen_by": "fewer_tokens"
+}

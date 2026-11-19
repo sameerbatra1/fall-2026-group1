@@ -1,0 +1,43 @@
+{
+  "run_id": "20261108_043919_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed1",
+  "status": "success",
+  "owner": "siddhanth",
+  "seed": 1,
+  "started_at": "2026-11-08T04:39:19.982797+00:00",
+  "ended_at": "2026-11-08T08:35:48.431870+00:00",
+  "wall_clock_s": 14188.449,
+  "records_written": 500,
+  "peak_vram_gib": 9.09,
+  "error": null,
+  "n_examples": 500,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.0,
+  "mean_output_tokens": 107.288,
+  "prompt_tokens": 5866714,
+  "completion_tokens": 571175,
+  "total_tokens": 6437889,
+  "generation_wall_clock_s": 13223.892289984098,
+  "mean_example_wall_clock_s": 26.447784579968197,
+  "metric_means": {
+    "summac_zs": -0.2784297231038411,
+    "summac_conv": 0.30688602578639984,
+    "factcc": 0.17694221652308806,
+    "alignscore": 0.8367203905880451,
+    "minicheck": 0.8266227943275123,
+    "rouge_l_precision": 0.19454625743916154,
+    "rouge_l_recall": 0.3251365700400589,
+    "rouge_l_f1": 0.23518739619218496,
+    "bertscore_precision": 0.8723883155584335,
+    "bertscore_recall": 0.8789021592140198,
+    "bertscore_f1": 0.875507961988449,
+    "worked_example_overlap": 0.0
+  },
+  "verified": 399,
+  "verified_by_round": [
+    124,
+    156,
+    76,
+    43
+  ]
+}

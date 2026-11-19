@@ -533,8 +533,12 @@ def _alive(pid):
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
-        return handle.read().split()[2] != "Z"
+    # The process can exit between the signal check and the read; that is "not alive".
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
+            return handle.read().split()[2] != "Z"
+    except (ProcessLookupError, FileNotFoundError):
+        return False
 
 
 @pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX only")

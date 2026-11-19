@@ -37,13 +37,34 @@ jobs:
       - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v6
+        id: python
         with:
           # requirements.txt is resolved against Python 3.14.
           python-version: "3.14"
-          cache: pip
-          cache-dependency-path: requirements.txt
+
+      - name: Restore the virtual environment
+        # The whole installed .venv (packages, the editable install and the NLTK data) is kept
+        # between runs. The key changes with the exact Python version (the venv links to that
+        # interpreter) and with every file that decides what is installed, so a changed pin
+        # installs afresh once and saves a new cache.
+        id: venv-cache
+        uses: actions/cache@v4
+        with:
+          path: .venv
+          key: venv-${{ runner.os }}-py${{ steps.python.outputs.python-version }}-${{ hashFiles('requirements.txt', 'pyproject.toml', '.github/workflows/ci.yml') }}
+
+      - name: Create the project's virtual environment
+        # T6's sandboxed kernel refuses to start outside a virtual environment
+        # (weightedit/sandbox.py).
+        if: steps.venv-cache.outputs.cache-hit != 'true'
+        run: python -m venv .venv
+
+      - name: Put the virtual environment on PATH
+        # Every later step's python and pip run from it, restored or new.
+        run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Install pinned test dependencies
+        if: steps.venv-cache.outputs.cache-hit != 'true'
         run: |
           pins=$(grep -E '^(torch|numpy|datasets|PyYAML|rouge-score|nltk|pytest|transformers|trl|peft|accelerate|anthropic\[bedrock\]|botocore)==' requirements.txt)
           echo "$pins"
@@ -57,7 +78,9 @@ jobs:
           python -m pip install -e . --no-deps
 
       - name: Download NLTK sentence tokenizer data
-        # Same data as the README setup step; nltk searches <sys.prefix>/nltk_data.
+        # Same data as the README setup step; nltk searches <sys.prefix>/nltk_data, which is
+        # inside .venv, so a restored environment already has it.
+        if: steps.venv-cache.outputs.cache-hit != 'true'
         run: python -m nltk.downloader -d "$(python -c 'import sys; print(sys.prefix)')/nltk_data" punkt_tab
 
       - name: Run pytest

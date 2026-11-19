@@ -1,0 +1,32 @@
+{
+  "run_id": "20261116_210459_t4_pev_hetero_tier1_xsum_dev_mistral-7b-instruct-v0.3_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-16T21:04:59.005390+00:00",
+  "ended_at": "2026-11-16T22:13:54.803843+00:00",
+  "wall_clock_s": 4135.798,
+  "records_written": 100,
+  "peak_vram_gib": 6.03,
+  "error": null,
+  "n_examples": 100,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.0,
+  "mean_output_tokens": 90.04,
+  "prompt_tokens": 1042936,
+  "completion_tokens": 115275,
+  "total_tokens": 1158211,
+  "generation_wall_clock_s": 2428.8992950030006,
+  "mean_example_wall_clock_s": 24.288992950030007,
+  "metric_means": {
+    "minicheck": 0.6217365602677067
+  },
+  "verified": 39,
+  "verified_by_round": [
+    15,
+    9,
+    10,
+    5
+  ]
+}

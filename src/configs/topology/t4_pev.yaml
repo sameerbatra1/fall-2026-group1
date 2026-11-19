@@ -1,0 +1,17 @@
+# T4 Planner-Executor-Verifier (proposal §5, Week 9). Merged by the runner for --topology t4_pev
+# (D-100). Homogeneous: every role runs on the cell's backbone, served as for T0 but with a
+# smaller vLLM memory share (below).
+topology:
+  name: t4_pev
+  # Maximum verify -> revise iterations. The loop stops earlier when every fact of a draft is
+  # entailed by the article; the last revision is not verified again. Same budget as T1 and T2
+  # (D-102), approved by Kartik 2026-11-03. Safe range: >= 1.
+  max_rounds: 4
+serving:
+  # D-216: the Verifier's NLI model loads on the GPU before vLLM starts and leaves 20.03 of
+  # 22.06 GiB free (Critic measurement, critic.py); vLLM's default target asks for more and
+  # refuses to start. 0.75 asks for 16.55 GiB and shrinks only the KV cache; with one request
+  # at a time the generated text is unchanged (D-112). 0.85 ran out of memory in the smoke run:
+  # vLLM held 20.05 GiB, above its 18.75 GiB share, and the NLI pass failed on the first article.
+  # 0.75 ran 20 XSum and 20 CNN/DM articles with no memory error.
+  gpu_memory_utilization: 0.75
