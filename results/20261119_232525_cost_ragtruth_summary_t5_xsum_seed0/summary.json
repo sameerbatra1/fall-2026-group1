@@ -1,0 +1,586 @@
+{
+  "run_id": "20261119_232525_cost_ragtruth_summary_t5_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-19T23:25:25.948967+00:00",
+  "ended_at": "2026-11-19T23:25:28.578609+00:00",
+  "wall_clock_s": 2.63,
+  "records_written": 6300,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "baseline": "t0_single_agent",
+  "n_seeds": {
+    "t0_single_agent": {
+      "llama-3.1-8b-instruct": 3,
+      "mistral-7b-instruct-v0.3": 3,
+      "qwen2.5-7b-instruct": 3
+    },
+    "t1_self_refine": {
+      "llama-3.1-8b-instruct": 3,
+      "mistral-7b-instruct-v0.3": 3,
+      "qwen2.5-7b-instruct": 3
+    },
+    "t3_debate": {
+      "llama-3.1-8b-instruct": 3
+    },
+    "t4_pev": {
+      "llama-3.1-8b-instruct": 3,
+      "mistral-7b-instruct-v0.3": 3,
+      "qwen2.5-7b-instruct": 3
+    },
+    "t4_pev_hetero": {
+      "qwen2.5-7b-instruct": 3
+    },
+    "t5_rl_agent": {
+      "llama-3.1-8b-instruct": 3,
+      "mistral-7b-instruct-v0.3": 3,
+      "qwen2.5-7b-instruct": 3
+    }
+  },
+  "paired": {
+    "t1_self_refine": {
+      "llama-3.1-8b-instruct": {
+        "minicheck": {
+          "baseline": 0.895277633953176,
+          "topology": 0.9076951961579687,
+          "gain": 0.012417562204792567,
+          "low": 0.0006197526055929402,
+          "high": 0.02649887974906481
+        },
+        "alignscore": {
+          "baseline": 0.9012347193371454,
+          "topology": 0.9174818701214261,
+          "gain": 0.016247150784280778,
+          "low": 0.00209789746487838,
+          "high": 0.03303035393900549
+        }
+      },
+      "mistral-7b-instruct-v0.3": {
+        "minicheck": {
+          "baseline": 0.8499988216564971,
+          "topology": 0.8284897739736989,
+          "gain": -0.021509047682798245,
+          "low": -0.03281652067582034,
+          "high": -0.010256099582860665
+        },
+        "alignscore": {
+          "baseline": 0.8880591754118602,
+          "topology": 0.8716160383489399,
+          "gain": -0.016443137062920464,
+          "low": -0.02647224703265561,
+          "high": -0.0065862728092405615
+        }
+      },
+      "qwen2.5-7b-instruct": {
+        "minicheck": {
+          "baseline": 0.8328478194049411,
+          "topology": 0.8297658282584318,
+          "gain": -0.003081991146509158,
+          "low": -0.012757116529246677,
+          "high": 0.006718026190299182
+        },
+        "alignscore": {
+          "baseline": 0.8703462000687917,
+          "topology": 0.8706596845388412,
+          "gain": 0.0003134844700495428,
+          "low": -0.008230871766805647,
+          "high": 0.00830220445824994
+        }
+      }
+    },
+    "t3_debate": {
+      "llama-3.1-8b-instruct": {
+        "minicheck": {
+          "baseline": 0.895277633953176,
+          "topology": 0.8024811766458311,
+          "gain": -0.09279645730734498,
+          "low": -0.11118967630489021,
+          "high": -0.07394050225795183
+        },
+        "alignscore": {
+          "baseline": 0.9012347193371454,
+          "topology": 0.846462751362059,
+          "gain": -0.05477196797508642,
+          "low": -0.07413317938389888,
+          "high": -0.03454717208029534
+        }
+      }
+    },
+    "t4_pev": {
+      "llama-3.1-8b-instruct": {
+        "minicheck": {
+          "baseline": 0.895277633953176,
+          "topology": 0.9163760813804492,
+          "gain": 0.02109844742727304,
+          "low": 0.007229653258153488,
+          "high": 0.037269193537978335
+        },
+        "alignscore": {
+          "baseline": 0.9012347193371454,
+          "topology": 0.9238476365390752,
+          "gain": 0.022612917201929834,
+          "low": 0.006941523456997763,
+          "high": 0.04075152824865654
+        }
+      },
+      "mistral-7b-instruct-v0.3": {
+        "minicheck": {
+          "baseline": 0.8499988216564971,
+          "topology": 0.8142453742406427,
+          "gain": -0.03575344741585441,
+          "low": -0.05176896998219657,
+          "high": -0.01955369683043165
+        },
+        "alignscore": {
+          "baseline": 0.8880591754118602,
+          "topology": 0.8634164446592331,
+          "gain": -0.02464273075262706,
+          "low": -0.03687089645531443,
+          "high": -0.012437741322649859
+        }
+      },
+      "qwen2.5-7b-instruct": {
+        "minicheck": {
+          "baseline": 0.8328478194049411,
+          "topology": 0.8747037882302884,
+          "gain": 0.041855968825347444,
+          "low": 0.024337162679799924,
+          "high": 0.0597592208910792
+        },
+        "alignscore": {
+          "baseline": 0.8703462000687917,
+          "topology": 0.8935385788149304,
+          "gain": 0.02319237874613868,
+          "low": 0.00512427132659489,
+          "high": 0.041434079605672094
+        }
+      }
+    },
+    "t4_pev_hetero": {
+      "qwen2.5-7b-instruct": {
+        "minicheck": {
+          "baseline": 0.8328478194049411,
+          "topology": 0.8947100200868084,
+          "gain": 0.06186220068186751,
+          "low": 0.04558964255391533,
+          "high": 0.07801788650667282
+        },
+        "alignscore": {
+          "baseline": 0.8703462000687917,
+          "topology": 0.9109794712728926,
+          "gain": 0.040633271204100714,
+          "low": 0.02464827253421148,
+          "high": 0.057475156088670105
+        }
+      }
+    },
+    "t5_rl_agent": {
+      "llama-3.1-8b-instruct": {
+        "minicheck": {
+          "baseline": 0.895277633953176,
+          "topology": 0.9068261454906087,
+          "gain": 0.011548511537432683,
+          "low": 0.0017853432551577062,
+          "high": 0.0221219719176095
+        },
+        "alignscore": {
+          "baseline": 0.9012347193371454,
+          "topology": 0.9117580913007259,
+          "gain": 0.01052337196358066,
+          "low": 0.00108339861787843,
+          "high": 0.020132266752263407
+        }
+      },
+      "mistral-7b-instruct-v0.3": {
+        "minicheck": {
+          "baseline": 0.8499988216564971,
+          "topology": 0.8708489430295026,
+          "gain": 0.020850121373005497,
+          "low": 0.011083976274192468,
+          "high": 0.030725213431475825
+        },
+        "alignscore": {
+          "baseline": 0.8880591754118602,
+          "topology": 0.908118001156383,
+          "gain": 0.020058825744522942,
+          "low": 0.010523924627237845,
+          "high": 0.029696552352772815
+        }
+      },
+      "qwen2.5-7b-instruct": {
+        "minicheck": {
+          "baseline": 0.8328478194049411,
+          "topology": 0.8551596416620081,
+          "gain": 0.022311822257067095,
+          "low": 0.011971580232797239,
+          "high": 0.03272846336472571
+        },
+        "alignscore": {
+          "baseline": 0.8703462000687917,
+          "topology": 0.8874868974420758,
+          "gain": 0.01714069737328424,
+          "low": 0.005361193334062899,
+          "high": 0.028809466805722987
+        }
+      }
+    }
+  },
+  "feedback_replies": {
+    "t1_self_refine": {
+      "llama-3.1-8b-instruct": {
+        "n": 2044,
+        "stop": 83,
+        "bullets": 1848,
+        "stop_word_then_text": 0,
+        "prose": 113,
+        "hit_cap": 24
+      },
+      "mistral-7b-instruct-v0.3": {
+        "n": 1157,
+        "stop": 342,
+        "bullets": 651,
+        "stop_word_then_text": 50,
+        "prose": 114,
+        "hit_cap": 107
+      },
+      "qwen2.5-7b-instruct": {
+        "n": 455,
+        "stop": 449,
+        "bullets": 0,
+        "stop_word_then_text": 0,
+        "prose": 6,
+        "hit_cap": 0
+      }
+    }
+  },
+  "first_feedback": {
+    "t1_self_refine": {
+      "llama-3.1-8b-instruct": {
+        "bullets": {
+          "n": 408,
+          "mean_answers": 4.7254901960784315,
+          "minicheck_change": 0.011547206578547757,
+          "alignscore_change": 0.013951707155939448
+        },
+        "prose": {
+          "n": 19,
+          "mean_answers": 4.894736842105263,
+          "minicheck_change": 0.048425241177666105,
+          "alignscore_change": 0.079947868656171
+        },
+        "stop": {
+          "n": 23,
+          "mean_answers": 1.0,
+          "minicheck_change": -0.0018885597507166335,
+          "alignscore_change": 0.004343992558078496
+        }
+      },
+      "mistral-7b-instruct-v0.3": {
+        "bullets": {
+          "n": 196,
+          "mean_answers": 3.770408163265306,
+          "minicheck_change": -0.04291445562469441,
+          "alignscore_change": -0.031072017185542047
+        },
+        "prose": {
+          "n": 42,
+          "mean_answers": 3.8095238095238093,
+          "minicheck_change": -0.055302801145927505,
+          "alignscore_change": -0.05495149606750126
+        },
+        "stop": {
+          "n": 194,
+          "mean_answers": 1.0,
+          "minicheck_change": 0.003741863995781498,
+          "alignscore_change": 0.0017537113112682343
+        },
+        "stop_word_then_text": {
+          "n": 18,
+          "mean_answers": 3.5555555555555554,
+          "minicheck_change": 0.018275437673790973,
+          "alignscore_change": 0.03658036280561378
+        }
+      },
+      "qwen2.5-7b-instruct": {
+        "prose": {
+          "n": 2,
+          "mean_answers": 3.5,
+          "minicheck_change": 0.03695801272988314,
+          "alignscore_change": 0.005577027797698975
+        },
+        "stop": {
+          "n": 448,
+          "mean_answers": 1.0,
+          "minicheck_change": -0.0032607411638144756,
+          "alignscore_change": 0.00028998650876539293
+        }
+      }
+    }
+  },
+  "rewrites": {
+    "t1_self_refine": {
+      "llama-3.1-8b-instruct": {
+        "n_rewritten": 427,
+        "draft_tokens": 156.23185011709603,
+        "draft_uncited_share": 1.0,
+        "draft_hit_cap": 0.0,
+        "final_tokens": 138.60421545667447,
+        "final_uncited_share": 1.0,
+        "final_hit_cap": 0.0
+      },
+      "mistral-7b-instruct-v0.3": {
+        "n_rewritten": 256,
+        "draft_tokens": 244.01953125,
+        "draft_uncited_share": 1.0,
+        "draft_hit_cap": 0.01171875,
+        "final_tokens": 208.125,
+        "final_uncited_share": 1.0,
+        "final_hit_cap": 0.01953125
+      },
+      "qwen2.5-7b-instruct": {
+        "n_rewritten": 2,
+        "draft_tokens": 65.0,
+        "draft_uncited_share": 1.0,
+        "draft_hit_cap": 0.0,
+        "final_tokens": 64.5,
+        "final_uncited_share": 1.0,
+        "final_hit_cap": 0.0
+      }
+    }
+  },
+  "cost": {
+    "t0_single_agent": {
+      "llama-3.1-8b-instruct": {
+        "tokens_per_item": 885.9822222222223,
+        "seconds_per_item": 2.308994389186713,
+        "gpu_hours_per_items": 0.32069366516482123,
+        "per_items": 500,
+        "tokens_ratio": 1.0,
+        "seconds_ratio": 1.0,
+        "extra_seconds_per_item": 0.0
+      },
+      "mistral-7b-instruct-v0.3": {
+        "tokens_per_item": 1015.6955555555555,
+        "seconds_per_item": 2.9042654782311,
+        "gpu_hours_per_items": 0.403370205309875,
+        "per_items": 500,
+        "tokens_ratio": 1.0,
+        "seconds_ratio": 1.0,
+        "extra_seconds_per_item": 0.0
+      },
+      "qwen2.5-7b-instruct": {
+        "tokens_per_item": 852.1511111111112,
+        "seconds_per_item": 1.747667231626587,
+        "gpu_hours_per_items": 0.2427315599481371,
+        "per_items": 500,
+        "tokens_ratio": 1.0,
+        "seconds_ratio": 1.0,
+        "extra_seconds_per_item": 0.0
+      }
+    },
+    "t1_self_refine": {
+      "llama-3.1-8b-instruct": {
+        "tokens_per_item": 31666.266666666666,
+        "seconds_per_item": 19.150675823342283,
+        "gpu_hours_per_items": 2.6598160865753173,
+        "per_items": 500,
+        "tokens_ratio": 35.74142445797759,
+        "seconds_ratio": 8.29394645263198,
+        "extra_seconds_per_item": 16.84168143415557
+      },
+      "mistral-7b-instruct-v0.3": {
+        "tokens_per_item": 19582.777777777777,
+        "seconds_per_item": 14.156632085579995,
+        "gpu_hours_per_items": 1.9661989007749994,
+        "per_items": 500,
+        "tokens_ratio": 19.280164878802267,
+        "seconds_ratio": 4.874427696672678,
+        "extra_seconds_per_item": 11.252366607348895
+      },
+      "qwen2.5-7b-instruct": {
+        "tokens_per_item": 4266.928888888889,
+        "seconds_per_item": 2.07588817884654,
+        "gpu_hours_per_items": 0.288317802617575,
+        "per_items": 500,
+        "tokens_ratio": 5.007244411528471,
+        "seconds_ratio": 1.1878051732505572,
+        "extra_seconds_per_item": 0.3282209472199531
+      }
+    },
+    "t3_debate": {
+      "llama-3.1-8b-instruct": {
+        "tokens_per_item": 10154.997777777779,
+        "seconds_per_item": 14.024884140253933,
+        "gpu_hours_per_items": 1.9479005750352685,
+        "per_items": 500,
+        "tokens_ratio": 11.461852758520362,
+        "seconds_ratio": 6.074022616050556,
+        "extra_seconds_per_item": 11.71588975106722
+      }
+    },
+    "t4_pev": {
+      "llama-3.1-8b-instruct": {
+        "tokens_per_item": 24923.83111111111,
+        "seconds_per_item": 47.92572964063045,
+        "gpu_hours_per_items": 6.656351338976451,
+        "per_items": 500,
+        "tokens_ratio": 28.131299348870805,
+        "seconds_ratio": 20.756104850263895,
+        "extra_seconds_per_item": 45.616735251443735
+      },
+      "mistral-7b-instruct-v0.3": {
+        "tokens_per_item": 34130.073333333334,
+        "seconds_per_item": 78.01632230442891,
+        "gpu_hours_per_items": 10.83560032005957,
+        "per_items": 500,
+        "tokens_ratio": 33.60266090232638,
+        "seconds_ratio": 26.862669025679526,
+        "extra_seconds_per_item": 75.11205682619781
+      },
+      "qwen2.5-7b-instruct": {
+        "tokens_per_item": 22837.7,
+        "seconds_per_item": 33.84228336911334,
+        "gpu_hours_per_items": 4.700317134599075,
+        "per_items": 500,
+        "tokens_ratio": 26.80005893581733,
+        "seconds_ratio": 19.364260401916262,
+        "extra_seconds_per_item": 32.09461613748675
+      }
+    },
+    "t4_pev_hetero": {
+      "qwen2.5-7b-instruct": {
+        "tokens_per_item": 23442.393333333333,
+        "seconds_per_item": 44.77965703258459,
+        "gpu_hours_per_items": 6.219396810081193,
+        "per_items": 500,
+        "tokens_ratio": 27.50966703870988,
+        "seconds_ratio": 25.622530549426912,
+        "extra_seconds_per_item": 43.031989800958
+      }
+    },
+    "t5_rl_agent": {
+      "llama-3.1-8b-instruct": {
+        "tokens_per_item": 883.1333333333333,
+        "seconds_per_item": 2.5915046282177396,
+        "gpu_hours_per_items": 0.35993119836357496,
+        "per_items": 500,
+        "tokens_ratio": 0.9967844852668224,
+        "seconds_ratio": 1.12235206822245,
+        "extra_seconds_per_item": 0.2825102390310268
+      },
+      "mistral-7b-instruct-v0.3": {
+        "tokens_per_item": 1011.5533333333333,
+        "seconds_per_item": 3.310480484357768,
+        "gpu_hours_per_items": 0.4597889561608011,
+        "per_items": 500,
+        "tokens_ratio": 0.9959217875872691,
+        "seconds_ratio": 1.1398684139488795,
+        "extra_seconds_per_item": 0.40621500612666805
+      },
+      "qwen2.5-7b-instruct": {
+        "tokens_per_item": 853.6733333333333,
+        "seconds_per_item": 2.006182534139993,
+        "gpu_hours_per_items": 0.27863646307499906,
+        "per_items": 500,
+        "tokens_ratio": 1.001786328976603,
+        "seconds_ratio": 1.1479202091995515,
+        "extra_seconds_per_item": 0.25851530251340593
+      }
+    }
+  },
+  "break_even": {
+    "t5_rl_agent": {
+      "llama-3.1-8b-instruct": {
+        "training_gpu_hours": 36.1,
+        "source": "D-068",
+        "gain": 0.011548511537432683,
+        "gpu_hours_per_point": 31.293415966256
+      },
+      "mistral-7b-instruct-v0.3": {
+        "training_gpu_hours": 58.0,
+        "source": "D-068",
+        "gain": 0.020850121373005497,
+        "gpu_hours_per_point": 27.844643065731095
+      },
+      "qwen2.5-7b-instruct": {
+        "training_gpu_hours": 33.0,
+        "source": "D-068",
+        "gain": 0.022311822257067095,
+        "gpu_hours_per_point": 14.806457546363342
+      }
+    },
+    "t5_rl_agent_vs_t1_self_refine": {
+      "llama-3.1-8b-instruct": {
+        "other_gain": 0.012417562204792567,
+        "trained_gain": 0.011548511537432683,
+        "other_extra_seconds_per_item": 16.84168143415557,
+        "trained_extra_seconds_per_item": 0.2825102390310268,
+        "items": null,
+        "reason": "trained topology gains less"
+      },
+      "mistral-7b-instruct-v0.3": {
+        "other_gain": -0.021509047682798245,
+        "trained_gain": 0.020850121373005497,
+        "other_extra_seconds_per_item": 11.252366607348895,
+        "trained_extra_seconds_per_item": 0.40621500612666805,
+        "items": null,
+        "reason": "other topology does not gain"
+      },
+      "qwen2.5-7b-instruct": {
+        "other_gain": -0.003081991146509158,
+        "trained_gain": 0.022311822257067095,
+        "other_extra_seconds_per_item": 0.3282209472199531,
+        "trained_extra_seconds_per_item": 0.25851530251340593,
+        "items": null,
+        "reason": "other topology does not gain"
+      }
+    },
+    "t5_rl_agent_vs_t3_debate": {
+      "llama-3.1-8b-instruct": {
+        "other_gain": -0.09279645730734498,
+        "trained_gain": 0.011548511537432683,
+        "other_extra_seconds_per_item": 11.71588975106722,
+        "trained_extra_seconds_per_item": 0.2825102390310268,
+        "items": null,
+        "reason": "other topology does not gain"
+      }
+    },
+    "t5_rl_agent_vs_t4_pev": {
+      "llama-3.1-8b-instruct": {
+        "other_gain": 0.02109844742727304,
+        "trained_gain": 0.011548511537432683,
+        "other_extra_seconds_per_item": 45.616735251443735,
+        "trained_extra_seconds_per_item": 0.2825102390310268,
+        "items": null,
+        "reason": "trained topology gains less"
+      },
+      "mistral-7b-instruct-v0.3": {
+        "other_gain": -0.03575344741585441,
+        "trained_gain": 0.020850121373005497,
+        "other_extra_seconds_per_item": 75.11205682619781,
+        "trained_extra_seconds_per_item": 0.40621500612666805,
+        "items": null,
+        "reason": "other topology does not gain"
+      },
+      "qwen2.5-7b-instruct": {
+        "other_gain": 0.041855968825347444,
+        "trained_gain": 0.022311822257067095,
+        "other_extra_seconds_per_item": 32.09461613748675,
+        "trained_extra_seconds_per_item": 0.25851530251340593,
+        "items": null,
+        "reason": "trained topology gains less"
+      }
+    },
+    "t5_rl_agent_vs_t4_pev_hetero": {
+      "qwen2.5-7b-instruct": {
+        "other_gain": 0.06186220068186751,
+        "trained_gain": 0.022311822257067095,
+        "other_extra_seconds_per_item": 43.031989800958,
+        "trained_extra_seconds_per_item": 0.25851530251340593,
+        "items": null,
+        "reason": "trained topology gains less"
+      }
+    }
+  }
+}
