@@ -1,0 +1,10 @@
+# Ground-truth check of the judges (D-172): Claude labels a sample of finished XSum outputs.
+#
+#   python -m factagent_bench.metrics.judge_check \
+#       --config src/configs/metrics/xsum_ground_truth.yaml --set run.owner=sameer \
+#       --runs <the seed-0 XSum runs D-172 names>
+#
+# The labelers, effort, token cap and the 100-article draw are metrics.claude_judge in base.yaml.
+# The evaluation sample the source runs answered comes from the data config below.
+defaults: [../data/tier1_xsum]
+name: xsum_ground_truth

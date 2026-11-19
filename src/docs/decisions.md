@@ -6295,6 +6295,190 @@ sampling, not training. The larger KL makes these outputs a priority for the hum
 
 ---
 
+### D-172 · 2026-11-02 · Ground truth for the judges: Claude labels 1,100 XSum outputs from 100 articles, two labelers, human review of disagreements
+
+**Decision:** an independent label of factual consistency is collected for a sample of XSum
+outputs, to test whether MiniCheck and AlignScore can be trusted on them, T5's outputs in
+particular, and whether T5's gain over T0 holds under that label. Approved by the instructor at
+the 10-27 working session ("100 samples as ground truth, with Opus/Sonnet"); asked for again in
+Review #7.
+
+| Item | Value | Reason |
+| --- | --- | --- |
+| Articles | 100 of the frozen 500 XSum test articles (D-002, D-006), 34/33/33 from the source-length terciles, seed 123 | the instructor's 100; the evaluation sample's strata and seed (D-002) |
+| Outputs | seed 0 of T0 and T5 on Llama-3.1-8B, Mistral-7B, Qwen2.5-7B and Qwen2.5-1.5B (D-170), and T1 on the three 7–8B: 1,100 outputs | every XSum topology with results; T2 is added after its re-runs |
+| Labelers | `metrics.claude_judge.models`: Claude Opus (primary) and Claude Sonnet on Amazon Bedrock, `us-east-1` | two independent labels give the labels' own reliability; model IDs are config, set to what the account may call |
+| Prompt | `xsum_claim_check@v1`: the summary split into atomic claims, each marked supported or unsupported with the article sentence it rests on; outside knowledge counts as unsupported even when true | claim-level checking; XSum's main error is extrinsic content (Maynez et al. 2020) |
+| Label | faithful (1) only when every claim is supported, computed from the claims, not asked for | one rule, applied in code |
+| Output | JSON schema enforced by the API (`output_config.format`) | no parsing failures |
+| Blinding | article and summary only; outputs judged in a shuffled order | the labeler cannot favour a topology or model |
+| Effort / max output tokens | `high` / 16,000, both labelers | accuracy-sensitive; equal settings so the labelers differ only by model |
+| Refusal | no label, counted and reported; no fallback model | a fallback would change the labeler |
+| Ground truth | the label where both labelers agree; Sameer labels every disagreement and refusal by hand | a human decides the uncertain cases |
+
+**Pilot before the run:** both labelers first judge LLM-AggreFact's AggreFact-XSum test split
+(558 human-labelled summary sentences, 285 supported). Their balanced accuracy is reported against
+MiniCheck-FT5's 74.3 (D-024). The prompt may change only on this pilot; it is then frozen as
+`@v1` before any of the 1,100 outputs is judged.
+
+**Reported:** labeler agreement (percent, Cohen's κ); MiniCheck and AlignScore against the ground
+truth per topology (ROC AUC, balanced accuracy at 0.5); the faithful rate per topology and backbone,
+and T5 − T0 on the same articles under the ground truth.
+
+**Not yet verified:** which Claude models the university's Bedrock account permits; the pilot's
+first call checks both IDs.
+
+**Source:** instructor's 10-27 session notes and Review #7 (2026-11-01); D-002, D-006, D-024, D-048, D-140,
+D-170; Maynez et al. 2020
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge`); `src/configs/metrics/xsum_ground_truth.yaml`
+**Supersedes:** —
+
+---
+
+### D-173 · 2026-11-02 · Ground-truth labelers: Claude Opus 5 and Claude Sonnet 4.5, the two the university account may call; Sonnet runs without effort or thinking
+
+**Decision:** the D-172 labelers are the two Claude models the university's Bedrock role is
+permitted to invoke, called through Bedrock's InvokeModel endpoint by inference profile.
+
+| Item | Value | Reason |
+| --- | --- | --- |
+| Primary labeler | `us.anthropic.claude-opus-5`, effort `high`, adaptive thinking | recommended by the instructor; invocable |
+| Second labeler | `us.anthropic.claude-sonnet-4-5-20250929-v1:0`, no effort setting and no thinking | the only invocable Sonnet; it accepts no `effort` setting, and its thinking needs a token budget, which was not adopted |
+| Client | `anthropic.AnthropicBedrock` (InvokeModel) | the endpoint that serves the account's inference profiles; the Bedrock Messages endpoint returned 403 |
+
+Checked on 2026-11-02 with one short call per ID: these two IDs answered. These returned 403:
+`us.anthropic.claude-opus-5-5`, `us.anthropic.claude-opus-4-8`, `us.anthropic.claude-sonnet-5-5`,
+`us.anthropic.claude-sonnet-5`, `global.anthropic.claude-sonnet-5`, `us.anthropic.claude-sonnet-4-6`,
+`us.anthropic.claude-haiku-4-5-20251001-v1:0` and `global.anthropic.claude-sonnet-4-5-20250929-v1:0`;
+`anthropic.claude-opus-5` and `anthropic.claude-opus-5-5` through the Bedrock Messages endpoint
+also returned 403. Both IDs returned schema-valid JSON under
+`output_config.format`, and Opus 5 accepted `effort`.
+
+**Consequence:** the labelers now differ in model generation and in reasoning setup (Opus thinks,
+Sonnet does not), not in model alone as D-172 intended. Their agreement still measures how
+reliable a single label is; a disagreement goes to human review either way.
+
+**Source:** D-172; the 2026-11-02 access calls; the instructor's recommendation of
+`us.anthropic.claude-opus-5`
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge.models`, `metrics.claude_judge.efforts`);
+`src/component/factagent_bench/metrics/claude_judge.py` (client)
+**Supersedes:** D-172 — only its labeler, effort and client rows
+
+---
+
+### D-175 · 2026-11-02 · Claude pilot (v1): both labelers below MiniCheck and too strict; prompt v2 adds one exception for well-known facts, tested on a held-out half
+
+**Finding:** the D-172 pilot ran on all 558 AggreFact-XSum items with prompt
+`xsum_claim_check@v1` (15 min, no unlabelled item). Record:
+`~/.cache/factagent_bench/metrics/validation/claude_judge-20261102T201815Z.json`.
+
+| Labeler | Balanced accuracy | Recall, unfaithful | Recall, faithful | Rated faithful | Tokens |
+| --- | --- | --- | --- | --- | --- |
+| MiniCheck-FT5 (target) | 74.3 | — | — | — | — |
+| Opus 5, effort high | 69.4 | 0.974 | 0.414 | 22.4% | 1.18 M |
+| Sonnet 4.5, no thinking | 72.5 | 0.919 | 0.530 | 31.0% | 0.70 M |
+
+285 of the 558 items are labelled faithful by humans. The two labelers agree on 83.2% of items.
+Both catch nearly every unfaithful summary and reject about half the faithful ones.
+
+**Why, from 18 of the human-faithful items the labelers rejected** (seeded draw, 14 rejected by both
+of 113, 4 rejected by Opus only of 54):
+
+- Rejected by both: 9 of 14 are errors the human label missed, e.g. "Corbyn said he would allow a
+  free vote" where the article says he said "No"; a quote attributed to Blatter that the article
+  gives to Jeffrey Webb. 5 of 14 are borderline strict ("live" for "almost live"; "75 years ago"
+  with no date given).
+- Rejected by Opus only: all 4 are well-known facts absent from the article: a first name ("Paulo"
+  Duarte, "William" Ruto), a nationality (Venus Williams, American), a court's name. v1 asks for
+  exactly this: "A claim that is true in the world but absent from the article is unsupported."
+
+**Decision:** prompt `xsum_claim_check@v2` is v1 with one exception: a widely known fact that only
+identifies a person, organisation or place the article names (a well-known person's full or first
+name, their well-known title or role, their nationality) is supported, if common knowledge and
+certainly true. Every other rule is unchanged; a guess about a date, number, place, cause or who did
+what stays unsupported. This changes D-172's rule on purpose: the human labels the labelers are
+checked against accept such facts, and a summary is not made less faithful by naming who the
+article is about.
+
+**Test:** both labelers run v2 on a held-out half of AggreFact-XSum: 279 items drawn with seed 123
+from the 537 not read while writing v2 (`pilot_read_items`: the 18 above and the 3 printed first).
+v1 is scored on the same 279 items from the record above, with no new calls, so the comparison is
+paired. v2 replaces v1 for the 1,100-output check only if it raises balanced accuracy for the
+labeler(s) used, without lowering unfaithful-recall by more than it gains on faithful items.
+
+**Source:** the v1 record above; D-172, D-173
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge.prompt_version`, `pilot_items`,
+`pilot_read_items`); `src/component/factagent_bench/metrics/claude_judge.py` (`PROMPTS`);
+`src/component/factagent_bench/metrics/reproduce.py` (`_pilot_indices`)
+**Supersedes:** D-172 — only its labelling rule for well-known facts, and only once the held-out
+test supports v2
+
+---
+
+### D-176 · 2026-11-02 · Prompt v2 on the held-out half: Opus improves, Sonnet drops on items v2 does not touch; Sonnet labels at temperature 0
+
+**Finding:** both labelers ran `xsum_claim_check@v2` on the 279 held-out items of D-175 (7.5 min,
+0.97 M tokens, no unlabelled item). Record:
+`~/.cache/factagent_bench/metrics/validation/claude_judge-20261102T210557Z.json`. v1 is scored on
+the same items from D-175's record. Paired 95% interval: bootstrap over the 279 items, 2,000
+resamples, seed 123.
+
+| Labeler | v1 | v2 | v2 − v1 (95% CI) | Recall, unfaithful v1 → v2 | Recall, faithful v1 → v2 |
+| --- | --- | --- | --- | --- | --- |
+| Opus 5 | 71.6 | 74.8 | +3.2 (−0.6, +7.2) | 0.978 → 0.942 | 0.454 → 0.553 |
+| Sonnet 4.5 | 74.0 | 71.2 | −2.8 (−5.6, −0.2) | 0.906 → 0.899 | 0.574 → 0.525 |
+
+MiniCheck-FT5's target is 74.3. Agreement between the labelers rose from 81.0% to 87.1%.
+
+Opus: 26 labels moved to faithful (20 of them faithful to the human annotators), 7 moved to
+unfaithful (1). This is the effect v2 was written for, and Opus passes D-175's rule.
+
+Sonnet: 5 labels moved to faithful and 11 to unfaithful. None of the 11 involves a well-known
+fact, the only thing v2 changed; they are borderline calls ("Port Talbot" for "Neath Port Talbot",
+"a teachers' union" for a head teacher speaking at its conference), and one reply calls a claim's
+timing "correct" and still marks it unsupported. Sonnet already accepted well-known names under v1
+(D-175: all 54 Opus-only rejections). The requests sent no temperature, so each label is a fresh
+sample at the API default; the drop is consistent with run-to-run variation, which neither run
+measures. By D-175's rule as written, Sonnet fails.
+
+**Decision:** Sonnet labels at temperature 0, sent per model through `extra_body` (anthropic 1.x
+has no temperature argument; Bedrock serves Sonnet 4.5 on the API version that accepts it). Opus 5
+accepts no temperature, so its requests are unchanged. Temperature 0 makes labels close to
+repeatable, not exactly. To settle v1 against v2 for Sonnet, Sonnet runs both prompts again at
+temperature 0 on the same 279 items; the prompt is frozen from those two runs and Opus's above.
+
+**Result at temperature 0** (Sonnet only, same 279 items, records
+`claude_judge-20261102T212121Z.json` (v1) and `claude_judge-20261102T212410Z.json` (v2), no
+unlabelled item):
+
+| Sonnet 4.5 run | Balanced accuracy | Recall, unfaithful | Recall, faithful |
+| --- | --- | --- | --- |
+| v1, API default temperature | 74.0 | 0.906 | 0.574 |
+| v2, API default temperature | 71.2 | 0.899 | 0.525 |
+| v1, temperature 0 | 72.6 | 0.906 | 0.546 |
+| v2, temperature 0 | 73.3 | 0.899 | 0.567 |
+
+At temperature 0, v2 − v1 = +0.7 (−1.1, +2.4); 5 labels moved to faithful and 1 to unfaithful.
+The same prompt run at the default temperature and at 0 differs on 3.6% (v1) and 5.0% (v2) of
+items, which is the size of the earlier drop: it was run-to-run variation, not v2.
+
+**Frozen:** `xsum_claim_check@v2` for both labelers; Opus 5 effort high with no temperature,
+Sonnet 4.5 at temperature 0. On the held-out items Opus v2 and Sonnet v2 at temperature 0 agree on
+90.0% (v1, default temperature: 81.0%). Both labelers are kept: their disagreements select the
+outputs for human review, and their agreement is the reliability reported for the labels.
+
+**Source:** the D-175 and D-176 records; D-173, D-175
+**Approved:** Sameer, 2026-11-02
+**Config:** `src/configs/base.yaml` (`metrics.claude_judge.prompt_version: xsum_claim_check@v2`,
+`metrics.claude_judge.temperatures: [none, "0"]`);
+`src/component/factagent_bench/metrics/claude_judge.py` (`extra_body`)
+**Supersedes:** D-173 — only its Sonnet sampling setting (no temperature → 0)
+
+---
+
 ### D-179 · 2026-11-07 · T5 on ASQA, correctness pilot: exact-match recall weighted 2:1:1 against the citation terms, 100 steps on Llama, compared step for step with the 1:1:1 run
 
 **Decision:** Instructor Review #7 asks that T5 target correctness (`str_em`), not only citations.
@@ -7470,6 +7654,85 @@ and finds the same pattern for T5, which Opus never touched.
 **Config:** `src/configs/metrics/xsum_claim_check_t6.yaml` (branch `ground-truth-labels`);
 `src/configs/analysis/claim_check_t6_xsum.yaml`; `src/run_matrix.csv`
 **Supersedes:** — (qualifies the "Reported as" of D-210)
+
+---
+
+### D-213 · 2026-11-15 · Ground truth complete: the human sides with Opus on 147 of 179 disagreements; MiniCheck is a weak item-level judge (AUC 0.687) but agrees on direction; T5's gain is clearest on the 1.5B model
+
+**Finding:** Sameer labelled all 179 outputs on which the two Claude labelers disagreed (D-172,
+prompt `xsum_claim_check@v2`, D-176), by the rule given to the labelers: a claim is supported only
+if the article states or clearly implies it, with D-175's single exception for well-known
+identifying facts. With the 921 outputs on which the labelers agree, every one of the 1,100 outputs
+of the check `20261102_213511_xsum_ground_truth_seed0` has a ground-truth label: 627 faithful
+(57.0%), 473 unfaithful. No labeler refused. All numbers below are from run
+`20261115_061746_xsum_ground_truth_labels_seed0` (clean commit `e4a416d`).
+
+**Labelers against the human:**
+
+| Measure | Value |
+| --- | --- |
+| Labeler agreement on 1,100 outputs | 83.7%, Cohen's κ 0.668 |
+| Human sides with Opus 5 / Sonnet 4.5 on the 179 disagreements | 147 / 32 |
+| Opus said faithful (84): human faithful / unfaithful | 70 / 14 |
+| Opus said unfaithful (95): human faithful / unfaithful | 18 / 77 |
+| Accuracy against the ground truth, Opus / Sonnet (upper bound*) | 97.1% / 86.6% |
+
+\* The 921 agreed outputs count as correct for both labelers; no human checked them.
+
+Sonnet's errors run both ways, so Opus is the better single labeler, as on the held-out pilot
+(D-175, D-176).
+
+**Judges against the ground truth** (ROC AUC; balanced accuracy with the threshold at 0.5):
+
+| Outputs | n | Faithful | MiniCheck AUC | MiniCheck BAcc | AlignScore AUC | AlignScore BAcc |
+| --- | --- | --- | --- | --- | --- | --- |
+| All | 1,100 | 0.570 | 0.687 | 0.602 | 0.661 | 0.556 |
+| T0 | 400 | 0.510 | 0.719 | 0.642 | 0.661 | 0.583 |
+| T1 Self-Refine | 300 | 0.590 | 0.635 | 0.557 | 0.636 | 0.512 |
+| T5 RL-trained | 400 | 0.615 | 0.684 | 0.584 | 0.672 | 0.555 |
+
+Both judges discriminate above chance but below their validation on human-labelled XSum
+(MiniCheck 74.3 balanced accuracy on AggreFact-XSum, D-024). MiniCheck stays the better of the two,
+including on T5's outputs, where AlignScore is the training reward. Neither should be read item by
+item.
+
+**Faithful rate and paired differences under the ground truth** (100 articles, seed 0; mean of
+the per-article difference in label):
+
+| Backbone | T0 | T1 | T5 | T1 − T0 | T5 − T0 |
+| --- | --- | --- | --- | --- | --- |
+| Llama-3.1-8B | 0.67 | 0.71 | 0.74 | +0.04 | +0.07 |
+| Qwen2.5-7B | 0.58 | 0.59 | 0.63 | +0.01 | +0.05 |
+| Mistral-7B | 0.50 | 0.47 | 0.51 | −0.03 | +0.01 |
+| Qwen2.5-1.5B | 0.29 | — | 0.58 | — | +0.29 |
+
+The direction matches the 500-article MiniCheck results on every backbone (T5 above T0; T1 below
+T0 only on Mistral). No interval is reported: the paired bootstrap (D-115) is not on this branch,
+and one seed of 100 articles is a check of the judge, not a result in its own right.
+
+**Decision:**
+1. The ground truth for D-172 is the agreed label where Opus and Sonnet agree, and Sameer's label
+   on the 179 disagreements. The human labels are committed apart from the check run, which is
+   left unchanged (AGENTS.md §12.6), in `src/docs/human_labels/d172_ground_truth.csv`
+   (1 = faithful, 0 = unfaithful, as in the check's `metrics.csv`).
+2. `judge_check --ground-truth` computes every statistic of the check against that label in a run
+   of its own, recording the check run and the SHA-256 of the label file.
+3. The paper keeps MiniCheck as the headline metric, reports this table as its validation on our
+   own outputs, and states that it is reliable only in aggregate. T5 − T0 under the ground truth
+   is reported next to the MiniCheck gain, as agreement in direction.
+
+**Not done:** none of the 921 agreed outputs was re-checked by a human, so labeler accuracy is an
+upper bound; an audit of a random sample would measure it. T2 is not in the sample (D-172).
+Intervals for the paired differences wait for the D-115 bootstrap.
+
+**Source:** runs `20261102_213511_xsum_ground_truth_seed0` and
+`20261115_061746_xsum_ground_truth_labels_seed0`; Sameer's labels of 2026-11-15; D-024, D-115,
+D-172, D-175, D-176
+**Approved:** Sameer, 2026-11-15
+**Config:** `src/configs/metrics/xsum_ground_truth_labels.yaml`
+(`metrics.claude_judge.human_labels`); `src/component/factagent_bench/metrics/judge_check.py`
+(`GroundTruth`)
+**Supersedes:** —
 
 ---
 

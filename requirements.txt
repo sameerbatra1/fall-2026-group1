@@ -51,7 +51,8 @@ ruff==0.16.7
 black==26.5.1
 
 # --- T6 weight editing ---------------------------------------------------------------------------
-# Claude on Amazon Bedrock edits the weights (D-200, D-201). The bedrock extra brings botocore,
-# which signs the AWS requests; credentials come from the standard AWS chain.
+# Claude on Amazon Bedrock edits the weights (D-200, D-201) and labels the ground-truth sample
+# (D-172). The bedrock extra brings botocore, which signs the AWS requests; credentials come from
+# the standard AWS chain.
 anthropic[bedrock]==1.5.0
 botocore==1.43.123
