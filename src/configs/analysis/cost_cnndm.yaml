@@ -1,0 +1,87 @@
+# Cost, latency and break-even (H4, H5a) on tier1_cnndm: every topology against T0, read from results/.
+#
+#   python3 src/run_analysis.py --config src/configs/analysis/cost_cnndm.yaml \
+#       --set run.owner=sameer
+#
+# CPU only; generates nothing. Runs: the latest clean run of each topology, backbone and seed.
+# T5 here is its XSum adapter, trained once on XSum; the cost is that fine-tune's.
+# Heterogeneous T3 and T4 are listed under the backbone their manifests name.
+defaults: [../base]
+name: cost_cnndm
+
+analysis:
+  task: tier1_cnndm
+  baseline: t0_single_agent
+  metrics: [minicheck, alignscore]
+  bootstrap:
+    n_resamples: 10000
+    seed: 123
+    ci_level: 0.95
+  cost:
+    per_items: 500
+    gain_metric: minicheck
+    trained_topology: t5_rl_agent
+    # T5's one-off XSum fine-tune, GPU-hours wall clock on one A10G.
+    training:
+      - {backbone: qwen2.5-7b-instruct, gpu_hours: 33.0, source: D-068}
+      - {backbone: llama-3.1-8b-instruct, gpu_hours: 36.1, source: D-068}
+      - {backbone: mistral-7b-instruct-v0.3, gpu_hours: 58.0, source: D-068}
+  runs:
+    # t0_single_agent
+    - 20260930_164611_t0_single_agent_tier1_cnndm_qwen2.5-7b-instruct_seed0
+    - 20260930_175628_t0_single_agent_tier1_cnndm_qwen2.5-7b-instruct_seed1
+    - 20260930_190625_t0_single_agent_tier1_cnndm_qwen2.5-7b-instruct_seed2
+    - 20260930_223824_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0
+    - 20260930_230857_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1
+    - 20260930_233844_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - 20260930_171441_t0_single_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed0
+    - 20260930_182547_t0_single_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed1
+    - 20260930_193530_t0_single_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed2
+    # t1_self_refine
+    - 20261107_234705_t1_self_refine_tier1_cnndm_qwen2.5-7b-instruct_seed0
+    - 20261108_001928_t1_self_refine_tier1_cnndm_qwen2.5-7b-instruct_seed1
+    - 20261108_004917_t1_self_refine_tier1_cnndm_qwen2.5-7b-instruct_seed2
+    - 20261107_182824_t1_self_refine_tier1_cnndm_llama-3.1-8b-instruct_seed0
+    - 20261107_201329_t1_self_refine_tier1_cnndm_llama-3.1-8b-instruct_seed1
+    - 20261107_215659_t1_self_refine_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - 20261108_012008_t1_self_refine_tier1_cnndm_mistral-7b-instruct-v0.3_seed0
+    - 20261108_023642_t1_self_refine_tier1_cnndm_mistral-7b-instruct-v0.3_seed1
+    - 20261108_034732_t1_self_refine_tier1_cnndm_mistral-7b-instruct-v0.3_seed2
+    # t2_critique_revise
+    - 20261116_003027_t2_critique_revise_tier1_cnndm_qwen2.5-7b-instruct_seed0
+    - 20261116_010628_t2_critique_revise_tier1_cnndm_qwen2.5-7b-instruct_seed1
+    - 20261116_014032_t2_critique_revise_tier1_cnndm_qwen2.5-7b-instruct_seed2
+    - 20261115_193742_t2_critique_revise_tier1_cnndm_llama-3.1-8b-instruct_seed0
+    - 20261115_211843_t2_critique_revise_tier1_cnndm_llama-3.1-8b-instruct_seed1
+    - 20261115_225518_t2_critique_revise_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - 20261115_104650_t2_critique_revise_tier1_cnndm_mistral-7b-instruct-v0.3_seed0
+    - 20261115_134550_t2_critique_revise_tier1_cnndm_mistral-7b-instruct-v0.3_seed1
+    - 20261115_164119_t2_critique_revise_tier1_cnndm_mistral-7b-instruct-v0.3_seed2
+    # t3_debate
+    - 20261108_140040_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed0
+    - 20261108_160358_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed1
+    - 20261108_180718_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    # t4_pev
+    - 20261107_151145_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed0
+    - 20261107_182438_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed1
+    - 20261107_213004_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed2
+    - 20261108_003735_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed0
+    - 20261108_043919_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed1
+    - 20261108_083611_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - 20261108_123914_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed0
+    - 20261108_174640_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed1
+    - 20261108_224912_t4_pev_tier1_cnndm_mistral-7b-instruct-v0.3_seed2
+    # t4_pev_hetero
+    - 20261117_015834_t4_pev_hetero_tier1_cnndm_qwen2.5-7b-instruct_seed0
+    - 20261117_015928_t4_pev_hetero_tier1_cnndm_qwen2.5-7b-instruct_seed1
+    - 20261117_020138_t4_pev_hetero_tier1_cnndm_qwen2.5-7b-instruct_seed2
+    # t5_rl_agent
+    - 20261023_173133_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed0
+    - 20261023_191814_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed1
+    - 20261023_210442_t5_rl_agent_tier1_cnndm_qwen2.5-7b-instruct_seed2
+    - 20261023_184340_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0
+    - 20261023_202957_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1
+    - 20261023_221601_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - 20261023_180301_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed0
+    - 20261023_194907_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed1
+    - 20261023_213544_t5_rl_agent_tier1_cnndm_mistral-7b-instruct-v0.3_seed2

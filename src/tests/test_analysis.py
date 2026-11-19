@@ -25,8 +25,10 @@ from factagent_bench.config import (
     AnalysisConfig,
     BootstrapConfig,
     ConfigError,
+    CostConfig,
     ExperimentConfig,
     RunConfig,
+    TrainingCost,
     load_config,
 )
 
@@ -284,6 +286,14 @@ class TestSourceRun:
         with pytest.raises(AnalysisError, match=match):
             read_source_run(path, keys)
 
+    def test_a_run_without_a_trace_is_read_only_when_allowed(self, tmp_path):
+        path = _write_run(tmp_path, "r", "t0_single_agent", 0, _baseline_questions(0.5))
+        (path / "trace.jsonl").unlink()
+        with pytest.raises(FileNotFoundError):
+            read_source_run(path, METRICS)
+        run = read_source_run(path, METRICS, require_trace=False)
+        assert run.calls == {} and run.trace_sha256 == "" and set(run.scores) == {"q1", "q2", "q3"}
+
     def test_refuses_a_missing_directory(self, tmp_path):
         with pytest.raises(AnalysisError, match="no run directory"):
             read_source_run(tmp_path / "absent", METRICS)
@@ -397,6 +407,88 @@ class TestDiagnostics:
         refusal = summary["paired"]["t1_self_refine"]["qwen2.5-7b-instruct"]["refusal"]
         assert refusal["baseline"] == pytest.approx(0.5)
         assert "paired" in summary
+
+    def _cost_run(self, tmp_path, training=None):
+        if training is None:
+            training = (TrainingCost("qwen2.5-7b-instruct", 2.0, "D-x"),)
+        # topology -> (minicheck, tokens per item, seconds per item); same on every question.
+        cells = {
+            "t0_single_agent": (0.5, 100, 1.0),
+            "t1_self_refine": (0.6, 500, 5.0),
+            "t2_critique_revise": (0.8, 300, 3.0),
+            "t3_debate": (0.5, 900, 9.0),
+            "t5_rl_agent": (0.7, 100, 1.0),
+        }
+        results, runs = tmp_path / "results", []
+        for topology, (minicheck, tokens, seconds) in cells.items():
+            for seed in (0, 1):
+                run_id = (
+                    f"20261101_00000{seed}_{topology}_tier2_asqa_qwen2.5-7b-instruct_seed{seed}"
+                )
+                # T3's calls carry debater roles, not the generator's, as in the real runs.
+                call = (
+                    ("debater_a", "A.", 10, "stop")
+                    if topology == "t3_debate"
+                    else _answer("A.", 10)
+                )
+                questions = {
+                    q: ((minicheck, 0.0, tokens, seconds), [call]) for q in ("q1", "q2", "q3")
+                }
+                columns = (*METRICS, "total_tokens", "wall_clock_s")
+                _write_run(results, run_id, topology, seed, questions, columns=columns)
+                runs.append(run_id)
+        cfg = _config(runs, cost=CostConfig(training=training))
+        path = TopologyDiagnostics(cfg, tmp_path, split_sentences=_split).run()
+        return json.loads((path / "summary.json").read_text(encoding="utf-8"))
+
+    def test_cost_per_item_and_ratio_to_t0(self, tmp_path):
+        cost = self._cost_run(tmp_path)["cost"]
+        t1 = cost["t1_self_refine"]["qwen2.5-7b-instruct"]
+        assert t1["tokens_per_item"] == pytest.approx(500)
+        assert (t1["tokens_ratio"], t1["seconds_ratio"]) == (pytest.approx(5), pytest.approx(5))
+        assert t1["extra_seconds_per_item"] == pytest.approx(4.0)
+        assert t1["gpu_hours_per_items"] == pytest.approx(5.0 * 500 / 3600)
+        assert cost["t0_single_agent"]["qwen2.5-7b-instruct"]["seconds_ratio"] == pytest.approx(1)
+
+    def test_break_even_against_each_topology(self, tmp_path):
+        even = self._cost_run(tmp_path)["break_even"]
+        t5 = even["t5_rl_agent"]["qwen2.5-7b-instruct"]
+        # 2.0 GPU-h of training and no extra inference time, for +0.2 MiniCheck = 20 points.
+        assert t5["gpu_hours_per_point"] == pytest.approx(0.1)
+        assert t5["source"] == "D-x"
+        # T1 gains 0.1 at 4 s more per item: 2 h x 3600 s / 4 s = 1,800 items.
+        t1 = even["t5_rl_agent_vs_t1_self_refine"]["qwen2.5-7b-instruct"]
+        assert t1["items"] == pytest.approx(1800) and t1["reason"] == ""
+        t2 = even["t5_rl_agent_vs_t2_critique_revise"]["qwen2.5-7b-instruct"]
+        assert t2["items"] is None and t2["reason"] == "trained topology gains less"
+        t3 = even["t5_rl_agent_vs_t3_debate"]["qwen2.5-7b-instruct"]
+        assert t3["items"] is None and t3["reason"] == "other topology does not gain"
+
+    def test_a_topology_without_generator_calls_needs_the_cost_section(self, tmp_path):
+        run_id = "20261101_000000_t3_debate_tier2_asqa_qwen2.5-7b-instruct_seed0"
+        questions = {q: ((0.5, 0.0), [("debater_a", "A.", 10, "stop")]) for q in ("q1", "q2", "q3")}
+        _write_run(tmp_path / "results", run_id, "t3_debate", 0, questions)
+        base = "20261101_000001_t0_single_agent_tier2_asqa_qwen2.5-7b-instruct_seed0"
+        _write_run(tmp_path / "results", base, "t0_single_agent", 0, _baseline_questions(0.5))
+        with pytest.raises(AnalysisError, match="no generated answer"):
+            TopologyDiagnostics(_config([base, run_id]), tmp_path, split_sentences=_split).run()
+
+    def test_no_break_even_without_a_training_cost(self, tmp_path):
+        assert self._cost_run(tmp_path, training=())["break_even"] == {}
+
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{"per_items": 0}, {"training": (TrainingCost("b", 1.0), TrainingCost("b", 2.0))}],
+    )
+    def test_invalid_cost_raises(self, kwargs):
+        with pytest.raises(ConfigError):
+            CostConfig(**kwargs)
+
+    def test_cost_gain_metric_must_be_reported(self):
+        with pytest.raises(ConfigError, match="gain_metric"):
+            AnalysisConfig(
+                task="t", runs=("a",), metrics=("str_em",), cost=CostConfig(gain_metric="minicheck")
+            )
 
     def test_needs_the_analysis_group(self, tmp_path):
         cfg = ExperimentConfig(run=RunConfig(owner="sameer"))
