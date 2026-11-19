@@ -57,6 +57,10 @@ class AnalysisConfig:
             Empty reports none.
         baseline: Topology every other topology is compared with (D-115: T0).
         bootstrap: The confidence-interval settings (D-115).
+        pair_exclude: A ``metrics.csv`` key, e.g. ``refusal``. When set, the paired gain is also
+            reported on the pairs where neither output has it non-zero (D-162, D-166): seeds are
+            matched by number, each question averages its kept seeds, and a question with no kept
+            seed is left out. Empty reports only the gain over all questions.
     """
 
     task: str
@@ -65,6 +69,7 @@ class AnalysisConfig:
     length_metrics: tuple[str, ...] = ()
     baseline: str = "t0_single_agent"
     bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+    pair_exclude: str = ""
 
     def __post_init__(self) -> None:
         if not self.task:
@@ -77,6 +82,10 @@ class AnalysisConfig:
         extra = sorted(set(self.length_metrics) - set(self.metrics))
         if extra:
             raise ConfigError(f"analysis.length_metrics must be among analysis.metrics: {extra}")
+        if not isinstance(self.pair_exclude, str):
+            raise ConfigError(
+                f"analysis.pair_exclude must be a metric name, got {self.pair_exclude!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True)

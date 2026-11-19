@@ -137,10 +137,10 @@ class TopologyDiagnostics:
         Raises:
             AnalysisError: If a source run cannot be read or the runs do not form a comparison.
         """
-        sources = [
-            read_source_run(self._results / run_id, self._analysis.metrics)
-            for run_id in self._analysis.runs
-        ]
+        keys = self._analysis.metrics
+        if self._analysis.pair_exclude and self._analysis.pair_exclude not in keys:
+            keys = (*keys, self._analysis.pair_exclude)
+        sources = [read_source_run(self._results / run_id, keys) for run_id in self._analysis.runs]
         groups = self._group(sources)
         manifest = {
             "source_runs": [
@@ -229,6 +229,10 @@ class TopologyDiagnostics:
                 continue
             base_rows = records[(baseline, backbone)]
             sections["paired"][topology][backbone] = self._paired(rows, base_rows)
+            if self._analysis.pair_exclude:
+                sections["paired_excluding"][topology][backbone] = self._paired_excluding(
+                    rows, base_rows
+                )
             if self._analysis.length_metrics:
                 sections["length_adjusted"][topology][backbone] = self._length(rows, base_rows)
             if any(r["feedback_kinds"] for r in rows):
@@ -252,6 +256,40 @@ class TopologyDiagnostics:
                 "low": interval.low,
                 "high": interval.high,
             }
+        return result
+
+    def _paired_excluding(
+        self, rows: list[dict[str, Any]], base_rows: list[dict[str, Any]]
+    ) -> dict:
+        """The paired gain on the pairs where neither output is flagged by ``pair_exclude``.
+
+        Seeds are matched by number; each question averages its kept seeds' differences, and a
+        question with no kept seed is left out (D-162, as the T1 and T4 RAGTruth entries).
+        """
+        flag = self._analysis.pair_exclude
+        topo = {(r["example_id"], r["seed"]): r for r in rows}
+        base = {(r["example_id"], r["seed"]): r for r in base_rows}
+        kept: dict[str, list[tuple[dict[str, Any], dict[str, Any]]]] = defaultdict(list)
+        for key, base_row in base.items():
+            topo_row = topo.get(key)
+            if topo_row is not None and not base_row[flag] and not topo_row[flag]:
+                kept[key[0]].append((topo_row, base_row))
+        questions = sorted(kept)
+        if not questions:
+            raise AnalysisError(f"no pair is left once {flag!r} outputs are excluded")
+        result: dict[str, Any] = {
+            "flag": flag,
+            "n_questions": len(questions),
+            "n_questions_all": len({r["example_id"] for r in base_rows}),
+        }
+        for metric in self._analysis.metrics:
+            if metric == flag:
+                continue
+            diffs = np.array(
+                [np.mean([t[metric] - b[metric] for t, b in kept[q]]) for q in questions]
+            )
+            interval = self._bootstrap.mean(diffs)
+            result[metric] = {"gain": interval.estimate, "low": interval.low, "high": interval.high}
         return result
 
     def _length(self, rows: list[dict[str, Any]], base_rows: list[dict[str, Any]]) -> dict:
