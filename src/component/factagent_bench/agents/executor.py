@@ -2,7 +2,8 @@
 integration prompt (Wang et al. 2023, §4.1), and rewrites it from the Verifier's report in the
 layout of CoVe's final verified response (Dhuliawala et al. 2023, App. A). On ASQA it answers
 the question from the plan under ALCE's citation rules (D-220), and on SAMSum it summarizes the
-dialogue with no length set, as T0 does (D-221)."""
+dialogue with no length set, as T0 does (D-221). On RAGTruth it follows the released request,
+shown in place of the article (D-230)."""
 
 from __future__ import annotations
 
@@ -18,11 +19,14 @@ from .base import Agent, AgentError, VersionedTemplate
 from .planner import (
     ASQA_PLAN,
     CNNDM_SUMCOT_PLAN,
+    RAGTRUTH_QA_PLAN,
+    RAGTRUTH_SUMMARY_PLAN,
     SAMSUM_SUMCOT_PLAN,
     XSUM_SUMCOT_PLAN,
     PlanPromptTemplate,
     qa_source,
 )
+from .self_refine_prompts import released_request
 
 __all__ = [
     "ASQA_EXECUTE",
@@ -32,6 +36,9 @@ __all__ = [
     "ExecutePromptTemplate",
     "Executor",
     "QAExecutePromptTemplate",
+    "RAGTRUTH_QA_EXECUTE",
+    "RAGTRUTH_SUMMARY_EXECUTE",
+    "ReleasedRequestExecutePromptTemplate",
     "SAMSUM_SUMCOT_EXECUTE",
 ]
 
@@ -106,6 +113,19 @@ class QAExecutePromptTemplate(ExecutePromptTemplate):
         return f"{qa_source(example, self.label)}\n\n{self.plan.questions}\n{plan_text}"
 
 
+@dataclass(frozen=True, slots=True)
+class ReleasedRequestExecutePromptTemplate(ExecutePromptTemplate):
+    """The request for RAGTruth: the released request, without its ``output:`` cue, replaces the
+    article (D-230), as the Planner shows it.
+
+    Raises:
+        AgentError: On render, if the source is not a released prompt ending with the cue.
+    """
+
+    def _planned(self, example: Example, plan_text: str) -> str:
+        return f"{released_request(example.source)}\n\n{self.plan.questions}\n{plan_text}"
+
+
 #: Wang et al. 2023 (arXiv 2305.13412), §4.1 Stage 2, footnote 5: the XSum request, verbatim,
 #: after the article, the questions and their answers. ``revise`` is ours: CoVe's final step is
 #: few-shot and its demonstrations are not published, so a zero-shot revision needs the request.
@@ -166,12 +186,44 @@ ASQA_EXECUTE = QAExecutePromptTemplate(
     reply="Reply with only the answer.",
 )
 
+#: D-230: SumCoT's "Let's integrate the above information and", then the released request's task
+#: by reference, its word limit named as T1's and T3's RAGTruth prompts name it (D-191, D-197).
+#: ``revise`` says "news" for "article"; ``reply`` as for XSum.
+RAGTRUTH_SUMMARY_EXECUTE = ReleasedRequestExecutePromptTemplate(
+    name="ragtruth_summary_sumcot_execute",
+    version="v1",
+    plan=RAGTRUTH_SUMMARY_PLAN,
+    integrate=(
+        "Let's integrate the above information and summarize the news, following the request "
+        "above, including its word limit:"
+    ),
+    revise="Correct the summary so that every fact in it is supported by the news.",
+    reply=XSUM_SUMCOT_EXECUTE.reply,
+)
+
+#: D-230: as for Summary, answering the question; "following the request above" keeps its
+#: passages-only rule and its fallback sentence for unanswerable questions. ``revise`` and ``reply``
+#: as for ASQA, with "passages" for "search results".
+RAGTRUTH_QA_EXECUTE = ReleasedRequestExecutePromptTemplate(
+    name="ragtruth_qa_execute",
+    version="v1",
+    plan=RAGTRUTH_QA_PLAN,
+    integrate=(
+        "Let's integrate the above information and answer the question, following the request "
+        "above:"
+    ),
+    revise="Correct the answer so that every fact in it is supported by the passages.",
+    reply=ASQA_EXECUTE.reply,
+)
+
 #: Dataset name -> the Executor's template. A dataset without an entry cannot be executed for.
 EXECUTE_TEMPLATES: dict[str, ExecutePromptTemplate] = {
     "tier1_xsum": XSUM_SUMCOT_EXECUTE,
     "tier1_cnndm": CNNDM_SUMCOT_EXECUTE,
     "tier1_samsum": SAMSUM_SUMCOT_EXECUTE,
     "tier2_asqa": ASQA_EXECUTE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_EXECUTE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_EXECUTE,
 }
 
 

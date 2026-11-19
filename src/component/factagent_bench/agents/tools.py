@@ -25,6 +25,7 @@ __all__ = [
     "classify_claim",
     "rank_entailment",
     "NLIFactCheckTool",
+    "is_truncation_error",
 ]
 
 logger = get_logger(__name__)
@@ -36,6 +37,12 @@ MAX_INPUT_TOKENS = 512
 #: D-228: premises per forward pass. 8 pairs at the 512-token cap peak at 2.84 GiB with the model's
 #: weights (A10G, D-216), inside what vLLM leaves free at a 0.75 memory share.
 NLI_BATCH_SIZE = 8
+
+
+def is_truncation_error(error: Exception) -> bool:
+    """Whether a tokenizer call failed because the second sequence alone exceeds ``max_length``
+    under ``only_first`` truncation (D-231)."""
+    return "Sequence to truncate too short" in str(error)
 
 
 @dataclass(frozen=True, slots=True)
