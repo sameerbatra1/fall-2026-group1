@@ -1,0 +1,133 @@
+{
+  "run_id": "20261119_230217_tier3_qa_t5_asqa_seed0",
+  "owner": "sameer",
+  "config_name": "tier3_qa_t5_asqa",
+  "started_at": "2026-11-19T23:02:17.593607+00:00",
+  "git": {
+    "sha": "439b0d4bc14d81f2849c3fd657d4712055b0d8e2",
+    "branch": "tier3-analysis",
+    "dirty": false,
+    "untracked_files": 2
+  },
+  "seeding": {
+    "seed": 0,
+    "python": true,
+    "numpy": "2.4.6",
+    "torch": "2.13.0+cu130",
+    "torch_cuda": true,
+    "deterministic": false
+  },
+  "gpu": {
+    "available": true,
+    "name": "NVIDIA A10G",
+    "total_vram_gib": 22.06,
+    "driver": "595.99.02",
+    "cuda": "13.0"
+  },
+  "libraries": {
+    "torch": "2.13.0",
+    "transformers": "5.17.0",
+    "vllm": "0.27.1",
+    "trl": "1.14.1",
+    "peft": "0.21.2",
+    "bitsandbytes": "0.50.2",
+    "datasets": "5.0.1",
+    "accelerate": "1.15.0",
+    "numpy": "2.4.6"
+  },
+  "python": "3.14.4",
+  "platform": "Linux-7.0.0-1017-aws-x86_64-with-glibc2.43",
+  "hostname": "ip-10-0-2-107",
+  "source_runs": [
+    {
+      "run_id": "20261031_190450_t0_single_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0",
+      "metrics_sha256": "48960b459d84b9301ef6bdebaa3588d9642cc0463cc19538b918be42df9995e4",
+      "trace_sha256": "b5414de385102997beae7b8eacb6c72f8b139b4d5ee994c13dab88911101b8a7"
+    },
+    {
+      "run_id": "20261031_200109_t0_single_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed1",
+      "metrics_sha256": "5c002078ae5287051f2f1f7efd3e3d226b2baa325c0d36f5e6cb5cce8f8c42c8",
+      "trace_sha256": "c45b972684b8c7d28b4a485fb732a0581f75ed0d56620c7bdbc8dd72c41b17b5"
+    },
+    {
+      "run_id": "20261031_205446_t0_single_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2",
+      "metrics_sha256": "b82eabfb3a01bd218c931031f9a6e94e0f7dab87da5c4d8e40b6b16325b8ba8e",
+      "trace_sha256": "9063045ecc54a7723b70a8efa23cc037edd3507bf12f4a119bda7cee7e191164"
+    },
+    {
+      "run_id": "20261031_160937_t0_single_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0",
+      "metrics_sha256": "b53231fecd4846c3003b064f51352c46276d88aedacd4ec38b6c962574799e94",
+      "trace_sha256": "e15a2532c488cdad0f811aef75f15f5ae34b63aa54086f2ddc553d75e8da546e"
+    },
+    {
+      "run_id": "20261031_170739_t0_single_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed1",
+      "metrics_sha256": "9deb3f60e1ed64f5cccc2016cc66834f349231741f9e5230fe0e957880b4244c",
+      "trace_sha256": "c04ec1898531833027e4c1313554fdded2faed1848d3c12201d03e58a1822b40"
+    },
+    {
+      "run_id": "20261031_180603_t0_single_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2",
+      "metrics_sha256": "fdb9297ddd83a423da57c6ce9f36405038a0201c6a7d04cc34698865d80e0059",
+      "trace_sha256": "763405f188f405d5d5df3cb73374b23c248c02d8d7258dc98f767e56cb927298"
+    },
+    {
+      "run_id": "20261031_214837_t0_single_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed0",
+      "metrics_sha256": "1cb18ab6a9aa1432cd62497fe8017d23fa26159aa049425a5d40ec9087438ac6",
+      "trace_sha256": "46639df76c30ebe6f5ad0dfb931bdf4315560b6c7be90ea16a63087d7f493b0a"
+    },
+    {
+      "run_id": "20261031_223551_t0_single_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1",
+      "metrics_sha256": "3b4aad1562999d1add643248ab3f81c4738749c8940f9387efe9f39941c1a200",
+      "trace_sha256": "0db266801d20c6029fb4ef2daf7f80b68afee11add2e3af937f5a9e1dfe1b058"
+    },
+    {
+      "run_id": "20261031_231758_t0_single_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed2",
+      "metrics_sha256": "fa98f3b79323895fc8baac0c18a245530c24871bc7c624120c4edd6cf35eadf8",
+      "trace_sha256": "bc255ab8c16b8d68a5bb78eed263dc20256f3af8bbb1029fa25eb0ee22cd1774"
+    },
+    {
+      "run_id": "20261031_192102_t5_rl_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0",
+      "metrics_sha256": "73dbd49fcb632da4e6c4d3855bcb2a04843da51145e5d4124e4994fe98d46c83",
+      "trace_sha256": "4f74bc62ba4bbbb91a499ec6c68f64638548537b72908bcd0ba7c616dc996bf9"
+    },
+    {
+      "run_id": "20261031_201459_t5_rl_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed1",
+      "metrics_sha256": "e96e61f28fdb250ef6c10f866d3ab6253ef26e53e13a32580afb75b51d1cde64",
+      "trace_sha256": "b97c3eb8fb33aed1aa3c5fcbf0927953a3b0f414372134d209fa09d7d35adfdc"
+    },
+    {
+      "run_id": "20261031_210835_t5_rl_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2",
+      "metrics_sha256": "e18371bb9ae3cc3d6e35d2e44274a368572cd0ef908694109b3d55bf8cf5ce22",
+      "trace_sha256": "0e739bac88e7ea38ad96b39e90edd8fef96e34addd6035ef8b31aa605e719cfd"
+    },
+    {
+      "run_id": "20261031_161943_t5_rl_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0",
+      "metrics_sha256": "4d155aae056ba83c7a89d428740a30f371b65eaf1e0bfaa95b46fe3d7f82b41f",
+      "trace_sha256": "462a9ea4a3c0bfaa3187f9c7ecf20ce3909ed54d36b921391cabe978ace5ed40"
+    },
+    {
+      "run_id": "20261031_171727_t5_rl_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed1",
+      "metrics_sha256": "ad340446a77c6716946fa92955f7ba10e4a2942d13cd1dece8b26c23c45f28a9",
+      "trace_sha256": "129cf7cfdfff2340d04e0a9a2c876f307993554e545e9bb48c80ab7eb2aaa31b"
+    },
+    {
+      "run_id": "20261031_181614_t5_rl_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2",
+      "metrics_sha256": "c26b12aed3f9f8a7720f5d89e506beec0347e34a118ecc86a5d279d8174d2044",
+      "trace_sha256": "b6200f74368644ae73d332306ae922e5ad55230311e4b5139614d3304de0f788"
+    },
+    {
+      "run_id": "20261031_221006_t5_rl_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed0",
+      "metrics_sha256": "eb7008ae1e161144d19d85c39ca4c3fcc3d541db7cc46b63496fdf23e03d0323",
+      "trace_sha256": "1b3c299a31dfe11b33a0edf00a58a36106e8805762cecddca7f300497b9d2181"
+    },
+    {
+      "run_id": "20261031_225252_t5_rl_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1",
+      "metrics_sha256": "3b4c21c7b84d59ea31847cc8397eff1f6c1493226286db9061f5942eed90509b",
+      "trace_sha256": "3ac52f209f452c173fb683d785ce665e1b3ed09bb58b947d50550cbd082adb6d"
+    },
+    {
+      "run_id": "20261031_233435_t5_rl_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed2",
+      "metrics_sha256": "da85f9a9b615953383defa66e4dddbf03c833215309449242df57fd1dbe95269",
+      "trace_sha256": "2211fa5d61332318eb72d3a418fd429b187955323f85820ef68189952a5c1f62"
+    }
+  ]
+}

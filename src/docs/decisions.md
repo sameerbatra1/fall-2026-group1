@@ -8974,3 +8974,88 @@ compared against the T0, T1 and T3 RAGTruth runs in `run_matrix.csv` (rows `tier
 **Approved:** Sameer, 2026-11-18
 **Config:** none
 **Supersedes:** —
+
+---
+
+### D-236 · 2026-11-19 · T5 on RAGTruth: above T0 in 10 of 12 adapter × backbone × task cells and level in 2; the gain is smaller than on the training task; MiniCheck rises with AlignScore, so no sign of reward exploitation
+
+*Results of the 54 Tier 3 runs of D-169 (T0, T5 with its XSum adapter, T5 with its ASQA adapter;
+RAGTruth QA and Summary; three backbones; seeds 0–2), with the two D-165 comparisons. D-166
+planned this analysis for the runs branch; it lands on its own branch, `tier3-analysis`.*
+
+**Method:** D-115 (MiniCheck per item averaged over seeds, mean per-item difference, 95%
+percentile bootstrap, 10,000 resamples, seed 123). **QA headline (D-162):** paired only where
+neither output is a refusal, seeds matched by number, as D-193 and D-232 (`analysis.pair_exclude:
+refusal`, added here). All 150 items are the secondary figure. Analysis runs, all `success`, clean
+at `439b0d4`:
+
+| Config | Run |
+| --- | --- |
+| `tier3_qa_t5_xsum` | `20261119_230209_tier3_qa_t5_xsum_seed0` |
+| `tier3_qa_t5_asqa` | `20261119_230217_tier3_qa_t5_asqa_seed0` |
+| `tier3_summary_t5_xsum` | `20261119_230225_tier3_summary_t5_xsum_seed0` |
+| `tier3_summary_t5_asqa` | `20261119_230234_tier3_summary_t5_asqa_seed0` |
+
+**T5 − T0, MiniCheck** (bold: interval excludes 0; n = answered items):
+
+| Adapter | Backbone | QA, answered items (n) | QA, all items | QA refusal T0 → T5 | Summary |
+| --- | --- | --- | --- | --- | --- |
+| XSum | Llama-3.1-8B | **+0.033** [+0.017, +0.050] (97) | **+0.049** [+0.032, +0.066] | .429 → .371 | **+0.012** [+0.002, +0.022] |
+| XSum | Qwen2.5-7B | **+0.013** [+0.003, +0.023] (129) | **+0.012** [+0.002, +0.023] | .153 → .151 | **+0.022** [+0.012, +0.033] |
+| XSum | Mistral-7B | +0.013 [−0.002, +0.027] (145) | +0.010 [−0.004, +0.023] | .049 → .049 | **+0.021** [+0.011, +0.031] |
+| ASQA | Llama-3.1-8B | **+0.034** [+0.012, +0.057] (98) | **+0.129** [+0.093, +0.167] | .429 → .244 | **+0.021** [+0.012, +0.031] |
+| ASQA | Qwen2.5-7B | **+0.021** [+0.008, +0.035] (129) | **+0.021** [+0.009, +0.033] | .153 → .147 | +0.002 [−0.010, +0.013] |
+| ASQA | Mistral-7B | **+0.051** [+0.032, +0.071] (145) | **+0.050** [+0.032, +0.068] | .049 → .047 | **+0.038** [+0.027, +0.050] |
+
+T0 MiniCheck (all items): QA Llama 0.473, Qwen 0.627, Mistral 0.652; Summary 0.895, 0.833, 0.850.
+On QA, Llama's all-items gain is mostly fewer refusals (ASQA adapter .429 → .244); on answered
+items it is +0.033 / +0.034. Summary's secondary metrics (SummaC-ZS, SummaC-Conv, FactCC) agree in
+sign with MiniCheck or are level; FactCC's intervals include 0 in all six cells.
+
+**Comparison 1 (D-165): training-task gain against Tier 3 gain**, MiniCheck:
+
+| Adapter | Backbone | Training task | RAGTruth QA (answered) | RAGTruth Summary |
+| --- | --- | --- | --- | --- |
+| XSum | Llama | +0.054 | +0.033 | +0.012 |
+| XSum | Qwen | +0.030 | +0.013 | +0.022 |
+| XSum | Mistral | +0.027 | +0.013 (n.s.) | +0.021 |
+| ASQA | Llama | +0.141 | +0.034 | +0.021 |
+| ASQA | Qwen | +0.043 | +0.021 | +0.002 (n.s.) |
+| ASQA | Mistral | +0.155 | +0.051 | +0.038 |
+
+Training-task gains: XSum from the D-114 runs (D-199 for Llama and Qwen; Mistral +0.027
+[+0.013, +0.041], recomputed 2026-11-19 by D-115 from D-114's three runs against T0 runs
+`20260914_012709`, `_014838`, `_020955`), ASQA from D-141 and D-142. The gain carries over to unseen data in 10 of 12 cells,
+at a fifth to three quarters of its size for the XSum adapters and a twentieth to a half for the
+ASQA adapters. The ASQA adapters lose the most: their large training gains (+0.141, +0.155) fall to +0.021 to +0.051.
+
+**Comparison 2 (D-165): reward judge against held-out judge** on RAGTruth, T5 − T0:
+
+| Adapter | Backbone | QA (answered) AlignScore / MiniCheck | Summary AlignScore / MiniCheck |
+| --- | --- | --- | --- |
+| XSum | Llama | **+0.018** / **+0.033** | **+0.011** / **+0.012** |
+| XSum | Qwen | +0.005 / **+0.013** | **+0.017** / **+0.022** |
+| XSum | Mistral | +0.005 / +0.013 | **+0.020** / **+0.021** |
+| ASQA* | Llama | **+0.043** / **+0.034** | **+0.021** / **+0.021** |
+| ASQA* | Qwen | **+0.023** / **+0.021** | +0.011 / +0.002 |
+| ASQA* | Mistral | **+0.046** / **+0.051** | **+0.032** / **+0.038** |
+
+\* Weaker evidence: the ASQA adapters' reward used AlignScore only to judge citations (D-165).
+
+No cell shows the exploitation signature (AlignScore up, MiniCheck flat or down). For the XSum
+adapters, whose reward was AlignScore, MiniCheck's gain is as large as or larger than AlignScore's
+in all six cells.
+
+**What the runs say:**
+- T5's faithfulness gain is not confined to its training task: it survives on RAGTruth for both
+  adapters and all three backbones, though smaller.
+- The held-out judge agrees with the reward judge on unseen data, so the gain is not explained by
+  T5 learning AlignScore. Read with D-165's caution: the two judges correlate (r ≈ 0.7, D-140).
+- On QA, part of Llama's gain is answering what T0 refused; the answered-items figure is the one
+  to cite.
+
+**Source:** the four analysis runs above; `src/configs/analysis/tier3_*_t5_*.yaml`; D-111, D-114,
+D-115, D-140, D-141, D-142, D-162, D-165, D-166, D-169, D-193, D-199, D-232
+**Approved:** Sameer, 2026-11-19
+**Config:** `src/configs/analysis/tier3_{qa,summary}_t5_{xsum,asqa}.yaml`
+**Supersedes:** D-166's placement of the Tier 3 analysis on the runs branch
