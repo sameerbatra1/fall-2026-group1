@@ -9717,7 +9717,59 @@ before the freeze; moving it into `judge_check` is left for after it.
 
 **Source:** the four label files above; `20261102_213511_xsum_ground_truth_seed0`; D-172, D-175,
 D-213, D-235; proposal Week 14
-**Approved:** pending (Sameer)
+**Approved:** Sameer, 2026-11-21
 **Config:** none (labels collected on paper)
 **Supersedes:** D-213's "Not done" note on the agreed outputs, and its labeler accuracies as the
 only estimate
+
+---
+
+### D-242 · 2026-11-21 · Homogeneous T3: T3's debate with every role on one backbone, debater B seeded 100 apart; 54 runs, one seed per instance
+
+*Runs the configuration the proposal's Week 7 sets out and the 17 Nov checklist had dropped
+("Homogeneous T3: not run"). T3 has so far run only heterogeneously (D-174), so its result mixes
+debate with backbone diversity; this removes that confound in H1 and gives H3 a second test.*
+
+**Decision:**
+
+| | Homogeneous T3 (`t3_debate_homo`) | Heterogeneous T3 (`t3_debate`, D-174) |
+| --- | --- | --- |
+| Backbones | debater A, debater B and the judge all on the cell's backbone, served once per run | Qwen and Mistral debate, Llama judges |
+| Debate, prompts, rounds, judge, tie rules | unchanged (D-174, D-178): round 0 + 2 rounds, identical prompts, no personas | — |
+| Request seed | debater A and the judge: the run's seed; debater B: run seed + 100 (`topology.role_seed_offsets`) | every role: the run's seed |
+| Run name | `t3_debate_homo_<task>_<backbone>_seed<n>`, by the cell's backbone | by the judge's backbone |
+| Decoding | D-007, unchanged | — |
+
+**Why a seed offset:** Du et al.'s main protocol runs copies of one model on one prompt; their
+answers differ only because sampling differs. Here each request carries a fixed seed (D-003), so
+two debaters on one backbone with one prompt and one seed would write the same first summary and
+the debate would end at once (D-007 noted this). Debater B's offset restores independent sampling
+without touching any prompt. 100, not 1: with +1, debater B in seed 0 would sample as debater A in
+seed 1 on the same article, and the three seeds would not be independent. Heterogeneous T3 keeps
+no offset, so its runs stay reproducible; the topology refuses equal debater offsets.
+
+**Runs:** 3 backbones × 6 datasets (XSum, CNN/DM, SAMSum, ASQA, RAGTruth QA, RAGTruth Summary) ×
+seeds 0–2 = 54, the frozen samples of every other topology. One seed per instance (seed 0 on
+instance 1, seed 1 on 2, seed 2 on 3), each running the 18 cells back to back, fastest task first
+(XSum, RAGTruth QA, RAGTruth Summary, SAMSum, ASQA, CNN/DM) and Qwen, Llama, Mistral within a task,
+so whole tasks finish together if time runs short.
+
+**Estimate:** heterogeneous T3's generation time per run (XSum 0.95 h, CNN/DM 1.54, SAMSum 1.08,
+ASQA 1.28, RAGTruth QA 0.50, Summary 0.59; seed-0 runs) plus about 0.15 h for one model load and
+scoring, so about 6.8 h per backbone and seed, 20.5 h per instance and 62 GPU-hours in all.
+Homogeneous Mistral may run slower than this mix.
+
+**Smoke test** (before the 54 runs, a few minutes): Qwen, XSum, seed 0, 3 articles
+(`data.n_samples=3`), MiniCheck only. Passes if the run succeeds and the two debaters' round-0
+summaries differ on every article. Not a result.
+
+**Code:** `HomogeneousDebate` in `topologies/t3_debate.py` (T3 with a backbone check that refuses
+`role_backbones` and equal debater offsets); `TopologyConfig.role_seed_offsets` (`config/topology.py`,
+shared core); the runner adds each role's offset to the run's seed (`benchmarks/runner.py`).
+Tests: `test_t3_debate.py` (`TestHomogeneousDebate`, `TestSeedOffsetConfig`).
+
+**Source:** proposal Weeks 7–8; Du et al. 2024 (§2.1, §3.1); D-003, D-007, D-174, D-178; T3's
+heterogeneous runs (run_matrix rows `t3_*`)
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/topology/t3_debate_homo.yaml`
+**Supersedes:** the 17 Nov checklist's "Homogeneous T3: not run"

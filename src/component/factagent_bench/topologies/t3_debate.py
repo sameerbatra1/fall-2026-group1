@@ -21,7 +21,7 @@ from ..types import (
 )
 from .base import Stage, StagedTopology, TopologyError
 
-__all__ = ["DECISION_ROLE", "Debate"]
+__all__ = ["DECISION_ROLE", "Debate", "HomogeneousDebate"]
 
 #: Role of the zero-cost trace entry that records which summary was chosen, and why.
 DECISION_ROLE = "judge_decision"
@@ -90,9 +90,13 @@ class Debate(StagedTopology):
         super().__init__(cfg)
         if cfg.max_rounds is None:
             raise TopologyError(f"topology {self._name!r} needs topology.max_rounds (D-174)")
+        self._check_backbones(cfg)
+        self._max_rounds = cfg.max_rounds
+
+    def _check_backbones(self, cfg: TopologyConfig) -> None:
+        """Heterogeneous T3 needs every role assigned a backbone (D-174)."""
         if not cfg.role_backbones:
             raise TopologyError(f"topology {self._name!r} needs topology.role_backbones (D-174)")
-        self._max_rounds = cfg.max_rounds
 
     def stages(self) -> tuple[Stage, ...]:
         """Both debaters in each round, then the judge."""
@@ -201,3 +205,39 @@ def _decision(role: str, verdicts: list[bool | None], how: str, round_index: int
     words = {True: "yes", False: "no", None: "unreadable"}
     content = f"chosen={role}; verdicts={','.join(words[v] for v in verdicts)}; decided_by={how}"
     return Message(DECISION_ROLE, content, round_index, TokenCost.zero(), 0.0, None)
+
+
+@TOPOLOGIES.register("t3_debate_homo")
+class HomogeneousDebate(Debate):
+    """T3 with both debaters and the judge on the cell's backbone (D-242).
+
+    The debate, prompts, rounds and judge are T3's (D-174, D-178); only the backbones differ. As
+    in Du et al.'s main protocol, the debaters share one model and one prompt and differ only
+    through sampling, so debater B's requests carry the run's seed plus an offset
+    (``topology.role_seed_offsets``); with one seed they would write identical first summaries.
+    Registered under its own name so homogeneous runs are never mixed up with ``t3_debate``.
+
+    Args:
+        cfg: Must set ``max_rounds`` and give the two debaters different seed offsets, and must
+            not set ``role_backbones`` (``src/configs/topology/t3_debate_homo.yaml``, D-242).
+
+    Raises:
+        TopologyError: If ``max_rounds`` is unset, ``role_backbones`` is set, or the debaters'
+            seed offsets are equal.
+    """
+
+    NAMING_ROLE: ClassVar[str | None] = None
+
+    def _check_backbones(self, cfg: TopologyConfig) -> None:
+        """One backbone for every role, and two different debater seeds (D-242)."""
+        if cfg.role_backbones:
+            raise TopologyError(
+                f"topology {self._name!r} runs every role on the cell's backbone; "
+                f"for one backbone per role use t3_debate, got {cfg.backbone_by_role()}"
+            )
+        offsets = cfg.seed_offset_by_role()
+        if offsets.get(_DEBATERS[0], 0) == offsets.get(_DEBATERS[1], 0):
+            raise TopologyError(
+                f"topology {self._name!r} needs different seed offsets for {list(_DEBATERS)} "
+                f"(D-242): on one backbone with one seed they would write the same summaries"
+            )

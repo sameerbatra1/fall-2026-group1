@@ -55,6 +55,10 @@ class TopologyConfig:
         prompt_template: Name of a Generator template to send instead of the dataset's, for a
             prompt control such as D-208's; the run's name then carries it. None for every
             evaluation run.
+        role_seed_offsets: Added to the run's seed for a role's requests, as ``role=offset``
+            entries (D-242). Empty for every topology but homogeneous T3, whose two debaters
+            share one backbone and one prompt and would otherwise sample identical text. Safe
+            range: integers >= 0; a role not named gets 0.
     """
 
     name: str
@@ -63,6 +67,7 @@ class TopologyConfig:
     requires_weight_edit: bool = False
     role_backbones: tuple[str, ...] = ()
     prompt_template: str | None = None
+    role_seed_offsets: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
@@ -80,10 +85,32 @@ class TopologyConfig:
         if len(set(roles)) != len(roles):
             raise ConfigError(f"topology.role_backbones names a role twice: {roles}")
         _check_template_name("topology.prompt_template", self.prompt_template)
+        offset_roles = list(self.seed_offset_by_role())
+        if len(offset_roles) != len(self.role_seed_offsets):
+            raise ConfigError(f"topology.role_seed_offsets names a role twice: {offset_roles}")
 
     def backbone_by_role(self) -> dict[str, str]:
         """``role_backbones`` as role name mapped to backbone name; empty when unset."""
         return dict(_split_role(entry) for entry in self.role_backbones)
+
+    def seed_offset_by_role(self) -> dict[str, int]:
+        """``role_seed_offsets`` as role name mapped to offset; empty when unset."""
+        return dict(_split_offset(entry) for entry in self.role_seed_offsets)
+
+
+def _split_offset(entry: str) -> tuple[str, int]:
+    """``role=offset`` as the role and a non-negative integer offset."""
+    role, sep, value = entry.partition("=") if isinstance(entry, str) else ("", "", "")
+    try:
+        offset = int(value.strip()) if sep and role.strip() else -1
+    except ValueError:
+        offset = -1
+    if offset < 0:
+        raise ConfigError(
+            f"topology.role_seed_offsets entries must look like role=offset with an integer "
+            f"offset >= 0, got {entry!r}"
+        )
+    return role.strip(), offset
 
 
 def _split_role(entry: str) -> tuple[str, str]:
