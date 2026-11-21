@@ -9848,3 +9848,90 @@ Heterogeneous T3's judge (Llama) used no coin flips.
 **Approved:** Sameer, 2026-11-21
 **Config:** `src/configs/analysis/cost_*.yaml` (eight configs, `# t3_debate_homo` blocks)
 **Completes:** D-242
+
+### D-244 · 2026-11-21 · Hypothesis tests H1 to H5a (D-234): design and results; the score does not rise with elaboration, depends on the backbone, is not helped by mixing backbones or by spending more tokens, and training beats orchestrating
+
+*Implements D-234's correction: one pooled test per hypothesis, Holm over the five, and
+Benjamini-Hochberg over the table cells. Uses every topology's runs, homogeneous T3 included
+(D-242, D-243).*
+
+**Decision (approved by Sameer 2026-11-21 before the code was written):**
+
+| | Pooled statistic | Cells |
+| --- | --- | --- |
+| H1 | In each dataset × backbone, the least-squares slope of MiniCheck gain on level rank (T0 = 0, T1 = 1, T2 = 2, homogeneous T3 = 3, T4 = 4); mean over cells | 18 |
+| H2 | Each backbone's mean gain of T1–T4 over the six datasets; Wald test that the three are equal (2 df, covariance from the bootstrap) | 18 |
+| H3 | Per dataset, heterogeneous gain minus the mean of its homogeneous counterpart's three backbones, for T3 (`t3_debate` against `t3_debate_homo`) and T4 (`t4_pev_hetero` against `t4_pev`); mean over the 12 | 12 |
+| H4 | Spearman correlation over cells between log(tokens per item ÷ T0's) and gain, T1–T4 | 72 |
+| H5a | In each dataset × backbone, T5's gain minus the mean gain of T1–T4; mean over cells | 18 |
+
+- **Every H1 level runs on the cell's own backbone** (T3 and T4 homogeneous), so H1 measures the
+  topology, not the mixing of backbones; the heterogeneous T3 and T4 enter only H3.
+- **Gains** are the result tables' gains: MiniCheck over T0 on the same backbone, seeds averaged
+  within an item (D-115); RAGTruth QA on answered pairs only (D-162). On RAGTruth, T5's gain is the
+  mean of its two adapters (XSum-trained and ASQA-trained).
+- **Bootstrap:** 10,000 resamples, seed 123. Each resample draws one set of items per dataset,
+  from one generator in dataset order, and uses it for every topology and backbone of that
+  dataset, so every comparison stays paired. p-values as D-234 (two-sided, twice the smaller tail
+  share; resolution 0.0001), except H2's, from the chi-square distribution of the Wald statistic.
+- **Holm** over H1 to H5a at α = 0.05; **Benjamini-Hochberg** at q = 0.05 over the 108 table
+  cells (every topology's gain over T0 on each dataset and backbone; T5 once per adapter on
+  RAGTruth).
+
+**Code:** `analysis/hypotheses.py`, config `src/configs/analysis/hypotheses.yaml` (reads the run
+lists of the eight cost configs), entrypoint `src/run_hypothesis_tests.py`, tests
+`src/tests/test_hypotheses.py`; committed as `c20c215`.
+
+**Run:** `20261121_233256_hypotheses_seed0`, `success`, clean at `c20c215`; 378 source runs, 108
+cells. Every cell's gain equals the cost analyses' (D-237, D-240, D-243; checked 2026-11-21).
+
+**Results** (estimate, 95% bootstrap interval, raw p, Holm-adjusted p):
+
+| | Estimate [95%] | p | Holm p | Result |
+| --- | --- | --- | --- | --- |
+| H1 slope per level | -0.004 [-0.005, -0.003] | < 0.0001 | < 0.0001 | significant, negative |
+| H2 Wald χ² (2 df) | 328.9 | < 10⁻⁷⁰ | < 10⁻⁷⁰ | significant |
+| H3 hetero − mean homo | -0.006 [-0.011, -0.001] | 0.023 | 0.047 | significant, negative |
+| H4 Spearman | +0.03 [-0.02, +0.08] | 0.207 | 0.207 | not significant |
+| H5a T5 − mean T1–T4 | +0.044 [+0.041, +0.047] | < 0.0001 | < 0.0001 | significant |
+
+**Mean gain by level (H1)**, over the 18 cells: T1 +0.010 [+0.008, +0.013], T2 +0.005
+[-0.001, +0.010], homogeneous T3 -0.041 [-0.045, -0.038], T4 +0.007 [+0.002, +0.013].
+
+**Mean gain of T1–T4 by backbone (H2):** Llama +0.018 [+0.013, +0.024], Qwen +0.006
+[+0.002, +0.011], Mistral -0.039 [-0.043, -0.034].
+
+**H3 by dataset** (heterogeneous minus mean homogeneous):
+
+| Dataset | T3 | T4 |
+| --- | --- | --- |
+| XSum | -0.023 [-0.048, +0.001] | +0.016 [-0.005, +0.037] |
+| CNN/DM | +0.022 [+0.008, +0.037] | -0.049 [-0.063, -0.036] |
+| SAMSum | +0.014 [-0.003, +0.030] | +0.017 [+0.004, +0.031] |
+| ASQA | -0.009 [-0.027, +0.010] | -0.027 [-0.042, -0.011] |
+| RAGTruth QA | -0.026 [-0.061, +0.009] | -0.003 [-0.033, +0.028] |
+| RAGTruth Summary | -0.059 [-0.078, -0.039] | +0.053 [+0.039, +0.067] |
+
+**Table cells (Benjamini-Hochberg):** 78 of 108 cells are significant at q = 0.05; 80 have a raw
+95% interval that excludes 0. The two that lose their mark: CNN/DM T4 Qwen -0.014
+[-0.028, -0.000] (p 0.047, q 0.063) and RAGTruth Summary T1 Llama +0.012 [+0.000, +0.027]
+(p 0.043, q 0.059). No cell gains a mark. The per-cell gains, p-values and q-values are in the
+run's `metrics.csv`.
+
+**What the tests say:**
+- **H1:** the score does not rise as the topology grows more elaborate. T1, T2 and T4 each gain
+  about +0.005 to +0.010 over T0; debate (T3) loses 0.041, which makes the slope negative. The
+  answer is a plateau with a reversal at debate, not a rise.
+- **H2:** the benefit depends strongly on the backbone: positive on Llama and Qwen, negative on
+  Mistral.
+- **H3:** putting each role on its own backbone does not help; on average it is slightly worse
+  than the homogeneous mean, and the sign varies by dataset and topology. The pooled result only
+  just passes Holm (0.047).
+- **H4:** spending more tokens is not associated with a larger gain (T1–T4 cost 1.4–87.6× T0's
+  tokens per item over the 72 cells, from the cost analysis runs of D-243).
+- **H5a:** training once (T5) gains 0.044 more than the average orchestration topology, pooled
+  over six datasets and three backbones; the break-even counts are those of D-237, D-240 and D-243.
+
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/analysis/hypotheses.yaml`
+**Completes:** D-234 ("Config: to be added with the hypothesis-test analysis")
