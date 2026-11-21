@@ -422,3 +422,117 @@ class ClaimCheckConfig:
             raise ConfigError("claim_check.labelers must be a non-empty list of label keys")
         if len(set(self.labelers)) != len(self.labelers):
             raise ConfigError("claim_check.labelers must not repeat a key")
+
+
+@dataclass(frozen=True, slots=True)
+class HypothesisDatasetConfig:
+    """One dataset in the hypothesis tests (D-244): the cost analyses that list its runs.
+
+    Attributes:
+        name: Short name the results are reported under, e.g. ``xsum``. Required; a-z, 0-9, ``_``.
+        configs: Analysis configs (paths under the repository) whose ``analysis.runs`` are read.
+            Required. With more than one, every topology but the trained one must list the same
+            runs in each, and the trained topology's gain is averaged over the configs (one per
+            T5 adapter on RAGTruth, D-244).
+    """
+
+    name: str
+    configs: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(
+                f"hypotheses dataset names use a-z, 0-9 and underscores, got {self.name!r}"
+            )
+        if not self.configs or any(not isinstance(c, str) or not c for c in self.configs):
+            raise ConfigError(f"hypotheses dataset {self.name!r} needs a non-empty list of configs")
+        if len(set(self.configs)) != len(self.configs):
+            raise ConfigError(f"hypotheses dataset {self.name!r} repeats a config")
+
+
+@dataclass(frozen=True, slots=True)
+class HeterogeneousPairConfig:
+    """A heterogeneous topology and its homogeneous counterpart, for H3 (D-244).
+
+    Attributes:
+        heterogeneous: The topology with each role on its own backbone, e.g. ``t3_debate``; its
+            runs name one backbone. Required.
+        homogeneous: The same topology with every role on the cell's backbone, e.g.
+            ``t3_debate_homo``; must be one of ``levels``. Required.
+    """
+
+    heterogeneous: str
+    homogeneous: str
+
+    def __post_init__(self) -> None:
+        if not self.heterogeneous or not self.homogeneous:
+            raise ConfigError("hypotheses.pairs entries name two topologies")
+        if self.heterogeneous == self.homogeneous:
+            raise ConfigError(f"hypotheses.pairs compares {self.heterogeneous!r} with itself")
+
+
+@dataclass(frozen=True, slots=True)
+class HypothesisConfig:
+    """The pooled tests of H1 to H5a and the per-cell table marks (D-234, D-244).
+
+    Every gain is a topology's MiniCheck gain over the baseline on the same backbone, items paired
+    and seeds averaged within an item as in the result tables (D-115; kept pairs only when the
+    dataset's configs set ``pair_exclude``, D-162). Each bootstrap resample draws one set of items
+    per dataset and uses it for every topology and backbone of that dataset.
+
+    Attributes:
+        datasets: The datasets pooled over. Required; names unique.
+        levels: H1's topologies in order of elaboration, the baseline first (rank 0). The levels
+            after the first are the orchestrated topologies of H2, H4 and H5a. Required; >= 3.
+        trained_topology: The topology trained once (T5), compared in H5a.
+        pairs: Heterogeneous topologies and their homogeneous counterparts, for H3. Required.
+        metric: The ``metrics.csv`` key every gain is taken on.
+        tokens_key: The ``metrics.csv`` key with an item's tokens over all its calls (H4).
+        holm_alpha: Family-wise error rate for Holm's procedure over H1 to H5a. Safe range: (0, 1);
+            D-234 fixes 0.05.
+        fdr_q: False-discovery rate for Benjamini-Hochberg over the table cells. Safe range:
+            (0, 1); D-234 fixes 0.05.
+        bootstrap: The resampling settings (D-115).
+    """
+
+    datasets: tuple[HypothesisDatasetConfig, ...]
+    levels: tuple[str, ...]
+    pairs: tuple[HeterogeneousPairConfig, ...]
+    trained_topology: str = "t5_rl_agent"
+    metric: str = "minicheck"
+    tokens_key: str = "total_tokens"
+    holm_alpha: float = 0.05
+    fdr_q: float = 0.05
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        names = [d.name for d in self.datasets]
+        if not names or len(set(names)) != len(names):
+            raise ConfigError(f"hypotheses.datasets must be non-empty with unique names: {names}")
+        if len(self.levels) < 3 or len(set(self.levels)) != len(self.levels):
+            raise ConfigError("hypotheses.levels must name at least three different topologies")
+        if self.trained_topology in self.levels:
+            raise ConfigError("hypotheses.trained_topology must not be one of the levels")
+        if not self.pairs:
+            raise ConfigError("hypotheses.pairs must name at least one pair (H3)")
+        for pair in self.pairs:
+            if pair.homogeneous not in self.levels[1:]:
+                raise ConfigError(f"hypotheses.pairs: {pair.homogeneous!r} is not a level")
+            if pair.heterogeneous in (*self.levels, self.trained_topology):
+                raise ConfigError(f"hypotheses.pairs: {pair.heterogeneous!r} is already tested")
+        for name in ("holm_alpha", "fdr_q"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ConfigError(f"hypotheses.{name} must be a number, got {value!r}")
+            if not 0.0 < value < 1.0:
+                raise ConfigError(f"hypotheses.{name} must lie in (0, 1), got {value!r}")
+
+    @property
+    def baseline(self) -> str:
+        """The topology every gain is taken against (rank 0 of ``levels``)."""
+        return self.levels[0]
+
+    @property
+    def orchestrated(self) -> tuple[str, ...]:
+        """The levels after the baseline: the per-request orchestration topologies."""
+        return self.levels[1:]

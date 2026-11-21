@@ -1,0 +1,39 @@
+# Pooled tests of H1 to H5a with Holm's correction, and Benjamini-Hochberg marks for every table
+# cell (D-234, D-244). Reads the runs the cost analyses list; generates nothing.
+#
+#   python3 src/run_hypothesis_tests.py --config src/configs/analysis/hypotheses.yaml \
+#       --set run.owner=sameer
+#
+# CPU only. RAGTruth names both T5 adapters' configs; T5's gain there is their mean (D-244).
+defaults: [../base]
+name: hypotheses
+
+hypotheses:
+  datasets:
+    - {name: xsum, configs: [src/configs/analysis/cost_xsum.yaml]}
+    - {name: cnndm, configs: [src/configs/analysis/cost_cnndm.yaml]}
+    - {name: samsum, configs: [src/configs/analysis/cost_samsum.yaml]}
+    - {name: asqa, configs: [src/configs/analysis/cost_asqa.yaml]}
+    - name: ragtruth_qa
+      configs:
+        - src/configs/analysis/cost_ragtruth_qa_t5_xsum.yaml
+        - src/configs/analysis/cost_ragtruth_qa_t5_asqa.yaml
+    - name: ragtruth_summary
+      configs:
+        - src/configs/analysis/cost_ragtruth_summary_t5_xsum.yaml
+        - src/configs/analysis/cost_ragtruth_summary_t5_asqa.yaml
+  # H1's order of elaboration, T0 first; every level runs on the cell's own backbone (D-244).
+  levels: [t0_single_agent, t1_self_refine, t2_critique_revise, t3_debate_homo, t4_pev]
+  trained_topology: t5_rl_agent
+  # H3: each heterogeneous topology against the mean of its homogeneous counterpart's backbones.
+  pairs:
+    - {heterogeneous: t3_debate, homogeneous: t3_debate_homo}
+    - {heterogeneous: t4_pev_hetero, homogeneous: t4_pev}
+  metric: minicheck
+  tokens_key: total_tokens
+  holm_alpha: 0.05
+  fdr_q: 0.05
+  bootstrap:
+    n_resamples: 10000
+    seed: 123
+    ci_level: 0.95
