@@ -6,16 +6,25 @@ import time
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol, runtime_checkable
 
 from ..config import TopologyConfig
 from ..types import AgentSet, Example, Message, SupportsAct, TokenCost, TopologyResult
 
-__all__ = ["Stage", "StagedTopology", "Topology", "TopologyError"]
+__all__ = ["Stage", "StagedTopology", "SupportsStop", "Topology", "TopologyError"]
 
 
 class TopologyError(ValueError):
     """Raised when a topology lacks a role or setting it needs, or builds an inconsistent result."""
+
+
+@runtime_checkable
+class SupportsStop(SupportsAct, Protocol):
+    """An agent whose messages can end a loop: T2's Critic, T4's Verifier."""
+
+    def is_stop(self, message: Message) -> bool:
+        """Whether ``message`` is the stop signal."""
+        ...
 
 
 class Topology(ABC):

@@ -1,0 +1,16 @@
+{
+  "run_id": "20261116_191907_t4_verifier_selection_aggrefact_xsum_seed0",
+  "status": "failed",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-16T19:19:07.545894+00:00",
+  "ended_at": "2026-11-16T19:19:07.645108+00:00",
+  "wall_clock_s": 0.099,
+  "records_written": 0,
+  "peak_vram_gib": 1.53,
+  "error": {
+    "type": "ServingError",
+    "message": "environment variable FACTAGENT_VLLM_URL is not set; add a line such as FACTAGENT_VLLM_URL=http://127.0.0.1:8000 to .env",
+    "traceback": "Traceback (most recent call last):\n  File \"/home/ubuntu/fall-2026-group1-t4het/src/component/factagent_bench/benchmarks/t4_role_selection.py\", line 271, in run\n    predictions[spec.name], tokens[spec.name] = self._verify_all(\n                                                ~~~~~~~~~~~~~~~~^\n        run, spec, verifier, examples, labels\n        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    )\n    ^\n  File \"/home/ubuntu/fall-2026-group1-t4het/src/component/factagent_bench/benchmarks/t4_role_selection.py\", line 292, in _verify_all\n    with self.server_class(spec, self._cfg.serving, log_path):\n         ~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/ubuntu/fall-2026-group1-t4het/src/component/factagent_bench/serving/launch.py\", line 161, in __enter__\n    url = endpoint_url(self._endpoint_env)\n  File \"/home/ubuntu/fall-2026-group1-t4het/src/component/factagent_bench/serving/base.py\", line 170, in endpoint_url\n    raise ServingError(\n    ...<2 lines>...\n    )\nfactagent_bench.serving.base.ServingError: environment variable FACTAGENT_VLLM_URL is not set; add a line such as FACTAGENT_VLLM_URL=http://127.0.0.1:8000 to .env\n"
+  }
+}

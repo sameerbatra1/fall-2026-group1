@@ -120,7 +120,7 @@ class TestDebater:
 
     def test_a_dataset_without_a_debate_template_is_refused(self):
         with pytest.raises(AgentError, match="no debate prompt templates"):
-            DebaterA(AgentConfig(dataset="tier1_cnndm", seed=0), ScriptedClient([]))
+            DebaterA(AgentConfig(dataset="no_such_dataset", seed=0), ScriptedClient([]))
 
     def test_peer_text_with_braces_is_inserted_verbatim(self):
         assert "{weird} text" in XSUM_DEBATE.render("{weird} text")

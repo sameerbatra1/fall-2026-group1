@@ -9,6 +9,10 @@ from .validation import _SHA40, _SHA256, ConfigError, _check_digest, _check_posi
 
 #: Entailment judges the citation metric can use (D-120, D-135).
 _CITATION_JUDGES = ("minicheck", "alignscore")
+#: Effort levels the Claude API accepts, and ``none`` for a model that takes no effort setting.
+_EFFORTS = ("none", "low", "medium", "high", "xhigh", "max")
+#: Which AggreFact-XSum items the Claude pilot labels (D-175).
+_PILOT_ITEMS = ("all", "heldout")
 
 
 @dataclass(frozen=True, slots=True)
@@ -283,6 +287,122 @@ class BertScoreConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class ClaudeJudgeConfig:
+    """Claude on Amazon Bedrock as the ground-truth labeler of factual consistency (D-172).
+
+    Not in any run's ``suite``: it is called only by the ground-truth check and its pilot.
+    Credentials come from the standard AWS chain and are never read into this config.
+
+    Attributes:
+        models: Bedrock model or inference-profile IDs, primary labeler first; each labels every
+            output. Set to the models the account may call (D-173).
+        aws_region: Bedrock region.
+        efforts: ``output_config.effort`` per model, aligned with ``models``: one of low, medium,
+            high, xhigh, max, or ``none`` for a model that accepts no effort setting; ``none``
+            sends neither effort nor thinking (D-173).
+        temperatures: Sampling temperature per model, aligned with ``models``: a number in
+            [0, 1], or ``none`` to send none and keep the API default, which a model that takes no
+            temperature (Opus 5) requires (D-176).
+        max_tokens: Output-token cap per call, thinking included. Safe: >= 1024; a cap reached
+            leaves the output unlabelled.
+        max_concurrent_requests: Calls in flight at once. Changes speed only. Safe: >= 1.
+        sample_size: Articles drawn from the evaluation sample for the check. Safe: >= the number
+            of strata.
+        sample_seed: Seed of that draw, and of the pilot's held-out half.
+        prompt_version: Labelling instruction, a key of ``claude_judge.PROMPTS``: v1 (D-172) or
+            v2 (D-175).
+        pilot_items: AggreFact-XSum items the pilot labels: ``all``, or ``heldout``, the half
+            never read while writing a prompt (D-175).
+        pilot_read_items: Positions of the AggreFact-XSum items read while writing v2; kept out
+            of the held-out half.
+        remove_openings: Meta openings ("The article discusses") the ground-truth check removes
+            from a summary before it is labelled, longest first, as D-207 removes T6's frame
+            (D-211). Default empty: every summary is labelled as written (D-172).
+        opening_joiner: A word removed with an opening when it follows it ("how"); empty for
+            none.
+        human_labels: Repository-relative CSV of the human's labels for a finished check's
+            disagreements (``item``, ``human_label`` 1 = faithful / 0 = unfaithful,
+            ``human_note``), read by the check's ground-truth step (D-213). Empty when no human
+            labels are used.
+    """
+
+    models: tuple[str, ...] = (
+        "us.anthropic.claude-opus-5",
+        "us.anthropic.claude-sonnet-4-5-20250929-v1:0",
+    )
+    aws_region: str = "us-east-1"
+    efforts: tuple[str, ...] = ("high", "none")
+    temperatures: tuple[str, ...] = ("none", "0")
+    max_tokens: int = 16000
+    max_concurrent_requests: int = 8
+    sample_size: int = 100
+    sample_seed: int = 123
+    prompt_version: str = "xsum_claim_check@v2"
+    pilot_items: str = "all"
+    pilot_read_items: tuple[int, ...] = (
+        0, 1, 2, 54, 55, 73, 259, 260, 292, 320, 327, 334, 338, 362, 364, 366, 370, 505, 510, 525,
+        535,
+    )  # fmt: skip
+    remove_openings: tuple[str, ...] = ()
+    opening_joiner: str = ""
+    human_labels: str = ""
+
+    def __post_init__(self) -> None:
+        group = "metrics.claude_judge"
+        _check_text(group, self, ("prompt_version",))
+        if not isinstance(self.human_labels, str):
+            raise ConfigError(f"{group}.human_labels must be a path string or empty")
+        if any(not isinstance(o, str) or not o.strip() for o in self.remove_openings):
+            raise ConfigError(f"{group}.remove_openings must be non-empty strings")
+        if len(set(self.remove_openings)) != len(self.remove_openings):
+            raise ConfigError(f"{group}.remove_openings must not repeat an opening")
+        if not isinstance(self.opening_joiner, str) or len(self.opening_joiner.split()) > 1:
+            raise ConfigError(f"{group}.opening_joiner must be one word or empty")
+        if self.pilot_items not in _PILOT_ITEMS:
+            raise ConfigError(f"{group}.pilot_items must be one of {', '.join(_PILOT_ITEMS)}")
+        if any(type(i) is not int or i < 0 for i in self.pilot_read_items):
+            raise ConfigError(f"{group}.pilot_read_items must be non-negative integers")
+        _check_text(group, self, ("aws_region",))
+        if not self.models or any(not isinstance(m, str) or not m.strip() for m in self.models):
+            raise ConfigError(f"{group}.models must be non-empty model IDs")
+        if len(set(self.models)) != len(self.models):
+            raise ConfigError(f"{group}.models must not repeat a model")
+        if len(self.efforts) != len(self.models) or any(e not in _EFFORTS for e in self.efforts):
+            raise ConfigError(
+                f"{group}.efforts needs one of {', '.join(_EFFORTS)} per entry of models"
+            )
+        if len(self.temperatures) != len(self.models):
+            raise ConfigError(f"{group}.temperatures needs one entry per entry of models")
+        for model in self.models:
+            self.temperature_for(model)
+        _check_positive(group, self, ("max_concurrent_requests", "sample_size"))
+        if type(self.max_tokens) is not int or self.max_tokens < 1024:
+            raise ConfigError(f"{group}.max_tokens must be an integer >= 1024")
+        if type(self.sample_seed) is not int:
+            raise ConfigError(f"{group}.sample_seed must be an integer")
+
+    def temperature_for(self, model: str) -> float | None:
+        """The temperature to send with ``model``'s requests, or None to send none.
+
+        Raises:
+            ConfigError: If the entry is neither ``none`` nor a number in [0, 1].
+        """
+        entry = self.temperatures[self.models.index(model)]
+        if entry == "none":
+            return None
+        try:
+            value = float(entry)
+        except ValueError:
+            value = -1.0
+        if not 0 <= value <= 1:
+            raise ConfigError(
+                "metrics.claude_judge.temperatures entries must be none or in [0, 1], "
+                f"got {entry!r}"
+            )
+        return value
+
+
+@dataclass(frozen=True, slots=True)
 class MetricValidationConfig:
     """Published data and numbers each metric port is validated against (D-018, D-023 to D-025).
 
@@ -425,6 +545,7 @@ class MetricsConfig:
         bertscore: BERTScore.
         worked_example_overlap: Whether an output copies a prompt's worked examples (D-110).
         citation: ALCE citation recall and precision (D-120).
+        claude_judge: Claude as the ground-truth labeler (D-172); not part of any suite.
         refusal: The fallback sentence the refusal counts look for (D-162).
         validation: Published data and targets for validating the ports.
     """
@@ -450,6 +571,7 @@ class MetricsConfig:
         default_factory=WorkedExampleOverlapConfig
     )
     citation: CitationConfig = field(default_factory=CitationConfig)
+    claude_judge: ClaudeJudgeConfig = field(default_factory=ClaudeJudgeConfig)
     refusal: RefusalConfig = field(default_factory=RefusalConfig)
     validation: MetricValidationConfig = field(default_factory=MetricValidationConfig)
 

@@ -620,10 +620,13 @@ class TestJudgeCheckConfig:
         assert (validation.halueval_qa_join, validation.halueval_short_answer_words) == (": ", 3)
 
     def test_base_config_leaves_the_tier3_checks_unset(self):
-        from factagent_bench.metrics.reproduce import REPRODUCERS, unset_settings
+        from factagent_bench.metrics.reproduce import PAID, REPRODUCERS, unset_settings
 
         cfg = load_group(CONFIGS / "base.yaml", "metrics", MetricsConfig)
-        runnable = [name for name in REPRODUCERS if not unset_settings(cfg, name)]
+        # The CLI's default: every reproduction the config sets up, except the paid ones (D-172).
+        runnable = [
+            name for name in REPRODUCERS if name not in PAID and not unset_settings(cfg, name)
+        ]
         assert runnable == [
             "summac",
             "alignscore",

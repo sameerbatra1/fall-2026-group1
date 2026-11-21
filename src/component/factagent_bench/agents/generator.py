@@ -43,6 +43,7 @@ __all__ = [
     "XSUM_CRITIQUE_REVISE",
     "XSUM_ONE_SENTENCE",
     "XSUM_SELF_REFINE",
+    "XSUM_TOPIC_PHRASE",
     "CritiqueRevisePromptTemplate",
     "FewShotQAPromptTemplate",
     "Generator",
@@ -265,6 +266,15 @@ ASQA_ALCE_ZERO_SHOT = FewShotQAPromptTemplate(
     n_examples=0,
 )
 
+#: D-208: the T0 prompt control for the T6 p10 edit, which makes summaries name the article's
+#: topic instead of stating what happened. D-016's layout with a different instruction. Not an
+#: evaluation prompt: T0-T6 use ``XSUM_ONE_SENTENCE``.
+XSUM_TOPIC_PHRASE = PromptTemplate(
+    name="xsum_topic_phrase",
+    version="v1",
+    instruction="Describe in one phrase what the following article is about:",
+)
+
 #: D-159: RAGTruth's released prompt for each source, sent unchanged; one template for its three
 #: task types.
 RAGTRUTH_RELEASED_PROMPT = VerbatimPromptTemplate(name="ragtruth_released_prompt", version="v1")
@@ -282,9 +292,11 @@ TEMPLATES: dict[str, PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTe
     **{name: RAGTRUTH_RELEASED_PROMPT for name in ("tier3_ragtruth_qa", "tier3_ragtruth_summary")},
 }
 
-#: Template name -> every first-generation template, for ``training.prompt_template`` (D-136).
+#: Template name -> every first-generation template, for ``training.prompt_template`` (D-136) and
+#: ``topology.prompt_template`` (D-208).
 TEMPLATES_BY_NAME: dict[str, PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate] = {
-    template.name: template for template in (*TEMPLATES.values(), ASQA_ALCE_ZERO_SHOT)
+    template.name: template
+    for template in (*TEMPLATES.values(), ASQA_ALCE_ZERO_SHOT, XSUM_TOPIC_PHRASE)
 }
 
 
@@ -300,7 +312,7 @@ class CritiqueRevisePromptTemplate:
         version: Version string recorded in the run manifest.
         instruction: The line sent before the article, the prior summary, and the critique.
         source_noun: What the source text is called in the prompt, as its block label. Taken
-            word for word from the dataset's T0 prompt (D-069).
+            word for word from the dataset's T0 prompt (D-227).
     """
 
     name: str
@@ -334,7 +346,7 @@ class CritiqueRevisePromptTemplate:
 
 @dataclass(frozen=True, slots=True)
 class QACritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
-    """T2's revision turn for grounded QA (D-071), in T1's ASQA layout (D-150).
+    """T2's revision turn for grounded QA (D-238), in T1's ASQA layout (D-150).
 
     ``Question:`` and the passages in ALCE's format take the place of the article block, and the
     prior output is labelled ``Answer``.
@@ -366,7 +378,7 @@ class QACritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
 
 @dataclass(frozen=True, slots=True)
 class ReleasedPromptCritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
-    """T2's revision turn on RAGTruth Summary (D-072), around the item's released request.
+    """T2's revision turn on RAGTruth Summary (D-239), around the item's released request.
 
     The request, without its closing ``output:`` cue, takes the place of the article block under
     a ``Request:`` label, as the Critic shows it, so the word limit reaches every revision in
@@ -397,7 +409,7 @@ class ReleasedPromptCritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
 
 @dataclass(frozen=True, slots=True)
 class ReleasedPromptQACritiqueRevisePromptTemplate(ReleasedPromptCritiqueRevisePromptTemplate):
-    """T2's revision turn on RAGTruth QA (D-072): the prior output is an ``Answer``. The request
+    """T2's revision turn on RAGTruth QA (D-239): the prior output is an ``Answer``. The request
     keeps the question, the passages and the fallback sentence for unanswerable questions."""
 
     DRAFT_LABEL: ClassVar[str] = "Answer"
@@ -425,7 +437,7 @@ CNNDM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     ),
 )
 
-#: D-069: same layout as XSUM_CRITIQUE_REVISE, with D-043's source noun and, as D-043 sets no
+#: D-227: same layout as XSUM_CRITIQUE_REVISE, with D-043's source noun and, as D-043 sets no
 #: length, no sentence count.
 SAMSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     name="samsum_critique_revise",
@@ -438,7 +450,7 @@ SAMSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     source_noun="dialogue snippet",
 )
 
-#: D-071: XSUM_CRITIQUE_REVISE's frame with T0's ALCE nouns; in place of T0's sentence count it
+#: D-238: XSUM_CRITIQUE_REVISE's frame with T0's ALCE nouns; in place of T0's sentence count it
 #: restates T0's ALCE style and citation sentences (D-118), as T1's ASQA refine does (D-150).
 ASQA_CRITIQUE_REVISE = QACritiqueRevisePromptTemplate(
     name="asqa_critique_revise",
@@ -455,7 +467,7 @@ ASQA_CRITIQUE_REVISE = QACritiqueRevisePromptTemplate(
     source_noun="search results",
 )
 
-#: D-072: XSUM_CRITIQUE_REVISE's frame with "answer" and T0's "passages"; in place of a sentence
+#: D-239: XSUM_CRITIQUE_REVISE's frame with "answer" and T0's "passages"; in place of a sentence
 #: count, "following the request below", as T1's RAGTruth QA refine (D-191).
 RAGTRUTH_QA_CRITIQUE_REVISE = ReleasedPromptQACritiqueRevisePromptTemplate(
     name="ragtruth_qa_critique_revise",
@@ -467,7 +479,7 @@ RAGTRUTH_QA_CRITIQUE_REVISE = ReleasedPromptQACritiqueRevisePromptTemplate(
     ),
 )
 
-#: D-072: XSUM_CRITIQUE_REVISE's frame with T0's "news"; in place of a sentence count, the
+#: D-239: XSUM_CRITIQUE_REVISE's frame with T0's "news"; in place of a sentence count, the
 #: request with its word limit, as T1's RAGTruth Summary refine (D-191).
 RAGTRUTH_SUMMARY_CRITIQUE_REVISE = ReleasedPromptCritiqueRevisePromptTemplate(
     name="ragtruth_summary_critique_revise",
@@ -503,11 +515,13 @@ class Generator(Agent):
     message before it. The Generator never branches on which topology is running it.
 
     Args:
-        cfg: Selects the prompt templates by dataset and supplies the request seed.
+        cfg: Selects the prompt templates by dataset, or the initial one by name when
+            ``cfg.prompt_template`` is set (D-208), and supplies the request seed.
         client: The serving client.
 
     Raises:
-        AgentError: If no initial-generation template exists for the dataset.
+        AgentError: If no initial-generation template exists for the dataset, or the named one
+            is unknown or of a different kind from the dataset's.
     """
 
     ROLE = "generator"
@@ -522,7 +536,7 @@ class Generator(Agent):
         "the requested summary."
     )
 
-    #: D-071: ``SYSTEM_PROMPT`` with "answer" for "summary", for an example with a question
+    #: D-238: ``SYSTEM_PROMPT`` with "answer" for "summary", for an example with a question
     #: (ASQA). Only T2 sends a persona line, so no other topology's prompt changes.
     QA_SYSTEM_PROMPT = (
         "You are a question-answering assistant. Follow the instruction exactly and reply with "
@@ -539,6 +553,8 @@ class Generator(Agent):
                 f"no Generator prompt template for dataset {cfg.dataset!r}; available: "
                 f"{', '.join(sorted(TEMPLATES))}"
             ) from None
+        if cfg.prompt_template is not None:
+            self._template = _named_template(cfg.prompt_template, self._template)
         self._refine_template = REFINE_TEMPLATES.get(cfg.dataset)
         self._critique_revise_template = CRITIQUE_REVISE_TEMPLATES.get(cfg.dataset)
         # Drawn once per run, so every question in the run sees the same worked examples (D-118).
@@ -631,3 +647,26 @@ class Generator(Agent):
         return self._critique_revise_template.render(
             state.example, state.history[-2].content, state.history[-1].content
         )
+
+
+def _named_template(
+    name: str, default: PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate
+) -> PromptTemplate | FewShotQAPromptTemplate | VerbatimPromptTemplate:
+    """The first-generation template called ``name``, if it is the same kind as ``default``.
+
+    A summarisation dataset can take another plain instruction, but never a few-shot QA or
+    verbatim template, whose rendering expects different examples (D-208).
+    """
+    try:
+        template = TEMPLATES_BY_NAME[name]
+    except KeyError:
+        raise AgentError(
+            f"no Generator prompt template named {name!r}; available: "
+            f"{', '.join(sorted(TEMPLATES_BY_NAME))}"
+        ) from None
+    if type(template) is not type(default):
+        raise AgentError(
+            f"prompt template {name!r} is a {type(template).__name__}, but the dataset's "
+            f"template {default.name!r} is a {type(default).__name__}"
+        )
+    return template

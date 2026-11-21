@@ -1,0 +1,26 @@
+run_id,output,prompt_tokens,completion_tokens,total_tokens,wall_clock_s,n_rounds,converged,n_messages,example_id,source_words,finish_reason,hit_length_cap,blank_output,alignscore,minicheck,refusal,refusal_mention,self_refine_example_overlap
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"Similarities: Both systems maintain homeostasis by coordinating and regulating activities, both systems are regulated by negative feedback mechanisms, and both systems use chemical messengers.
+
+Differences: Structure (nervous system is made of neuron cells, endocrine system is made of glands), transmission method (nervous system uses electrochemical pulses, endocrine system uses hormones), physical connectivity (nervous system is continuous, endocrine system is discrete), and signal transmission (nervous system uses neurons, endocrine system uses the circulatory system).",2962,527,3489,9.592834794981172,1,True,4,12287,221,stop,False,False,0.8813787698745728,0.678797572851181,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"For brown sugar, place it in a container with a damp paper towel or napkin, then cover it tightly. For granulated sugar, preheat the oven to the lowest temperature (150-200 degrees) and place the hardened sugar in an ovenproof container for approximately 15 minutes.",5681,677,6358,12.678017415993963,2,True,6,15107,265,stop,False,False,0.943813681602478,0.9602664411067963,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"Benefits: 
+soothing the senses and relieving stress in the body, providing relief from stress, skin benefits, relieving pain from muscle, joint, or ligament injury, soothing abdominal pain, analgesic qualities for gas pain or stomach upset, stimulating blood flow, saliva production, and gastric secretions to aid in digestion.
+
+Side effects: None mentioned.",11359,1381,12740,22.819878418013104,5,False,10,12335,206,stop,False,False,0.4775303602218628,0.2537741921842098,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"No, you do not lose weight when you have a bowel movement.",1978,111,2089,1.9148511870007496,1,True,4,15320,333,stop,False,False,0.23992818593978882,0.0833287388086319,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,Global egalitarianism refers to a free-standing conception of global justice.,1901,251,2152,3.8138025260268478,1,True,4,15577,210,stop,False,False,0.9775159358978271,0.9828829169273376,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"Children learn gross motor skills, academic learning (including science and math), and creativity with water play.",1987,255,2242,4.515223697017063,1,True,4,12367,303,stop,False,False,0.9882767796516418,0.974095344543457,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"To make an employee schedule, follow these steps:
+
+1. Make a list of all your employees and the duties they can perform.
+2. Make a chart of the work days and the hours for each day.
+3. Use a simple word processing program, scheduling software, or a sheet of paper to create the schedule.
+4. Consider overtime laws and restrictions for employees under 18.
+5. Print out copies for employees or send schedules to employee email accounts.
+6. Keep a master schedule for making any changes.",45362,2203,47565,35.42296449598507,5,False,10,12252,199,stop,False,False,0.7026114463806152,0.6169911889980236,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,$200-$450 per square foot.,2141,145,2286,2.438233925990062,1,True,4,15300,363,stop,False,False,0.1603974997997284,0.051549818366765976,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"The tropical rainforest floor is characterized by rapid decay of dead plants and animals due to the heat and moisture, and is home to various types of plants such as herbs and mushrooms.",7783,685,8468,11.201142356017954,5,False,10,15535,337,stop,False,False,0.8211995959281921,0.9643483757972717,0.0,0.0,0.0
+20261117_193514_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0,"1. Preheat an outdoor grill for medium heat and lightly oil the grate.
+2. Rinse pork chops and sprinkle the spice mixture on both sides.
+3. Massage the spice rub into the meat for 10 minutes.
+4. Grill the chops over medium heat until no longer pink inside.",30977,1446,32423,23.333137387031456,5,False,10,15180,199,stop,False,False,0.47100400924682617,0.3035314972512424,0.0,0.0,0.0

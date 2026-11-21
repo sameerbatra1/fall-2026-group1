@@ -5,23 +5,13 @@ no factual problems, or after ``topology.max_rounds`` revisions."""
 from __future__ import annotations
 
 import time
-from typing import Protocol, runtime_checkable
 
 from ..config import TopologyConfig
 from ..registry import TOPOLOGIES
-from ..types import AgentSet, AgentState, Example, Message, SupportsAct, TopologyResult
-from .base import Topology, TopologyError
+from ..types import AgentSet, AgentState, Example, Message, TopologyResult
+from .base import SupportsStop, Topology, TopologyError
 
 __all__ = ["CritiqueRevise", "CritiqueReviseNoNLI"]
-
-
-@runtime_checkable
-class _SupportsStop(SupportsAct, Protocol):
-    """An agent whose messages can end the loop: T2's Critic."""
-
-    def is_stop(self, message: Message) -> bool:
-        """Whether ``message`` is the stop signal."""
-        ...
 
 
 @TOPOLOGIES.register("t2_critique_revise")
@@ -75,7 +65,7 @@ class CritiqueRevise(Topology):
         self._require_roles(agents)
         generator_role, critic_role = self.ROLES
         generator, critic = agents[generator_role], agents[critic_role]
-        if not isinstance(critic, _SupportsStop):
+        if not isinstance(critic, SupportsStop):
             raise TopologyError(f"topology {self._name!r} needs a {critic_role} role with is_stop")
         started = time.perf_counter()
         summary = generator.act(AgentState(example=example, history=(), round_index=0))

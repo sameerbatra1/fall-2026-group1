@@ -454,7 +454,7 @@ def test_topology_config_file_names_its_topology_and_sets_four_rounds(name):
 
 
 def test_t2_with_the_tool_serves_at_a_075_memory_share_and_no_nli_at_the_default():
-    """D-070: the Critic's NLI model shares the GPU with vLLM only when it is loaded."""
+    """D-228: the Critic's NLI model shares the GPU with vLLM only when it is loaded."""
 
     def share(name):
         cfg = load_config(
@@ -488,12 +488,12 @@ def test_critique_revise_templates_cover_tier1_asqa_and_ragtruth():
     assert set(CRITIQUE_REVISE_TEMPLATES) == datasets
     assert "three-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_cnndm"].instruction
     assert "one-sentence" in CRITIQUE_REVISE_TEMPLATES["tier1_xsum"].instruction
-    # D-069: SAMSum's T0 prompt (D-043) sets no length, so its revision sets none either.
+    # D-227: SAMSum's T0 prompt (D-043) sets no length, so its revision sets none either.
     assert "sentence" not in CRITIQUE_REVISE_TEMPLATES["tier1_samsum"].instruction
 
 
 def test_news_templates_still_name_the_article():
-    """D-069's source noun defaults to the article, so the XSum and CNN/DM prompts are unchanged."""
+    """D-227's source noun defaults to the article, so the XSum and CNN/DM prompts are unchanged."""
     for dataset in ("tier1_xsum", "tier1_cnndm"):
         assert CRITIQUE_TEMPLATES[dataset].source_noun == "article"
         assert CRITIQUE_REVISE_TEMPLATES[dataset].source_noun == "article"
@@ -594,7 +594,7 @@ def _tool_with_fakes(article_sentences, logits, batch_size):
 
 
 class TestNLIToolBatching:
-    """D-070: the forward pass is split into batches; the probabilities are unchanged."""
+    """D-228: the forward pass is split into batches; the probabilities are unchanged."""
 
     ARTICLE = ["One.", "Two.", "Three.", "Four.", "Five."]
     LOGITS = [[0.1, 2.0, 0.3], [0.5, 0.2, 3.0], [2.5, 0.1, 0.1], [0.0, 1.0, 1.0], [1.0, 1.0, 0.0]]
@@ -654,7 +654,7 @@ class FakeSentenceTool(FakeTool):
 
 
 class TestT2OnASQA:
-    """D-071: T2's Tier 1 prompts with T0's ALCE nouns, T1's ASQA scope, and its layout."""
+    """D-238: T2's Tier 1 prompts with T0's ALCE nouns, T1's ASQA scope, and its layout."""
 
     ANSWER = "Spain won in 2010 [1]. Casillas was captain [2][3]."
 
@@ -818,7 +818,7 @@ def _critique_message(content):
 
 
 class TestT2OnRAGTruth:
-    """D-072: T2's Tier 1 prompts around the released request, with T0's nouns."""
+    """D-239: T2's Tier 1 prompts around the released request, with T0's nouns."""
 
     ANSWER = "Spain won the 2010 World Cup. Casillas scored the winner."
     SUMMARY = "Spain won the World Cup in Johannesburg."

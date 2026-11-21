@@ -1,0 +1,35 @@
+{
+  "run_id": "20261115_025658_parts_p10_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-15T02:56:58.222930+00:00",
+  "ended_at": "2026-11-15T02:57:12.715811+00:00",
+  "wall_clock_s": 14.493,
+  "records_written": 2,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "edit_weights_changed": 22512,
+  "part_weights_changed": {
+    "opening_neurons": 18416,
+    "punctuation": 4096
+  },
+  "variants": {
+    "only_opening_neurons": {
+      "parts": [
+        "opening_neurons"
+      ],
+      "path": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0/parts/only_opening_neurons",
+      "sha256": "812d8a15e05cf1bcde40ea7bd66b1ea8e94280e78ad2ed0ef87fb0241e5eb6fe",
+      "weights_changed": 18416
+    },
+    "only_punctuation": {
+      "parts": [
+        "punctuation"
+      ],
+      "path": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0/parts/only_punctuation",
+      "sha256": "3f86375244cde7d8e41ad53c1af2d106b8953781076589ccd323f48b1e8552fe",
+      "weights_changed": 4096
+    }
+  }
+}

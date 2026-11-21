@@ -47,7 +47,7 @@ _STOP_LEADING_MARKS = " \t\r\n-*+#>_`"
 #: The reply every RAGTruth QA request asks for when its passages cannot answer the question,
 #: word for word from the released prompts (all 989 QA sources, checked 2026-11-17). An answer
 #: that opens with it, ended by any punctuation ("..., as the passages ..."), gets no NLI
-#: findings (D-072).
+#: findings (D-239).
 RAGTRUTH_QA_FALLBACK = "Unable to answer based on given passages."
 
 #: Characters skipped before looking for ``RAGTRUTH_QA_FALLBACK``: whitespace and the quotes the
@@ -68,7 +68,7 @@ class CritiquePromptTemplate:
         version: Version string recorded in the run manifest.
         instruction: The line sent before the article, the draft, and any flagged sentences.
         source_noun: What the source text is called in the prompt: its block label and the
-            fact-checker's line. Taken word for word from the dataset's T0 prompt (D-069).
+            fact-checker's line. Taken word for word from the dataset's T0 prompt (D-227).
     """
 
     name: str
@@ -110,7 +110,7 @@ class CritiquePromptTemplate:
 
 @dataclass(frozen=True, slots=True)
 class QACritiquePromptTemplate(CritiquePromptTemplate):
-    """The Critic's turn for grounded QA (D-071), in T1's ASQA layout (D-150).
+    """The Critic's turn for grounded QA (D-238), in T1's ASQA layout (D-150).
 
     ``Question:`` and the passages in ALCE's format take the place of the article block, and the
     draft is labelled ``Answer``. The NLI tool scores each answer sentence, citation markers
@@ -159,7 +159,7 @@ class QACritiquePromptTemplate(CritiquePromptTemplate):
 
 @dataclass(frozen=True, slots=True)
 class ReleasedPromptCritiquePromptTemplate(CritiquePromptTemplate):
-    """The Critic's turn on RAGTruth Summary (D-072), around the item's released request (D-191).
+    """The Critic's turn on RAGTruth Summary (D-239), around the item's released request (D-191).
 
     RAGTruth's ``source`` is the whole released prompt (D-159). The Critic sees it, without its
     closing ``output:`` cue, under a ``Request:`` label, so its own instruction stays apart from
@@ -199,10 +199,10 @@ class ReleasedPromptCritiquePromptTemplate(CritiquePromptTemplate):
 
 @dataclass(frozen=True, slots=True)
 class ReleasedPromptQACritiquePromptTemplate(ReleasedPromptCritiquePromptTemplate):
-    """The Critic's turn on RAGTruth QA (D-072): the draft is an ``Answer``.
+    """The Critic's turn on RAGTruth QA (D-239): the draft is an ``Answer``.
 
     The NLI tool scores each answer sentence against the sentences of each passage, its
-    ``passage n:`` label removed, so no premise spans two passages (as D-071 does for ASQA). An
+    ``passage n:`` label removed, so no premise spans two passages (as D-238 does for ASQA). An
     answer that opens with ``RAGTRUTH_QA_FALLBACK`` gets no findings: it declines, as the request
     allows, and the reason a model may add ("The passages do not mention ...") is about the
     passages, which no passage sentence can entail. The Critic still judges it from the request.
@@ -248,7 +248,7 @@ CNNDM_CRITIQUE = CritiquePromptTemplate(
     ),
 )
 
-#: D-069: XSUM_CRITIQUE's wording with D-043's source noun, "dialogue snippet", in every place
+#: D-227: XSUM_CRITIQUE's wording with D-043's source noun, "dialogue snippet", in every place
 #: the article is named.
 SAMSUM_CRITIQUE = CritiquePromptTemplate(
     name="samsum_critique",
@@ -261,7 +261,7 @@ SAMSUM_CRITIQUE = CritiquePromptTemplate(
     source_noun="dialogue snippet",
 )
 
-#: D-071: XSUM_CRITIQUE's frame with T0's ALCE nouns ("search results", "answer") and T1's ASQA
+#: D-238: XSUM_CRITIQUE's frame with T0's ALCE nouns ("search results", "answer") and T1's ASQA
 #: scope (D-150): a sentence that cites no search result, or cites ones that do not support it.
 ASQA_CRITIQUE = QACritiquePromptTemplate(
     name="asqa_critique",
@@ -275,7 +275,7 @@ ASQA_CRITIQUE = QACritiquePromptTemplate(
     source_noun="search results",
 )
 
-#: D-072: XSUM_CRITIQUE's wording with T0's noun for RAGTruth QA's context, "passages", and
+#: D-239: XSUM_CRITIQUE's wording with T0's noun for RAGTruth QA's context, "passages", and
 #: "answer" for "summary"; T1's RAGTruth QA feedback changes only the same nouns (D-191).
 RAGTRUTH_QA_CRITIQUE = ReleasedPromptQACritiquePromptTemplate(
     name="ragtruth_qa_critique",
@@ -287,8 +287,8 @@ RAGTRUTH_QA_CRITIQUE = ReleasedPromptQACritiquePromptTemplate(
     source_noun="passages",
 )
 
-#: D-072: XSUM_CRITIQUE's wording with T0's noun for RAGTruth Summary's source, "news" (the
-#: request reads "Summarize the following news"), as D-069 takes SAMSum's.
+#: D-239: XSUM_CRITIQUE's wording with T0's noun for RAGTruth Summary's source, "news" (the
+#: request reads "Summarize the following news"), as D-227 takes SAMSum's.
 RAGTRUTH_SUMMARY_CRITIQUE = ReleasedPromptCritiquePromptTemplate(
     name="ragtruth_summary_critique",
     version="v1",
@@ -360,7 +360,7 @@ class Critic(Agent):
         A subclass overrides this to return ``None`` and critique from the article and draft
         alone, with no deterministic checker's findings spliced in (D-049).
         """
-        # D-070: on the GPU beside vLLM, batched. It was forced to CPU after vLLM refused to start
+        # D-228: on the GPU beside vLLM, batched. It was forced to CPU after vLLM refused to start
         # with this model on the GPU (A10G, 2026-10-05: 20.03/22.06 GiB left, under vLLM's 0.92
         # target); on CPU, NLI was 75-95% of a run's time. t2_critique_revise.yaml now lowers
         # vLLM's memory share to 0.75 so both fit.

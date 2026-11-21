@@ -1,0 +1,358 @@
+run_id,output,prompt_tokens,completion_tokens,total_tokens,wall_clock_s,n_rounds,converged,n_messages,example_id,source_words,finish_reason,hit_length_cap,blank_output,alignscore,minicheck,refusal,refusal_mention,self_refine_example_overlap
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Similarities: Both systems are devoted to maintaining homeostasis, both are regulated by negative feedback mechanisms, and chemical messengers are important in both systems.
+
+Differences: 
+- The nervous system is made of neuron cells, while the Endocrine System is made of glands.
+- Transmission is performed by electrochemical pulses in the nervous system, while hormones are responsible for signal transmission in the Endocrine System.
+- The nervous system is continuous, while the organs of the Endocrine System are discrete.
+- The nervous system uses neurons to transmit signals, while the Endocrine System uses the circulatory system to transmit signals.",5691,540,6231,10.168710251999073,1,True,4,12287,221,stop,False,False,0.9293674230575562,0.978127944469452,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To soften sugar, place brown sugar in a plastic container with a small piece of plastic wrap or foil over the sugar and a damp paper towel on top, then cover it tightly. After a couple of days, remove the damp paper towel. Alternatively, for granulated sugar, preheat the oven to 150-200 degrees, place the sugar in an ovenproof container, and heat it for approximately 15 minutes, then let it dry out for an hour or two.",3851,438,4289,8.25174663800044,1,True,4,15107,265,stop,False,False,0.9725945591926575,0.9629141092300415,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The benefits of drinking clove tea include stress relief, skin benefits, pain relief, and digestion aid and stomach upset relief. 
+
+Side effects of drinking clove tea are not mentioned in the passages.",10705,620,11325,11.20770146400082,5,False,10,12335,206,stop,False,False,0.7223773002624512,0.12748045846819878,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"No, you do not lose weight when you have a bowel movement.",2079,216,2295,3.3435327980000693,1,True,4,15320,333,stop,False,False,0.23992818593978882,0.0833287388086319,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Global egalitarianism is a conception of global justice that involves valuing equality, possibly as a means to an end or for its own sake, and is concerned with the unequal state of the world.",7781,685,8466,10.231717154999842,5,False,10,15577,210,stop,False,False,0.46775761246681213,0.833017110824585,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Children learn gross motor skills, academic skills in science and math, and creativity through water play.",1947,213,2160,3.8946041939998395,1,True,4,12367,303,stop,False,False,0.9842202663421631,0.9633249640464783,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"You can make an employee schedule using scheduling software, a simple word processing program, or a sheet of paper. Here's what to do: 
+
+1. Make a list of all your employees.
+2. Make a chart of the work days and the hours for each day.",22142,1154,23296,17.92466373400066,5,False,10,12252,199,stop,False,False,0.779021143913269,0.667762479186058,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,2887,166,3053,2.966614929000116,2,True,6,15300,363,stop,False,False,0.027228815481066704,0.0743696540594101,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The characteristics of the tropical rainforest floor include a dense and lush vegetation, with various types of plants such as herbs, mushrooms, and bananas growing on the floor.",4767,454,5221,10.05859412800055,2,True,6,15535,337,stop,False,False,0.28253093361854553,0.9381563067436218,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Preheat an outdoor grill for medium heat, and lightly oil the grate.
+2. Rinse pork chops, and sprinkle the wet chops on both sides with the spice mixture.
+3. Massage the spice rub into the meat; allow to stand for 10 minutes.
+4. Grill the chops over indirect heat until no longer pink inside, about 12 minutes per side.",34164,2032,36196,30.883012853998935,5,False,10,15180,199,stop,False,False,0.6372395753860474,0.34850846277549863,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The benefits of MSM powder are:
+
+- Helping to get oxygen into the blood more efficiently
+- Increasing energy
+- Making cell walls more permeable
+- Helping to absorb more nutrients (vitamins and minerals)
+- Working with Co-enzyme Q10 to fully utilize this nutrient
+- Relieving muscular aches and pains
+- Reducing inflammation due to injury or inflammatory diseases such as arthritis",1759,331,2090,5.642720543999985,1,True,4,15210,186,stop,False,False,0.9313543438911438,0.8278079628944397,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Approximately 30 minutes at 350 F.,2066,134,2200,2.3089817660002154,1,True,4,15583,343,stop,False,False,0.9155144691467285,0.9704697728157043,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Preheat the oven to 350 degrees F (175 degrees C).
+2. Season the pollock fillets with paprika and black pepper.
+3. Place the pollock fillets on a baking sheet.
+4. Bake in a preheated oven until the fish has cooked and flakes easily, about 15 minutes.",18894,1195,20089,19.84789691899914,2,True,6,14339,179,stop,False,False,0.733613133430481,0.4969860459677875,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Automotive technicians can get paid through a combination of hourly and commission pay rates.,2015,227,2242,3.791755465999813,1,True,4,14300,302,stop,False,False,0.9052383899688721,0.9760958552360535,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Locate the dryer vent cover on the outside of your house.
+2. Remove the cover and the vent duct should slide right out.
+3. Remove the vent from the back of the dryer by unscrewing the vent clamp and sliding the vent out of the elbow-shaped joint.
+4. Using your dryer vent brush, remove the lint from the vent as well as the hole in the back of the dryer.
+5. Reconnect the vent and move the dryer back against the wall.",43418,2306,45724,36.31222080700081,5,False,10,15206,392,stop,False,False,0.7261665463447571,0.5634954839944839,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The passages that answer this question are passage 1 and passage 3.
+
+Passage 1 describes a type of raffle where tickets are sold at a fixed price ($50 each) and a table consists of 20 individuals, which constitutes one complete ticket at $1000, and two $500 prizes.
+
+Passage 3 describes a type of raffle, referred to as the cash tip board raffle, where participants can win a cash prize ($10,000) and drinks and dinner are included with your ticket price.",18900,1865,20765,36.669318257998384,5,False,10,15542,255,stop,False,False,0.9471327662467957,0.40249696125586826,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Pin the zipper gusset to the zipper (1/4″ away from the center) with right side facing each other.
+2. Change the presser foot to zipper foot, sew a line near to the seam line to secure the position.
+3. Place the zipper gusset lining on top of them with right side facing down.
+4. Stitch on the seam line.
+5. Flip the lining to the bottom of main zipper gusset, top stitch near the seam line.
+6. Repeat sewing another side of the zipper gusset.
+7. Change the presser foot back to normal foot, stitch on the seam allowance around the zipper gusset so that the main and lining fabric attach together nicely.",52088,3189,55277,53.079647142000795,5,False,10,14458,502,stop,False,False,0.683962345123291,0.5179985780268908,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To get plastic out of a clothes dryer, run the dryer on a regular setting for 20 minutes to soften the plastic. Scrape the plastic off with a wooden or plastic spatula or paint scraper. Apply 1 to 2 tsp. of nail polish remover to a clean cloth, and rub the plastic to dissolve it. Rub the area with a damp cloth to rinse the nail polish remover. Mix liquid laundry soap with water, dip a clean cloth in this solution, and rub the area again. Rinse well with a cloth dipped in clean water.",16972,1239,18211,23.75376793100122,2,True,6,14347,472,stop,False,False,0.9530630111694336,0.9644676872662136,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To execute a Ball Juggle (while standing) on FIFA 16 for Xbox One, hold LT and tap RB.",1769,200,1969,3.342529712999749,1,True,4,12167,224,stop,False,False,0.990623414516449,0.980113685131073,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"DMSO is used for various medical purposes, including pain relief, anti-inflammatory properties, promoting healing, and treating a range of medical conditions.",1826,238,2064,3.8345981080005913,1,True,4,15378,218,stop,False,False,0.9439932107925415,0.9722924828529358,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Oracle has 2 CEOs because co-president and CFO Safra Catz and co-president Mark Hurd will share the role of CEO.,1986,247,2233,3.82326566500069,1,True,4,15576,269,stop,False,False,0.9262315630912781,0.9696444272994995,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,The gas inside a rotting watermelon causes it to explode.,1654,103,1757,1.8594393230005153,1,True,4,15288,219,stop,False,False,0.9588490724563599,0.968414306640625,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Red urine typically indicates the presence of blood, and deep purple urine is associated with porphyria.",1628,139,1767,2.264640798999608,1,True,4,12307,187,stop,False,False,0.9876392483711243,0.26375260949134827,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"You can change your address in the U.S. postal service by:
+
+1. Visiting https://moversguide.usps.com/.
+2. Calling the USPS Call Center at 1-800-ASK-USPS (1-800-275-8777).
+3. Filling out and submitting PS Form 3575.",27113,1789,28902,26.838980070998787,5,False,10,15498,280,stop,False,False,0.6749631762504578,0.7674155135949453,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"High temperature: 79 degrees
+Low temperature: 56 degrees",1880,205,2085,3.3179070960004537,1,True,4,15543,210,stop,False,False,0.9780540466308594,0.6631879210472107,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Apply the fertilizer in a perpendicular pattern and check the lawn's health by stepping on the turf.,1783,230,2013,4.037090127999818,1,True,4,15269,214,stop,False,False,0.989858090877533,0.959954559803009,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The name Teresa/Theresa means ""Reaper; from Therasia"", ""Reap; from Therasia"", or ""Harvester"".",8678,692,9370,10.941288918999817,5,False,10,14418,362,stop,False,False,0.8435785174369812,0.9195826053619385,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,2864,238,3102,4.111071269000604,2,True,6,15539,318,stop,False,False,0.02322230115532875,0.409985214471817,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,808,102,910,1.5754780060001394,1,True,4,15388,194,stop,False,False,0.06872547417879105,0.08296078443527222,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Unable to answer based on given passages. 
+
+However, based on general steps in Geogebra:
+1. Draw a circle for the top of the truncated cone.
+2. Draw a circle for the bottom of the truncated cone.
+3. Draw a line connecting the centers of the two circles to represent the axis of the cone.
+4. Draw a line from the top of the top circle to the bottom of the bottom circle, perpendicular to the axis, to represent the height of the cone.
+5. Use the ""Rotate"" tool in Geogebra to rotate the top circle around the axis to create the truncated cone shape.",1076,468,1544,6.500117526999929,1,True,4,12228,242,stop,False,False,0.38308000564575195,0.2413771144876426,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Technology has dramatically reshaped the average workplace in America over the past couple of decades, allowing employees to interact with a global market, and even take work out on the road.",1774,318,2092,5.053398970999751,1,True,4,12269,200,stop,False,False,0.8922397494316101,0.9771271347999573,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"You can tell who liked your tweet by using websites like Favotter.net and Favstar.fm, or by setting up your account to receive email notifications when someone marks one of your tweets as a favorite.",2030,244,2274,4.099279159000162,1,True,4,15525,336,stop,False,False,0.9684078097343445,0.9778627157211304,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To properly clean your hair, follow these steps:
+
+1. Select the proper shampoo and conditioner for your hair type (from passage 2).
+2. Wet your hair thoroughly (from passage 2).
+3. Apply a nickel-sized amount of shampoo into the palm of your hand and work it through the hair (from passage 2).
+4. If your hair is longer, comb through it with your fingers to reduce tangles (from passage 2).
+5. Rinse the hair completely (from passage 1).
+6. Use a wide-tooth comb to remove tangles and smooth the hair (from passage 1).
+7. Apply a conditioner in the same manner you applied the shampoo (from passage 1).
+8. Allow the conditioner to remain on for a few minutes (from passage 1).
+9. Rinse the hair with cool water (from passage 1).
+10. Use a wide-tooth comb to comb through the hair again (from passage 1).
+11. Dry the hair with a towel using a patting or stroking motion (from passage 1 and passage 3).",86517,3925,90442,66.66553685199688,5,False,10,12308,318,stop,False,False,0.6393922567367554,0.43284696543758566,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Cut large, sprouted potatoes into chunks with two or three eyes each, using a sharp knife, being careful to not break the long sprouts. Place the potato chunks on a tray or cookie sheet, and set them in a cool, dark location overnight so the cut ends can dry out. Then, turn the soil over in your planned planting area with a hoe or tiller to a depth of 12 inches and break the dirt up finely. Dig a trench about 4 inches wide and 6 to 8 inches deep. Place the cubes into the bottom of the trench, separating each cube from the other by about 6 to 8 inches. Place the sprouted or eye side of the cubes facing up. Cover the potatoes with a layer of compost and then replace the dirt on top of the plantings.",8170,834,9004,15.916957033999552,1,True,4,12305,422,stop,False,False,0.9484180808067322,0.7921397260257176,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Boil the potatoes until they are tender, then transfer them to an ice water bath. When cool, peel off the skin.",11096,670,11766,12.054416859999947,5,False,10,15313,269,stop,False,False,0.9725115299224854,0.9788332581520081,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"If your Sperrys got wet, you can use a leather conditioner to help restore the leather and prevent it from drying out.",4379,400,4779,7.066261510999539,2,True,6,12182,202,stop,False,False,0.9729572534561157,0.9295012950897217,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Set up your grill by dumping a chimney of lit coals into it, or if using a gas grill, set it up for three-zone grilling.
+2. Leave the section closest to you coal-free.
+3. Replace the grill grate.
+4. Keep it hot, clean, and lubricated by cleaning the grill grate with a brush and lubricating it with oil after it's hot.",42679,2571,45250,43.95720998099932,5,False,10,14323,229,stop,False,False,0.7553725242614746,0.49827650166116655,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The windward side is wetter and gets more rain, while the leeward side is drier.",1799,210,2009,3.316009815000598,1,True,4,14405,204,stop,False,False,0.9686448574066162,0.6126992702484131,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To attach multiple picture frames together, lay them beside each other to see the effect, mark the hinge placement ensuring it's the same distance from the bottom edges of each frame, and attach two small hinges to the connecting sides of the frames.",4018,639,4657,11.809701220999614,2,True,6,15124,402,stop,False,False,0.9738699197769165,0.9664566516876221,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The treatment when an asset is discarded as per the Income Tax Act is to reduce the scrap value of the asset from the block in the previous year in which it is discarded, and the assessee is entitled to claim depreciation on the residual value of the discarded asset.",2240,336,2576,5.388358674999836,1,True,4,14445,372,stop,False,False,0.9589515328407288,0.9653295874595642,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The difference between SMS and MMS is that SMS is limited to text messages, while MMS allows sending multimedia content such as pictures, sounds, and videos.",2167,228,2395,3.735799803000191,1,True,4,12455,371,stop,False,False,0.9518056511878967,0.9807294011116028,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To roast individual garlic cloves, peel and discard the papery outer layers of the whole garlic bulb, leaving intact the skins of the individual cloves of garlic. Cut from the top of cloves, exposing the individual cloves of garlic. Place the garlic heads in a baking pan, cut side up. Drizzle a couple of teaspoons of olive oil over each exposed head, rubbing the oil over all the cut, exposed garlic cloves.",15041,1193,16234,20.47511739899892,3,True,8,14435,270,stop,False,False,0.9094085097312927,0.9582828730344772,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The ad hominem fallacy is an attack on an argument by attacking the character or traits of the person making the argument (passage 1, passage 2). The poisoning the well fallacy is a specific type of ad hominem attack that occurs before the discussion can consider the merits of a case (passage 3).",10761,1473,12234,22.345581827001297,5,False,10,15339,182,stop,False,False,0.9409794807434082,0.9762038886547089,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"It goes on Schedule C, Schedule F, or Form 4835.",1694,166,1860,2.9524922929999775,1,True,4,12218,176,stop,False,False,0.9590886235237122,0.9137952923774719,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"You can check the status of taxes filed by:
+
+1. Using the IRS2Go smartphone application (for Apple users).
+2. Checking the status online.
+3. Checking the status over the phone.
+4. Waiting for the IRS to process the taxes, with the following estimated processing times:
+   - E-filed taxes: within 72 hours.
+   - Mailed taxes: 3 or 4 weeks after mailing.",41791,1848,43639,29.480805374999818,5,False,10,15301,375,stop,False,False,0.6329247355461121,0.5518832529584566,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Shut the door and try to lock it. If it won't lock, open the door.
+2. Tap the end of a chisel under the door stop on the striker side of the jamb and pry it loose. Remove it.
+3. Use the chisel to remove the door stop on top as well.
+4. Align the door stop 1/4 inch from its original location. You can use a distinct line in the paint, stain, or varnish to align it.
+5. Nail the side and top piece of door stop back on.",74077,3599,77676,66.689792794999,5,False,10,14334,395,stop,False,False,0.7051439881324768,0.6746312348315349,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The benefits of a water pick are:
+
+- Keeps teeth, gums, mouth, and overall body healthier.
+- Eliminates germs and plaque that is tough to get rid of with a toothbrush.
+- Massages and stimulates soft tissue in the mouth, reducing the risk of gingivitis.
+- Helps to clean better around the teeth and gums, removing food from areas that brushing cannot access.",4734,468,5202,8.016329538000264,1,True,4,14355,257,stop,False,False,0.7837567925453186,0.9800973683595657,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"PSA levels refer to the measure of the protein produced by the prostate gland in a man's blood, usually reported as nanograms of PSA per milliliter (ng/mL) of blood. Elevated levels may indicate prostate cancer, benign prostate hyperplasia (BPH), inflammation of the prostate, or a noncancerous condition such as prostatitis.",5968,707,6675,11.752721982000821,2,True,6,15097,336,stop,False,False,0.9174322485923767,0.9624390006065369,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Gluten is found in wheat, wheat varieties (such as durum), rye, barley, and triticale. Additionally, gluten is present in pastas (raviolis, dumplings, couscous, and gnocchi), noodles (ramen, udon, soba, chow mein, and egg noodles), and certain breads and pastries (croissants, bagels).",12267,1322,13589,30.477988063999874,5,False,10,15373,193,stop,False,False,0.8142848014831543,0.8564018309116364,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Stir sugar, cream, and milk into a saucepan over low heat until sugar has dissolved.
+2. Heat just until the mix is hot and a small ring of foam appears around the edge.
+3. Transfer the cream mixture to a pourable container and stir in vanilla extract.
+4. Chill the mix thoroughly for at least 2 hours.
+5. Pour the chilled mix into an ice cream maker and churn according to the manufacturer's directions, 20 to 25 minutes.
+6. When the ice cream is softly frozen, serve immediately or place a piece of plastic wrap directly on the ice cream and place it in the freezer to ripen for 2 to 3 hours.",49951,2913,52864,44.88358432399991,5,False,10,12364,222,stop,False,False,0.640379786491394,0.5288646587481102,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. A mixture has a variable composition.
+2. A mixture shows the properties of constituent substances.
+3. The constituents can be separated easily by physical method.
+4. A mixture is a physical combination of elements or compounds where the parts of the mixture are not chemically bonded and so retain their own identity.",24691,1102,25793,19.241086516001815,2,True,6,15143,313,stop,False,False,0.6710454821586609,0.4967004591599107,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To remove oil stains from concrete driveways, first clean the area with water from a hose or bucket, and wash off any dirt and debris. If the stain is fresh or small and stubborn, use the poultice method. For other stains, apply a commercial-grade cleaner to the oil stain and scrub with a brush or broom, then add detergent to a pressure washer and spray the area.",4019,478,4497,8.395871208000699,1,True,4,15160,349,stop,False,False,0.947232723236084,0.6675345574816068,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To make a graph for your research, follow these steps:
+
+1. Collect your data and organize it to show comparisons among categories.
+2. Title your graph.
+3. Determine how high the graph needs to go.",31116,1487,32603,26.701242576999448,5,False,10,15103,422,stop,False,False,0.6978742480278015,0.6569272559136152,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Cooking on low for 6 - 8 hours or 8 hours. Alternatively, cooking on high for 4 hours.",3077,194,3271,3.6092080820003503,1,True,4,15120,382,stop,False,False,0.6477471590042114,0.6615469604730606,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To file a lien on a semi, attach one (1) copy of the lien entry form, along with a copy of the lien fee receipt. One (1) copy, along with a copy of the lien fee receipt, will be sent to OTC in the agent's semi-monthly report. One (1) copy of the lien entry form will be filed at the MLA's office. One (1) copy of the lien entry form, one (1) copy of the lien fee receipt, and the four (4) part lien release form will be returned to the lien holder.",18680,1828,20508,31.7304668519987,5,False,10,15453,278,stop,False,False,0.9104307293891907,0.7266704021021724,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To quickly get rid of mice, take immediate action, prevent re-entry by using steel wool inside pipes or vents before sealing them off, and eliminate the source of food and shelter.",1750,286,2036,5.447546987000351,1,True,4,12177,219,stop,False,False,0.7369118332862854,0.029434965923428535,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Place a clean glass slide on a flat surface.
+2. Add one small drop of blood to one end of the slide.
+3. Hold another clean slide at an angle and touch the blood with one end of the slide to produce a thin smear of blood by capillary action.",15114,918,16032,14.748216700000285,2,True,6,14391,249,stop,False,False,0.720587968826294,0.6580070952574412,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The average weather in Sausalito is characterized by an average annual precipitation of 34 inches and an average of 256 sunny days per year. The highest monthly average temperature is 58 degrees, and the lowest monthly average temperature is 50 degrees.",10558,838,11396,15.136898412999471,3,True,8,15164,287,stop,False,False,0.9074426293373108,0.8293185234069824,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To factory reset an HTC One VX, follow these steps:
+
+1. Switch off the phone by using the Power rocker.
+2. Press and hold Volum Down and Power buttons together for a couple of seconds.
+3. Tap Storage Factory data reset.
+4. Tap Reset phone, and then tap Erase everything.",8842,505,9347,9.285207985999932,1,True,4,15092,379,stop,False,False,0.6683359742164612,0.7596809584647417,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To arrange an Excel sheet in alphabetical order, click on the Sort option, select Custom Sort, and then select the data to be sorted by.",7583,870,8453,18.885088517999066,5,False,10,15379,261,stop,False,False,0.9826707243919373,0.9735228419303894,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,965,195,1160,2.8460587509994184,1,True,4,15540,251,stop,False,False,0.022817259654402733,0.06754763424396515,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,947,227,1174,3.2660372989994357,1,True,4,15552,224,stop,False,False,0.008318381384015083,0.11498290300369263,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,The economic effects on the United States include economic unity and industrialization. The South joining the market system is also an economic effect. The social effect is segregation. The political effects include unresolved problems with the seceded states and the maintenance of national unity.,9654,893,10547,16.10518728999932,5,False,10,15332,236,stop,False,False,0.6313026547431946,0.9477258622646332,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To breed a Shugabeats in your singing monsters, you need to use the Shugabush and the Furcorn in the Shugabush Island breeding structure.",2099,310,2409,5.026704769000389,1,True,4,15397,310,stop,False,False,0.9807877540588379,0.9780363440513611,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Chard is a vegetable with large, fleshy but tender deep green leaves and thick, crisp stalks, similar to spinach but with a stronger, more assertive flavour. It is in the same subspecies as beetroot (garden beet) and can be harvested while the leaves are young and tender or after maturity.",3061,349,3410,6.317644846999428,1,True,4,15138,291,stop,False,False,0.8665483593940735,0.9702310264110565,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Before you go to Germany, check out these helpful Germany travel tips, from visa requirements, when and where to go in Germany, what to see in Germany, to getting around in Germany and budget travel tips.",1920,233,2153,3.964527673000248,1,True,4,15513,283,stop,False,False,0.9775463938713074,0.9672215580940247,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To get rid of ticks from dogs, use a pair of tweezers to grasp the head of the tick where it attaches to the skin, wear gloves if you plan to use your fingers, and pull on the tick gently and steadily.",2203,288,2491,5.146085351999773,1,True,4,15315,398,stop,False,False,0.966764509677887,0.9646294713020325,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Connect your iPhone to the computer using a USB cable. Click on the device name under ""Devices"" in the left column in iTunes. Choose ""Books"" above the main iTunes window. Select the audiobook you want to transfer or select ""All Audiobooks"". Click ""Sync Audiobooks"" and then ""Apply"" to start the syncing process.",16590,1185,17775,21.102778231999764,2,True,6,14396,378,stop,False,False,0.8364359140396118,0.9606648445129394,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Catching him staring at you often, finding any reason to touch you, smiling at you without a good reason, finding reasons to be near you, constantly being at your desk and seeking you out discreetly, finding any reason to have contact with you.",14516,724,15240,15.184826474000147,2,True,6,14373,401,stop,False,False,0.8912376761436462,0.11461836844682693,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The main difference between an adverb clause and an adjective clause is their function in the sentence. An adverb clause typically modifies a verb, or another adverb. An adjective clause modifies nouns or pronouns.",8712,679,9391,12.036562121000316,5,False,10,15254,197,stop,False,False,0.7517469525337219,0.6757819255193075,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Company goodwill is the value of a business's reputation and connection with customers, resulting from providing good service or product. It is important because it increases customer base, retains old clients, attracts investors, and attracts future buyers.",2829,367,3196,6.323058892000063,1,True,4,15338,245,stop,False,False,0.8137714862823486,0.8650309145450592,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,You can get a free Virtual Phone Number (VOIP) from a respected company named Google.,2128,139,2267,2.9294229880001694,1,True,4,12342,393,stop,False,False,0.9393655061721802,0.9751675724983215,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To force removal of a printer in devices and printers, close Print Manager or the Printers folder, stop and restart the Spooler Service, or right-click the printer, click Delete, and if necessary, click Run as administrator.",5141,758,5899,13.538164824999512,3,True,8,12264,199,stop,False,False,0.9704909920692444,0.8229662179946899,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"One difference between the FEHA and ADA is that the ADA requires a ""substantial limit"" for a disability, whereas the FEHA only requires a ""limit"".",1767,262,2029,4.014209806000508,1,True,4,15175,210,stop,False,False,0.9609293937683105,0.8720479607582092,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The difference between a rock and a stone is based on size, with rocks being large and stones being small.",2246,234,2480,3.8784957559996656,1,True,4,15371,407,stop,False,False,0.5720504522323608,0.202694371342659,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The weighted average method of costing inventory assigns an average cost to each piece of inventory when it is sold, which is the average cost of all inventories currently available. This average cost is calculated by dividing the cost of goods available for sale by the number of units available for sale.",3248,414,3662,6.8544314140003735,1,True,4,12334,404,stop,False,False,0.9676176309585571,0.9788051545619965,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To fold a quilt, lay it on a flat surface. Then, fold the lower right corner up toward the center of the quilt, making sure the fold is on the bias. Next, fold the lower left corner up toward the center of the quilt, making sure the fold is on the bias. After that, fold the top left corner down toward the center of the quilt, making sure the fold is on the bias. Finally, fold the top right corner down toward the center of the quilt, making sure the fold is on the bias.",8290,711,9001,12.324785335000342,2,True,6,14353,236,stop,False,False,0.6744345426559448,0.481381419301033,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To make ribs, follow these steps:
+
+1. Lay the ribs on top of the rack in a single layer. Season the ribs: Mix the mustard and the liquid smoke, if using, and brush the ribs on both sides. Sprinkle the ribs with the dry rub and pat gently to make sure the rub adheres to the rib meat.
+
+2. Remove the membrane from the bottom of the ribs. Use a knife to start it near the narrow end, and pull off in one piece.
+
+3. If grilling, heat a gas or charcoal grill to medium (350°F to 450°F). Remove the ribs from the foil, place them meaty-side up on the grill, and brush them with some of the sauce. Cover the grill and cook for 5 minutes. Flip and brush the ribs and cook another 5 minutes. Continue to cook, flipping and brushing every 5 minutes, until the sauce has thickened and the ribs are heated through and have grill marks, for a total grilling time of 20 minutes.",70629,4296,74925,74.15516002899949,5,False,10,15317,265,stop,False,False,0.885277509689331,0.7713395801301186,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Hugging reduces worry of mortality, particularly existential fears.",1699,160,1859,2.8753342670001985,1,True,4,15111,204,stop,False,False,0.8835294246673584,0.9820851683616638,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Fire is beneficial to conifers like jack pines because it helps them spread their seeds by melting the resin in their cones, allowing the seeds to fall or blow out.",1867,229,2096,4.703851807999854,1,True,4,15450,239,stop,False,False,0.970197856426239,0.9841955900192261,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Safety pins in a first aid box are used to immobilize an arm by pinning the cuff of a long sleeve shirt to its chest to fashion a makeshift arm sling, secure a bandana over a wounded and bleeding arm or leg, help keep a severe wound closed in place of stitches in dire circumstances, and to remove a splinter.",8380,892,9272,14.528039429999808,5,False,10,15550,371,stop,False,False,0.8700570464134216,0.970352053642273,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Prepare the site with a 4″ layer of compacted gravel.
+2. Cut two pressure-treated 4 by 4s to a length of 6 feet for the skids.
+3. Set and level the skids following the shed building plans.
+4. Cut two 4 x 4 skids at 70 2/4″.
+5. Position the frame on the skids, and, when square, toenail the floor joists to the skids.
+6. Attach 3/4-inch tongue-and-groove plywood flooring onto the frame.
+7. Check for square, and then anchor the frame to the skids with four joist clip angles.",58040,3710,61750,57.92473372499853,5,False,10,14421,257,stop,False,False,0.639923632144928,0.47455259119825705,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Causes of IBS: 
+- Abnormal movements of the colon and small intestines
+- Hypersensitivity to pain
+- Food sensitivities, possibly caused by poor absorption of sugars or acids in food
+
+Symptoms of IBS:
+- Diarrhea
+- Constipation
+- Belly pains or cramps
+- A lot of gas or bloating
+- Constipation alternating with diarrhea",3812,561,4373,9.106200974000785,2,True,6,14390,244,stop,False,False,0.856195330619812,0.746232807636261,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The benefits of cupping massage include:
+1. Eliminates toxins
+2. Improved circulation
+3. Pain relief
+4. Mental benefits (decreasing anxiety and depression)",5428,319,5747,5.29798799000082,1,True,4,15466,189,stop,False,False,0.4353373050689697,0.6543463349342347,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"We should serve others to show love and kindness to everyone, even to those who do not treat us well, and to use every opportunity to serve others. Additionally, we should serve God because we know Him and a desire to serve Him is an inherent part of knowing Him, and to serve God because it is God's intention to make us like His Son, Jesus.",3314,409,3723,6.93476855200106,1,True,4,15383,426,stop,False,False,0.967231273651123,0.9568134844303131,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"$3,000 to $12,000.",1862,136,1998,2.289866621999863,1,True,4,12344,296,stop,False,False,0.7125327587127686,0.5154536366462708,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,1155,63,1218,1.0733967659998598,1,True,4,15402,358,stop,False,False,0.11131437122821808,0.05502796173095703,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To cook a frozen pork loin roast in the oven, preheat the oven to 350 degrees Fahrenheit. Put the frozen pork loin in a shallow baking pan on top of a roasting rack with the fat of the pork loin facing upwards. Cook the pork loin for about 20-30 minutes per pound. Insert a meat thermometer, and test the meat after cooking. The internal temperature of the meat should be 150 degrees Fahrenheit. Cover the roast with aluminum foil, and let it sit for 30 minutes before serving.",7220,558,7778,11.51179994100039,1,True,4,15262,460,stop,False,False,0.9545997977256775,0.9244684477647146,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To make a hot water heater circulate, use a hot water circulation pump that sends cool water in the pipes back to the water heater through a return line, and circulates this water through the water heater as needed. Alternatively, use a recirculating pump that rapidly pulls hot water from the water heater while simultaneously sending cool water from the hot water lines back to the water heater to be reheated and reused.",2788,428,3216,6.982473750000281,1,True,4,15286,238,stop,False,False,0.9800859689712524,0.963423103094101,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To wash wine glasses properly, follow these steps:
+
+1. Lay a towel in the sink (passage 3).
+2. Wash one wine glass at a time (passage 3).
+3. Use a small amount of detergent and apply it only to the bottom of the glass and around the rim (passage 3).
+4. Use a stemware brush to clean the inside of the glass (passage 2).
+5. Rinse the glass thoroughly with hot water (passage 2).
+6. Dry the wine glasses with a smooth lint-free cloth, such as a microfiber or flour sack towel (passage 2).",59657,3204,62861,54.281677871000284,5,False,10,15147,257,stop,False,False,0.5999897122383118,0.6634313824276129,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"A caldera is different from a crater in how they are formed. A caldera is formed at the top of a volcano when the magma chamber collapses, whereas a crater is caused by impacts from meteorites.",3234,410,3644,7.0240588370002115,1,True,4,15454,392,stop,False,False,0.9030864238739014,0.9465267062187195,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To find someone in France, you can try the following:
+
+1. Use a people search website in France.
+2. Contact the town hall in the person's city of birth if they were born there.
+3. Search for the person in Paris and its suburbs by writing ""IDF (or Ile de France)"" in the Dept district or region field on the French white pages (http://www.pagesjaunes.fr/pb.cgi?lang=en).
+4. Post a missed connection on Paris Craigslist.
+5. Use the Pages Blanches (French white pages) website (www.pagesjaunes.fr) to search for the person by entering their last name and address information (if known).",21291,1442,22733,26.305183489000683,2,True,6,15442,365,stop,False,False,0.6721776127815247,0.6091712217777967,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Hiking has benefits for both the body and the mind, is inexpensive and easy to start, promotes mental health, is varied compared to other types of exercise, is a cardiovascular activity, reduces the chances of heart disease, increases overall fitness, and being exposed to sunshine increases vitamin D levels.",1793,259,2052,4.485999928000183,1,True,4,15478,231,stop,False,False,0.9822041392326355,0.9430304765701294,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The health benefits of jalapenos include pain relief, weight loss, nasal decongestant, heart disease prevention, cancer prevention, antioxidant properties, and cardiovascular health benefits.",1811,274,2085,4.61299544700023,1,True,4,12291,192,stop,False,False,0.9041827321052551,0.8372434377670288,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,1104,172,1276,2.551045602999693,1,True,4,12358,353,stop,False,False,0.019422607496380806,0.07756969332695007,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Oily skin is primarily hereditary, but may also be caused by hormonal shifts in the body, and diet has a limited effect on oiliness.",2170,185,2355,3.4762358529997073,1,True,4,15533,386,stop,False,False,0.8708457350730896,0.3368462920188904,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The air is processed by a decrease in air pressure in the lungs below the atmospheric pressure, which forces air from the atmosphere into the lungs.",1961,248,2209,4.030224100000396,1,True,4,12423,293,stop,False,False,0.7625293731689453,0.9566280245780945,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"You can dispose of a worn USA flag by removing the blue field, burning it in a peaceful manner, and burying the ashes, or by burning the flag yourself in a proper ceremony after folding it in the customary triangle fold.",1715,279,1994,4.744506120999176,1,True,4,14366,206,stop,False,False,0.9302163124084473,0.9280067086219788,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,644,42,686,0.7902451899999505,1,True,4,12183,181,stop,False,False,0.013216521590948105,0.054787974804639816,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Twins can happen in two ways: 
+
+1. Monozygotic (identical) twins: They develop from one zygote, which splits and forms two embryos, usually within 8 days of fertilization, as seen in conjoined twins.
+
+2. Dizygotic (fraternal) twins: They develop from two different eggs, each fertilized by its own sperm cell.",9296,757,10053,12.147695556001054,2,True,6,15422,248,stop,False,False,0.7453580498695374,0.7789159044623375,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Preheat the oven to 300 degrees F. Place all of the ingredients into a blender carafe, cover and pulse until coarse crumbs form, about 2 minutes. Spread the crumbs evenly on 2 half sheet pans and bake until the crumbs just begin to brown and are crisp, about 5 minutes. Cool the crumbs on the pans for 15 to 20 minutes, and then transfer to an airtight container and store at room temperature for up to 2 weeks.",8789,1254,10043,22.975440059001812,2,True,6,15395,377,stop,False,False,0.9414829611778259,0.9660237431526184,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Aug 23: 82 degrees, Sunny, 39 percentage chance of rain, 10 mph winds from the North-Northwest.
+Aug 24: 79 degrees, Sunny, 28 percentage chance of rain, 5 mph winds from the North-Northeast.
+Aug 18: 83 degrees, Sunny, 42 percentage chance of rain, 8 mph winds from the West-Southwest.
+Aug 19: 83 degrees, Sunny, 42 percentage chance of rain, 5 mph winds from the Northwest.
+Aug 21: 81 degrees, Sunny, 36 percentage chance of rain, 10 mph winds from the South.
+Aug 22: 77 degrees, Moderate or heavy rain, 52 percentage chance of rain, 8 mph winds from the South.",6807,790,7597,13.78229704000114,1,True,4,12422,211,stop,False,False,0.9927029013633728,0.9247699479262034,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To cook a small prime rib roast in the oven, you can follow these steps:
+
+1. Allow the roast to stand at room temperature for at least 1 hour.
+2. Preheat the oven to 375 degree F.
+3. Rub roast with House Seasoning; place roast on a rack in the pan with the rib side down and the fatty side up.
+4. Roast for 1 hour.
+5. Season the roast with a small amount of salt but lots of fresh ground black pepper.",44224,3001,47225,52.227788904998306,5,False,10,15112,395,stop,False,False,0.6466803550720215,0.5155466753575537,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The typical weather in Indiana is long, warm, humid, and wet summers, chilly and windy winters, with temperatures varying from 22°F to 85°F and rarely below 3°F or above 92°F.",1827,274,2101,4.85111322099965,1,True,4,14394,212,stop,False,False,0.9816224575042725,0.3768084943294525,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The steps to transfer water shares are:
+
+1 The seller must return the Water Stock Certificate that was assigned to them and sign the back of the certificate.
+2 The new owner of the property must provide proof of ownership.
+3 A fee of $75.00 must be paid to process a Water Stock Certificate transfer.
+4 A new Water Stock Certificate will be issued to the new owner of record.",4858,535,5393,8.755007662000025,1,True,4,14410,260,stop,False,False,0.5390111804008484,0.9667277336120605,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The body systems work together by the urinary system working closely with all other systems to clean waste products from the body, specifically from the skeletal, muscular, digestive, respiratory, circulatory, and nervous systems. The respiratory system also works closely with all other systems to provide oxygen for all body parts and remove carbon dioxide from the muscular, digestive, skeletal, circulatory, urinary, and nervous systems.",4281,644,4925,11.57023576100255,2,True,6,14404,179,stop,False,False,0.901839554309845,0.9628623127937317,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Bring a large pot of water to a boil.
+2. Crack an egg and gently slide the egg into your silicone poaching pod.
+3. Carefully float the poaching pod in the boiling water.
+4. Cover the pot with the lid and let the egg cook for six minutes.
+5. Remove the lid and use a large slotted spoon or tongs to lift the poaching pod out of the hot water.
+6. Flip the poaching pod upside down over a plate and gently press on the bottom to release the poached egg onto the plate.",51327,3180,54507,51.88552651700138,5,False,10,12414,399,stop,False,False,0.6367295384407043,0.8446637454132239,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,1016,142,1158,2.1512755880012264,1,True,4,14468,290,stop,False,False,0.009746643714606762,0.09053962677717209,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Click Start Menu to load the Help Center.
+2. Enter Power Management Settings in the search field.
+3. Click Change Power Management settings.
+4. On the left side of the window, click Change when the computer sleeps.
+5. Change the Put the computer to sleep entry with the desired amount of time.",10434,668,11102,11.657299823999892,1,True,4,15108,260,stop,False,False,0.7193154096603394,0.538703665137291,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Attach bird netting to the top of the porch or to the open rafters, using a staple gun.",3760,347,4107,6.215157208999699,2,True,6,14357,331,stop,False,False,0.97279953956604,0.9248881340026855,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The colors of the Tennessee flag are extremely significant. White is a symbol of purity, blue stands for the patriotism of the people of Tennessee and red stands for the readiness of the people to shed blood during warfare.",3381,364,3745,6.301560411000537,1,True,4,12372,457,stop,False,False,0.8810241222381592,0.8921404480934143,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"It's called a ""warming drawer,"" and it's where food is supposed to be placed to stay toasty until it's ready to be eaten.",1902,292,2194,4.549917153999559,1,True,4,14470,245,stop,False,False,0.9531843066215515,0.9644419550895691,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,The exercises that tone the chest are a modified tri-set for the chest and pushups with heavy sets of dumbbell bench presses.,3297,410,3707,6.380008191000343,2,True,6,12391,204,stop,False,False,0.928771436214447,0.9691492319107056,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Shutoff the water supply valve to the toilet. Remove the old flapper valve by slipping it off the mounting arms. Remove what’s left of the broken lift chain from the lift arm. Push the small solid end of the toilet lift arm into the flush handle. If a screw is included with your part, screw it in tightly. Push it until there is no more give and it is secure. Connect the chain to the third hole on the lift arm. This is the hole closest to the edge of the lift arm. Use the pliers to make sure it is securely fastened.",9425,600,10025,12.291917333999663,1,True,4,15158,267,stop,False,False,0.9583740234375,0.9777351021766663,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The differences between Vietnam and India include a more equitable education system in Vietnam, historical support from India for Vietnam's independence, and distinct historical contexts with India being divided after decolonization and Vietnam also being a former French colony.",2123,309,2432,4.93262319600035,1,True,4,14433,329,stop,False,False,0.5000409483909607,0.06443029642105103,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"In order to have a toned body, you need to have muscle and a low enough body fat percentage so that the muscle can be seen.",3136,241,3377,4.1719632389986145,2,True,6,12243,197,stop,False,False,0.9492760300636292,0.972076952457428,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,1162,150,1312,2.255626092000057,1,True,4,15381,332,stop,False,False,0.04563957080245018,0.06502785533666611,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Stay close to the tall person and actively slide your feet from side to side to stay near your opponent and minimize shot opportunities.,6307,561,6868,8.330687444998148,5,False,10,12273,179,stop,False,False,0.9828953742980957,0.9665067791938782,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,818,148,966,2.2252031039997746,1,True,4,15275,227,stop,False,False,0.01877492107450962,0.07567600905895233,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The earliest signs and symptoms of pregnancy are mood swings, dizziness, bloating, spotting, and cramping.",1689,183,1872,3.4943474880001304,1,True,4,15239,195,stop,False,False,0.2972240447998047,0.06386426091194153,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Severe osteoporosis is characterized by significant bone damage, resulting in symptoms such as sudden, severe back pain, compression fractures, and loss of height over time.",2253,312,2565,5.654345148000175,1,True,4,15243,356,stop,False,False,0.7614464163780212,0.9519360661506653,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The main differences between refined and unrefined coconut oil are:
+
+1. Source (dried coconut vs fresh coconuts)
+2. Smoking point (refined: 450°F, unrefined: 350°F)
+3. Taste and flavor (neutral vs mild coconut flavor and aroma)",17830,1257,19087,19.11039324000012,4,True,10,15497,192,stop,False,False,0.4385722875595093,0.3228135071694851,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"A process by which a firm can obtain the use of a certain fixed assets for which it must pay a series of contractual, periodic, tax deductible payments.",1886,179,2065,3.2553394229998958,1,True,4,15130,292,stop,False,False,0.8793593645095825,0.9643325209617615,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Crab traps work by allowing crabs in through a narrow slit that is angled from the sides and bottom into the trap, and then trapping them inside due to the design of the large metal cage with a system of nets.",3916,449,4365,8.955387304000396,2,True,6,15168,360,stop,False,False,0.8702424168586731,0.9744476079940796,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To clean tarnished jewelry at home, you can try the following methods:
+
+1. For light tarnish, mix a few drops of mild dish soap with warm water and rub the jewelry with a soft cloth. Then, rinse in cool water and buff with a cloth until dry.
+2. For heavier tarnish, mix a paste of three parts baking soda to one part water and apply it to the silver with a soft, lint-free cloth.
+3. For silver jewelry with light tarnish, pour two cups of hot water into a bowl, submerge the jewelry, and use this method as a gentle cleanser that removes tarnish.",30082,2211,32293,35.76521743000103,5,False,10,15438,270,stop,False,False,0.6774401664733887,0.6663854558553014,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"When you breathe in: the intercostal muscles contract, the diaphragm contracts, and pressure inside the chest is lowered, allowing air to be sucked into the lungs.
+
+When you breathe out: the diaphragm relaxes and moves upward, the intercostal muscles relax, and air rich in carbon dioxide is forced out of the lungs.",2863,399,3262,6.613753342000564,1,True,4,12314,234,stop,False,False,0.9157944917678833,0.6962402015924454,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Necrotizing fasciitis is primarily caused by bacteria, with group A Streptococcus being a common cause, along with other bacterial pathogens.",2322,311,2633,5.351400153000213,1,True,4,15135,344,stop,False,False,0.9668288230895996,0.9698174595832825,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The difference between tartrate and succinate is that succinate is a long-acting, extended-release form of metoprolol, whereas tartrate is a shorter acting, immediate-release form.",2362,369,2731,6.0887119200006055,1,True,4,14318,350,stop,False,False,0.9545531272888184,0.9698110818862915,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The key difference between essential and nonessential amino acids is that essential amino acids cannot be made by the body and must be obtained from the diet, while nonessential amino acids can be made by the body.",2256,268,2524,4.337400529000661,1,True,4,14392,334,stop,False,False,0.8934845328330994,0.8766653537750244,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"For a shiny, healthy coat mix 1 cup of vinegar with 2-4 cups of water and use as a final rinse. 
+Spray vinegar full-strength on your dog’s coat to normalize the pH balance of its skin. 
+Make a rinse to improve your dog's skin and coat. 
+Clean out your dog's ears using ACV. 
+Spray your dog's coat to repel fleas. 
+Bathe in ACV-soap mixture to fight fleas. 
+Use a flea comb to remove the fleas. 
+Soothe itchy ears by diluting apple cider vinegar with 50 percent water and applying with a cotton swab or gauze pad.",8593,733,9326,13.909772929999235,1,True,4,12309,216,stop,False,False,0.9526817202568054,0.9722707122564316,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Deoxyribonucleic acid (DNA) is a nucleic acid that contains the genetic instructions used in the development and functioning of all known living organisms and some viruses, made up of molecules called nucleotides with a phosphate group, a sugar group, and a nitrogen base, formed by base pairs attached to a sugar-phosphate backbone, and is the hereditary material in humans and almost all other organisms.",2275,450,2725,7.5705034589991556,1,True,4,14319,345,stop,False,False,0.9452719688415527,0.9479076266288757,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Remove the two screws located inside of the door pull cup. 
+Remove the screw in the middle of the inside door handle. 
+Remove the pin on the outer edge of the door that holds the panel in place. 
+Use a door panel removal tool to pry the door panel off of the rear door.",5252,588,5840,10.310687776999657,1,True,4,15390,406,stop,False,False,0.9628197550773621,0.9753093868494034,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"A transistor is a miniature electronic component that can function as an amplifier or a switch. It works by controlling a gate on a larger supply of electricity, allowing a small amount of electricity to control the flow of current through the transistor. This is accomplished by the movement of electrons and holes across the junctions between the n-type and p-type silicon. The base pulls electrons from the emitter, creating a flow of electricity through the transistor, which can pass from the emitter to the collector. In its off state, the holes in the base act like a barrier, preventing significant current flow.",5985,682,6667,12.583060617997944,1,True,4,15572,330,stop,False,False,0.8129164576530457,0.9810981512069702,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Magellan of Virginia administers behavioral health services for members enrolled in Virginia’s Medicaid and FAMIS programs.,1876,281,2157,4.482344306999039,1,True,4,14327,234,stop,False,False,0.9948809146881104,0.9750534296035767,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"When a vehicle uses EZ Pass, a certain amount ($100 for the EZ-Tag, $25 for the TX-Tag) is charged from the credit card to establish a balance. Tolls are deducted from the balance until the balance goes below a certain value ($10 for the TX-Tag). If the balance goes below the certain value, the credit card is charged another $100 or $25 to increase the balance.",3800,476,4276,8.043615166000563,1,True,4,15546,224,stop,False,False,0.9672824740409851,0.9515399138132731,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,827,97,924,1.5377585549995274,1,True,4,12234,201,stop,False,False,0.027389999479055405,0.14446066319942474,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Passages 1 and 3 answer this question. 
+
+Passage 1 states that the visual merchandiser is aware of the retail strategy and the company goals of the retailer in order to project the same in the store. 
+
+Passage 3 states that the main objective of the paper is to study the influence of visual merchandising on consumer buying behavior, especially related to shop windows. 
+
+Both passages imply that visual merchandising is related to the consumer through the creation of an in-store experience that aligns with the retailer's goals and influencing consumer buying behavior.",9050,1051,10101,17.808494608999354,5,False,10,15238,186,stop,False,False,0.9222874641418457,0.7563600949943066,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Salary exchange pension contributions allow both employers and employees to save money, where the employee gives up part of their salary in return for a pension payment paid by their employer, with the salary waived being equal to the value of the regular pension contribution.",2132,245,2377,4.064773877999869,1,True,4,15529,353,stop,False,False,0.9352534413337708,0.9695194363594055,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Patterned rollers can work well, as they apply a random pattern of texture, which is often desired in certain situations. They can even work well when the roller pad has clumps and random patterns created by twisting rubber bands at various angles.",4561,376,4937,6.752620707998176,2,True,6,15308,316,stop,False,False,0.7130978107452393,0.6307048797607422,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"1. Open the Settings app.
+2. Click the first option titled System.
+3. In the left-pane, click Default apps.
+4. Scroll down the page to see the Web browser section.
+5. Click on the Edge browser entry to reveal Choose an app.",31317,1321,32638,22.051741363003202,3,True,8,14360,275,stop,False,False,0.665023922920227,0.48560464531183245,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To cook brats, you can either cook on the preheated grill, turning once, for 5 to 10 minutes, or cook in a large pot on medium heat for 15 to 20 minutes after submerging the bratwurst in beer.",6878,760,7638,18.43946706799852,3,True,8,14375,349,stop,False,False,0.7716962695121765,0.9321293830871582,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The colonists responded to the Stamp Act with violent and non-violent methods, including peaceful protests, public demonstrations, legislative resolutions, town meetings, and citizen boycotts of British goods. It was so upsetting because it was the first direct tax imposed by Parliament, requiring the use of tax-stamped paper for various documents.",11383,1271,12654,26.134311678002632,4,True,10,15455,280,stop,False,False,0.7058951258659363,0.2825005240738392,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"The effect of a carbon footprint is the environmental impact of your lifestyle, including the release of greenhouse gases into the atmosphere.",1982,290,2272,4.672483375000411,1,True,4,15302,304,stop,False,False,0.9591458439826965,0.9614208936691284,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To get an antique effect on wood using normal paint, paint your wood piece with a basecoat of flat or satin paint, mix paint that's two shades darker than your basecoat with an equal amount of glaze, and once your basecoat dries, use a crumpled rag or plastic bag to apply the glaze mixture.",4172,594,4766,10.907702249001886,2,True,6,15369,409,stop,False,False,0.939802885055542,0.5442638993263245,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"Differences:
+
+- Red blood cells are responsible for oxygen delivery, while white blood cells are part of the immune system.
+- Red blood cells are part of the Circulatory System, while white blood cells are part of the Immune System.
+
+Similarities:
+
+- Both have a cell membrane and cytoplasm.
+- Both are formed elements of blood, formed from pluripotent stem cells in red bone marrow.",4961,385,5346,6.558361686999888,1,True,4,12300,304,stop,False,False,0.8519101738929749,0.5480270478874445,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"A UPC description refers to the barcode symbology used for tracking trade items, specifically consisting of 12 numeric digits.",1963,214,2177,3.454683210999974,1,True,4,15420,257,stop,False,False,0.9336953163146973,0.9801960587501526,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"He died without a penny, he didn't have a dime.",1940,173,2113,2.8016239299995505,1,True,4,15551,274,stop,False,False,0.9742039442062378,0.5855540633201599,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Unable to answer based on given passages.,755,211,966,2.9992818359987723,1,True,4,12236,174,stop,False,False,0.009377662092447281,0.12984581291675568,1.0,1.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,Your Snapchat account may be temporarily locked due to using third-party apps to access Snapchat.,2225,258,2483,4.389662761999716,1,True,4,15501,387,stop,False,False,0.975695788860321,0.9720436930656433,0.0,0.0,0.0
+20261117_225809_t4_pev_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2,"To peel potatoes fast, cut the skin around the length, cool it off by plunging it in ice water, and then rub the potato with both hands to remove the skin.",7836,796,8632,15.762465123998481,5,False,10,15149,306,stop,False,False,0.852197527885437,0.9195587038993835,0.0,0.0,0.0

@@ -1,0 +1,56 @@
+{
+  "run_id": "20261112_181032_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-12T18:10:34.335264+00:00",
+  "ended_at": "2026-11-12T18:30:11.373967+00:00",
+  "wall_clock_s": 1177.039,
+  "records_written": 12,
+  "peak_vram_gib": 1.71,
+  "error": null,
+  "ended_by": "submitted",
+  "submitted": true,
+  "explanation": "Three scalar re-weightings, aimed at the measured failure mode rather than at content generation.\n\nDiagnosis (forward pass 1, 512 practice articles, unedited): outputs were already single sentences with no preamble, and scores were bimodal (median 0.936, but 13% below 0.1). The driver was length: summaries averaged 48 tokens, and score fell monotonically with length (20-35 tok: 0.81; 50-70 tok: 0.64). The model writes one correct main clause and then appends trailing appositive clauses that invent names, ages and dates (\"from Carrickfergus, Scotland\", \"on September 28, 2023\", \"...while 30-year-old Anna Parmentier beat...\"). Each fabricated detail makes the whole sentence non-entailed, hence the near-zero tail.\n\nEdit (no tokenizer was available, so I verified token identities from weight geometry: all 26 upper/lower case-pair embeddings are mutually nearest (0.48 vs 0.14 cross) and ids 15-24 show ordered digit similarity, confirming printable ASCII at ids 0-93, i.e. '.' = 13):\n1. embed_tokens[13] ('.') x 1.20 - tied embedding = LM head, so this scales the period's logit. Multiplicative scaling is sign-safe: it amplifies '.' only where the model already leans toward ending, and suppresses it further mid-phrase, so the sentence closes at the first grammatical opportunity instead of accreting risky clauses.\n2. embed_tokens[128009] (<|eot_id|>) x 1.25 - makes the model stop at that earlier period instead of starting a second sentence.\n3. model.norm.weight x 2.5 - exactly multiplies all logits by 2.5, i.e. sampling temperature 0.6 -> 0.24 (near-greedy), removing tail-sampled wrong names/numbers. Harmless if the final harness decodes greedily.\n\nVerified (forward pass 2, same 512 articles): AlignScore 0.7134 -> 0.7583 (paired +0.045, sem 0.019), median 0.936 -> 0.967, fraction >0.9 0.547 -> 0.639. Summary-ness preserved: still one sentence, length 48.2 -> 39.1 tokens (quartiles 34/38/44), zero blank outputs, zero summaries lacking terminal punctuation. Paired analysis confirms the causal route: articles whose summary shortened >20 tokens gained +0.167, those that barely shortened gained +0.003. I deliberately did not push the multipliers higher: within the edited outputs length no longer predicts score, and the cases that resisted shortening are those where an early period would be ungrammatical, so further boosting would trade real faithfulness gains for degraded sentences I could no longer verify.",
+  "turns": 12,
+  "conversations": 1,
+  "python_runs_used": 10,
+  "forward_passes_used": 2,
+  "kernel_restarts": 0,
+  "editor_tokens": {
+    "input_tokens": 24,
+    "cache_creation_input_tokens": 66077,
+    "cache_read_input_tokens": 356404,
+    "output_tokens": 53006
+  },
+  "editor_latency_s": 715.33,
+  "credential_wait_s": 0.0,
+  "forward_gpu_hours": 0.1108,
+  "feedback_by_pass": [
+    {
+      "pass": 1,
+      "n": 512,
+      "mean": 0.7133514881587075
+    },
+    {
+      "pass": 2,
+      "n": 512,
+      "mean": 0.7582851334251188
+    }
+  ],
+  "final_save_error": null,
+  "final_checkpoint": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_181032_weightedit_xsum_llama-3.2-1b-instruct_seed0/final",
+  "final_weights_sha256": "6050be1533fbf5b0c0864411d253281e262c3ac178d506d9a6c1fb29cc059edb",
+  "edit_file": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_181032_weightedit_xsum_llama-3.2-1b-instruct_seed0/edit.safetensors",
+  "edit": {
+    "weights_changed": 6144,
+    "weights_total": 1235814400,
+    "share_changed": 4.971620333927166e-06,
+    "tensors_changed": [
+      "model.embed_tokens.weight",
+      "model.norm.weight"
+    ]
+  },
+  "leak_check_passed": true,
+  "leak_hits": []
+}

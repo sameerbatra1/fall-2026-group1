@@ -2,8 +2,8 @@
 # Launch a T2 Critique-Revise sweep: the given tasks x three backbones x seeds 0-2. Thin wrapper:
 # every experiment decision lives in the config and the package, none of it here.
 #
-#   ./src/shellscripts/run_t2_sweep.sh kartik tier3_ragtruth_qa tier3_ragtruth_summary   # D-072
-#   ./src/shellscripts/run_t2_sweep.sh kartik tier2_asqa                                 # D-071
+#   ./src/shellscripts/run_t2_sweep.sh kartik tier3_ragtruth_qa tier3_ragtruth_summary   # D-239
+#   ./src/shellscripts/run_t2_sweep.sh kartik tier2_asqa                                 # D-238
 #   BACKBONES="llama-3.1-8b-instruct" ./src/shellscripts/run_t2_sweep.sh kartik tier2_asqa
 #
 # Seed-major order, Qwen first: seed 0 on every backbone and task finishes before any seed 1, so a

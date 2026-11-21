@@ -30,6 +30,7 @@ def build_serve_command(
     adapter: str | None = None,
     max_lora_rank: int = 16,
     gpu_memory_utilization: float | None = None,
+    weights: str | None = None,
 ) -> list[str]:
     """The command that serves one backbone with the current interpreter's vLLM.
 
@@ -48,14 +49,21 @@ def build_serve_command(
         max_lora_rank: Largest LoRA rank the server accepts; used only with ``adapter``.
         gpu_memory_utilization: Share of GPU memory vLLM may reserve (D-112), or None to omit
             the flag and keep vLLM's default.
+        weights: An edited checkpoint directory to serve in place of the pinned repository
+            (T6, D-200), or None. It is served with the backbone's quantization and context
+            length, under the backbone's HuggingFace path as the model name, so requests address
+            it exactly as they address the base.
 
     Returns:
         The argument list for ``subprocess``.
 
     Raises:
-        ServingError: If the URL lacks an explicit host and port.
+        ServingError: If the URL lacks an explicit host and port, or both an adapter and edited
+            weights are given.
         ModelRegistryError: If the backbone's context length has not been measured.
     """
+    if adapter is not None and weights is not None:
+        raise ServingError(f"{backbone.name}: serve an adapter or edited weights, not both")
     try:
         parts = urlsplit(url)
         port = parts.port
@@ -68,9 +76,7 @@ def build_serve_command(
         "-m",
         "vllm.entrypoints.cli.main",
         "serve",
-        backbone.hf_path,
-        "--revision",
-        backbone.hf_revision,
+        *_model_arguments(backbone, weights),
         "--quantization",
         backbone.quantization,
         "--max-model-len",
@@ -91,6 +97,13 @@ def build_serve_command(
             f"{backbone.name}{LORA_NAME_SUFFIX}={Path(adapter).expanduser()}",
         ]
     return command
+
+
+def _model_arguments(backbone: BackboneSpec, weights: str | None) -> list[str]:
+    """What vLLM serves: the pinned repository, or an edited checkpoint under the base's name."""
+    if weights is None:
+        return [backbone.hf_path, "--revision", backbone.hf_revision]
+    return [str(Path(weights).expanduser()), "--served-model-name", backbone.hf_path]
 
 
 def server_environment(base: Mapping[str, str] | None = None) -> dict[str, str]:
@@ -135,6 +148,7 @@ class VLLMServer:
     def __init__(self, backbone: BackboneSpec, serving: ServingConfig, log_path: Path) -> None:
         self._backbone = backbone
         self._adapter = serving.adapter_for(backbone.name)
+        self._weights = serving.weights_for(backbone.name)
         self._max_lora_rank = serving.max_lora_rank
         self._gpu_memory_utilization = serving.gpu_memory_utilization
         self._endpoint_env = serving.endpoint_env
@@ -146,7 +160,12 @@ class VLLMServer:
     def __enter__(self) -> VLLMServer:
         url = endpoint_url(self._endpoint_env)
         command = build_serve_command(
-            self._backbone, url, self._adapter, self._max_lora_rank, self._gpu_memory_utilization
+            self._backbone,
+            url,
+            self._adapter,
+            self._max_lora_rank,
+            self._gpu_memory_utilization,
+            self._weights,
         )
         self._log_path.parent.mkdir(parents=True, exist_ok=True)
         self._log = self._log_path.open("wb")

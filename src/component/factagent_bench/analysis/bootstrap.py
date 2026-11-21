@@ -9,6 +9,7 @@ expected at no change in length, is bootstrapped the same way.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -117,6 +118,25 @@ class PairedBootstrap:
             adjusted=self._interval(float(intercept[0]), fitted),
             dropped_resamples=int(len(intercepts) - len(fitted)),
         )
+
+    def statistic(self, n_items: int, compute: Callable[[np.ndarray], np.ndarray]) -> Interval:
+        """Any paired statistic over items, with its interval, for one that is not a mean.
+
+        Args:
+            n_items: How many items are resampled.
+            compute: Maps an array of item indices, one resample per row, to the statistic of
+                each row. It is called once on all items in order for the estimate.
+
+        Returns:
+            The statistic on all items, with the percentile interval over the resamples.
+
+        Raises:
+            AnalysisError: If there are no items.
+        """
+        if n_items < 1:
+            raise AnalysisError("expected at least one item")
+        estimate = float(compute(np.arange(n_items)[None, :])[0])
+        return self._interval(estimate, np.asarray(compute(self._indices(n_items)), dtype=float))
 
     def _indices(self, n: int) -> np.ndarray:
         return np.random.default_rng(self._seed).integers(0, n, size=(self._n, n))

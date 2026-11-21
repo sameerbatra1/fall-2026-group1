@@ -25,6 +25,7 @@ __all__ = [
     "classify_claim",
     "rank_entailment",
     "NLIFactCheckTool",
+    "is_truncation_error",
 ]
 
 logger = get_logger(__name__)
@@ -33,9 +34,15 @@ logger = get_logger(__name__)
 NLI_MODEL = "microsoft/deberta-large-mnli"
 NLI_REVISION = "7296194b9009373def4f7c5dad292651e4b5cf4e"
 MAX_INPUT_TOKENS = 512
-#: D-070: premises per forward pass. 8 pairs at the 512-token cap peak at 2.84 GiB with the model's
-#: weights (A10G, D-181), inside what vLLM leaves free at a 0.75 memory share.
+#: D-228: premises per forward pass. 8 pairs at the 512-token cap peak at 2.84 GiB with the model's
+#: weights (A10G, D-216), inside what vLLM leaves free at a 0.75 memory share.
 NLI_BATCH_SIZE = 8
+
+
+def is_truncation_error(error: Exception) -> bool:
+    """Whether a tokenizer call failed because the second sequence alone exceeds ``max_length``
+    under ``only_first`` truncation (D-231)."""
+    return "Sequence to truncate too short" in str(error)
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,7 +111,7 @@ class NLIFactCheckTool:
             not given: this tool loads alongside the backbone during generation, not during the
             separate scoring phase, so it makes its own device choice rather than reading
             ``MetricsConfig``.
-        batch_size: Article sentences scored per forward pass (D-070). Padding is per batch and
+        batch_size: Article sentences scored per forward pass (D-228). Padding is per batch and
             masked, so the result matches one whole-article pass up to float rounding. Safe
             range: >= 1.
 
@@ -144,10 +151,28 @@ class NLIFactCheckTool:
         """
         import nltk
 
-        return self.check_sentences(nltk.tokenize.sent_tokenize(article), draft)
+        return self.check_claims(article, nltk.tokenize.sent_tokenize(draft))
+
+    def check_claims(self, article: str, claims: list[str]) -> list[WeakClaim]:
+        """Flag every claim not clearly entailed by some article sentence.
+
+        The same check as :meth:`find_weak_claims`, on claims given directly: T4's Verifier
+        passes the atomic facts of a draft rather than its sentences.
+
+        Args:
+            article: The source article.
+            claims: The claims to check, each against every article sentence.
+
+        Returns:
+            One ``WeakClaim`` per weak claim, in the given order. Empty if every claim is
+            entailed by some article sentence, or if there are no claims or no article sentences.
+        """
+        import nltk
+
+        return self._check(nltk.tokenize.sent_tokenize(article), claims)
 
     def check_sentences(self, article_sentences: list[str], draft: str) -> list[WeakClaim]:
-        """:meth:`find_weak_claims` with the source already split into sentences (D-071).
+        """:meth:`find_weak_claims` with the source already split into sentences (D-238).
 
         ASQA's Critic passes the sentences of each passage, so no sentence spans two passages.
 
@@ -160,12 +185,15 @@ class NLIFactCheckTool:
         """
         import nltk
 
-        draft_sentences = nltk.tokenize.sent_tokenize(draft)
-        if not article_sentences or not draft_sentences:
+        return self._check(article_sentences, nltk.tokenize.sent_tokenize(draft))
+
+    def _check(self, article_sentences: list[str], claims: list[str]) -> list[WeakClaim]:
+        """The shared check: each claim against every article sentence, weak ones returned."""
+        if not article_sentences or not claims:
             return []
 
         weak: list[WeakClaim] = []
-        for sentence in draft_sentences:
+        for sentence in claims:
             probs = self._sentence_probs(article_sentences, sentence)
             best_row = rank_entailment(probs, self._entailment)
             claim = classify_claim(sentence, probs[best_row], self._entailment, self._contradiction)
