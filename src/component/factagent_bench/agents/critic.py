@@ -7,13 +7,16 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from ..config import AgentConfig
+from ..datasets.asqa import parse_passages
+from ..metrics.citation_markers import remove_citations
 from ..registry import AGENTS
 from ..serving.base import ChatClient
 from ..types import AgentState, Example, Message
 from .base import Agent, AgentError
-from .tools import NLIFactCheckTool
+from .tools import NLIFactCheckTool, WeakClaim
 
 __all__ = [
+    "ASQA_CRITIQUE",
     "CRITIQUE_TEMPLATES",
     "NO_PROBLEMS_PHRASE",
     "XSUM_CRITIQUE",
@@ -22,6 +25,7 @@ __all__ = [
     "Critic",
     "CriticNoNLI",
     "CritiquePromptTemplate",
+    "QACritiquePromptTemplate",
 ]
 
 #: The reply the critique prompt asks for when the draft has no factual problems. T2 stops on it
@@ -72,10 +76,63 @@ class CritiquePromptTemplate:
             )
         return body
 
+    def weak_claims(self, tool: NLIFactCheckTool, example: Example, draft: str) -> list[WeakClaim]:
+        """The NLI tool's findings on ``draft``: every draft sentence against the source's."""
+        return tool.find_weak_claims(example.source, draft)
+
     @property
     def label(self) -> str:
         """``name@version``, as recorded in the manifest."""
         return f"{self.name}@{self.version}"
+
+
+@dataclass(frozen=True, slots=True)
+class QACritiquePromptTemplate(CritiquePromptTemplate):
+    """The Critic's turn for grounded QA (D-238), in T1's ASQA layout (D-150).
+
+    ``Question:`` and the passages in ALCE's format take the place of the article block, and the
+    draft is labelled ``Answer``. The NLI tool scores each answer sentence, citation markers
+    removed, against the sentences of each passage's text, without its ``Document [n](Title: …)``
+    header.
+    """
+
+    def render(self, example: Example, draft: str, flagged: str) -> str:
+        """The full user message for one critique call.
+
+        Args:
+            example: The item under work: its ``question``, and its passages as ``source``.
+            draft: The Generator's answer being critiqued.
+            flagged: Lines describing sentences the NLI tool found weakly supported, or empty.
+
+        Returns:
+            The instruction, the question and passages, the answer, and the tool's findings.
+
+        Raises:
+            AgentError: If the example has no question.
+        """
+        if example.question is None:
+            raise AgentError(f"{self.label} needs a question; example {example.id!r} has none")
+        body = (
+            f"{self.instruction}\n\nQuestion: {example.question}\n\n{example.source}\n\n"
+            f"Answer:\n{draft}"
+        )
+        if flagged:
+            body += (
+                "\n\nAn automatic fact-checker flagged these answer sentences as not clearly "
+                f"supported by the {self.source_noun}:\n{flagged}"
+            )
+        return body
+
+    def weak_claims(self, tool: NLIFactCheckTool, example: Example, draft: str) -> list[WeakClaim]:
+        """The NLI tool's findings: answer sentences, uncited, against each passage's sentences."""
+        import nltk
+
+        premises = [
+            sentence
+            for passage in parse_passages(example.source)
+            for sentence in nltk.tokenize.sent_tokenize(passage["text"])
+        ]
+        return tool.check_sentences(premises, remove_citations(draft))
 
 
 #: D-043: zero-shot, task-only wording sized for small 7-8B models, same spirit as D-016/D-042.
@@ -111,11 +168,26 @@ SAMSUM_CRITIQUE = CritiquePromptTemplate(
     source_noun="dialogue snippet",
 )
 
+#: D-238: XSUM_CRITIQUE's frame with T0's ALCE nouns ("search results", "answer") and T1's ASQA
+#: scope (D-150): a sentence that cites no search result, or cites ones that do not support it.
+ASQA_CRITIQUE = QACritiquePromptTemplate(
+    name="asqa_critique",
+    version="v1",
+    instruction=(
+        "List the factual problems in the answer below, using only the search results as "
+        "evidence, including any sentence that cites no search result or cites search results "
+        "that do not support it. Be brief and specific. If there are none, reply with exactly: "
+        f"{NO_PROBLEMS_PHRASE}."
+    ),
+    source_noun="search results",
+)
+
 #: Dataset name -> the Critic's template. A dataset without an entry cannot be critiqued for.
 CRITIQUE_TEMPLATES: dict[str, CritiquePromptTemplate] = {
     "tier1_xsum": XSUM_CRITIQUE,
     "tier1_cnndm": CNNDM_CRITIQUE,
     "tier1_samsum": SAMSUM_CRITIQUE,
+    "tier2_asqa": ASQA_CRITIQUE,
 }
 
 
@@ -219,7 +291,7 @@ class Critic(Agent):
         if self._tool is None:
             flagged = ""
         else:
-            weak_claims = self._tool.find_weak_claims(state.example.source, draft)
+            weak_claims = self._template.weak_claims(self._tool, state.example, draft)
             flagged = "\n".join(
                 f'- "{claim.sentence}" ({claim.label.lower()})' for claim in weak_claims
             )

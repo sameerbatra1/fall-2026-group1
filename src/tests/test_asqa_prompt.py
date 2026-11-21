@@ -140,6 +140,7 @@ class TestMessages:
         generator, _ = _act(seed=1)
         assert dict(generator.prompt_templates) == {
             "asqa_alce_vanilla": "asqa_alce_vanilla@v1",
+            "asqa_critique_revise": "asqa_critique_revise@v1",  # D-238
             "asqa_alce_vanilla_examples": ",".join(DRAWS[1]),
             "asqa_self_refine": "asqa_self_refine@v1",
         }
