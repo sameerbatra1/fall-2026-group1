@@ -8977,6 +8977,83 @@ compared against the T0, T1 and T3 RAGTruth runs in `run_matrix.csv` (rows `tier
 
 ---
 
+### D-233 · 2026-11-19 · ELI5 is not run, at the instructor's request; ASQA is the only Tier 2 dataset
+
+**Decision:** ELI5 is dropped. Tier 2 is ASQA alone, with the topologies already run on it. Step 4
+of D-116 ("ELI5 follows… by its own entry") is withdrawn; no ELI5 loader, prompt or run is added.
+
+**Reason:** Sameer asked Dr. Jafari about ELI5 in the working session of 2026-10-27, and he said to
+skip it. ASQA already carries Tier 2: T0, T1, T3, T4 and T5 are run on it and T2 is under way.
+
+**Consequence:** the proposal's weak-grounding contrast is not tested. ALCE's top-5 passages hold
+56.8% of ASQA's gold short answers but cover 9.6% of ELI5's gold claims (D-116), so every Tier 2
+result here is for strongly grounded questions. The paper states this under Limitations.
+
+**Source:** working session 2026-10-27 (Sameer, Dr. Jafari); proposal §2 (Tier 2 table); D-116
+**Approved:** Sameer, 2026-11-19
+**Config:** none
+**Supersedes:** D-116 step 4
+
+---
+
+### D-234 · 2026-11-19 · Multiple comparisons: Holm on the confirmatory hypothesis tests, Benjamini-Hochberg on the per-dataset and per-backbone cells
+
+**Decision:**
+1. **p-values.** Each comparison's p-value comes from the paired bootstrap of D-115, two-sided:
+   twice the smaller of the shares of resampled mean gains at or below 0 and at or above 0.
+2. **Confirmatory family, Holm.** One pooled test per hypothesis (H1 to H5a), corrected together
+   with Holm's step-down procedure at family-wise α = 0.05.
+3. **Exploratory cells, Benjamini-Hochberg.** The per-dataset × per-backbone comparisons in the
+   result tables are corrected together with Benjamini-Hochberg at false-discovery rate q = 0.05.
+4. **Reporting.** Tables keep the raw gains and 95% intervals unchanged; only the "significant"
+   mark follows the corrected result, and the paper names the procedure used for each table.
+
+**Reason:** the proposal (Week 13) pre-registers a correction, Holm-Bonferroni or
+Benjamini-Hochberg, for the confirmatory set. The confirmatory set is small, and Holm guarantees
+that no claimed headline effect is likely to be chance. The table cells number about fifty;
+Holm would discard nearly all of them, while Benjamini-Hochberg keeps the expected share of chance
+findings among the marked cells at 5%.
+
+**Source:** proposal, Week 13 (statistical testing); Holm 1979; Benjamini and Hochberg 1995; D-115
+**Approved:** Sameer, 2026-11-19
+**Config:** to be added with the hypothesis-test analysis
+**Supersedes:** —
+
+---
+
+### D-235 · 2026-11-19 · Inter-annotator check on the D-172 ground truth: 50 disagreements and 25 agreed outputs, labelled blind by Kartik and Siddhanth; the 25 agreed also by Sameer
+
+*Logged before any label is collected.*
+
+**Decision:**
+1. **Sample.** From the 1,100 outputs of `20261102_213511_xsum_ground_truth_seed0`: 50 of the 179
+   on which Opus and Sonnet disagreed, and 25 of the 921 on which they agreed (14 faithful, 11
+   unfaithful by that label). Drawn at random with seed 20261119 and shuffled together into items
+   P01 to P75.
+2. **Labellers.** Kartik and Siddhanth label all 75; Sameer labels the 25 agreed outputs, which he
+   has not seen. Each labeller works alone, sees only the summary and the article, and is not told
+   the item's group, topology, backbone or any earlier label.
+3. **Rule.** The D-172 rule with D-175's exception, as in prompt `xsum_claim_check@v2`: faithful
+   only if every claim is supported by the article.
+4. **Measures.** On the 50 disagreements: Fleiss' κ over the three humans (with Sameer's D-213
+   labels) and Cohen's κ for each pair. On the 25 agreed: each human's agreement with the labelers'
+   shared label, and Fleiss' κ over the three humans.
+5. **Records.** The packets and the item key (`group`, source run, example ID and every earlier
+   label) are kept apart from the labellers until all sheets are returned; the key and the
+   returned labels are committed with the results entry.
+
+**Reason:** D-213's ground truth rests on one human for the 179 disagreements and on no human for
+the 921 agreed outputs. The proposal (Week 14) calls for all three students and an inter-annotator
+agreement. Fifty items give κ to about ±0.17, against about ±0.25 for 25. The 25 agreed outputs
+also serve as the planned audit of agreed labels, turning D-213's upper bound into an estimate.
+
+**Source:** proposal, Week 14 (human evaluation); D-172, D-175, D-176, D-213
+**Approved:** Sameer, 2026-11-19
+**Config:** none (labels collected on paper)
+**Supersedes:** —
+
+---
+
 ### D-238 · 2026-11-16 · T2 on ASQA: T2's Tier 1 prompts with T0's ALCE nouns, T1's ASQA citation scope, and the passages split per passage for the NLI check
 
 *Numbering:* first D-071 on `T2_Tier2Run` (Kartik, 2026-11-15); renumbered D-238 when `main` was
