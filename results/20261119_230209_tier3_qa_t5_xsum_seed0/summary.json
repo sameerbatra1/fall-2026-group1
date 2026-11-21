@@ -1,0 +1,147 @@
+{
+  "run_id": "20261119_230209_tier3_qa_t5_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-19T23:02:09.472449+00:00",
+  "ended_at": "2026-11-19T23:02:11.580767+00:00",
+  "wall_clock_s": 2.108,
+  "records_written": 2700,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "baseline": "t0_single_agent",
+  "n_seeds": {
+    "t0_single_agent": {
+      "llama-3.1-8b-instruct": 3,
+      "mistral-7b-instruct-v0.3": 3,
+      "qwen2.5-7b-instruct": 3
+    },
+    "t5_rl_agent": {
+      "llama-3.1-8b-instruct": 3,
+      "mistral-7b-instruct-v0.3": 3,
+      "qwen2.5-7b-instruct": 3
+    }
+  },
+  "paired": {
+    "t5_rl_agent": {
+      "llama-3.1-8b-instruct": {
+        "minicheck": {
+          "baseline": 0.47294704758683176,
+          "topology": 0.5221677077992964,
+          "gain": 0.04922066021246476,
+          "low": 0.03230395389402353,
+          "high": 0.06645419645677976
+        },
+        "alignscore": {
+          "baseline": 0.46469631788941723,
+          "topology": 0.516595814487276,
+          "gain": 0.051899496597858766,
+          "low": 0.03352218903561071,
+          "high": 0.07172132214716273
+        },
+        "refusal": {
+          "baseline": 0.4288888888888889,
+          "topology": 0.37111111111111106,
+          "gain": -0.057777777777777775,
+          "low": -0.08444444444444445,
+          "high": -0.03333333333333333
+        }
+      },
+      "mistral-7b-instruct-v0.3": {
+        "minicheck": {
+          "baseline": 0.6515032243675143,
+          "topology": 0.6617594854343044,
+          "gain": 0.010256261066790263,
+          "low": -0.003736812028310522,
+          "high": 0.023354431713311242
+        },
+        "alignscore": {
+          "baseline": 0.7138142428133223,
+          "topology": 0.716180742730697,
+          "gain": 0.002366499917374716,
+          "low": -0.007745809148169228,
+          "high": 0.012369232609040201
+        },
+        "refusal": {
+          "baseline": 0.04888888888888888,
+          "topology": 0.04888888888888888,
+          "gain": 0.0,
+          "low": -0.006666666666666667,
+          "high": 0.006666666666666667
+        }
+      },
+      "qwen2.5-7b-instruct": {
+        "minicheck": {
+          "baseline": 0.6266175931413118,
+          "topology": 0.6389174256995457,
+          "gain": 0.012299832558233782,
+          "low": 0.0021221918721098685,
+          "high": 0.023321847781754387
+        },
+        "alignscore": {
+          "baseline": 0.6468441091938357,
+          "topology": 0.6523280097207883,
+          "gain": 0.005483900526952413,
+          "low": -0.00443380061930252,
+          "high": 0.016558604766304292
+        },
+        "refusal": {
+          "baseline": 0.15333333333333332,
+          "topology": 0.15111111111111108,
+          "gain": -0.0022222222222222227,
+          "low": -0.015555555555555557,
+          "high": 0.008888888888888889
+        }
+      }
+    }
+  },
+  "paired_excluding": {
+    "t5_rl_agent": {
+      "llama-3.1-8b-instruct": {
+        "flag": "refusal",
+        "n_questions": 97,
+        "n_questions_all": 150,
+        "minicheck": {
+          "gain": 0.032733183646392425,
+          "low": 0.016739926858289563,
+          "high": 0.0495453516300706
+        },
+        "alignscore": {
+          "gain": 0.018114052175246566,
+          "low": 0.006578316236126055,
+          "high": 0.029771441195633797
+        }
+      },
+      "mistral-7b-instruct-v0.3": {
+        "flag": "refusal",
+        "n_questions": 145,
+        "n_questions_all": 150,
+        "minicheck": {
+          "gain": 0.01269177148230803,
+          "low": -0.0024341770838492037,
+          "high": 0.02733172381857057
+        },
+        "alignscore": {
+          "gain": 0.005112063627818534,
+          "low": -0.006108670903519651,
+          "high": 0.016053613068471688
+        }
+      },
+      "qwen2.5-7b-instruct": {
+        "flag": "refusal",
+        "n_questions": 129,
+        "n_questions_all": 150,
+        "minicheck": {
+          "gain": 0.012565675309497638,
+          "low": 0.0027396863433602676,
+          "high": 0.022998372351737774
+        },
+        "alignscore": {
+          "gain": 0.004585460636966911,
+          "low": -0.0029011837464278365,
+          "high": 0.012213675084810232
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,133 @@
+{
+  "run_id": "20261119_230234_tier3_summary_t5_asqa_seed0",
+  "owner": "sameer",
+  "config_name": "tier3_summary_t5_asqa",
+  "started_at": "2026-11-19T23:02:34.222907+00:00",
+  "git": {
+    "sha": "439b0d4bc14d81f2849c3fd657d4712055b0d8e2",
+    "branch": "tier3-analysis",
+    "dirty": false,
+    "untracked_files": 4
+  },
+  "seeding": {
+    "seed": 0,
+    "python": true,
+    "numpy": "2.4.6",
+    "torch": "2.13.0+cu130",
+    "torch_cuda": true,
+    "deterministic": false
+  },
+  "gpu": {
+    "available": true,
+    "name": "NVIDIA A10G",
+    "total_vram_gib": 22.06,
+    "driver": "595.99.02",
+    "cuda": "13.0"
+  },
+  "libraries": {
+    "torch": "2.13.0",
+    "transformers": "5.17.0",
+    "vllm": "0.27.1",
+    "trl": "1.14.1",
+    "peft": "0.21.2",
+    "bitsandbytes": "0.50.2",
+    "datasets": "5.0.1",
+    "accelerate": "1.15.0",
+    "numpy": "2.4.6"
+  },
+  "python": "3.14.4",
+  "platform": "Linux-7.0.0-1017-aws-x86_64-with-glibc2.43",
+  "hostname": "ip-10-0-2-107",
+  "source_runs": [
+    {
+      "run_id": "20261031_192817_t0_single_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0",
+      "metrics_sha256": "b17f7c8636dcc122bea6a187cd1d616125211afbc946a4edf0b5df046689eae3",
+      "trace_sha256": "be4843ee810015c4b2a947f041fbf5a4e00559749685600d4b24b85469b53697"
+    },
+    {
+      "run_id": "20261031_202218_t0_single_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1",
+      "metrics_sha256": "2f4c35d94c4ddca56582846c704fa534c04f8463c8024c80bd360a7830eae050",
+      "trace_sha256": "1b2e30ad832e10c77274c3a79612f1480569c3cee89a29d30aa613647db75ac3"
+    },
+    {
+      "run_id": "20261031_211554_t0_single_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2",
+      "metrics_sha256": "33d13bae7c1a8ba207ece28a4f0ba11b770b9920c63091ed2b157a1fdb82e767",
+      "trace_sha256": "0f90d0eed13026c9fbea265b1c1bbee4f94ac1c4b05efcbc71dff0ede8a15d7d"
+    },
+    {
+      "run_id": "20261031_162518_t0_single_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0",
+      "metrics_sha256": "bc85535a5c7c1009bdfbe2b146bf708e5bbd7888840ef754b754db4cd4865c06",
+      "trace_sha256": "be2a0166818ae6ffb0a6b0b47e99ad3cf793365abb3b2f6798f7461deeaae18d"
+    },
+    {
+      "run_id": "20261031_172307_t0_single_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1",
+      "metrics_sha256": "87b9624d8299b7668e4df26167d4a88597b5369dfe0b480db2eba4ebb66511da",
+      "trace_sha256": "01dd126850993ca41b544a428fb125ecfc442aaddbe56e2c5e073fa6bdae3df7"
+    },
+    {
+      "run_id": "20261031_182153_t0_single_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2",
+      "metrics_sha256": "7248d295752f869e2ad88a8fca80483a415c0f3e6d95a01051b732c4af535d6f",
+      "trace_sha256": "3b02b3a521a2872fe5aa08737107e31ab97a1ca45046c478251020dcf47ddd48"
+    },
+    {
+      "run_id": "20261031_221937_t0_single_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0",
+      "metrics_sha256": "ba8acf6f6afbdee381a0bde885dbc088b51ab40f76fcda313814bbd690212168",
+      "trace_sha256": "05ae67c8d52a31f17a09ec39ebc72cc0b645b92e4c99b43e48fffdca964c67bc"
+    },
+    {
+      "run_id": "20261031_230214_t0_single_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1",
+      "metrics_sha256": "ceb26fcfea025b3f1c4cb7109a0075b4057006173ff2656d14de809058459c4b",
+      "trace_sha256": "212c543d6356684aeeb7ccf41a54e18e590814785fd7c79725083fea94945752"
+    },
+    {
+      "run_id": "20261031_234346_t0_single_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2",
+      "metrics_sha256": "5e6182683b00f61a0cb30aa6e7ba19ec9c7cbcb8560a5572e9dcdc52b7338702",
+      "trace_sha256": "a23ed5e0edb82c2fe2b9fae76a6e946a08f469bad9c19a8d66f83689b99445d0"
+    },
+    {
+      "run_id": "20261031_194945_t5_rl_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0",
+      "metrics_sha256": "03e9f5df09f2aa93db93774cdf56c32b6f8e1567cfc18e2daf493edb90e30d76",
+      "trace_sha256": "ce23965c2fabb3a21ed6031987afb50c735517ac96615e3e6d878f9bfbd30443"
+    },
+    {
+      "run_id": "20261031_204331_t5_rl_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1",
+      "metrics_sha256": "d86c3f9e5a14bfd9885a18833afbb74ea4b81f4cf47912f2a447ca4798033fa2",
+      "trace_sha256": "e73eb576e316f0fa16dd9dc9a0e37f6a9f017c16a94ff4acab8899c67ec096f3"
+    },
+    {
+      "run_id": "20261031_213721_t5_rl_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2",
+      "metrics_sha256": "a5c147eba6dbd652b0d757176bd8cdd87849317bd0e3b5a9b9e12424b490dfa3",
+      "trace_sha256": "cc24f6fa13646682f85b2b2988dffedadd57d95dcbd5050e7c748276faa67239"
+    },
+    {
+      "run_id": "20261031_165242_t5_rl_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0",
+      "metrics_sha256": "9c295d6b1dfb0df54dda7bccb5f35000f6403402bb5608fd38d77726a8d86ff9",
+      "trace_sha256": "f03d23a554971373d1a6c31efbb7ab47729b20244e983608505aea112a764b4c"
+    },
+    {
+      "run_id": "20261031_175105_t5_rl_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1",
+      "metrics_sha256": "4ca4682d1723a8121d7a0869734d77ff4f270ec3b0c7d674466346ff1a831644",
+      "trace_sha256": "5d5cd61444372171f22e55a8606d83cb10fcfdfc71c0e1e2fd23e59311b9eb66"
+    },
+    {
+      "run_id": "20261031_184943_t5_rl_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2",
+      "metrics_sha256": "a51eaf47cfc7162557193fce2c886904a546d63fc07e1f8f3fcf5ea4c4112560",
+      "trace_sha256": "372ada2366c644497737980496616769bdabad1f709656d1680b6430655459e5"
+    },
+    {
+      "run_id": "20261101_135743_t5_rl_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0",
+      "metrics_sha256": "b7eef42286e151ed7745a6aa783030eb82c8c48f2e01c7776bda6f89129ab91a",
+      "trace_sha256": "0b4d0c82223f1cf48af4457945b1c7512c2bccc439936c138fa2d988e93904f8"
+    },
+    {
+      "run_id": "20261101_143239_t5_rl_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1",
+      "metrics_sha256": "488785520ef77e6d71e8c34c0997b42c39a69e56df5d2276fe834c26a72ca32f",
+      "trace_sha256": "af32367550a1d1cef827757a2ecf7e096232ee3d475511060c4bb85dc40a17cb"
+    },
+    {
+      "run_id": "20261101_150803_t5_rl_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2",
+      "metrics_sha256": "ed9dec90263d4e11358df256a40d8d7df1dcece422d89e0adfbe954c3cf6455b",
+      "trace_sha256": "0c0ae705c150af66a081920f3f9104853ac5ddc23062636bfcca08ad751a06ed"
+    }
+  ]
+}

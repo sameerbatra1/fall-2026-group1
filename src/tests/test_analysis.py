@@ -39,7 +39,9 @@ def _split(text):
     return [s.strip() + "." for s in text.split(".") if s.strip()]
 
 
-def _write_run(results, run_id, topology, seed, questions, *, status="success", dirty=False):
+def _write_run(
+    results, run_id, topology, seed, questions, *, status="success", dirty=False, columns=METRICS
+):
     """A finished run. ``questions``: id -> (scores, [(role, content, tokens, finish_reason)])."""
     path = results / run_id
     path.mkdir(parents=True)
@@ -51,7 +53,7 @@ def _write_run(results, run_id, topology, seed, questions, *, status="success", 
     (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
     with (path / "metrics.csv").open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["run_id", "output", "example_id", *METRICS])
+        writer.writerow(["run_id", "output", "example_id", *columns])
         for qid, (scores, calls) in questions.items():
             writer.writerow([run_id, f"{calls[-1][1]}\nsecond line", qid, *scores])
     with (path / "trace.jsonl").open("w", encoding="utf-8") as handle:
@@ -368,6 +370,33 @@ class TestDiagnostics:
         cfg = _config([*runs, copy.name])
         with pytest.raises(AnalysisError, match="appear twice"):
             TopologyDiagnostics(cfg, tmp_path, split_sentences=_split).run()
+
+    def test_paired_gain_excluding_flagged_pairs(self, tmp_path):
+        # (minicheck, str_em, refusal) per question; seeds are matched by number.
+        scores = {
+            ("t0_single_agent", 0): {"q1": (0.5, 0, 0), "q2": (0.1, 0, 1), "q3": (0.5, 0, 0)},
+            ("t0_single_agent", 1): {"q1": (0.7, 0, 0), "q2": (0.1, 0, 1), "q3": (0.1, 0, 1)},
+            ("t1_self_refine", 0): {"q1": (0.8, 0, 0), "q2": (0.6, 0, 0), "q3": (0.6, 0, 0)},
+            ("t1_self_refine", 1): {"q1": (0.9, 0, 0), "q2": (0.6, 0, 0), "q3": (0.9, 0, 0)},
+        }
+        results, runs = tmp_path / "results", []
+        for (topology, seed), by_q in scores.items():
+            run_id = f"20261101_00000{seed}_{topology}_tier2_asqa_qwen2.5-7b-instruct_seed{seed}"
+            questions = {q: (v, [_answer("A.", 10)]) for q, v in by_q.items()}
+            _write_run(results, run_id, topology, seed, questions, columns=(*METRICS, "refusal"))
+            runs.append(run_id)
+        cfg = _config(runs, metrics=("minicheck", "refusal"), pair_exclude="refusal")
+        path = TopologyDiagnostics(cfg, tmp_path, split_sentences=_split).run()
+        summary = json.loads((path / "summary.json").read_text(encoding="utf-8"))
+        kept = summary["paired_excluding"]["t1_self_refine"]["qwen2.5-7b-instruct"]
+        # q1 keeps both seeds (+0.3, +0.2), q2 none, q3 seed 0 only (+0.1).
+        assert kept["flag"] == "refusal"
+        assert (kept["n_questions"], kept["n_questions_all"]) == (2, 3)
+        assert kept["minicheck"]["gain"] == pytest.approx(0.175)
+        assert "refusal" not in kept
+        refusal = summary["paired"]["t1_self_refine"]["qwen2.5-7b-instruct"]["refusal"]
+        assert refusal["baseline"] == pytest.approx(0.5)
+        assert "paired" in summary
 
     def test_needs_the_analysis_group(self, tmp_path):
         cfg = ExperimentConfig(run=RunConfig(owner="sameer"))
