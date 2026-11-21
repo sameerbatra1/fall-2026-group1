@@ -9642,6 +9642,6 @@ refusals.
 
 **Source:** the five analysis runs above; T2's runs (D-238, D-239); `src/configs/analysis/cost_*.yaml`;
 D-162, D-229, D-237
-**Approved:** pending (Sameer)
+**Approved:** Sameer, 2026-11-21
 **Config:** `src/configs/analysis/cost_{asqa,ragtruth_qa_t5_xsum,ragtruth_qa_t5_asqa,ragtruth_summary_t5_xsum,ragtruth_summary_t5_asqa}.yaml`
 **Supersedes:** D-237's T2 summary row ("Tier 1 only so far") and its break-even count (9 of 10)
