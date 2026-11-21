@@ -1,0 +1,14 @@
+\section{Limitations}
+\label{sec:limitations}
+
+\begin{itemize}[nosep]
+	\item \textbf{Training variance.} Each T5 adapter is one fine-tune; the reported intervals measure
+	sampling, not training (Section~\ref{sec:variance}).
+	\item \textbf{Judge independence.} MiniCheck is held out from the reward but correlated with it;
+	against human-validated labels it reaches an ROC AUC of 0.687 (Section~\ref{sec:human}).
+	\item \textbf{Item-level verdicts.} MiniCheck can reward a vaguer output that keeps an error, so
+	single-item verdicts are unreliable and only averages over 500 items and three seeds are claims.
+	\item \textbf{Scale and setting.} Three 7--8B backbones and one 1.5B model, 4-bit quantized, on
+	English news summarization and Wikipedia-grounded QA.
+	\item \todo{Topologies, tiers and datasets not covered.}
+\end{itemize}

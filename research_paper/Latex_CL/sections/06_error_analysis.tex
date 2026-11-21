@@ -1,0 +1,66 @@
+\section{Error Analysis}
+\label{sec:errors}
+
+Aggregate scores say how much each condition helps, not what it changes. This section asks which
+kinds of unsupported content each condition removes, keeps or introduces.
+
+\subsection{Error taxonomy}
+
+\todo{Annotation protocol: sample \pending{} items per condition and backbone (stratified by
+whether MiniCheck changed), label each unsupported span with one category, report inter-annotator
+agreement. Proposed categories, following \citet{maynez-etal-2020-faithfulness} and
+\citet{ramprasad-etal-2024-analyzing}: intrinsic contradiction; extrinsic entity (name, title,
+nationality); extrinsic number or date; wrong relation (who did what); circumstantial inference;
+over-generalization or vagueness.}
+
+\begin{table}[t]
+	\centering
+	\caption{Share of unsupported spans by category, XSum, per condition (\pending{} annotated items each).}
+	\label{tab:errors}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lrrrr}
+		\toprule
+		Category & T0 & T1 & T2 & T5 \\
+		\midrule
+		Intrinsic contradiction & \pending & \pending & \pending & \pending \\
+		Extrinsic entity & \pending & \pending & \pending & \pending \\
+		Extrinsic number or date & \pending & \pending & \pending & \pending \\
+		Wrong relation & \pending & \pending & \pending & \pending \\
+		Circumstantial inference & \pending & \pending & \pending & \pending \\
+		Vagueness / over-generalization & \pending & \pending & \pending & \pending \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{What training changes}
+
+\todo{How T5 outputs differ from T0 beyond the score: length (Table~\ref{tab:small}), extractive
+coverage and density against the article (as in Table~\ref{tab:eda-extractive}), hedging and
+vagueness, and whether the 1.5B arm's larger drift from its base model (KL 0.052 against 0.008)
+shows up as more extractive or vaguer summaries, the reward hacking reported by
+\citet{roit-etal-2023-factually}.}
+
+\subsection{Why self-correction stalls}
+
+\todo{Per backbone: how often the first feedback is \texttt{NONE}, how many iterations run, and
+how often a revision introduces a new unsupported claim. Llama's feedback rarely says
+\texttt{NONE}; Qwen's usually does on the first round; Mistral's critic rarely produces the exact
+stop phrase.}
+
+\subsection{One article through three topologies}
+\label{sec:onearticle}
+
+Figure~\ref{fig:example} follows one XSum article through T0, T1 and T2 on Llama. The article
+calls a match's losing side ``the 2016 Women's Africa Cup of Nations qualifiers''; every topology
+misreads this as a description of the match. T1's feedback flags the score and the wording but
+never this claim, and rewrites until its budget is spent. A single article is an anecdote, and
+re-running T0 alone moves about half of the 500 Llama articles up and half down, so only the
+500-article, three-seed averages above are claims.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\textwidth]{fig_example}
+	\caption{One XSum test article through T0, T1 and T2 (Llama-3.1-8B-Instruct, seed 0). Every
+	quoted output is verbatim from the run records. Red marks the misreading; green a correct fix.}
+	\label{fig:example}
+\end{figure}

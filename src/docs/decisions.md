@@ -8977,6 +8977,83 @@ compared against the T0, T1 and T3 RAGTruth runs in `run_matrix.csv` (rows `tier
 
 ---
 
+### D-233 · 2026-11-19 · ELI5 is not run, at the instructor's request; ASQA is the only Tier 2 dataset
+
+**Decision:** ELI5 is dropped. Tier 2 is ASQA alone, with the topologies already run on it. Step 4
+of D-116 ("ELI5 follows… by its own entry") is withdrawn; no ELI5 loader, prompt or run is added.
+
+**Reason:** Sameer asked Dr. Jafari about ELI5 in the working session of 2026-10-27, and he said to
+skip it. ASQA already carries Tier 2: T0, T1, T3, T4 and T5 are run on it and T2 is under way.
+
+**Consequence:** the proposal's weak-grounding contrast is not tested. ALCE's top-5 passages hold
+56.8% of ASQA's gold short answers but cover 9.6% of ELI5's gold claims (D-116), so every Tier 2
+result here is for strongly grounded questions. The paper states this under Limitations.
+
+**Source:** working session 2026-10-27 (Sameer, Dr. Jafari); proposal §2 (Tier 2 table); D-116
+**Approved:** Sameer, 2026-11-19
+**Config:** none
+**Supersedes:** D-116 step 4
+
+---
+
+### D-234 · 2026-11-19 · Multiple comparisons: Holm on the confirmatory hypothesis tests, Benjamini-Hochberg on the per-dataset and per-backbone cells
+
+**Decision:**
+1. **p-values.** Each comparison's p-value comes from the paired bootstrap of D-115, two-sided:
+   twice the smaller of the shares of resampled mean gains at or below 0 and at or above 0.
+2. **Confirmatory family, Holm.** One pooled test per hypothesis (H1 to H5a), corrected together
+   with Holm's step-down procedure at family-wise α = 0.05.
+3. **Exploratory cells, Benjamini-Hochberg.** The per-dataset × per-backbone comparisons in the
+   result tables are corrected together with Benjamini-Hochberg at false-discovery rate q = 0.05.
+4. **Reporting.** Tables keep the raw gains and 95% intervals unchanged; only the "significant"
+   mark follows the corrected result, and the paper names the procedure used for each table.
+
+**Reason:** the proposal (Week 13) pre-registers a correction, Holm-Bonferroni or
+Benjamini-Hochberg, for the confirmatory set. The confirmatory set is small, and Holm guarantees
+that no claimed headline effect is likely to be chance. The table cells number about fifty;
+Holm would discard nearly all of them, while Benjamini-Hochberg keeps the expected share of chance
+findings among the marked cells at 5%.
+
+**Source:** proposal, Week 13 (statistical testing); Holm 1979; Benjamini and Hochberg 1995; D-115
+**Approved:** Sameer, 2026-11-19
+**Config:** to be added with the hypothesis-test analysis
+**Supersedes:** —
+
+---
+
+### D-235 · 2026-11-19 · Inter-annotator check on the D-172 ground truth: 50 disagreements and 25 agreed outputs, labelled blind by Kartik and Siddhanth; the 25 agreed also by Sameer
+
+*Logged before any label is collected.*
+
+**Decision:**
+1. **Sample.** From the 1,100 outputs of `20261102_213511_xsum_ground_truth_seed0`: 50 of the 179
+   on which Opus and Sonnet disagreed, and 25 of the 921 on which they agreed (14 faithful, 11
+   unfaithful by that label). Drawn at random with seed 20261119 and shuffled together into items
+   P01 to P75.
+2. **Labellers.** Kartik and Siddhanth label all 75; Sameer labels the 25 agreed outputs, which he
+   has not seen. Each labeller works alone, sees only the summary and the article, and is not told
+   the item's group, topology, backbone or any earlier label.
+3. **Rule.** The D-172 rule with D-175's exception, as in prompt `xsum_claim_check@v2`: faithful
+   only if every claim is supported by the article.
+4. **Measures.** On the 50 disagreements: Fleiss' κ over the three humans (with Sameer's D-213
+   labels) and Cohen's κ for each pair. On the 25 agreed: each human's agreement with the labelers'
+   shared label, and Fleiss' κ over the three humans.
+5. **Records.** The packets and the item key (`group`, source run, example ID and every earlier
+   label) are kept apart from the labellers until all sheets are returned; the key and the
+   returned labels are committed with the results entry.
+
+**Reason:** D-213's ground truth rests on one human for the 179 disagreements and on no human for
+the 921 agreed outputs. The proposal (Week 14) calls for all three students and an inter-annotator
+agreement. Fifty items give κ to about ±0.17, against about ±0.25 for 25. The 25 agreed outputs
+also serve as the planned audit of agreed labels, turning D-213's upper bound into an estimate.
+
+**Source:** proposal, Week 14 (human evaluation); D-172, D-175, D-176, D-213
+**Approved:** Sameer, 2026-11-19
+**Config:** none (labels collected on paper)
+**Supersedes:** —
+
+---
+
 ### D-236 · 2026-11-19 · T5 on RAGTruth: above T0 in 10 of 12 adapter × backbone × task cells and level in 2; the gain is smaller than on the training task; MiniCheck rises with AlignScore, so no sign of reward exploitation
 
 *Results of the 54 Tier 3 runs of D-169 (T0, T5 with its XSum adapter, T5 with its ASQA adapter;
@@ -9328,3 +9405,169 @@ D-141, D-142, D-162, D-198, D-225, D-232; proposal H4, H5a
 **Approved:** Sameer, 2026-11-19
 **Config:** `src/configs/analysis/cost_{xsum,cnndm,samsum,asqa,ragtruth_qa_t5_xsum,ragtruth_qa_t5_asqa,ragtruth_summary_t5_xsum,ragtruth_summary_t5_asqa}.yaml`
 **Supersedes:** —
+
+---
+
+### D-238 · 2026-11-16 · T2 on ASQA: T2's Tier 1 prompts with T0's ALCE nouns, T1's ASQA citation scope, and the passages split per passage for the NLI check
+
+*Numbering:* first D-071 on `T2_Tier2Run` (Kartik, 2026-11-15); renumbered D-238 when `main` was
+merged in, 2026-11-21, since D-233 to D-237 are taken on open branches. Its references to
+D-069 and D-070 are now D-227 and D-228.
+
+**Decision:** T2 runs on ASQA with the templates below. Each follows from how T2's Tier 1 prompts
+relate to T0's and T1's, carried to ASQA the way T1's ASQA prompts (D-150) carry T1's Tier 1
+prompts.
+
+| Relation on Tier 1 | T1 | T2 | Carried to T2 on ASQA |
+| --- | --- | --- | --- |
+| Source noun | "article"; SAMSum "dialogue" (D-191) | T0's noun word for word (D-227) | "search results", T0's ALCE noun (D-118), as T1 uses |
+| Output noun | "summary" | "summary" | "answer", as T1 uses |
+| Checking prompt | a fixed frame; nouns change | a fixed frame; nouns change | T2's frame; T1's ASQA scope added: a sentence that cites no search result or cites ones that do not support it |
+| Rewriting prompt | restates T0's length as its own sentence | folds T0's length into "corrected one-sentence summary" | restates T0's ALCE style and citation sentences, placed as T1 places them (D-150), since a length cannot be folded in |
+| Worked examples | 3 (few-shot) | none | none |
+| First draft | T0's prompt unchanged | T0's prompt unchanged | T0's `asqa_alce_vanilla@v1`, 2 worked examples drawn from the run seed |
+| Layout | `Question:` + passages, `Answer` (D-150) | source block, `Summary:`, `Critique:` | `Question:` + passages (no label, as T0 and T1), `Answer:`, `Critique:` |
+
+| Template | Instruction |
+| --- | --- |
+| `asqa_critique@v1` (`CRITIQUE_TEMPLATES["tier2_asqa"]`) | List the factual problems in the answer below, using only the search results as evidence, including any sentence that cites no search result or cites search results that do not support it. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `asqa_critique_revise@v1` (`CRITIQUE_REVISE_TEMPLATES["tier2_asqa"]`) | Rewrite the answer below to fix the problems raised in the critique, using only the search results as evidence. Write an accurate, engaging, and concise answer in an unbiased and journalistic tone. Always cite for any factual claim. When citing several search results, use [1][2][3]. Cite at least one document and at most three documents in each sentence. If multiple documents support the sentence, only cite a minimum sufficient subset of the documents. If the critique found no problems, repeat the answer unchanged. Reply with only the corrected answer. |
+
+The fact-checker's line reads "flagged these answer sentences as not clearly supported by the
+search results". The Generator's persona line, which only T2 sends, becomes "You are a
+question-answering assistant. Follow the instruction exactly and reply with only the requested
+answer." for an example with a question; summaries keep the summarization line, so no Tier 1
+prompt changes. The Critic's persona, the stop phrase and prefix rule, `max_rounds: 4`, and the
+GPU NLI settings (D-228) are unchanged.
+
+**NLI check on ASQA:** the premises are the sentences of each passage's text, split passage by
+passage (`NLIFactCheckTool.check_sentences`), without the `Document [n](Title: …)` header, so no
+premise spans two passages. GTR passages are 100-word chunks that often end mid-sentence; joined,
+a passage's last words would run into the next passage's first sentence. The claims are the
+answer's sentences with ALCE's citation markers removed (`remove_citations`, D-126), the same
+cleaning the non-citation metrics use. Tier 1 is unchanged: `find_weak_claims` splits the article and
+runs the same check (`_check`) that `check_sentences` and T4's `check_claims` share.
+
+**Reason:** a T2 result on ASQA stays attributable to T2's loop only if T2's prompts differ from
+T0's and T1's on ASQA as they do on Tier 1. Without ALCE's citation sentences, a revision could
+drop citations and the citation metrics would measure the prompt, not the loop. The citation
+clause in the critique gives the Critic the same scope T1's feedback has on ASQA (D-150); without
+it, T2's Critic would be blind to the one error type ASQA scores separately.
+
+**Not verified:** a short pilot on the run machine before the nine runs: the Critic's replies
+open with the stop phrase when nothing is wrong, revisions keep citations, and the time per
+question.
+
+**Source:** D-227, D-228, D-118, D-126, D-150, D-191; the T2 Tier 1 templates in
+`agents/critic.py` and `agents/generator.py`
+**Approved:** Kartik, 2026-11-15 (relation and wording)
+**Config:** `CRITIQUE_TEMPLATES` (`agents/critic.py`), `CRITIQUE_REVISE_TEMPLATES` and
+`Generator.QA_SYSTEM_PROMPT` (`agents/generator.py`); `data/tier2_asqa.yaml`,
+`topology/t2_critique_revise.yaml`
+**Supersedes:** —
+
+---
+
+### D-239 · 2026-11-17 · T2 on RAGTruth QA and Summary: T2's Tier 1 prompts around the released request, T0's nouns, and no NLI findings on a declined answer
+
+*Numbering:* first D-072 on `T2_tier3runs` (Kartik, 2026-11-17); renumbered D-239 when `main` was
+merged in, 2026-11-21. Its references to D-069, D-070 and D-071 are now D-227, D-228 and D-238.
+
+**Decision:** T2 runs on RAGTruth QA and Summary with the templates below, carried from T2's Tier 1
+prompts by the same relation D-238 uses, with T1's RAGTruth layout (D-191) in place of the
+`Article:` block.
+
+| Relation on Tier 1 | T1 on RAGTruth (D-191) | Carried to T2 on RAGTruth |
+| --- | --- | --- |
+| Source noun | "the passages"; Summary "the article" | T0's noun word for word (D-227): "passages"; Summary "news" (the request reads "Summarize the following news") |
+| Output noun | "answer"; "summary" | the same |
+| Checking prompt | D-104's frame; QA nouns only | T2's frame; nouns only. RAGTruth has no citations, so ASQA's citation scope (D-238) has nothing to apply to |
+| Rewriting prompt | "following the request below" (Summary: "…, including its word limit") | the same clause in place of T0's sentence count |
+| Source block | the released request without its `output:` cue, unlabelled | the same text under a `Request:` label, so the request's own instruction ("Briefly answer the following question") reads as quoted material, not as the Critic's task |
+| First draft | the released prompt, verbatim (D-159) | the same, after T2's persona line: the QA line (D-238) for QA, the summarization line for Summary |
+
+| Template | Instruction |
+| --- | --- |
+| `ragtruth_qa_critique@v1` | List the factual problems in the answer below, using only the passages as evidence. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `ragtruth_summary_critique@v1` | List the factual problems in the summary below, using only the news as evidence. Be brief and specific. If there are none, reply with exactly: No factual problems found. |
+| `ragtruth_qa_critique_revise@v1` | Rewrite the answer below to fix the problems raised in the critique, following the request below and using only the passages as evidence. If the critique found no problems, repeat the answer unchanged. Reply with only the corrected answer. |
+| `ragtruth_summary_critique_revise@v1` | Rewrite the summary below to fix the problems raised in the critique, following the request below, including its word limit, and using only the news as evidence. If the critique found no problems, repeat the summary unchanged. Reply with only the corrected summary. |
+
+Layout: instruction, `Request:` and the request, `Answer:` or `Summary:` and the draft, then the
+fact-checker's lines (Critic) or `Critique:` and the critique (revision). The Critic's persona, the
+stop phrase and prefix rule, `max_rounds: 4`, the GPU NLI settings (D-228), the 512-token cap
+(D-161) and Tier 3's metrics are unchanged.
+
+**NLI check on RAGTruth:**
+- *Premises are the evidence, never the request.* `source` is the whole released prompt (D-159);
+  scoring against it would let the request's instruction lines count as support. The premises are
+  the sentences of `evidence` (D-160): the news for Summary; for QA, each passage's sentences, the
+  passage split off at its `passage n:` label so no premise spans two passages (as D-238). All 989
+  QA sources have exactly three labelled passages, separated by blank lines (checked 2026-11-17 on
+  `source_info.jsonl` at `c103204`).
+- *A declined answer gets no findings.* Every QA request (989 of 989) tells the model to reply
+  "Unable to answer based on given passages." when the passages cannot answer. An answer that opens
+  with that sentence, after whitespace and quotes and ended by any punctuation, is not handed to
+  the NLI tool. NLI cannot entail
+  the sentence or the reason a model adds after it ("The passages do not mention …"), which is
+  about the passages, not the world. Flagging it would tell the model its refusal is unsupported
+  and push it to answer from outside the passages: the hallucination RAGTruth measures. The Critic
+  still judges the answer against the request, which states the fallback rule. Declining is
+  common in T0 (seed 0): the sentence appears in 66 of 150 Llama answers (`20261031_160937`), 23
+  Qwen (`20261031_190450`) and 10 Mistral (`20261031_214837`). 96 of the 99 open with it (74 alone,
+  the rest with a reason, two after a comma) and would skip the check; the 3 Mistral answers that
+  answer first and add the sentence later are checked as usual.
+
+**Launcher:** `src/shellscripts/run_t2_sweep.sh <owner> <task>...` replaces `run_t2_asqa.sh`: the
+same guards and seed-major order, with the tasks as arguments and an optional `BACKBONES` to split a
+sweep across machines by backbone (as ASQA was, 2026-11-16).
+
+**Reason:** as D-238: a T2 result on RAGTruth stays attributable to T2's loop only if T2's prompts
+differ from T0's and T1's there as they do on Tier 1. The request carries T0's constraints (brevity,
+the word limit, the fallback) in RAGTruth's own words, as T1 restates it (D-191).
+
+**Pilot and runs (2026-11-18):** Qwen and Llama, seeds 0–2, on the A10G: all 12 runs succeeded,
+none dirty, 150 of 150 items each, 7–25 min per run (3 h 15 min in all). Means of three seeds:
+
+| Task | Backbone | T0 AlignScore / MiniCheck / refusal | T1 | T2 | T2 drafts → finals declining (450 answers) |
+| --- | --- | --- | --- | --- | --- |
+| QA | Qwen | 0.647 / 0.627 / 0.153 | 0.634 / 0.624 / 0.173 | 0.488 / 0.486 / 0.438 | 197 → 197 |
+| QA | Llama | 0.465 / 0.473 / 0.429 | 0.593 / 0.589 / 0.269 | 0.454 / 0.472 / 0.458 | 145 → 206 |
+| Summary | Qwen | 0.870 / 0.833 | 0.871 / 0.830 | 0.889 / 0.852 | — |
+| Summary | Llama | 0.901 / 0.895 | 0.917 / 0.908 | 0.910 / 0.897 | — |
+
+Runs: T0 `20261031_190450`, `_200109`, `_205446` (Qwen QA), `20261031_160937`, `_170739`, `_180603`
+(Llama QA), `20261031_192817`, `_202218`, `_211554` (Qwen Summary), `20261031_162518`, `_172307`,
+`_182153` (Llama Summary); T1 `20261108_063747`, `_064555`, `_065340`, `20261108_015517`, `_021622`,
+`_023655`, `20261108_070216`, `_071312`, `_072409`, `20261108_025803`, `_035325`, `_044756` (same
+order); T2 `20261117_211145`, `_221718`, `_232201`, `20261117_213210`, `_223737`, `_234253`,
+`20261117_211948`, `_222527`, `_233008`, `20261117_215241`, `_225700`, `20261118_000124` (same
+order).
+
+- *Qwen QA declines in the first draft, not in the loop.* T2's drafts decline 197 of 450 times
+  against T0's 69; on seed 0, 44 questions T0 answered are declined in T2's draft. The loop leaves
+  every one unchanged (197 → 197). The one difference between the two first prompts is T2's persona
+  line (D-044, D-048), "Follow the instruction exactly and reply with only the requested answer",
+  which Qwen reads as licence to take the request's fallback.
+- *Llama's loop moves toward declining.* 145 → 206 declined answers over the rounds; the QA Critic
+  rarely stops (seed 0: 93 of 150 items use all four rounds).
+- *Summary is unaffected:* T2 is at or above T0 on both backbones.
+
+**Decision on the pilot: keep the runs; no re-run.** The persona line is part of T2 on every tier
+(D-044, D-048: every T2 Generator call carries it, the first draft included). Removing it from
+RAGTruth's first draft alone would make T2 a different topology on Tier 3 than on Tiers 1 and 2;
+removing it everywhere would re-run all of T2. The saved round-0 drafts separate the two effects
+instead, so RAGTruth QA is reported three ways: T2 − T0 (the topology as defined), T2's draft − T0
+(the persona line), and T2's final − T2's draft (the critique loop). Declines are counted from the
+traces above; scoring the drafts with the judges is a follow-up analysis run on the saved traces,
+no generation.
+
+**Source:** D-227, D-228, D-238, D-159, D-160, D-161, D-191; RAGTruth `source_info.jsonl` at
+`c103204` (checked 2026-11-17); T0 RAGTruth QA runs `20261031_160937`, `20261031_190450`,
+`20261031_214837`
+**Approved:** Kartik, 2026-11-17 (design delegated: "you have full control over this one")
+**Config:** `CRITIQUE_TEMPLATES` and `RAGTRUTH_QA_FALLBACK` (`agents/critic.py`),
+`CRITIQUE_REVISE_TEMPLATES` (`agents/generator.py`); `data/tier3_ragtruth_qa.yaml`,
+`data/tier3_ragtruth_summary.yaml`, `topology/t2_critique_revise.yaml`;
+`src/shellscripts/run_t2_sweep.sh`
+**Supersedes:** `src/shellscripts/run_t2_asqa.sh` (launcher only; D-238's prompts are unchanged)

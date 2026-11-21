@@ -1,0 +1,64 @@
+\section{Introduction}
+\label{sec:intro}
+
+Abstractive generation systems often produce content that their source does not support. In a
+human study of XSum summaries, hallucinations appeared in more than 70\% of single-sentence
+summaries \citep{maynez-etal-2020-faithfulness}. Two families of remedies have emerged. The first
+works at inference time: a model critiques and revises its own output, or several models debate,
+until the text agrees with its source
+\citep{madaan2023selfrefine,shinn2023reflexion,gou2024critic,du2024debate,chan2024chateval}. The
+second works at training time, optimizing factual consistency directly, for example with a reward
+from a textual-entailment model \citep{roit-etal-2023-factually}.
+
+The two families make different bets about cost. Orchestration needs no training, but every
+critique, revision or debate round is paid again on every request. Training is paid once, after
+which the model costs what an untrained single call costs. Which bet pays off has not been
+measured, for two reasons. First, nearly all of the orchestration evidence comes from GPT-3.5- and
+GPT-4-class models (Table~\ref{tab:scale}), and the studies that tried smaller models report that
+self-correction broke down \citep{madaan2023selfrefine,shinn2023reflexion}. Second, the two
+families have not been compared on the same inputs, with the same judge, and with their token cost
+recorded.
+
+This article makes that comparison at the scale many practitioners actually deploy: 7--8B
+open-weight instruction-tuned models, quantized and served on a single 24\,GB GPU. We ask:
+\begin{enumerate}[nosep]
+	\item Does factual consistency improve over a single agent when the topology adds
+	self-feedback, a critic with an entailment tool, debate, or a planner and verifier, and does
+	the answer depend on the backbone?
+	\item What does each gain cost in tokens and latency?
+	\item Does training the single agent once for factual consistency reach the same gain more
+	cheaply than orchestrating it on every request, and how does the answer change with model
+	size?
+\end{enumerate}
+
+We study six conditions: a single agent (T0), Self-Refine (T1), Critique-Revise with an NLI tool
+(T2), multi-agent debate (T3), a planner--executor--verifier pipeline (T4), and a single agent
+fine-tuned with GRPO \citep{shao2024deepseekmath} on a reference-free entailment reward (T5). They
+run on Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3 and Qwen2.5-7B-Instruct, with T5 also
+trained on Qwen2.5-1.5B-Instruct, over frozen 500-item samples of XSum and ASQA with three seeds.
+Every comparison is paired on the same item, backbone and seed, and every output is scored by a
+judge, MiniCheck \citep{tang-etal-2024-minicheck}, that is held out from all training and validated
+against human labels.
+
+\paragraph{Findings.}
+\begin{enumerate}[nosep]
+	\item The trained single agent improves held-out factual consistency over the untrained one on
+	every backbone and both tasks, at the untrained agent's cost per request
+	(Section~\ref{sec:results}).
+	\item Inference-time self-correction at this scale is backbone-dependent and expensive:
+	Self-Refine helps two of three backbones on XSum and one on ASQA, at 4.5 to 23 times the tokens.
+	\todo{Critique-Revise, debate and pipeline findings.}
+	\item Training helps the smallest model most: the 1.5B model gains five times more than the 7B
+	and, after training, scores above the untrained 7B (Section~\ref{sec:small}).
+	\item Faithfulness is not correctness: on ASQA the trained agent's citations improve sharply
+	while exact-match recall does not (Section~\ref{sec:asqa}).
+	\item A prompt-contamination failure of self-refinement with in-context examples, which silently
+	replaced up to half of the outputs, and the check that detects it (Section~\ref{sec:leak}).
+\end{enumerate}
+\todo{Revise the findings list once all topologies and the held-out tier are in; keep only the
+claims the final tables support.}
+
+Section~\ref{sec:related} reviews related work, Section~\ref{sec:method} describes the benchmark,
+Section~\ref{sec:data} the data, Section~\ref{sec:results} the results,
+Section~\ref{sec:errors} the errors that each condition removes or introduces, and
+Section~\ref{sec:discussion} what the results mean.

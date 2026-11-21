@@ -169,7 +169,26 @@ class NLIFactCheckTool:
         """
         import nltk
 
-        article_sentences = nltk.tokenize.sent_tokenize(article)
+        return self._check(nltk.tokenize.sent_tokenize(article), claims)
+
+    def check_sentences(self, article_sentences: list[str], draft: str) -> list[WeakClaim]:
+        """:meth:`find_weak_claims` with the source already split into sentences (D-238).
+
+        ASQA's Critic passes the sentences of each passage, so no sentence spans two passages.
+
+        Args:
+            article_sentences: The source sentences each draft sentence is scored against.
+            draft: The output to check, sentence by sentence.
+
+        Returns:
+            As :meth:`find_weak_claims`.
+        """
+        import nltk
+
+        return self._check(article_sentences, nltk.tokenize.sent_tokenize(draft))
+
+    def _check(self, article_sentences: list[str], claims: list[str]) -> list[WeakClaim]:
+        """The shared check: each claim against every article sentence, weak ones returned."""
         if not article_sentences or not claims:
             return []
 

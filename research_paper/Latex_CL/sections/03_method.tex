@@ -1,0 +1,149 @@
+\section{Experimental Design}
+\label{sec:method}
+
+Figure~\ref{fig:overview} shows how every result is produced. The items, backbones, decoding
+settings and evaluation are held fixed; only the topology changes.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\textwidth]{fig_overview}
+	\caption{Experimental pipeline. Each dataset contributes one frozen 500-item test sample; each
+	backbone runs every topology on it with three seeds; every output is scored by the same metrics
+	and compared with the single agent (T0) item by item. T5 is the only condition trained
+	beforehand (bottom row).}
+	\label{fig:overview}
+\end{figure}
+
+\subsection{Hypotheses and decision rule}
+\label{sec:hypotheses}
+
+A topology \emph{helps} on a backbone when its mean per-item gain over the single agent (T0),
+paired on the same item, backbone and seed, has a 95\% bootstrap confidence interval that
+excludes zero on the held-out judge, MiniCheck. Cost is a measured outcome, not telemetry: every
+run records the prompt and completion tokens and the wall-clock time of every model call.
+
+\todo{State H1--H5 as pre-registered in the proposal, updated for the T3/T4 scope and the
+small-model arm: H1 (topology improves consistency), H2 (backbone dependence), H3, H4 (cost), H5a
+(training versus orchestration).}
+
+\subsection{Data}
+\label{sec:datasets}
+
+The benchmark has three tiers. Tier~1 is summarization: XSum \citep{narayan-etal-2018-dont},
+CNN/DailyMail \citep{hermann2015teaching,see-etal-2017-get} and SAMSum
+\citep{gliwa-etal-2019-samsum}. Tier~2 is long-form grounded question answering: ASQA
+\citep{stelmakh-etal-2022-asqa}. Tier~3 consists of held-out hallucination benchmarks, HaluEval
+\citep{li-etal-2023-halueval} and RAGTruth \citep{niu-etal-2024-ragtruth}, which are never used for
+training or tuning. XSum's single-sentence references are highly abstractive
+(Section~\ref{sec:data}) and model summaries of it hallucinate often
+\citep{maynez-etal-2020-faithfulness}; ASQA answers must cite the passages they rely on.
+\todo{Tier~3 (RAGTruth QA and Summary) and CNN/DailyMail and SAMSum transfer, or state that they
+are out of scope.}
+
+For each dataset we draw 500 test items once and freeze them as an explicit list of IDs.
+Documents shorter than 20 words are removed; the sample is stratified into length terciles by
+whitespace word count, with equal draws from each, using a fixed seed. Word count rather than
+tokens keeps the sample identical across the three tokenizers. The same 500 items are used by
+every topology, backbone and seed, so every comparison is paired.
+
+\subsection{Backbones and serving}
+
+The three backbones are Llama-3.1-8B-Instruct, Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3,
+each pinned to a model revision. They are quantized to 4-bit NF4 with double quantization through
+vLLM's bitsandbytes path \citep{kwon2023vllm,dettmers2023qlora} and served on one NVIDIA A10G
+(24\,GB). Each backbone decodes with its own shipped sampling defaults (for example temperature 0.6
+for Llama and 0.7 for Qwen), held fixed across topologies, with a 256-token cap per call; requests
+are sent one at a time. Each configuration is run with seeds 0, 1 and 2, which vary generation
+only, never the sample.
+
+\paragraph{Small-model arm.} To test how the value of training depends on model size, T5 is also
+trained and evaluated on Qwen2.5-1.5B-Instruct, which shares the family, tokenizer and
+post-training of Qwen2.5-7B, so the two arms differ only in size. It is quantized and trained
+exactly as the 7B, and decodes with its own shipped defaults (repetition penalty 1.1 against the
+7B's 1.05).
+
+\subsection{Topologies}
+
+All topologies return the same result record: the final text, the token cost and latency of every
+model call, and the full message trace.
+
+\paragraph{T0, single agent.} One call with the prompt ``Summarize the following article in one
+sentence:'' followed by the article.
+
+\paragraph{T1, Self-Refine} \citep{madaan2023selfrefine}. The model drafts a summary as in T0, then
+a feedback call lists any statement the article does not support, or answers \texttt{NONE}. While
+the feedback is not \texttt{NONE}, a refine call rewrites the summary using the feedback history,
+up to four feedback--refine iterations; the last summary is the output. The feedback and refine
+prompts each carry three worked examples taken from XSum training articles of median length, sent
+as earlier chat turns, and the item under work is labelled explicitly (Section~\ref{sec:leak}
+explains why).
+
+\paragraph{T2, Critique-Revise} \citep{gou2024critic}. A generator drafts the summary; a critic,
+given the draft and the sentences that an NLI fact-checking tool (DeBERTa-large fine-tuned on MNLI;
+\citealt{he2021deberta}) flags as unsupported, lists the factual problems or replies that there are
+none; the generator revises from the critique. The loop stops when the critic finds no problems or
+after four revisions. The ablation \emph{T2 without the NLI tool} removes the tool.
+\todo{Final T2 stop signal and prompt version.}
+
+\paragraph{T3, multi-agent debate} \citep{du2024debate}. \todo{Design: number of debaters and rounds,
+homogeneous versus mixed-family debaters, the judge that aggregates the final round.}
+
+\paragraph{T4, planner--executor--verifier.} \todo{Design, or remove if out of scope.}
+
+\paragraph{T5, RL-trained single agent.} Each backbone is fine-tuned once with GRPO
+\citep{shao2024deepseekmath} using LoRA adapters \citep{hu2022lora} (rank 16, $\alpha = 32$) on
+10,000 XSum training articles that do not overlap the evaluation sample: 8 sampled summaries per
+article, 16 articles per step, 625 steps, learning rate $10^{-5}$ and KL coefficient 0.04. The
+reward is AlignScore \citep{zha-etal-2023-alignscore}, following entailment-reward training
+\citep{roit-etal-2023-factually}. At evaluation T5 is T0's single call served with the trained
+adapter, so it costs what T0 costs per request; training is paid once.
+\todo{ASQA reward: how citation recall, citation precision and exact-match recall are combined.}
+
+\subsection{Metrics}
+
+Every output is scored by SummaC-ZS and SummaC-Conv \citep{laban-etal-2022-summac}, FactCC
+\citep{kryscinski-etal-2020-evaluating}, AlignScore, MiniCheck \citep{tang-etal-2024-minicheck},
+ROUGE-L \citep{lin-2004-rouge} and BERTScore \citep{zhang2020bertscore}. We validated each
+factuality metric on XSum human labels before using it (Table~\ref{tab:validation}). SummaC-ZS and
+FactCC are close to chance on XSum, so the two primary metrics are AlignScore and MiniCheck.
+Because AlignScore is T5's training reward, MiniCheck is the headline metric: it is held out from
+every condition, including T5. Each run also records a worked-example overlap check: the share of
+outputs that share an 8-word sequence with any T1 worked example.
+
+\begin{table}[t]
+	\centering
+	\caption{Factuality metrics validated on XSum human labels: our reproduction against the
+	published value (chance = 50).}
+	\label{tab:validation}
+	\begin{tabular}{lllrr}
+		\toprule
+		Metric & Data & Statistic & Ours & Published \\
+		\midrule
+		AlignScore-large & XSumFaith test & ROC AUC & 78.1 & 75.8 \\
+		MiniCheck-FT5 & AggreFact-XSum test & balanced accuracy & 74.3 & 74.3 \\
+		SummaC-Conv & XSumFaith test & ROC AUC & 70.4 & 70.3 \\
+		FactCC & XSumFaith test & ROC AUC & 57.4 & 55.1 \\
+		SummaC-ZS & XSumFaith test & ROC AUC & 56.9 & 58.0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Aggregation and uncertainty}
+
+For a topology $T$ on one backbone, the gain on item $i$ is the mean over the three seeds of the
+score of $T$ minus the score of T0 on the same item and seed. The reported gain is the mean of
+these 500 per-item gains. Its 95\% confidence interval is the percentile bootstrap over items
+\citep{efron1993bootstrap}, with 10,000 resamples and a fixed generator seed for every topology,
+backbone and metric. Token cost is the mean over items and seeds of the total prompt and completion
+tokens of every call for that item.
+
+\paragraph{Multiple comparisons.} \todo{Test procedure across topologies, backbones and tiers with a
+multiple-comparison correction (Holm or Benjamini--Hochberg).}
+
+\subsection{Reproducibility}
+
+Every run writes a record with the resolved configuration, a manifest (code commit, whether the
+working tree was clean, library versions, GPU, the T5 adapter and its SHA-256), per-item metrics, a
+summary, and the trace of every message. A result is reported only from a run that finished on all
+500 items from a clean commit. Appendix~\ref{app:runs} lists the run behind every number.
+\todo{Code and data release statement (repository URL, licence) for the camera-ready version.}

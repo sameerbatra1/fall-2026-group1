@@ -1,0 +1,260 @@
+\section{Results}
+\label{sec:results}
+
+Every cell is 500 items $\times$ 3 seeds, paired with T0 on the same item, backbone and seed.
+Gains are mean per-item gains with 95\% percentile bootstrap intervals; bold marks an interval
+that excludes zero. Each T5 adapter is a single fine-tune, so its intervals measure sampling, not
+training; Section~\ref{sec:variance} addresses training variance.
+
+\subsection{Tier 1: XSum}
+
+Only T5 helps on all three backbones (Table~\ref{tab:gain-minicheck}). Self-Refine (T1) helps
+Llama and Qwen and not Mistral. On Qwen, T1 leaves most summaries unchanged: its first feedback
+is usually \texttt{NONE}. The AlignScore gains (Table~\ref{tab:gain-alignscore}) agree for T5, but
+AlignScore is T5's training reward, so only MiniCheck is a held-out measurement.
+\todo{T2, T3 and T4.}
+
+\begin{table}[t]
+	\centering
+	\caption{XSum: MiniCheck gain over T0 (95\% bootstrap CI).}
+	\label{tab:gain-minicheck}
+	\scriptsize\setlength{\tabcolsep}{2.5pt}
+	\begin{tabular}{lrlllll}
+		\toprule
+		Backbone & T0 & T1 Self-Refine & T2 Critique-Revise & T3 & T4 & T5 RL-trained \\
+		\midrule
+Llama-3.1-8B & 0.679 & \textbf{+0.039 [+0.021, +0.057]} & \pending & \pending & \pending & \textbf{+0.054 [+0.038, +0.069]} \\
+Qwen2.5-7B & 0.647 & \textbf{+0.020 [+0.012, +0.029]} & \pending & \pending & \pending & \textbf{+0.030 [+0.017, +0.044]} \\
+Mistral-7B & 0.683 & $-$0.005 [$-$0.016, +0.005] & \pending & \pending & \pending & \textbf{+0.027 [+0.013, +0.041]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[t]
+	\centering
+	\caption{XSum: AlignScore gain over T0 (95\% bootstrap CI). AlignScore is T5's training reward.}
+	\label{tab:gain-alignscore}
+	\scriptsize\setlength{\tabcolsep}{2.5pt}
+	\begin{tabular}{lrlllll}
+		\toprule
+		Backbone & T0 & T1 Self-Refine & T2 Critique-Revise & T3 & T4 & T5 RL-trained \\
+		\midrule
+Llama-3.1-8B & 0.876 & +0.001 [$-$0.011, +0.013] & \pending & \pending & \pending & \textbf{+0.041 [+0.030, +0.053]} \\
+Qwen2.5-7B & 0.856 & \textbf{+0.018 [+0.010, +0.027]} & \pending & \pending & \pending & \textbf{+0.038 [+0.025, +0.051]} \\
+Mistral-7B & 0.886 & \textbf{$-$0.011 [$-$0.019, $-$0.002]} & \pending & \pending & \pending & \textbf{+0.018 [+0.009, +0.027]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{The small-model arm}
+\label{sec:small}
+
+RL helps Qwen2.5-1.5B five times more than Qwen2.5-7B (Table~\ref{tab:small}). After
+training, the 1.5B scores 0.738 on MiniCheck, above the 7B both before (0.647) and after (0.677)
+its own training. Its summaries shorten by two tokens (31.5 to 29.5), too little to explain the
+gain, but it moves further from its base model (KL 0.052 against 0.008), which makes its outputs a
+priority for the human check (Section~\ref{sec:human}).
+
+\begin{table}[t]
+	\centering
+	\caption{XSum, T5 on Qwen2.5-1.5B against Qwen2.5-7B: paired gain over each model's own T0
+	(95\% bootstrap CI).}
+	\label{tab:small}
+	\small
+	\begin{tabular}{lll}
+		\toprule
+		& Qwen2.5-1.5B & Qwen2.5-7B \\
+		\midrule
+		MiniCheck, T0 $\to$ T5 & 0.575 $\to$ 0.738 & 0.647 $\to$ 0.677 \\
+		MiniCheck gain & \textbf{+0.162 [+0.141, +0.184]} & \textbf{+0.031 [+0.017, +0.044]} \\
+		AlignScore gain & \textbf{+0.150 [+0.130, +0.171]} & \textbf{+0.038 [+0.025, +0.051]} \\
+		ROUGE-L F1 gain & +0.001 & $-$0.002 \\
+		Mean summary, tokens, T0 $\to$ T5 & 31.5 $\to$ 29.5 & 47.0 $\to$ 47.5 \\
+		Training GPU-hours & 16.3 & 33.0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Tier 2: ASQA}
+\label{sec:asqa}
+
+On ASQA, T5 again improves MiniCheck on every backbone (Table~\ref{tab:asqa}), and citation recall
+and precision rise by 0.11 to 0.30. Correctness does not follow: exact-match recall is unchanged on
+Qwen, +0.018 on Mistral and $-$0.018 on Llama. T5 may have learned to cite rather than to answer
+better (Section~\ref{sec:discussion}). Self-Refine helps only Llama and hurts Mistral.
+\todo{Small-model arm on ASQA, if run; T2, T3, T4.}
+
+\begin{table}[t]
+	\centering
+	\caption{ASQA: paired gain over T0 (95\% bootstrap CI). Citation scores are judged by MiniCheck;
+	\texttt{str\_em} is exact-match recall.}
+	\label{tab:asqa}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llrll}
+		\toprule
+		Backbone & Metric & T0 & T1 Self-Refine & T5 RL-trained \\
+		\midrule
+		Qwen2.5-7B & MiniCheck & 0.822 & +0.004 [$-$0.004, +0.012] & \textbf{+0.043 [+0.031, +0.054]} \\
+		& \texttt{str\_em} & 0.358 & \textbf{$-$0.005 [$-$0.009, $-$0.002]} & +0.000 [$-$0.009, +0.010] \\
+		& Citation recall & 0.676 & +0.006 [$-$0.003, +0.015] & \textbf{+0.110 [+0.088, +0.132]} \\
+		Mistral-7B & MiniCheck & 0.731 & \textbf{$-$0.031 [$-$0.042, $-$0.021]} & \textbf{+0.155 [+0.140, +0.171]} \\
+		& \texttt{str\_em} & 0.389 & \textbf{$-$0.016 [$-$0.025, $-$0.007]} & \textbf{+0.018 [+0.005, +0.031]} \\
+		& Citation recall & 0.519 & \textbf{$-$0.070 [$-$0.087, $-$0.055]} & \textbf{+0.287 [+0.266, +0.308]} \\
+		Llama-3.1-8B & MiniCheck & 0.768 & \textbf{+0.035 [+0.021, +0.049]} & \textbf{+0.141 [+0.124, +0.158]} \\
+		& \texttt{str\_em} & 0.388 & \textbf{$-$0.012 [$-$0.021, $-$0.004]} & \textbf{$-$0.018 [$-$0.030, $-$0.007]} \\
+		& Citation recall & 0.578 & \textbf{+0.027 [+0.004, +0.049]} & \textbf{+0.241 [+0.214, +0.267]} \\
+		\midrule
+		All & T2, T3, T4 & & \multicolumn{2}{l}{\pending} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Tier 3: held-out hallucination benchmarks}
+
+\todo{RAGTruth QA and Summary: T0 against T5 trained on XSum and on ASQA, three backbones, seeds
+0--2. Tier~3 is never used for training or tuning.}
+
+\subsection{Cost}
+
+Table~\ref{tab:cost} gives the price of each gain. Self-Refine costs 4.5 to 23 times T0's tokens,
+because its loop runs until the feedback says \texttt{NONE} or four rewrites are spent. T5 costs
+what T0 costs per request; its training is paid once (Table~\ref{tab:small}).
+\todo{Cost per MiniCheck point; T2, T3, T4; training cost amortized over requests.}
+
+\begin{table}[t]
+	\centering
+	\caption{Mean tokens per item, with the multiple of T0.}
+	\label{tab:cost}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llrrrrr}
+		\toprule
+		Tier & Backbone & T0 & T1 & T2 & T3 / T4 & T5 \\
+		\midrule
+		XSum & Llama-3.1-8B & 566 & 13,170 (23.3$\times$) & \pending & \pending & 565 (1.0$\times$) \\
+		& Qwen2.5-7B & 566 & 3,357 (5.9$\times$) & \pending & \pending & 566 (1.0$\times$) \\
+		& Mistral-7B & 655 & 9,653 (14.7$\times$) & \pending & \pending & 657 (1.0$\times$) \\
+		& Qwen2.5-1.5B & 550 & -- & -- & -- & 548 (1.0$\times$) \\
+		ASQA & Llama-3.1-8B & 2,814 & 40,416 (14.4$\times$) & \pending & \pending & 2,805 (1.0$\times$) \\
+		& Qwen2.5-7B & 2,905 & 12,928 (4.5$\times$) & \pending & \pending & 2,901 (1.0$\times$) \\
+		& Mistral-7B & 3,160 & 29,043 (9.2$\times$) & \pending & \pending & 3,166 (1.0$\times$) \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Variance across training runs}
+\label{sec:variance}
+
+Each T5 adapter above is a single fine-tune, so its intervals capture sampling and seed variation
+at inference, not variation across training runs. \todo{Retrain T5 with \pending{} additional
+training seeds on at least one backbone (and the 1.5B arm); report the spread of the MiniCheck
+gain across training seeds next to the bootstrap interval, or state this as a limitation.}
+
+\begin{table}[t]
+	\centering
+	\caption{XSum: MiniCheck gain of T5 over T0 across independent training seeds.}
+	\label{tab:train-variance}
+	\small
+	\begin{tabular}{lllll}
+		\toprule
+		Backbone & Training seed 0 & Training seed 1 & Training seed 2 & Mean (SD) \\
+		\midrule
+		Qwen2.5-1.5B & +0.162 & \pending & \pending & \pending \\
+		\todo{backbone} & \pending & \pending & \pending & \pending \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Human check of the judges}
+\label{sec:human}
+
+Automatic judges validated on published human labels may not transfer to the outputs of our
+systems, least of all to the outputs of a policy trained against one of them. We therefore built a
+ground truth for a sample of our own XSum outputs. From the frozen 500 articles we drew 100,
+stratified by source length; for each, we took the seed-0 output of T0 and T5 on all four
+backbones and of T1 on the three 7--8B backbones, 1,100 outputs in all. Two LLM labelers, Claude
+Opus~5 and Claude Sonnet~4.5, labelled every output blind to its system and backbone: each split
+the summary into atomic claims and marked each claim supported or unsupported by the article, and
+an output is faithful only if every claim is supported. Outside knowledge counts as unsupported,
+with one exception for well-known facts identifying an entity the article names; the instruction
+was fixed on a held-out half of AggreFact-XSum before any of our outputs was labelled. Where the
+labelers disagreed, a human annotator (the first author) labelled the output by the same rule,
+also blind to system and backbone. The ground truth is the agreed label, otherwise the human's.
+
+\paragraph{Labelers.} The two labelers agree on 83.7\% of the 1,100 outputs (Cohen's
+$\kappa = 0.668$). On the 179 disagreements the human sided with Opus 147 times and with Sonnet 32
+times, and Sonnet's errors run in both directions. Counting every agreed output as correct, Opus
+matches the ground truth on 97.1\% of outputs and Sonnet on 86.6\%; these are upper bounds, since
+no human re-checked the agreed outputs. \todo{Audit of 50 agreed outputs (25 per label): human
+agreement with the labelers' shared label, turning these bounds into estimates.}
+
+\paragraph{Judges.} Table~\ref{tab:human} compares the two primary metrics with the ground truth.
+Both separate faithful from unfaithful outputs better than chance but well below their validation
+on published human labels (Table~\ref{tab:validation}): MiniCheck reaches an ROC AUC of 0.687 and
+AlignScore 0.661. MiniCheck remains the better judge on every system, including T5, whose
+training reward is AlignScore. Neither judge should be read output by output; only averages over
+many items are claims.
+
+\begin{table}[t]
+	\centering
+	\caption{MiniCheck and AlignScore against the human-validated ground truth on 1,100 XSum
+	outputs (100 articles, seed 0): ROC AUC, and balanced accuracy with the threshold at 0.5.}
+	\label{tab:human}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lrrrrrr}
+		\toprule
+		& & & \multicolumn{2}{c}{MiniCheck} & \multicolumn{2}{c}{AlignScore} \\
+		\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+		Outputs & $n$ & Faithful & AUC & BAcc & AUC & BAcc \\
+		\midrule
+		All & 1,100 & 0.570 & 0.687 & 0.602 & 0.661 & 0.556 \\
+		T0 single agent & 400 & 0.510 & 0.719 & 0.642 & 0.661 & 0.583 \\
+		T1 Self-Refine & 300 & 0.590 & 0.635 & 0.557 & 0.636 & 0.512 \\
+		T5 RL-trained & 400 & 0.615 & 0.684 & 0.584 & 0.672 & 0.555 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\paragraph{Gains under the ground truth.} Table~\ref{tab:human-gain} repeats the comparison with
+T0 using the ground-truth label instead of a judge. On every backbone the direction matches the
+500-article MiniCheck results: T5 is above T0 everywhere, and T1 falls below T0 only on Mistral.
+The 1.5B model's faithful rate doubles, from 0.29 to 0.58, so its large MiniCheck gain is not an
+artefact of the judge despite its larger drift from the base model. With 100 articles and one
+seed, the 7--8B differences are a check of direction, not a result in their own right.
+\todo{Paired bootstrap intervals for these differences.}
+
+\begin{table}[t]
+	\centering
+	\caption{Faithful rate under the ground truth, and the mean paired difference from T0 on the
+	same 100 articles (seed 0).}
+	\label{tab:human-gain}
+	\small
+	\begin{tabular}{lrrrrr}
+		\toprule
+		Backbone & T0 & T1 & T5 & T1 $-$ T0 & T5 $-$ T0 \\
+		\midrule
+		Llama-3.1-8B & 0.67 & 0.71 & 0.74 & +0.04 & +0.07 \\
+		Qwen2.5-7B & 0.58 & 0.59 & 0.63 & +0.01 & +0.05 \\
+		Mistral-7B & 0.50 & 0.47 & 0.51 & $-$0.03 & +0.01 \\
+		Qwen2.5-1.5B & 0.29 & -- & 0.58 & -- & +0.29 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{A detected failure: T1 copied its worked examples}
+\label{sec:leak}
+
+The first T1 runs placed three full worked examples and the real article in one long message,
+each labelled exactly like the real task. Llama and Mistral often summarized one of the worked
+examples instead of the article: 38.9\% and 48.9\% of their final outputs, against 0.1\% for
+Qwen. We withdrew those runs, moved the worked examples into earlier chat turns, labelled the item
+under work explicitly, and added the worked-example overlap check to every run. In all
+re-runs the overlap is zero, and the tables report only the re-runs. We
+report this as prompt contamination, not as a finding about self-refinement; it shows why each
+output must be checked against what it was asked to summarize.
+
+
+\subsection{Hypothesis tests}
+\label{sec:htests}
+
+\todo{H1--H5 verdicts after correction for multiple comparisons.}
+
