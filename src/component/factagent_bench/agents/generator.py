@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import ClassVar
 
 from ..config import AgentConfig
 from ..datasets.asqa import format_passages
@@ -23,11 +24,13 @@ from .self_refine_prompts import (
     QASelfRefinePromptTemplate,
     QASourceMixin,
     SelfRefinePromptTemplate,
+    released_request,
 )
 
 __all__ = [
     "ASQA_ALCE_VANILLA",
     "ASQA_ALCE_ZERO_SHOT",
+    "ASQA_CRITIQUE_REVISE",
     "ASQA_SELF_REFINE",
     "CNNDM_CRITIQUE_REVISE",
     "CNNDM_THREE_SENTENCES",
@@ -46,9 +49,14 @@ __all__ = [
     "Generator",
     "InitialPromptMixin",
     "PromptTemplate",
+    "QACritiqueRevisePromptTemplate",
     "QASelfRefinePromptTemplate",
     "QASourceMixin",
+    "RAGTRUTH_QA_CRITIQUE_REVISE",
     "RAGTRUTH_RELEASED_PROMPT",
+    "RAGTRUTH_SUMMARY_CRITIQUE_REVISE",
+    "ReleasedPromptCritiqueRevisePromptTemplate",
+    "ReleasedPromptQACritiqueRevisePromptTemplate",
     "SelfRefinePromptTemplate",
     "VerbatimPromptTemplate",
     "ZeroShotMixin",
@@ -336,6 +344,77 @@ class CritiqueRevisePromptTemplate:
         return f"{self.name}@{self.version}"
 
 
+@dataclass(frozen=True, slots=True)
+class QACritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
+    """T2's revision turn for grounded QA (D-238), in T1's ASQA layout (D-150).
+
+    ``Question:`` and the passages in ALCE's format take the place of the article block, and the
+    prior output is labelled ``Answer``.
+    """
+
+    def render(self, example: Example, previous_output: str, critique: str) -> str:
+        """The full user message for one critique-revise call.
+
+        Args:
+            example: The item under work: its ``question``, and its passages as ``source``.
+            previous_output: The Generator's own most recent answer, before this critique.
+            critique: The Critic's message about ``previous_output``.
+
+        Returns:
+            The instruction, the question and passages, the prior answer, and the critique.
+
+        Raises:
+            AgentError: If the example has no question.
+        """
+        if example.question is None:
+            raise AgentError(f"{self.label} needs a question; example {example.id!r} has none")
+        return (
+            f"{self.instruction}\n\n"
+            f"Question: {example.question}\n\n{example.source}\n\n"
+            f"Answer:\n{previous_output}\n\n"
+            f"Critique:\n{critique}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptCritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
+    """T2's revision turn on RAGTruth Summary (D-239), around the item's released request.
+
+    The request, without its closing ``output:`` cue, takes the place of the article block under
+    a ``Request:`` label, as the Critic shows it, so the word limit reaches every revision in
+    RAGTruth's own words (D-191). The instruction names the evidence; ``source_noun`` is unused.
+    """
+
+    #: The prior output's block label.
+    DRAFT_LABEL: ClassVar[str] = "Summary"
+
+    def render(self, example: Example, previous_output: str, critique: str) -> str:
+        """The full user message for one critique-revise call.
+
+        Args:
+            example: The item under work; its ``source`` is the released prompt.
+            previous_output: The Generator's own most recent output, before this critique.
+            critique: The Critic's message about ``previous_output``.
+
+        Returns:
+            The instruction, the request, the prior output, and the critique.
+        """
+        return (
+            f"{self.instruction}\n\n"
+            f"Request:\n{released_request(example.source)}\n\n"
+            f"{self.DRAFT_LABEL}:\n{previous_output}\n\n"
+            f"Critique:\n{critique}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptQACritiqueRevisePromptTemplate(ReleasedPromptCritiqueRevisePromptTemplate):
+    """T2's revision turn on RAGTruth QA (D-239): the prior output is an ``Answer``. The request
+    keeps the question, the passages and the fallback sentence for unanswerable questions."""
+
+    DRAFT_LABEL: ClassVar[str] = "Answer"
+
+
 #: D-043: same one-sentence length as D-016/D-042, zero-shot, task-only wording.
 XSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     name="xsum_critique_revise",
@@ -371,12 +450,57 @@ SAMSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     source_noun="dialogue snippet",
 )
 
+#: D-238: XSUM_CRITIQUE_REVISE's frame with T0's ALCE nouns; in place of T0's sentence count it
+#: restates T0's ALCE style and citation sentences (D-118), as T1's ASQA refine does (D-150).
+ASQA_CRITIQUE_REVISE = QACritiqueRevisePromptTemplate(
+    name="asqa_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the answer below to fix the problems raised in the critique, using only the "
+        "search results as evidence. Write an accurate, engaging, and concise answer in an "
+        "unbiased and journalistic tone. Always cite for any factual claim. When citing several "
+        "search results, use [1][2][3]. Cite at least one document and at most three documents "
+        "in each sentence. If multiple documents support the sentence, only cite a minimum "
+        "sufficient subset of the documents. If the critique found no problems, repeat the "
+        "answer unchanged. Reply with only the corrected answer."
+    ),
+    source_noun="search results",
+)
+
+#: D-239: XSUM_CRITIQUE_REVISE's frame with "answer" and T0's "passages"; in place of a sentence
+#: count, "following the request below", as T1's RAGTruth QA refine (D-191).
+RAGTRUTH_QA_CRITIQUE_REVISE = ReleasedPromptQACritiqueRevisePromptTemplate(
+    name="ragtruth_qa_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the answer below to fix the problems raised in the critique, following the "
+        "request below and using only the passages as evidence. If the critique found no "
+        "problems, repeat the answer unchanged. Reply with only the corrected answer."
+    ),
+)
+
+#: D-239: XSUM_CRITIQUE_REVISE's frame with T0's "news"; in place of a sentence count, the
+#: request with its word limit, as T1's RAGTruth Summary refine (D-191).
+RAGTRUTH_SUMMARY_CRITIQUE_REVISE = ReleasedPromptCritiqueRevisePromptTemplate(
+    name="ragtruth_summary_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the summary below to fix the problems raised in the critique, following the "
+        "request below, including its word limit, and using only the news as evidence. If the "
+        "critique found no problems, repeat the summary unchanged. Reply with only the "
+        "corrected summary."
+    ),
+)
+
 #: Dataset name -> the Generator's T2 critique-revise template. Mirrors TEMPLATES' per-dataset
 #: sentence counts; a dataset without an entry cannot be critique-revised for.
 CRITIQUE_REVISE_TEMPLATES: dict[str, CritiqueRevisePromptTemplate] = {
     "tier1_xsum": XSUM_CRITIQUE_REVISE,
     "tier1_cnndm": CNNDM_CRITIQUE_REVISE,
     "tier1_samsum": SAMSUM_CRITIQUE_REVISE,
+    "tier2_asqa": ASQA_CRITIQUE_REVISE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_CRITIQUE_REVISE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_CRITIQUE_REVISE,
 }
 
 
@@ -410,6 +534,13 @@ class Generator(Agent):
     SYSTEM_PROMPT = (
         "You are a summarization assistant. Follow the instruction exactly and reply with only "
         "the requested summary."
+    )
+
+    #: D-238: ``SYSTEM_PROMPT`` with "answer" for "summary", for an example with a question
+    #: (ASQA). Only T2 sends a persona line, so no other topology's prompt changes.
+    QA_SYSTEM_PROMPT = (
+        "You are a question-answering assistant. Follow the instruction exactly and reply with "
+        "only the requested answer."
     )
 
     def __init__(self, cfg: AgentConfig, client: ChatClient) -> None:
@@ -477,7 +608,10 @@ class Generator(Agent):
                 f"the Generator does not answer a history ending in {state.history[-1].role!r}"
             )
         if state.include_role_preface:
-            prompt = f"{self.SYSTEM_PROMPT}\n\n{prompt}"
+            preface = (
+                self.SYSTEM_PROMPT if state.example.question is None else self.QA_SYSTEM_PROMPT
+            )
+            prompt = f"{preface}\n\n{prompt}"
         if turns:
             completion = self._client.complete(prompt, seed=self._seed, turns=turns)
         else:
