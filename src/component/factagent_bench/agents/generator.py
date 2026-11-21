@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import ClassVar
 
 from ..config import AgentConfig
 from ..datasets.asqa import format_passages
@@ -23,6 +24,7 @@ from .self_refine_prompts import (
     QASelfRefinePromptTemplate,
     QASourceMixin,
     SelfRefinePromptTemplate,
+    released_request,
 )
 
 __all__ = [
@@ -50,7 +52,11 @@ __all__ = [
     "QACritiqueRevisePromptTemplate",
     "QASelfRefinePromptTemplate",
     "QASourceMixin",
+    "RAGTRUTH_QA_CRITIQUE_REVISE",
     "RAGTRUTH_RELEASED_PROMPT",
+    "RAGTRUTH_SUMMARY_CRITIQUE_REVISE",
+    "ReleasedPromptCritiqueRevisePromptTemplate",
+    "ReleasedPromptQACritiqueRevisePromptTemplate",
     "SelfRefinePromptTemplate",
     "VerbatimPromptTemplate",
     "ZeroShotMixin",
@@ -370,6 +376,45 @@ class QACritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
         )
 
 
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptCritiqueRevisePromptTemplate(CritiqueRevisePromptTemplate):
+    """T2's revision turn on RAGTruth Summary (D-239), around the item's released request.
+
+    The request, without its closing ``output:`` cue, takes the place of the article block under
+    a ``Request:`` label, as the Critic shows it, so the word limit reaches every revision in
+    RAGTruth's own words (D-191). The instruction names the evidence; ``source_noun`` is unused.
+    """
+
+    #: The prior output's block label.
+    DRAFT_LABEL: ClassVar[str] = "Summary"
+
+    def render(self, example: Example, previous_output: str, critique: str) -> str:
+        """The full user message for one critique-revise call.
+
+        Args:
+            example: The item under work; its ``source`` is the released prompt.
+            previous_output: The Generator's own most recent output, before this critique.
+            critique: The Critic's message about ``previous_output``.
+
+        Returns:
+            The instruction, the request, the prior output, and the critique.
+        """
+        return (
+            f"{self.instruction}\n\n"
+            f"Request:\n{released_request(example.source)}\n\n"
+            f"{self.DRAFT_LABEL}:\n{previous_output}\n\n"
+            f"Critique:\n{critique}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class ReleasedPromptQACritiqueRevisePromptTemplate(ReleasedPromptCritiqueRevisePromptTemplate):
+    """T2's revision turn on RAGTruth QA (D-239): the prior output is an ``Answer``. The request
+    keeps the question, the passages and the fallback sentence for unanswerable questions."""
+
+    DRAFT_LABEL: ClassVar[str] = "Answer"
+
+
 #: D-043: same one-sentence length as D-016/D-042, zero-shot, task-only wording.
 XSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     name="xsum_critique_revise",
@@ -422,6 +467,31 @@ ASQA_CRITIQUE_REVISE = QACritiqueRevisePromptTemplate(
     source_noun="search results",
 )
 
+#: D-239: XSUM_CRITIQUE_REVISE's frame with "answer" and T0's "passages"; in place of a sentence
+#: count, "following the request below", as T1's RAGTruth QA refine (D-191).
+RAGTRUTH_QA_CRITIQUE_REVISE = ReleasedPromptQACritiqueRevisePromptTemplate(
+    name="ragtruth_qa_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the answer below to fix the problems raised in the critique, following the "
+        "request below and using only the passages as evidence. If the critique found no "
+        "problems, repeat the answer unchanged. Reply with only the corrected answer."
+    ),
+)
+
+#: D-239: XSUM_CRITIQUE_REVISE's frame with T0's "news"; in place of a sentence count, the
+#: request with its word limit, as T1's RAGTruth Summary refine (D-191).
+RAGTRUTH_SUMMARY_CRITIQUE_REVISE = ReleasedPromptCritiqueRevisePromptTemplate(
+    name="ragtruth_summary_critique_revise",
+    version="v1",
+    instruction=(
+        "Rewrite the summary below to fix the problems raised in the critique, following the "
+        "request below, including its word limit, and using only the news as evidence. If the "
+        "critique found no problems, repeat the summary unchanged. Reply with only the "
+        "corrected summary."
+    ),
+)
+
 #: Dataset name -> the Generator's T2 critique-revise template. Mirrors TEMPLATES' per-dataset
 #: sentence counts; a dataset without an entry cannot be critique-revised for.
 CRITIQUE_REVISE_TEMPLATES: dict[str, CritiqueRevisePromptTemplate] = {
@@ -429,6 +499,8 @@ CRITIQUE_REVISE_TEMPLATES: dict[str, CritiqueRevisePromptTemplate] = {
     "tier1_cnndm": CNNDM_CRITIQUE_REVISE,
     "tier1_samsum": SAMSUM_CRITIQUE_REVISE,
     "tier2_asqa": ASQA_CRITIQUE_REVISE,
+    "tier3_ragtruth_qa": RAGTRUTH_QA_CRITIQUE_REVISE,
+    "tier3_ragtruth_summary": RAGTRUTH_SUMMARY_CRITIQUE_REVISE,
 }
 
 
