@@ -553,6 +553,15 @@ whether the cited passages support each sentence. The three terms are weighted e
 normalised separately within each group (GDPO). Each ASQA adapter is one pass over 4,349 training
 questions, 16 per step, 4 samples per question.
 
+\textbf{T6, weight editing (exploratory).} Following \citet{takehi2026sparks}, a frontier model,
+Claude Opus 5, reads the weights of Llama-3.2-1B-Instruct in a sandboxed Python kernel and edits
+them directly, with no gradient step. It may check its edits with a fixed budget of forward passes
+(10, 25 or 50) on XSum training articles, scored with AlignScore; MiniCheck stays held out. The
+editor is told only the model, the task and the tools, never any other technique or result, and
+has no network access or view of the repository. The final edited model is evaluated as T0 is: one
+call with T0's prompt on the 500 XSum test articles. T6 runs on Llama-3.2-1B only, so it is compared
+with that model's T0 and T5 (Section~\ref{sec:t6}).
+
 \subsection{Metrics}
 
 Every output is scored by SummaC-ZS and SummaC-Conv \citep{laban-etal-2022-summac}, FactCC
@@ -851,6 +860,96 @@ rather than size alone.
 		\bottomrule
 	\end{tabular}
 \end{table}
+
+\subsection{T6: editing the weights directly (exploratory)}
+\label{sec:t6}
+
+Five edits were made, one each at 10 and 25 forward passes and three at 50
+(Table~\ref{tab:t6}). Each changes a small part of the model and costs \$23 to \$41 of editor calls,
+against 12.3 to 12.5 GPU-hours for a Llama-3.2-1B fine-tune. Four of the five raise MiniCheck, by up
+to +0.314, more than T5's three fine-tunes (+0.115 to +0.122). The editor's own notes say what
+each edit does. The 10-pass edit (p10) rewires three layer-15 MLP neurons so that 94\% of summaries
+open ``The article discusses'' and then name a topic rather than state what happened, and scales the
+embedding rows of ``,'' and ``.'' so that sentences are shorter: 22,512 weights in all. The 25-pass
+edit and the first 50-pass edit mainly make summaries stop sooner; the 25-pass gain disappears when
+length is held fixed. The other two 50-pass edits rewrite the instruction's token embeddings so the
+model reads ``Quote exactly only the main sentence'' or ``Copy exactly from the following article'':
+53\% and 11\% of their summaries are an article sentence word for word, against none for T0.
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 on Llama-3.2-1B, XSum: MiniCheck gain of each edit over T0 (95\% bootstrap CI, eval
+	seeds 0--2), the gain with the per-article change in length held fixed, and the editor's cost.
+	T0 scores 0.567; T5's three fine-tunes gain +0.115 to +0.122.}
+	\label{tab:t6}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llllll}
+		\toprule
+		Edit & Passes used & MiniCheck & Gain over T0 & Length held fixed & Editor cost \\
+		\midrule
+		p10 & 9 of 10 & 0.769 & \textbf{+0.202 [+0.177, +0.226]} & +0.184 & \$23.00 \\
+		p25 & 15 of 25 & 0.693 & \textbf{+0.126 [+0.101, +0.152]} & $-$0.065 & \$41.44 \\
+		p50, seed 0 & 50 of 50 & 0.578 & +0.011 [$-$0.006, +0.028] & $-$0.011 & \$32.53 \\
+		p50, seed 1 & 29 of 50 & 0.881 & \textbf{+0.314 [+0.288, +0.340]} & +0.188 & \$24.75 \\
+		p50, seed 2 & 47 of 50 & 0.842 & \textbf{+0.276 [+0.246, +0.305]} & +0.092 & \$28.93 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Five controls, each fixed before it ran, test whether these gains mean more faithful summaries
+(Table~\ref{tab:t6-controls}).
+\begin{itemize}[nosep]
+	\item \textbf{The frame.} Removing ``The article discusses'' from p10's summaries, or adding it
+	to T0's, moves MiniCheck by about +0.04 either way; the other +0.16 of p10's +0.20 is in what the
+	summaries say.
+	\item \textbf{Copying the first sentence.} The article's first remaining sentence (Lead-1)
+	scores 0.921 on MiniCheck. Every edit is below it, the copying edits only narrowly; every edit is
+	closer to the reference summary than copying is.
+	\item \textbf{An instruction instead of an edit.} Asking T0 for a topic phrase in the prompt
+	reaches about three quarters of p10's content gain, though part of that is the frame the prompt
+	also produces.
+	\item \textbf{Which weights.} Built back from the base model, the three neurons alone give 0.41
+	of p10's gain and the two punctuation rows alone 0.49, and the two add up with no significant
+	interaction: the neurons give the opening and the topic phrase, the punctuation the short
+	sentences.
+	\item \textbf{Claim by claim.} On 100 summaries labelled claim by claim by both LLM labelers,
+	p10 makes 1.5 fewer claims per summary than T0. On the primary labeler it also lowers the share
+	of claims that are unsupported, by about as much as T5 ($-$0.050 against $-$0.056); the second
+	labeler agrees in direction without a significant difference. T5 keeps T0's supported claims
+	(4.34 against 4.36 per summary); p10 and the topic-phrase prompt each drop about one.
+\end{itemize}
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 controls on Llama-3.2-1B, XSum: MiniCheck differences (95\% bootstrap CI), and claims
+	per summary on 100 articles labelled by the primary LLM labeler. Bold: the interval excludes 0.}
+	\label{tab:t6-controls}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{ll}
+		\toprule
+		Comparison & Result \\
+		\midrule
+		p10's frame, removed from p10 / added to T0 & \textbf{+0.041 [+0.035, +0.048]} / \textbf{+0.040 [+0.034, +0.046]} \\
+		p10's content (p10 without the frame $-$ T0) & \textbf{+0.163 [+0.139, +0.187]} \\
+		Lead-1 $-$ T0 & \textbf{+0.354 [+0.328, +0.381]} \\
+		p10 $-$ Lead-1; best edit (p50 seed 1) $-$ Lead-1 & \textbf{$-$0.152 [$-$0.176, $-$0.130]}; \textbf{$-$0.040 [$-$0.055, $-$0.026]} \\
+		Topic-phrase prompt $-$ T0 & \textbf{+0.123 [+0.096, +0.149]} \\
+		Only the three neurons $-$ T0 & \textbf{+0.083 [+0.060, +0.104]} \\
+		Only the two punctuation rows $-$ T0 & \textbf{+0.099 [+0.075, +0.122]} \\
+		Interaction (p10 $-$ neurons $-$ punctuation $+$ T0) & +0.021 [$-$0.008, +0.050] \\
+		Claims per summary, T0 / p10 / T5 & 5.69 / 4.15 / 5.27 \\
+		Share of claims unsupported, T0 / p10 / T5 & 0.219 / 0.169 / 0.163 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+So an editor can find, in a few hours and without training, small weight changes that raise a
+held-out faithfulness score more than fine-tuning does, and each change can be traced to the weights
+that cause it. But the gains come mostly from summaries that claim less, name a topic or copy the
+article, not from summaries that get more of their claims right; none is more faithful than copying
+the first sentence, and only on one labeler does p10 also make a smaller share of its claims
+unsupported. Training (T5) is the only technique here that lowers the share of unsupported claims
+while keeping the supported ones.
 
 \subsection{Tier 2: ASQA}
 
@@ -1153,6 +1252,10 @@ re-running T0 alone moves about half of the 500 Llama articles up and half down,
 	orchestration still helps a trained agent.
 	\item On RAGTruth QA the headline gain is on answered questions only; a topology that declines
 	more often, as T2 does, is compared on fewer, possibly easier questions.
+	\item T6 ran on one small model and one dataset; its editor and the primary claim labeler are the
+	same model (the labeler sees only the summaries), and its claim check covers 100 articles at one
+	seed. One 50-pass edit also lowered the sampling temperature, which was not separated by a
+	control.
 	\item \todo{Homogeneous T3 coverage, once its runs finish.}
 \end{itemize}
 
@@ -1302,6 +1405,46 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261121\_010354\_cost\_ragtruth\_qa\_t5\_asqa\_seed0} \\
 \texttt{20261121\_010404\_cost\_ragtruth\_summary\_t5\_asqa\_seed0} \\
 \texttt{20261102\_213511\_xsum\_ground\_truth\_seed0} \\
+\texttt{20261108\_213906\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261108\_214626\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261108\_215138\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261112\_203935\_weightedit\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261113\_020610\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261113\_021229\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261113\_021810\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261113\_025520\_framing\_t6\_xsum\_seed0} \\
+\texttt{20261113\_035047\_weightedit\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261113\_141803\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261113\_142327\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261113\_142758\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261113\_143244\_weightedit\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261113\_194836\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261113\_195436\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261113\_195949\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261113\_200516\_weightedit\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261113\_232523\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261113\_233031\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261113\_233448\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261113\_233926\_weightedit\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261114\_041736\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261114\_042239\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261114\_042644\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261114\_184729\_t0\_single\_agent\_xsum\_topic\_phrase\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261114\_185357\_t0\_single\_agent\_xsum\_topic\_phrase\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261114\_185837\_t0\_single\_agent\_xsum\_topic\_phrase\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261114\_190318\_lead1\_t6\_xsum\_seed0} \\
+\texttt{20261115\_024204\_prompt\_control\_t6\_xsum\_seed0} \\
+\texttt{20261115\_025658\_parts\_p10\_xsum\_seed0} \\
+\texttt{20261115\_025717\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261115\_030251\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261115\_030811\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261115\_031329\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261115\_031839\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261115\_032336\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261115\_032833\_framing\_topic\_phrase\_xsum\_seed0} \\
+\texttt{20261115\_041229\_parts\_p10\_t6\_xsum\_seed0} \\
+\texttt{20261115\_053512\_xsum\_claim\_check\_t6\_seed0} \\
+\texttt{20261115\_054958\_claim\_check\_t6\_xsum\_seed0} \\
 \end{longtable}
 }
 
