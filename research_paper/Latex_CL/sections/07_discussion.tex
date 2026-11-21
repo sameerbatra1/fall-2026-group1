@@ -1,0 +1,28 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{Training versus orchestration.} At 7--8B scale, the trained single agent improves
+held-out factual consistency on every backbone and both tasks at the untrained agent's cost per
+request, while Self-Refine's effect depends on the backbone and costs several times more tokens.
+\todo{Complete once Critique-Revise, debate and the pipeline are in: does any orchestration
+topology match T5's gain, and at what cost per MiniCheck point? Amortize T5's one-time training
+cost (Table~\ref{tab:small}) over the number of requests at which it breaks even.}
+
+\paragraph{Model size.} Training helps the 1.5B model far more than the 7B and lifts it above the
+untrained 7B. For a fixed serving budget, training a smaller model once may substitute for serving
+a larger one. \todo{Qualify with the training-variance and human-check results.}
+
+\paragraph{Faithfulness is not correctness.} On ASQA, citation recall and precision rise by 0.11 to
+0.30 while exact-match recall does not move. A reward that measures support for what is said does
+not reward saying the right thing, so the trained agent may have learned to cite rather than to
+answer better. \todo{Link to the error analysis (Section~\ref{sec:errors}).}
+
+\paragraph{Reward and judge.} AlignScore (the reward) and MiniCheck (the judge) are different models
+trained on different data, but they agree at $r \approx 0.7$ on our outputs, so a gain on the judge
+is not fully independent of the reward. The human check (Section~\ref{sec:human}) tests the judge
+directly: against human-validated labels MiniCheck is a weak judge of single outputs
+(ROC AUC 0.687) but agrees with the ground truth on the direction of every gain.
+
+\paragraph{Why self-correction fails on some backbones.} \todo{Summarize Section~\ref{sec:errors}:
+feedback that never says \texttt{NONE}, critics that miss the stop phrase, revisions that add new
+unsupported content.}
