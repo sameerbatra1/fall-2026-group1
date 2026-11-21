@@ -726,7 +726,12 @@ On ASQA, T5 again improves MiniCheck on every backbone (Table~\ref{tab:asqa}), a
 and precision rise by 0.11 to 0.30. Correctness does not follow: exact-match recall is unchanged on
 Qwen, +0.018 on Mistral and $-$0.018 on Llama. T5 may have learned to cite rather than to answer
 better (Section~\ref{sec:discussion}). Self-Refine helps only Llama and hurts Mistral.
-\todo{Small-model arm on ASQA, if run; T2, T3, T4.}
+Critique-Revise (T2), the strongest prompted topology on XSum for Llama, does not carry over: on
+ASQA it is level with T0 on Llama ($-$0.004 [$-$0.018, +0.011]) and Qwen ($-$0.007 [$-$0.020, +0.006])
+and loses on Mistral ($-$0.086 [$-$0.102, $-$0.069]), at 1.3 to 11.5 times T0's time per item.
+Mistral's Critic seldom accepts a draft (79 to 98 of 500 per seed), so most of its answers are
+rewritten four times.
+\todo{Small-model arm on ASQA, if run; T3, T4.}
 
 \begin{table}[htbp]
 	\centering
@@ -748,7 +753,11 @@ better (Section~\ref{sec:discussion}). Self-Refine helps only Llama and hurts Mi
 		& \texttt{str\_em} & 0.388 & \textbf{$-$0.012 [$-$0.021, $-$0.004]} & \textbf{$-$0.018 [$-$0.030, $-$0.007]} \\
 		& Citation recall & 0.578 & \textbf{+0.027 [+0.004, +0.049]} & \textbf{+0.241 [+0.214, +0.267]} \\
 		\midrule
-		All & T2, T3, T4 & & \multicolumn{2}{l}{\pending} \\
+		Qwen2.5-7B & T2 MiniCheck & & \multicolumn{2}{l}{$-$0.007 [$-$0.020, +0.006]} \\
+		Mistral-7B & T2 MiniCheck & & \multicolumn{2}{l}{\textbf{$-$0.086 [$-$0.102, $-$0.069]}} \\
+		Llama-3.1-8B & T2 MiniCheck & & \multicolumn{2}{l}{$-$0.004 [$-$0.018, +0.011]} \\
+		\midrule
+		All & T3, T4 & & \multicolumn{2}{l}{\pending} \\
 		\bottomrule
 	\end{tabular}
 \end{table}
@@ -756,14 +765,40 @@ better (Section~\ref{sec:discussion}). Self-Refine helps only Llama and hurts Mi
 \subsection{Tier 3: held-out hallucination benchmarks}
 
 \todo{RAGTruth QA and Summary: T0 against T5-XSum and T5-ASQA on three backbones, seeds 0--2
-(D-169). No training on Tier~3.}
+(D-169). No training on Tier~3. T1, T3, T4.}
+
+Critique-Revise on RAGTruth (Table~\ref{tab:ragtruth-t2}) splits by task and backbone. On QA, the
+headline gain is on the questions both T0 and T2 answer (D-162), and there T2 gains on Llama and
+Qwen. It also declines to answer far more often than T0: Qwen from 15\% to 44\% of questions,
+Mistral from 5\% to 21\%. Counted over all 150 questions, T2 Qwen loses ($-$0.140 [$-$0.193,
+$-$0.091]). On Summary, T2 gains slightly on Qwen, is level on Llama and loses on Mistral. Mistral
+loses in every Tier~2 and Tier~3 cell.
+
+\begin{table}[htbp]
+	\centering
+	\caption{RAGTruth: T2 Critique-Revise, MiniCheck gain over T0 on the same backbone (95\% bootstrap
+	CI; bold: interval excludes 0). QA is on answered pairs only, with the number kept of 150 and
+	the refusal rate of T0 and T2.}
+	\label{tab:ragtruth-t2}
+	\scriptsize\setlength{\tabcolsep}{2pt}
+	\begin{tabular}{lllll}
+		\toprule
+		Backbone & QA gain (kept) & QA refusals & Summary gain & Time $\times$ T0 \\
+		 & & T0 $\to$ T2 & & QA / Sum. \\
+		\midrule
+		Qwen2.5-7B & \textbf{+0.063 [+0.026, +0.098]} (92) & 15.3\% $\to$ 43.8\% & \textbf{+0.019 [+0.001, +0.035]} & 0.9 / 1.6 \\
+		Mistral-7B & $-$0.026 [$-$0.054, +0.002] (140) & 4.9\% $\to$ 21.3\% & \textbf{$-$0.124 [$-$0.147, $-$0.103]} & 6.8 / 8.8 \\
+		Llama-3.1-8B & \textbf{+0.071 [+0.025, +0.116]} (82) & 42.9\% $\to$ 45.8\% & +0.001 [$-$0.012, +0.016] & 5.8 / 3.0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
 
 \subsection{Cost}
 
 Table~\ref{tab:cost} gives the price of each gain. Self-Refine costs 4.5 to 23 times T0's tokens,
 because its loop runs until the feedback says \texttt{NONE} or four rewrites are spent. T5 costs
 what T0 costs per request; its training is paid once (Table~\ref{tab:small}).
-\todo{Cost per MiniCheck point; T2, T3, T4; training cost amortized over requests.}
+\todo{Cost per MiniCheck point; T3, T4; training cost amortized over requests (D-237, D-240).}
 
 \begin{table}[htbp]
 	\centering
@@ -774,13 +809,13 @@ what T0 costs per request; its training is paid once (Table~\ref{tab:small}).
 		\toprule
 		Tier & Backbone & T0 & T1 & T2 & T3 / T4 & T5 \\
 		\midrule
-		XSum & Llama-3.1-8B & 566 & 13,170 (23.3$\times$) & \pending & \pending & 565 (1.0$\times$) \\
-		& Qwen2.5-7B & 566 & 3,357 (5.9$\times$) & \pending & \pending & 566 (1.0$\times$) \\
-		& Mistral-7B & 655 & 9,653 (14.7$\times$) & \pending & \pending & 657 (1.0$\times$) \\
+		XSum & Llama-3.1-8B & 566 & 13,170 (23.3$\times$) & 5,972 (10.5$\times$) & \pending & 565 (1.0$\times$) \\
+		& Qwen2.5-7B & 566 & 3,357 (5.9$\times$) & 1,301 (2.3$\times$) & \pending & 566 (1.0$\times$) \\
+		& Mistral-7B & 655 & 9,653 (14.7$\times$) & 7,499 (11.4$\times$) & \pending & 657 (1.0$\times$) \\
 		& Qwen2.5-1.5B & 550 & -- & -- & -- & 548 (1.0$\times$) \\
-		ASQA & Llama-3.1-8B & 2,814 & 40,416 (14.4$\times$) & \pending & \pending & 2,805 (1.0$\times$) \\
-		& Qwen2.5-7B & 2,905 & 12,928 (4.5$\times$) & \pending & \pending & 2,901 (1.0$\times$) \\
-		& Mistral-7B & 3,160 & 29,043 (9.2$\times$) & \pending & \pending & 3,166 (1.0$\times$) \\
+		ASQA & Llama-3.1-8B & 2,814 & 40,416 (14.4$\times$) & 5,592 (2.0$\times$) & \pending & 2,805 (1.0$\times$) \\
+		& Qwen2.5-7B & 2,905 & 12,928 (4.5$\times$) & 4,000 (1.4$\times$) & \pending & 2,901 (1.0$\times$) \\
+		& Mistral-7B & 3,160 & 29,043 (9.2$\times$) & 13,161 (4.2$\times$) & \pending & 3,166 (1.0$\times$) \\
 		\bottomrule
 	\end{tabular}
 \end{table}
@@ -929,6 +964,64 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261027\_205944\_t5\_rl\_agent\_tier2\_asqa\_llama-3.1-8b-instruct\_seed0} \\
 \texttt{20261027\_212417\_t5\_rl\_agent\_tier2\_asqa\_llama-3.1-8b-instruct\_seed1} \\
 \texttt{20261027\_214458\_t5\_rl\_agent\_tier2\_asqa\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261115\_100016\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261115\_101749\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261115\_103245\_t2\_critique\_revise\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261115\_060015\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261115\_072345\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261115\_084225\_t2\_critique\_revise\_tier1\_xsum\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261115\_000148\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261115\_020514\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261115\_040242\_t2\_critique\_revise\_tier1\_xsum\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261116\_152704\_t2\_critique\_revise\_tier2\_asqa\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261116\_184118\_t2\_critique\_revise\_tier2\_asqa\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261116\_220303\_t2\_critique\_revise\_tier2\_asqa\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261116\_132644\_t2\_critique\_revise\_tier2\_asqa\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261116\_141351\_t2\_critique\_revise\_tier2\_asqa\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261116\_150035\_t2\_critique\_revise\_tier2\_asqa\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261116\_154919\_t2\_critique\_revise\_tier2\_asqa\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261116\_190422\_t2\_critique\_revise\_tier2\_asqa\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261116\_222554\_t2\_critique\_revise\_tier2\_asqa\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261031\_190450\_t0\_single\_agent\_tier3\_ragtruth\_qa\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261031\_200109\_t0\_single\_agent\_tier3\_ragtruth\_qa\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261031\_205446\_t0\_single\_agent\_tier3\_ragtruth\_qa\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261031\_160937\_t0\_single\_agent\_tier3\_ragtruth\_qa\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261031\_170739\_t0\_single\_agent\_tier3\_ragtruth\_qa\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261031\_180603\_t0\_single\_agent\_tier3\_ragtruth\_qa\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261031\_214837\_t0\_single\_agent\_tier3\_ragtruth\_qa\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261031\_223551\_t0\_single\_agent\_tier3\_ragtruth\_qa\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261031\_231758\_t0\_single\_agent\_tier3\_ragtruth\_qa\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261117\_211145\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261117\_221718\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261117\_232201\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261117\_213210\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261117\_223737\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261117\_234253\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261117\_213716\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261117\_233059\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261118\_012652\_t2\_critique\_revise\_tier3\_ragtruth\_qa\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261031\_192817\_t0\_single\_agent\_tier3\_ragtruth\_summary\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261031\_202218\_t0\_single\_agent\_tier3\_ragtruth\_summary\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261031\_211554\_t0\_single\_agent\_tier3\_ragtruth\_summary\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261031\_162518\_t0\_single\_agent\_tier3\_ragtruth\_summary\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261031\_172307\_t0\_single\_agent\_tier3\_ragtruth\_summary\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261031\_182153\_t0\_single\_agent\_tier3\_ragtruth\_summary\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261031\_221937\_t0\_single\_agent\_tier3\_ragtruth\_summary\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261031\_230214\_t0\_single\_agent\_tier3\_ragtruth\_summary\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261031\_234346\_t0\_single\_agent\_tier3\_ragtruth\_summary\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261117\_211948\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_qwen2.5-7b-instruct\_seed0} \\
+\texttt{20261117\_222527\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_qwen2.5-7b-instruct\_seed1} \\
+\texttt{20261117\_233008\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261117\_215241\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_llama-3.1-8b-instruct\_seed0} \\
+\texttt{20261117\_225700\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_llama-3.1-8b-instruct\_seed1} \\
+\texttt{20261118\_000124\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_llama-3.1-8b-instruct\_seed2} \\
+\texttt{20261117\_221633\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_mistral-7b-instruct-v0.3\_seed0} \\
+\texttt{20261118\_001157\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_mistral-7b-instruct-v0.3\_seed1} \\
+\texttt{20261118\_020848\_t2\_critique\_revise\_tier3\_ragtruth\_summary\_mistral-7b-instruct-v0.3\_seed2} \\
+\texttt{20261119\_232449\_cost\_xsum\_seed0} \\
+\texttt{20261121\_010347\_cost\_asqa\_seed0} \\
+\texttt{20261121\_010354\_cost\_ragtruth\_qa\_t5\_asqa\_seed0} \\
+\texttt{20261121\_010404\_cost\_ragtruth\_summary\_t5\_asqa\_seed0} \\
 \end{longtable}
 }
 
