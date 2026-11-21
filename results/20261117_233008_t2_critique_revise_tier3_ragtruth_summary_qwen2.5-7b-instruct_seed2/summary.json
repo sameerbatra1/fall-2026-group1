@@ -1,0 +1,30 @@
+{
+  "run_id": "20261117_233008_t2_critique_revise_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2",
+  "status": "success",
+  "owner": "kartik",
+  "seed": 2,
+  "started_at": "2026-11-17T23:30:08.758122+00:00",
+  "ended_at": "2026-11-17T23:42:45.760829+00:00",
+  "wall_clock_s": 757.003,
+  "records_written": 150,
+  "peak_vram_gib": 8.27,
+  "error": null,
+  "n_examples": 150,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.013333333333333334,
+  "mean_output_tokens": 99.80666666666667,
+  "prompt_tokens": 275770,
+  "completion_tokens": 16974,
+  "total_tokens": 292744,
+  "generation_wall_clock_s": 435.71502962100385,
+  "mean_example_wall_clock_s": 2.9047668641400257,
+  "metric_means": {
+    "summac_zs": -0.24051477385324144,
+    "summac_conv": 0.3157136767109235,
+    "factcc": 0.12086959792236787,
+    "alignscore": 0.8755547135074934,
+    "minicheck": 0.8507960827767396,
+    "self_refine_example_overlap": 0.0
+  }
+}

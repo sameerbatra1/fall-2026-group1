@@ -1,0 +1,75 @@
+\section{Data Analysis}
+\label{sec:data}
+
+Tables~\ref{tab:eda-integrity}--\ref{tab:eda-extractive} summarize the full test splits of XSum
+and CNN/DailyMail (11,334 and 11,490 rows). XSum's summaries are short and highly abstractive:
+37.1\% of their words and 83.6\% of their word pairs never appear in the article, against 13.1\%
+and 51.5\% for CNN/DailyMail. An abstractive summary is harder to check word by word against its
+source, which is why metric validation on XSum matters (Table~\ref{tab:validation}). CNN/DailyMail
+summaries copy long spans (mean extractive density 3.74 against 1.03) and draw on the article's
+opening: 42.4\% of their words appear in its first tenth. The integrity checks found no empty
+summaries or duplicate IDs; the one empty XSum document and the other very short ones are removed
+by the 20-word filter before sampling.
+
+\begin{table}[t]
+	\centering
+	\caption{Data integrity, full test splits.}
+	\label{tab:eda-integrity}
+	\begin{tabular}{lrr}
+		\toprule
+		Check & XSum & CNN/DM \\
+		\midrule
+		Test rows & 11,334 & 11,490 \\
+		Empty documents & 1 & 0 \\
+		Empty summaries & 0 & 0 \\
+		Duplicate IDs & 0 & 0 \\
+		Duplicate documents & 4 & 2 \\
+		Duplicate (document, summary) pairs & 3 & 2 \\
+		Summary longer than document & 16 & 3 \\
+		Test rows also in train (verbatim) & 10 (0.1\%) & 0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[t]
+	\centering
+	\caption{Length in whitespace words, full test splits.}
+	\label{tab:eda-length}
+	\begin{tabular}{lrrrr}
+		\toprule
+		& \multicolumn{2}{c}{XSum} & \multicolumn{2}{c}{CNN/DM} \\
+		\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+		Statistic & Document & Summary & Article & Summary \\
+		\midrule
+		Mean & 376.1 & 21.1 & 683.5 & 55.0 \\
+		Std & 308.2 & 5.3 & 348.4 & 22.5 \\
+		Min & 0 & 2 & 55 & 9 \\
+		25\% & 179 & 18 & 419 & 40 \\
+		Median & 295 & 21 & 613 & 51 \\
+		75\% & 492 & 24 & 876 & 64 \\
+		Max & 10,315 & 74 & 1,954 & 564 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[t]
+	\centering
+	\caption{Abstractiveness (5,000 sampled pairs), extractive coverage and density
+	\citep{grusky-etal-2018-newsroom} (2,000 sampled pairs), and lead bias (all pairs).}
+	\label{tab:eda-extractive}
+	\begin{tabular}{lrr}
+		\toprule
+		Statistic & XSum & CNN/DM \\
+		\midrule
+		Novel unigrams in summary (mean) & 37.1\% & 13.1\% \\
+		Novel bigrams in summary (mean) & 83.6\% & 51.5\% \\
+		Extractive coverage, mean (median) & 0.628 (0.643) & 0.869 (0.879) \\
+		Extractive density, mean (median) & 1.027 (0.939) & 3.736 (2.636) \\
+		Summary unigrams in first 10\% of document & 22.1\% & 42.4\% \\
+		Summary unigrams in first 25\% of document & 36.9\% & 63.2\% \\
+		Summary unigrams in whole document & 60.9\% & 85.0\% \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\todo{ASQA sample statistics (question and answer length, passages per question).}
