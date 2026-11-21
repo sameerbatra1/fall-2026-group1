@@ -42,6 +42,64 @@ class BootstrapConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class TrainingCost:
+    """One trained topology's one-off training cost on one backbone (H5a).
+
+    Attributes:
+        backbone: The backbone the adapter was trained on, as the runs' manifests name it.
+        gpu_hours: GPU-hours of the fine-tune, wall clock on one GPU. Safe range: > 0.
+        source: Where the figure is recorded, e.g. ``D-114``.
+    """
+
+    backbone: str
+    gpu_hours: float
+    source: str = ""
+
+    def __post_init__(self) -> None:
+        if not self.backbone:
+            raise ConfigError("analysis.cost.training[].backbone must name a backbone")
+        if not self.gpu_hours > 0:
+            raise ConfigError(
+                f"analysis.cost.training[].gpu_hours must be > 0, got {self.gpu_hours!r}"
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class CostConfig:
+    """Inference cost, latency and the training break-even (H4, H5a).
+
+    Every run records each item's ``total_tokens`` and ``wall_clock_s``; items run one after
+    another, so the wall clock is both the latency and the GPU time of an item.
+
+    Attributes:
+        tokens_key: ``metrics.csv`` column with an item's tokens over all its calls.
+        seconds_key: ``metrics.csv`` column with an item's generation wall clock, in seconds.
+        per_items: Items the GPU-hour figures are given for. Safe range: >= 1; the samples are 500.
+        gain_metric: The metric whose paired gain the break-even compares; must be among
+            ``analysis.metrics``.
+        trained_topology: The topology whose cost includes a one-off training run (T5).
+        training: The trained topology's training cost per backbone. A backbone without an entry
+            gets no break-even.
+    """
+
+    tokens_key: str = "total_tokens"
+    seconds_key: str = "wall_clock_s"
+    per_items: int = 500
+    gain_metric: str = "minicheck"
+    trained_topology: str = "t5_rl_agent"
+    training: tuple[TrainingCost, ...] = ()
+
+    def __post_init__(self) -> None:
+        if type(self.per_items) is not int or self.per_items < 1:
+            raise ConfigError(
+                f"analysis.cost.per_items must be an integer >= 1, got {self.per_items!r}"
+            )
+        backbones = [t.backbone for t in self.training]
+        if len(set(backbones)) != len(backbones):
+            raise ConfigError("analysis.cost.training must not repeat a backbone")
+
+
+@dataclass(frozen=True, slots=True)
 class AnalysisConfig:
     """Which finished runs an analysis reads, and what it reports about them.
 
@@ -61,6 +119,8 @@ class AnalysisConfig:
             reported on the pairs where neither output has it non-zero (D-162, D-166): seeds are
             matched by number, each question averages its kept seeds, and a question with no kept
             seed is left out. Empty reports only the gain over all questions.
+        cost: When set, also reports tokens, latency and GPU-hours per topology and the training
+            break-even (H4, H5a). None reports none.
     """
 
     task: str
@@ -70,6 +130,7 @@ class AnalysisConfig:
     baseline: str = "t0_single_agent"
     bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
     pair_exclude: str = ""
+    cost: CostConfig | None = None
 
     def __post_init__(self) -> None:
         if not self.task:
@@ -82,6 +143,8 @@ class AnalysisConfig:
         extra = sorted(set(self.length_metrics) - set(self.metrics))
         if extra:
             raise ConfigError(f"analysis.length_metrics must be among analysis.metrics: {extra}")
+        if self.cost is not None and self.cost.gain_metric not in self.metrics:
+            raise ConfigError("analysis.cost.gain_metric must be among analysis.metrics")
         if not isinstance(self.pair_exclude, str):
             raise ConfigError(
                 f"analysis.pair_exclude must be a metric name, got {self.pair_exclude!r}"

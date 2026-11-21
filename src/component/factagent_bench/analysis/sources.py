@@ -66,12 +66,17 @@ class SourceRun:
     calls: Mapping[str, tuple[TraceMessage, ...]]
 
 
-def read_source_run(path: Path, metric_keys: Sequence[str]) -> SourceRun:
+def read_source_run(
+    path: Path, metric_keys: Sequence[str], *, require_trace: bool = True
+) -> SourceRun:
     """Read a finished run's scores and calls.
 
     Args:
         path: The run directory.
         metric_keys: ``metrics.csv`` columns to read as scores.
+        require_trace: Refuse a run without ``trace.jsonl``. False reads such a run with no
+            calls (its ``trace_sha256`` empty): the T0 runs of September 2026 have no trace file
+            here, and a cost analysis needs only ``metrics.csv``.
 
     Returns:
         The run.
@@ -90,11 +95,13 @@ def read_source_run(path: Path, metric_keys: Sequence[str]) -> SourceRun:
         raise AnalysisError(f"{path.name}: not recorded as a clean tree, so it may not be cited")
     cell = manifest.get("cell") or {}
     metrics_raw = (path / "metrics.csv").read_bytes()
-    trace_raw = (path / "trace.jsonl").read_bytes()
+    trace_path = path / "trace.jsonl"
+    skip_trace = not require_trace and not trace_path.exists()
+    trace_raw = None if skip_trace else trace_path.read_bytes()
     scores = _read_scores(path.name, metrics_raw, metric_keys)
-    calls = _read_calls(trace_raw)
+    calls = _read_calls(trace_raw) if trace_raw is not None else {}
     missing = sorted(set(scores) - set(calls))
-    if missing:
+    if trace_raw is not None and missing:
         raise AnalysisError(f"{path.name}: {len(missing)} question(s) have scores but no calls")
     return SourceRun(
         run_id=summary["run_id"],
@@ -103,7 +110,7 @@ def read_source_run(path: Path, metric_keys: Sequence[str]) -> SourceRun:
         task=cell.get("task", ""),
         seed=int(summary["seed"]),
         metrics_sha256=hashlib.sha256(metrics_raw).hexdigest(),
-        trace_sha256=hashlib.sha256(trace_raw).hexdigest(),
+        trace_sha256=hashlib.sha256(trace_raw).hexdigest() if trace_raw is not None else "",
         scores=scores,
         calls=calls,
     )

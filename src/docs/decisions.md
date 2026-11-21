@@ -9139,6 +9139,275 @@ D-115, D-140, D-141, D-142, D-162, D-165, D-166, D-169, D-193, D-199, D-232
 
 ---
 
+### D-237 · 2026-11-19 · Cost, latency and break-even (H4, H5a): T5 gains in 21 of 24 cells at 1.0–1.2× T0's time; every orchestrated topology costs 1.2–27× T0's time and gains in at most half its cells; where T5 gains more than a slower topology, its training is repaid within 3,000–50,000 items in 9 of 10 cases
+
+*Eight analysis runs over every topology's clean runs on XSum, CNN/DM, SAMSum, ASQA and RAGTruth
+QA and Summary (T2 on ASQA and RAGTruth is added when its runs finish).*
+
+**Method:**
+- **Gain:** MiniCheck, paired per item against the same backbone's T0, seeds averaged, 95%
+  bootstrap (D-115); on RAGTruth QA, answered items only (D-162).
+- **Cost per item:** each item's `total_tokens` and generation `wall_clock_s` from `metrics.csv`,
+  averaged over items and seeds. Items run one after another on one A10G, so the wall clock is both
+  the latency and the GPU time. GPU-hours are given per 500 items.
+- **T5's training cost** (one-off, wall clock on one A10G): XSum adapters Qwen 33.0, Llama 36.1,
+  Mistral 58.0 GPU-h (D-068); ASQA adapters 35.1, 39.6, 49.7 (D-141, D-142). On CNN/DM, SAMSum and
+  RAGTruth, T5 reuses its XSum or ASQA adapter, so its training cost is that same fine-tune.
+- **GPU-h per +1 point (T5):** (training + extra inference over T0 for 500 items) ÷ (gain × 100).
+- **Break-even (H5a):** against each topology that gains on the same backbone, training GPU-hours ÷
+  that topology's extra GPU time per item over T5's. Given only where T5's gain is at least the
+  other's; where the other gains more, there is a trade-off, not a break-even.
+- **Heterogeneous T3 and T4** are listed under the backbone their manifests name (T3 Llama, T4
+  Qwen) and compared with that backbone's T0; D-198 and D-232 give them against every T0.
+
+**Analysis runs**, all `success`, clean at `37ad5c5`: `20261119_232449_cost_xsum_seed0`,
+`_232455_cost_cnndm`, `_232503_cost_samsum`, `_232510_cost_asqa`, `_232516_cost_ragtruth_qa_t5_xsum`,
+`_232521_cost_ragtruth_qa_t5_asqa`, `_232525_cost_ragtruth_summary_t5_xsum`,
+`_232530_cost_ragtruth_summary_t5_asqa` (each `…_seed0`).
+
+**Summary over all datasets** (cells = dataset × backbone; RAGTruth counted once per task for
+T1–T4, once per adapter for T5):
+
+| Topology | Cells with a gain over T0 | Time per item × T0 | Tokens per item × T0 |
+| --- | --- | --- | --- |
+| T1 Self-Refine | 8 of 18 | 1.2–12.7 | 4.5–35.7 |
+| T2 Critique-Revise | 5 of 9 (Tier 1 only so far) | 1.2–10.5 | 2.3–15.8 |
+| T3 Debate | 0 of 6 | 5.7–11.8 | 7.8–14.5 |
+| T4 Planner-Executor-Verifier | 8 of 18 | 8.2–26.9 | 3.5–87.6 |
+| T4 heterogeneous | 2 of 6 | 14.5–25.6 | 4.1–49.0 |
+| T5 RL-trained | 21 of 24 | 1.0–1.2 | 1.0 |
+
+**T5's GPU-hours per +1 MiniCheck point:** 2.8 (ASQA Llama) to 37.2 (SAMSum Mistral); no gain in
+3 cells (SAMSum Qwen, RAGTruth QA Mistral with the XSum adapter, RAGTruth Summary Qwen with the
+ASQA adapter).
+
+**Break-even, where T5 gains at least as much as a slower topology that also gains:**
+
+| Dataset | Backbone | Against | T5 gain / other gain | Items to repay training |
+| --- | --- | --- | --- | --- |
+| XSum | Llama | T1 | +0.054 / +0.039 | 24,762 |
+| XSum | Qwen | T1 | +0.030 / +0.020 | 291,878 |
+| CNN/DM | Mistral | T1 | +0.030 / +0.011 | 49,592 |
+| ASQA | Llama | T1 | +0.140 / +0.035 | 9,988 |
+| ASQA | Llama | T4 | +0.140 / +0.019 | 4,615 |
+| RAGTruth QA (XSum adapter) | Llama | T1 | +0.033 / +0.028 | 20,448 |
+| RAGTruth QA (ASQA adapter) | Llama | T1 | +0.034 / +0.028 | 22,588 |
+| RAGTruth QA (ASQA adapter) | Mistral | T4 | +0.051 / +0.049 | 8,586 |
+| RAGTruth Summary (ASQA adapter) | Llama | T1 | +0.021 / +0.012 | 8,671 |
+| RAGTruth Summary (ASQA adapter) | Llama | T4 | +0.021 / +0.021 | 3,153 |
+
+**Where another topology gains more than T5** (a trade-off: more faithfulness, at 1.5–26× T0's time
+per item, on every item): T2 Llama on XSum (+0.097), CNN/DM (+0.088) and SAMSum (+0.049), T2 Qwen on
+XSum and CNN/DM; T4 Llama on XSum (+0.076) and CNN/DM (+0.060), T4 Mistral on CNN/DM; on RAGTruth,
+T4 Qwen and heterogeneous T4 on both tasks, T4 Mistral on QA against the XSum adapter, T1 and T4 Llama on Summary against the XSum adapter.
+
+**What the runs say:**
+- **Latency:** T5 answers at T0's speed (1.0–1.2×, the LoRA adapter's overhead). Every orchestrated
+  topology is slower in every cell, from 1.2× (T1/T2 on Qwen, which usually stops after one round)
+  to 27× (T4 on RAGTruth Summary).
+- **H4:** more orchestration does not buy more faithfulness per unit cost. T3 never gains; T1 and
+  T4 gain in under half their cells; T5 gains in most cells at no inference cost.
+- **H5a:** where T5 is both better and cheaper per item, its one-off training is repaid within
+  about 3,000–25,000 items in 8 of 10 cases. The two exceptions: CNN/DM Mistral (49,592; T1 gains
+  little there) and XSum Qwen (291,878; its T1 is only 1.6× slower than T0). Where T2 or T4 gains more, training and orchestration are a trade-off, not a
+  ranking.
+
+**Per-dataset tables** (bold: interval excludes 0; s / item with × T0 in brackets):
+
+
+**xsum** (`20261119_232449_cost_xsum_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 0.9 | 0.12 |
+| T0 | Qwen | — | 1.0 | 0.8 | 0.11 |
+| T0 | Mistral | — | 1.0 | 1.3 | 0.19 |
+| T1 | Llama | **+0.039 [+0.021, +0.057]** | 23.3 | 6.2 (7.3) | 0.86 |
+| T1 | Qwen | **+0.020 [+0.012, +0.029]** | 5.9 | 1.3 (1.6) | 0.18 |
+| T1 | Mistral | -0.005 [-0.016, +0.005] | 14.7 | 5.5 (4.2) | 0.77 |
+| T2 | Llama | **+0.097 [+0.073, +0.121]** | 10.5 | 8.9 (10.5) | 1.24 |
+| T2 | Qwen | **+0.033 [+0.011, +0.055]** | 2.3 | 1.2 (1.5) | 0.17 |
+| T2 | Mistral | -0.005 [-0.024, +0.013] | 11.4 | 13.5 (10.1) | 1.88 |
+| T3 | Llama | **-0.078 [-0.104, -0.053]** | 11.2 | 6.8 (8.0) | 0.95 |
+| T4 | Llama | **+0.076 [+0.052, +0.099]** | 11.0 | 13.2 (15.5) | 1.84 |
+| T4 | Qwen | -0.001 [-0.024, +0.025] | 12.1 | 12.2 (15.3) | 1.70 |
+| T4 | Mistral | **-0.050 [-0.071, -0.031]** | 18.0 | 24.3 (18.2) | 3.38 |
+| T4 het | Qwen | +0.024 [-0.001, +0.049] | 12.3 | 14.7 (18.4) | 2.05 |
+| T5 | Llama | **+0.054 [+0.038, +0.069]** | 1.0 | 0.9 (1.1) | 0.13 |
+| T5 | Qwen | **+0.030 [+0.017, +0.044]** | 1.0 | 0.9 (1.1) | 0.13 |
+| T5 | Mistral | **+0.027 [+0.013, +0.041]** | 1.0 | 1.6 (1.2) | 0.22 |
+
+T5 GPU-h per +1 point: Llama 6.7, Mistral 21.6, Qwen 10.8
+Break-even against topologies that gain: T1 Llama: 24,762 items; T1 Qwen: 291,878 items; T2 Llama: trained topology gains less; T2 Qwen: trained topology gains less; T4 Llama: trained topology gains less
+
+**cnndm** (`20261119_232455_cost_cnndm_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 2.0 | 0.27 |
+| T0 | Qwen | — | 1.0 | 1.6 | 0.23 |
+| T0 | Mistral | — | 1.0 | 2.1 | 0.29 |
+| T1 | Llama | **+0.036 [+0.029, +0.043]** | 24.4 | 11.2 (5.7) | 1.55 |
+| T1 | Qwen | +0.002 [-0.004, +0.008] | 5.4 | 2.1 (1.3) | 0.29 |
+| T1 | Mistral | **+0.011 [+0.005, +0.018]** | 13.6 | 6.6 (3.2) | 0.91 |
+| T2 | Llama | **+0.088 [+0.077, +0.099]** | 6.2 | 10.1 (5.2) | 1.40 |
+| T2 | Qwen | **+0.017 [+0.008, +0.027]** | 2.3 | 2.6 (1.6) | 0.36 |
+| T2 | Mistral | **-0.041 [-0.054, -0.029]** | 10.3 | 19.4 (9.3) | 2.69 |
+| T3 | Llama | -0.005 [-0.019, +0.009] | 10.5 | 11.1 (5.7) | 1.54 |
+| T4 | Llama | **+0.060 [+0.049, +0.071]** | 13.0 | 26.9 (13.7) | 3.74 |
+| T4 | Qwen | -0.014 [-0.029, +0.000] | 12.8 | 20.9 (12.9) | 2.90 |
+| T4 | Mistral | **+0.033 [+0.020, +0.046]** | 14.9 | 34.7 (16.7) | 4.82 |
+| T4 het | Qwen | **-0.023 [-0.037, -0.009]** | 13.0 | 26.8 (16.5) | 3.72 |
+| T5 | Llama | **+0.029 [+0.021, +0.037]** | 1.0 | 2.2 (1.1) | 0.31 |
+| T5 | Qwen | **+0.010 [+0.002, +0.018]** | 1.0 | 1.8 (1.1) | 0.26 |
+| T5 | Mistral | **+0.030 [+0.022, +0.039]** | 1.0 | 2.4 (1.1) | 0.33 |
+
+T5 GPU-h per +1 point: Llama 12.4, Mistral 19.2, Qwen 33.0
+Break-even against topologies that gain: T1 Llama: trained topology gains less; T1 Mistral: 49,592 items; T2 Llama: trained topology gains less; T2 Qwen: trained topology gains less; T4 Llama: trained topology gains less; T4 Mistral: trained topology gains less
+
+**samsum** (`20261119_232503_cost_samsum_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 1.1 | 0.15 |
+| T0 | Qwen | — | 1.0 | 1.1 | 0.16 |
+| T0 | Mistral | — | 1.0 | 1.3 | 0.18 |
+| T1 | Llama | **+0.047 [+0.037, +0.058]** | 33.1 | 8.8 (7.9) | 1.22 |
+| T1 | Qwen | +0.005 [-0.001, +0.011] | 5.9 | 1.5 (1.3) | 0.20 |
+| T1 | Mistral | +0.004 [-0.002, +0.010] | 7.7 | 2.1 (1.6) | 0.30 |
+| T2 | Llama | **+0.049 [+0.034, +0.064]** | 9.2 | 6.6 (5.9) | 0.92 |
+| T2 | Qwen | **-0.047 [-0.063, -0.030]** | 2.8 | 1.3 (1.2) | 0.19 |
+| T2 | Mistral | **-0.016 [-0.030, -0.002]** | 15.8 | 13.7 (10.3) | 1.90 |
+| T3 | Llama | **-0.042 [-0.058, -0.026]** | 14.2 | 7.7 (6.9) | 1.07 |
+| T4 | Llama | **-0.047 [-0.063, -0.032]** | 87.6 | 26.8 (24.0) | 3.72 |
+| T4 | Qwen | -0.009 [-0.025, +0.007] | 47.7 | 13.3 (11.7) | 1.85 |
+| T4 | Mistral | **-0.028 [-0.042, -0.014]** | 65.1 | 27.6 (20.8) | 3.83 |
+| T4 het | Qwen | -0.011 [-0.026, +0.005] | 49.0 | 16.5 (14.5) | 2.29 |
+| T5 | Llama | **+0.020 [+0.011, +0.029]** | 1.0 | 1.3 (1.1) | 0.18 |
+| T5 | Qwen | +0.006 [-0.000, +0.013] | 1.0 | 1.3 (1.2) | 0.18 |
+| T5 | Mistral | **+0.016 [+0.008, +0.023]** | 1.0 | 1.5 (1.1) | 0.21 |
+
+T5 GPU-h per +1 point: Llama 17.7, Mistral 37.2, Qwen no gain
+Break-even against topologies that gain: T1 Llama: trained topology gains less; T2 Llama: trained topology gains less
+
+**asqa** (`20261119_232510_cost_asqa_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 1.2 | 0.17 |
+| T0 | Qwen | — | 1.0 | 1.0 | 0.14 |
+| T0 | Mistral | — | 1.0 | 1.6 | 0.22 |
+| T1 | Llama | **+0.035 [+0.021, +0.049]** | 14.4 | 15.5 (12.7) | 2.15 |
+| T1 | Qwen | +0.004 [-0.004, +0.012] | 4.5 | 3.3 (3.1) | 0.45 |
+| T1 | Mistral | **-0.031 [-0.042, -0.021]** | 9.2 | 11.4 (7.2) | 1.59 |
+| T3 | Llama | **-0.044 [-0.063, -0.026]** | 7.8 | 9.4 (7.7) | 1.30 |
+| T4 | Llama | **+0.019 [+0.003, +0.035]** | 6.6 | 32.1 (26.3) | 4.46 |
+| T4 | Qwen | **-0.035 [-0.052, -0.019]** | 3.5 | 12.9 (12.4) | 1.79 |
+| T4 | Mistral | **-0.025 [-0.040, -0.009]** | 6.7 | 36.7 (23.2) | 5.10 |
+| T4 het | Qwen | **-0.040 [-0.057, -0.023]** | 4.1 | 18.3 (17.6) | 2.55 |
+| T5 | Llama | **+0.140 [+0.124, +0.158]** | 1.0 | 1.2 (1.0) | 0.17 |
+| T5 | Qwen | **+0.043 [+0.031, +0.054]** | 1.0 | 1.1 (1.1) | 0.15 |
+| T5 | Mistral | **+0.155 [+0.140, +0.170]** | 1.0 | 1.9 (1.2) | 0.26 |
+
+T5 GPU-h per +1 point: Llama 2.8, Mistral 3.2, Qwen 8.2
+Break-even against topologies that gain: T1 Llama: 9,988 items; T4 Llama: 4,615 items
+
+**ragtruth_qa_t5_xsum** (`20261119_232516_cost_ragtruth_qa_t5_xsum_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 1.0 | 0.14 |
+| T0 | Qwen | — | 1.0 | 1.6 | 0.22 |
+| T0 | Mistral | — | 1.0 | 2.1 | 0.29 |
+| T1 | Llama | **+0.028 [+0.006, +0.051]** | 33.2 | 7.6 (7.5) | 1.05 |
+| T1 | Qwen | +0.007 [-0.000, +0.014] | 7.4 | 2.3 (1.4) | 0.32 |
+| T1 | Mistral | -0.005 [-0.017, +0.008] | 12.9 | 4.8 (2.3) | 0.67 |
+| T3 | Llama | **-0.064 [-0.098, -0.030]** | 14.5 | 12.0 (11.8) | 1.66 |
+| T4 | Llama | +0.020 [-0.019, +0.055] | 24.4 | 13.5 (13.3) | 1.87 |
+| T4 | Qwen | **+0.057 [+0.029, +0.085]** | 24.3 | 13.1 (8.2) | 1.81 |
+| T4 | Mistral | **+0.049 [+0.020, +0.079]** | 27.6 | 23.3 (11.3) | 3.24 |
+| T4 het | Qwen | **+0.039 [+0.012, +0.067]** | 36.1 | 23.2 (14.5) | 3.22 |
+| T5 | Llama | **+0.033 [+0.017, +0.050]** | 1.0 | 1.2 (1.2) | 0.17 |
+| T5 | Qwen | **+0.013 [+0.003, +0.023]** | 1.0 | 1.8 (1.1) | 0.25 |
+| T5 | Mistral | +0.013 [-0.002, +0.027] | 1.0 | 2.4 (1.1) | 0.33 |
+
+T5 GPU-h per +1 point: Llama 11.0, Mistral no gain, Qwen 26.3
+Break-even against topologies that gain: T1 Llama: 20,448 items; T4 Mistral: trained topology gains less; T4 Qwen: trained topology gains less; T4 het Qwen: trained topology gains less
+
+**ragtruth_qa_t5_asqa** (`20261119_232521_cost_ragtruth_qa_t5_asqa_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 1.0 | 0.14 |
+| T0 | Qwen | — | 1.0 | 1.6 | 0.22 |
+| T0 | Mistral | — | 1.0 | 2.1 | 0.29 |
+| T1 | Llama | **+0.028 [+0.006, +0.051]** | 33.2 | 7.6 (7.5) | 1.05 |
+| T1 | Qwen | +0.007 [-0.000, +0.014] | 7.4 | 2.3 (1.4) | 0.32 |
+| T1 | Mistral | -0.005 [-0.017, +0.008] | 12.9 | 4.8 (2.3) | 0.67 |
+| T3 | Llama | **-0.064 [-0.098, -0.030]** | 14.5 | 12.0 (11.8) | 1.66 |
+| T4 | Llama | +0.020 [-0.019, +0.055] | 24.4 | 13.5 (13.3) | 1.87 |
+| T4 | Qwen | **+0.057 [+0.029, +0.085]** | 24.3 | 13.1 (8.2) | 1.81 |
+| T4 | Mistral | **+0.049 [+0.020, +0.079]** | 27.6 | 23.3 (11.3) | 3.24 |
+| T4 het | Qwen | **+0.039 [+0.012, +0.067]** | 36.1 | 23.2 (14.5) | 3.22 |
+| T5 | Llama | **+0.034 [+0.012, +0.057]** | 1.0 | 1.3 (1.2) | 0.18 |
+| T5 | Qwen | **+0.021 [+0.008, +0.035]** | 1.0 | 1.8 (1.1) | 0.25 |
+| T5 | Mistral | **+0.051 [+0.032, +0.071]** | 1.0 | 2.5 (1.2) | 0.34 |
+
+T5 GPU-h per +1 point: Llama 11.6, Mistral 9.7, Qwen 16.6
+Break-even against topologies that gain: T1 Llama: 22,588 items; T4 Mistral: 8,586 items; T4 Qwen: trained topology gains less; T4 het Qwen: trained topology gains less
+
+**ragtruth_summary_t5_xsum** (`20261119_232525_cost_ragtruth_summary_t5_xsum_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 2.3 | 0.32 |
+| T0 | Qwen | — | 1.0 | 1.7 | 0.24 |
+| T0 | Mistral | — | 1.0 | 2.9 | 0.40 |
+| T1 | Llama | **+0.012 [+0.001, +0.026]** | 35.7 | 19.2 (8.3) | 2.66 |
+| T1 | Qwen | -0.003 [-0.013, +0.007] | 5.0 | 2.1 (1.2) | 0.29 |
+| T1 | Mistral | **-0.022 [-0.033, -0.010]** | 19.3 | 14.2 (4.9) | 1.97 |
+| T3 | Llama | **-0.093 [-0.111, -0.074]** | 11.5 | 14.0 (6.1) | 1.95 |
+| T4 | Llama | **+0.021 [+0.007, +0.037]** | 28.1 | 47.9 (20.8) | 6.66 |
+| T4 | Qwen | **+0.042 [+0.024, +0.060]** | 26.8 | 33.8 (19.4) | 4.70 |
+| T4 | Mistral | **-0.036 [-0.052, -0.020]** | 33.6 | 78.0 (26.9) | 10.84 |
+| T4 het | Qwen | **+0.062 [+0.046, +0.078]** | 27.5 | 44.8 (25.6) | 6.22 |
+| T5 | Llama | **+0.012 [+0.002, +0.022]** | 1.0 | 2.6 (1.1) | 0.36 |
+| T5 | Qwen | **+0.022 [+0.012, +0.033]** | 1.0 | 2.0 (1.1) | 0.28 |
+| T5 | Mistral | **+0.021 [+0.011, +0.031]** | 1.0 | 3.3 (1.1) | 0.46 |
+
+T5 GPU-h per +1 point: Llama 31.3, Mistral 27.8, Qwen 14.8
+Break-even against topologies that gain: T1 Llama: trained topology gains less; T4 Llama: trained topology gains less; T4 Qwen: trained topology gains less; T4 het Qwen: trained topology gains less
+
+**ragtruth_summary_t5_asqa** (`20261119_232530_cost_ragtruth_summary_t5_asqa_seed0`)
+
+| Topology | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| T0 | Llama | — | 1.0 | 2.3 | 0.32 |
+| T0 | Qwen | — | 1.0 | 1.7 | 0.24 |
+| T0 | Mistral | — | 1.0 | 2.9 | 0.40 |
+| T1 | Llama | **+0.012 [+0.001, +0.026]** | 35.7 | 19.2 (8.3) | 2.66 |
+| T1 | Qwen | -0.003 [-0.013, +0.007] | 5.0 | 2.1 (1.2) | 0.29 |
+| T1 | Mistral | **-0.022 [-0.033, -0.010]** | 19.3 | 14.2 (4.9) | 1.97 |
+| T3 | Llama | **-0.093 [-0.111, -0.074]** | 11.5 | 14.0 (6.1) | 1.95 |
+| T4 | Llama | **+0.021 [+0.007, +0.037]** | 28.1 | 47.9 (20.8) | 6.66 |
+| T4 | Qwen | **+0.042 [+0.024, +0.060]** | 26.8 | 33.8 (19.4) | 4.70 |
+| T4 | Mistral | **-0.036 [-0.052, -0.020]** | 33.6 | 78.0 (26.9) | 10.84 |
+| T4 het | Qwen | **+0.062 [+0.046, +0.078]** | 27.5 | 44.8 (25.6) | 6.22 |
+| T5 | Llama | **+0.021 [+0.012, +0.031]** | 1.0 | 2.7 (1.2) | 0.38 |
+| T5 | Qwen | +0.002 [-0.010, +0.013] | 1.0 | 2.0 (1.2) | 0.28 |
+| T5 | Mistral | **+0.038 [+0.027, +0.050]** | 1.0 | 3.5 (1.2) | 0.49 |
+
+T5 GPU-h per +1 point: Llama 18.6, Mistral 13.1, Qwen no gain
+Break-even against topologies that gain: T1 Llama: 8,671 items; T4 Llama: 3,153 items; T4 Qwen: trained topology gains less; T4 het Qwen: trained topology gains less
+
+**Source:** the eight analysis runs above; `src/configs/analysis/cost_*.yaml`; D-068, D-115,
+D-141, D-142, D-162, D-198, D-225, D-232; proposal H4, H5a
+**Approved:** Sameer, 2026-11-19
+**Config:** `src/configs/analysis/cost_{xsum,cnndm,samsum,asqa,ragtruth_qa_t5_xsum,ragtruth_qa_t5_asqa,ragtruth_summary_t5_xsum,ragtruth_summary_t5_asqa}.yaml`
+**Supersedes:** —
+
+---
+
 ### D-238 · 2026-11-16 · T2 on ASQA: T2's Tier 1 prompts with T0's ALCE nouns, T1's ASQA citation scope, and the passages split per passage for the NLI check
 
 *Numbering:* first D-071 on `T2_Tier2Run` (Kartik, 2026-11-15); renumbered D-238 when `main` was

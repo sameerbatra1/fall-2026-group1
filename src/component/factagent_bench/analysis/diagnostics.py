@@ -138,9 +138,15 @@ class TopologyDiagnostics:
             AnalysisError: If a source run cannot be read or the runs do not form a comparison.
         """
         keys = self._analysis.metrics
-        if self._analysis.pair_exclude and self._analysis.pair_exclude not in keys:
-            keys = (*keys, self._analysis.pair_exclude)
-        sources = [read_source_run(self._results / run_id, keys) for run_id in self._analysis.runs]
+        extra = [self._analysis.pair_exclude] if self._analysis.pair_exclude else []
+        if self._analysis.cost is not None:
+            extra += [self._analysis.cost.tokens_key, self._analysis.cost.seconds_key]
+        keys = (*keys, *(k for k in dict.fromkeys(extra) if k not in keys))
+        require_trace = self._analysis.cost is None
+        sources = [
+            read_source_run(self._results / run_id, keys, require_trace=require_trace)
+            for run_id in self._analysis.runs
+        ]
         groups = self._group(sources)
         manifest = {
             "source_runs": [
@@ -190,9 +196,11 @@ class TopologyDiagnostics:
 
     def _record(self, source: SourceRun, question: str) -> dict[str, Any]:
         """One row of ``metrics.csv``: a question's scores, answers and first feedback."""
-        calls = source.calls[question]
+        calls = source.calls.get(question, ())
         answers = [c for c in calls if c.role == Generator.ROLE]
-        if not answers:
+        if not answers and self._analysis.cost is None:
+            # A cost analysis also reads T3 and T4, whose calls carry other roles; their tokens and
+            # time come from metrics.csv, so the answer fields are left blank for them.
             raise AnalysisError(f"{source.run_id}: question {question} has no generated answer")
         feedback = [c for c in calls if c.role == SelfFeedback.ROLE]
         first = feedback[0] if feedback else None
@@ -203,8 +211,8 @@ class TopologyDiagnostics:
             "seed": source.seed,
             "example_id": question,
             "n_answers": len(answers),
-            **self._answer_fields("draft", answers[0]),
-            **self._answer_fields("final", answers[-1]),
+            **self._answer_fields("draft", answers[0] if answers else None),
+            **self._answer_fields("final", answers[-1] if answers else None),
             "first_feedback": reply_kind(first.content) if first else "",
             "first_feedback_hit_cap": first.hit_cap if first else "",
             "feedback_kinds": " ".join(reply_kind(c.content) for c in feedback),
@@ -212,7 +220,9 @@ class TopologyDiagnostics:
             **source.scores[question],
         }
 
-    def _answer_fields(self, label: str, answer: TraceMessage) -> dict[str, Any]:
+    def _answer_fields(self, label: str, answer: TraceMessage | None) -> dict[str, Any]:
+        if answer is None:
+            return {f"{label}_tokens": "", f"{label}_hit_cap": "", f"{label}_uncited_share": ""}
         share = uncited_share(answer.content, self._split)
         return {
             f"{label}_tokens": answer.completion_tokens,
@@ -241,7 +251,94 @@ class TopologyDiagnostics:
             rewritten = [r for r in rows if r["n_answers"] > 1]
             if rewritten:
                 sections["rewrites"][topology][backbone] = _rewrites(rewritten)
+        if self._analysis.cost is not None:
+            sections["cost"] = self._cost(records)
+            # The headline gain: on kept pairs when ``pair_exclude`` is set (D-162), else all items.
+            gains = (
+                sections["paired_excluding"] if self._analysis.pair_exclude else sections["paired"]
+            )
+            sections["break_even"] = self._break_even(sections["cost"], gains)
         return {"baseline": baseline, **{k: _plain(v) for k, v in sections.items()}}
+
+    def _cost(self, records: Mapping[Group, list[dict[str, Any]]]) -> dict:
+        """Tokens, latency and GPU-hours per item for every topology, and the ratio to T0 (H4)."""
+        cost = self._analysis.cost
+        assert cost is not None
+        means = {
+            group: (
+                float(np.mean([float(r[cost.tokens_key]) for r in rows])),
+                float(np.mean([float(r[cost.seconds_key]) for r in rows])),
+            )
+            for group, rows in records.items()
+        }
+        result: dict[str, dict[str, Any]] = defaultdict(dict)
+        for (topology, backbone), (tokens, seconds) in sorted(means.items()):
+            base_tokens, base_seconds = means[(self._analysis.baseline, backbone)]
+            result[topology][backbone] = {
+                "tokens_per_item": tokens,
+                "seconds_per_item": seconds,
+                "gpu_hours_per_items": seconds * cost.per_items / 3600.0,
+                "per_items": cost.per_items,
+                "tokens_ratio": tokens / base_tokens,
+                "seconds_ratio": seconds / base_seconds,
+                "extra_seconds_per_item": seconds - base_seconds,
+            }
+        return result
+
+    def _break_even(self, cost: Mapping[str, Any], paired: Mapping[str, Any]) -> dict:
+        """Items after which the trained topology's one-off training repays its cost (H5a).
+
+        ``paired`` holds each topology's headline gain over the baseline, per backbone and metric.
+
+        Against each other topology that gains (interval above 0) on the same backbone: the
+        training GPU-hours divided by how much more GPU time per item the other topology takes.
+        Given only where the trained topology's gain is at least the other's; otherwise the reason.
+        """
+        cfg = self._analysis.cost
+        assert cfg is not None
+        trained, metric = cfg.trained_topology, cfg.gain_metric
+        training = {t.backbone: t for t in cfg.training}
+        result: dict[str, dict[str, Any]] = defaultdict(dict)
+        for backbone, train in sorted(training.items()):
+            own = paired.get(trained, {}).get(backbone)
+            if own is None:
+                continue
+            own_gain = own[metric]
+            own_extra = cost[trained][backbone]["extra_seconds_per_item"]
+            gpu_hours_per_point = (
+                (train.gpu_hours + own_extra * cfg.per_items / 3600.0) / (own_gain["gain"] * 100)
+                if own_gain["low"] > 0
+                else None
+            )
+            result[trained][backbone] = {
+                "training_gpu_hours": train.gpu_hours,
+                "source": train.source,
+                "gain": own_gain["gain"],
+                "gpu_hours_per_point": gpu_hours_per_point,
+            }
+            for topology, by_backbone in sorted(paired.items()):
+                if topology == trained or backbone not in by_backbone:
+                    continue
+                other = by_backbone[backbone][metric]
+                other_extra = cost[topology][backbone]["extra_seconds_per_item"]
+                entry: dict[str, Any] = {
+                    "other_gain": other["gain"],
+                    "trained_gain": own_gain["gain"],
+                    "other_extra_seconds_per_item": other_extra,
+                    "trained_extra_seconds_per_item": own_extra,
+                    "items": None,
+                }
+                if other["low"] <= 0:
+                    entry["reason"] = "other topology does not gain"
+                elif own_gain["gain"] < other["gain"]:
+                    entry["reason"] = "trained topology gains less"
+                elif other_extra <= own_extra:
+                    entry["reason"] = "other topology is not slower"
+                else:
+                    entry["items"] = train.gpu_hours * 3600.0 / (other_extra - own_extra)
+                    entry["reason"] = ""
+                result[f"{trained}_vs_{topology}"][backbone] = entry
+        return result
 
     def _paired(self, rows: list[dict[str, Any]], base_rows: list[dict[str, Any]]) -> dict:
         result = {}

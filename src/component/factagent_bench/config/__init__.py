@@ -21,9 +21,11 @@ from .analysis import (
     ClaimCheckConfig,
     ClaimSystemConfig,
     ComparisonConfig,
+    CostConfig,
     FramingConfig,
     InteractionConfig,
     LeadControlConfig,
+    TrainingCost,
 )
 from .data import DataConfig, SourceFile
 from .experiment import ExperimentConfig, LoggingConfig, RunConfig, SeedingConfig
@@ -67,10 +69,12 @@ __all__ = [
     "ClaimSystemConfig",
     "CitationConfig",
     "ConfigError",
+    "CostConfig",
     "DataConfig",
     "SourceFile",
     "FactCCConfig",
     "RunConfig",
+    "TrainingCost",
     "LoggingConfig",
     "MeasurementConfig",
     "MetricValidationConfig",
