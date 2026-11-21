@@ -9645,3 +9645,79 @@ D-162, D-229, D-237
 **Approved:** Sameer, 2026-11-21
 **Config:** `src/configs/analysis/cost_{asqa,ragtruth_qa_t5_xsum,ragtruth_qa_t5_asqa,ragtruth_summary_t5_xsum,ragtruth_summary_t5_asqa}.yaml`
 **Supersedes:** D-237's T2 summary row ("Tier 1 only so far") and its break-even count (9 of 10)
+
+---
+
+### D-241 · 2026-11-21 · Inter-annotator check (D-235): on the 25 outputs the labelers agree on, the three humans side with them on 23; on the 50 disagreements the humans agree only fairly (Fleiss' κ 0.36) and their majority sides with Opus on 35
+
+*Results of D-235. All sheets were returned before the key was opened: Kartik and Siddhanth
+labelled P01 to P75, Sameer the 25 agreed items, blind (his packet was re-sent unchanged on
+2026-11-21 and labelled before he saw any other sheet).*
+
+**Labels** (coding: F = 1 faithful, U = 0), committed unchanged as received, in
+`src/docs/human_labels/`:
+
+| File | Labeller | Items | SHA-256 |
+| --- | --- | --- | --- |
+| `d235_kartik.csv` | Kartik | 75 | `c16362d9…7a5991d1` |
+| `d235_siddhanth.csv` | Siddhanth | 75 | `ba59d249…5d49271b19` |
+| `d235_sameer.csv` | Sameer (transcribed from his message, with his confidence column) | 25 | `de9a3533…c0004aed` |
+| `d235_key.csv` | item key: group, source run, example ID, both labelers' labels, Sameer's D-213 label on the 50 disagreements | 75 | `9be21205…2ca8d5d7e` |
+
+The outputs are from `20261102_213511_xsum_ground_truth_seed0`.
+
+**25 agreed outputs** (Opus and Sonnet gave the same label; 14 faithful, 11 unfaithful by it):
+
+| Labeller | Agrees with the labelers' label | On their faithful / unfaithful |
+| --- | --- | --- |
+| Kartik | 23 / 25 | 13 / 14, 10 / 11 |
+| Siddhanth | 24 / 25 | 13 / 14, 11 / 11 |
+| Sameer | 23 / 25 | 13 / 14, 10 / 11 |
+| Majority of the three | 23 / 25 (92%; Wilson 95% CI 75–98%) | |
+
+Fleiss' κ over the three humans 0.839 (bootstrap 95% CI 0.626–1.000); all three agree on 22 of 25.
+Cohen's κ: Kartik–Sameer 1.000, Kartik–Siddhanth 0.759, Siddhanth–Sameer 0.759. The majority
+differs from the labelers on two items: P23 (labelers U, majority F: "suspension of her records"
+merges a life ban and annulled records) and P34 (labelers F, majority U: "Europa League" is the
+true competition but the article never names it; it gives only clues).
+
+**50 disagreements** (Opus and Sonnet differed), with Sameer's D-213 labels as the third human:
+
+| Pair | Cohen's κ (bootstrap 95% CI) | Same label |
+| --- | --- | --- |
+| Kartik – Siddhanth | 0.451 (0.216, 0.680) | 36 / 50 |
+| Kartik – Sameer | 0.444 (0.190, 0.680) | 36 / 50 |
+| Siddhanth – Sameer | 0.184 (−0.087, 0.444) | 30 / 50 |
+| Fleiss' κ, all three | 0.356 (0.161, 0.537) | all agree on 26 / 50 |
+
+Faithful: Kartik 27, Siddhanth 19, Sameer 23 of 50. The majority of the three sides with Opus on
+35 of 50 (70%; Wilson 56–81%) and with Sonnet on 15. Sameer's D-213 label equals the majority on
+40 of 50; alone, it sided with Opus on 41.
+
+**What the check says:**
+- **Agreed labels hold.** Where the two Claude labelers agree (921 of 1,100 outputs), three humans
+  side with them on about 92% of a sample, with near-perfect agreement among themselves. This
+  replaces D-213's untested assumption that the agreed labels are correct.
+- **Disagreements are hard for humans too.** Agreement on them is only fair, mostly because
+  Siddhanth reads the rule more strictly (19 of 50 faithful). The causes, from the labellers'
+  notes: whether a true fact the article leaves unnamed counts (P34), how strictly a hedge must be
+  kept ("believed to have joined" for "feared they travelled to join", P36), and whether merging
+  two facts is a fair paraphrase (P23).
+- **Opus remains the better single labeler,** but less clearly than D-213's one human showed
+  (35 of 50 by majority, against 41 of 50 by Sameer alone).
+- **Rough accuracy estimate,** weighting the two samples by their shares (921 agreed, 179
+  disagreements) and taking the human majority as truth: Opus about 88%, Sonnet about 82%. This
+  replaces D-213's upper bounds (97.1% and 86.6%); it rests on 75 items and is an estimate, not a
+  measurement.
+
+**How computed:** counts and κ are computed directly from the four files above (Fleiss' κ and
+Cohen's κ, binary labels); intervals by 10,000 bootstrap resamples of items, seed 20261121, and
+Wilson intervals for proportions. No run directory: the computation was done outside the package
+before the freeze; moving it into `judge_check` is left for after it.
+
+**Source:** the four label files above; `20261102_213511_xsum_ground_truth_seed0`; D-172, D-175,
+D-213, D-235; proposal Week 14
+**Approved:** pending (Sameer)
+**Config:** none (labels collected on paper)
+**Supersedes:** D-213's "Not done" note on the agreed outputs, and its labeler accuracies as the
+only estimate
