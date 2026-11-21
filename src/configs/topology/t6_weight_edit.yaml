@@ -1,0 +1,8 @@
+# T6 weight editing (D-200). Merged by the runner for --topology t6_weight_edit (D-100).
+# T0's single call, served from the checkpoint a weight-editing run wrote. Each run's checkpoint
+# is passed with --set serving.weight_edits=<backbone>=<edit_root>/<run_id>/final; the
+# checkpoints are not in git and live on the instance disk, as adapters do (D-053).
+topology:
+  name: t6_weight_edit
+  # Refuse to run a backbone with no edited checkpoint, so T6 can never run as the base model.
+  requires_weight_edit: true

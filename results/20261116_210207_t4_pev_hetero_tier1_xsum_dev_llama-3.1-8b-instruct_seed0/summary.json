@@ -1,0 +1,32 @@
+{
+  "run_id": "20261116_210207_t4_pev_hetero_tier1_xsum_dev_llama-3.1-8b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-16T21:02:07.019406+00:00",
+  "ended_at": "2026-11-16T21:29:58.352995+00:00",
+  "wall_clock_s": 1671.334,
+  "records_written": 100,
+  "peak_vram_gib": 6.17,
+  "error": null,
+  "n_examples": 100,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.0,
+  "mean_output_tokens": 52.15,
+  "prompt_tokens": 541309,
+  "completion_tokens": 65742,
+  "total_tokens": 607051,
+  "generation_wall_clock_s": 1289.575669419999,
+  "mean_example_wall_clock_s": 12.89575669419999,
+  "metric_means": {
+    "minicheck": 0.7098983941040933
+  },
+  "verified": 71,
+  "verified_by_round": [
+    31,
+    22,
+    14,
+    4
+  ]
+}

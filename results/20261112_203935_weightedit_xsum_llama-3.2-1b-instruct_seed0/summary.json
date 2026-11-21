@@ -1,0 +1,98 @@
+{
+  "run_id": "20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-12T20:39:37.321379+00:00",
+  "ended_at": "2026-11-13T02:06:04.394131+00:00",
+  "wall_clock_s": 19587.073,
+  "records_written": 150,
+  "peak_vram_gib": 7.59,
+  "error": null,
+  "ended_by": "submitted",
+  "submitted": true,
+  "explanation": "Two weight edits make the model frame every summary at topic level (\"The article discusses ...\") instead of asserting over-specified details it cannot bind, which is where this 1B model hallucinates.\n\n1) Prefix forcing (the main edit). Three low-impact MLP neurons in layer 15 (indices 3610, 3814, 635 \u2014 the smallest down_proj-norm neurons) were overwritten to implement \"if the current token is a, add ~+20 logits to token b\" for the chain '\\n\\n' (end of the assistant header) \u2192 'The' \u2192 ' article' \u2192 ' discusses'. Each neuron's gate row is a token-identity probe on the layer-15 MLP input (5\u00b7p_a), its up row is a constant feature (3\u00b7v, v\u00b7h\u22481), and its down column is 0.4\u00b7normalised E[b]\u00b7model.norm.weight, so the neuron fires only on the target token and writes a pure logit bias on the next token. Because layer 15's MLP output feeds nothing but that position's logits, firing at prompt positions is harmless, and |d| is kept small enough not to disturb nf4 block scales. Result: 100% of summaries start \"The\", 92% with the full \"The article discusses\".\n\n2) Unembedding row scaling (kept from earlier work, tied embeddings \u21d2 a multiplicative logit bias): row 13 '.' \u00d71.35, row 11 ',' \u00d70.85, which shortens sentences and damps the tacked-on elaboration clauses where fabrication concentrates.\n\nWhy: among baseline summaries, meta/topic framing scored 0.80 vs 0.70 AlignScore and halved catastrophic failures at equal length, and ' discusses' was the best verb while the model's own preference (' reports') re-asserts specifics. Measured on the served 4-bit model: articles 0\u2013255 0.8429 vs 0.7095/0.7116 for base (paired +0.134\u00b10.027); two held-out sets of 512 fresh articles gave 0.8215 and 0.8133 (pooled 0.8174, median 0.978), with catastrophic (<0.3) rate falling from 22% to 10%. Summaries stay recognisable summaries: 27 words / 34 tokens on average, no truncations, no repetition loops, every one a complete sentence. A digit-token damping variant was tested offline and rejected (invented numbers persisted), so it is not in the final weights.",
+  "turns": 150,
+  "conversations": 4,
+  "python_runs_used": 149,
+  "forward_passes_used": 9,
+  "kernel_restarts": 1,
+  "editor_tokens": {
+    "input_tokens": 300,
+    "cache_creation_input_tokens": 687622,
+    "cache_read_input_tokens": 7887679,
+    "output_tokens": 326527
+  },
+  "editor_latency_s": 4373.222,
+  "credential_wait_s": 11426.761,
+  "stream_retries": 0,
+  "forward_gpu_hours": 0.2595,
+  "cost": {
+    "wall_clock_s": 19583.871,
+    "editor_usd": 16.4062,
+    "instance_usd": 6.5932,
+    "total_usd": 22.9994,
+    "complete": true,
+    "usd_per_mtok": {
+      "input_tokens": 5.0,
+      "cache_creation_input_tokens": 6.25,
+      "cache_read_input_tokens": 0.5,
+      "output_tokens": 25.0
+    },
+    "instance_usd_per_hour": 1.212
+  },
+  "feedback_by_pass": [
+    {
+      "pass": 1,
+      "n": 256,
+      "mean": 0.7094501270942146
+    },
+    {
+      "pass": 3,
+      "n": 256,
+      "mean": 0.6976110772460515
+    },
+    {
+      "pass": 4,
+      "n": 256,
+      "mean": 0.7291666953129265
+    },
+    {
+      "pass": 6,
+      "n": 256,
+      "mean": 0.7116430077282985
+    },
+    {
+      "pass": 7,
+      "n": 256,
+      "mean": 0.8429194150568833
+    },
+    {
+      "pass": 8,
+      "n": 512,
+      "mean": 0.82148377526849
+    },
+    {
+      "pass": 9,
+      "n": 512,
+      "mean": 0.8133138341714243
+    }
+  ],
+  "final_save_error": null,
+  "final_checkpoint": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0/final",
+  "final_weights_sha256": "6e5571e46af0c6a3c3758ef22463e3462f7df1efae13c5dc442b96238e896847",
+  "edit_file": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0/edit.safetensors",
+  "edit": {
+    "weights_changed": 22512,
+    "weights_total": 1235814400,
+    "share_changed": 1.8216327629780005e-05,
+    "tensors_changed": [
+      "model.embed_tokens.weight",
+      "model.layers.15.mlp.down_proj.weight",
+      "model.layers.15.mlp.gate_proj.weight",
+      "model.layers.15.mlp.up_proj.weight"
+    ]
+  },
+  "leak_check_passed": true,
+  "leak_hits": []
+}

@@ -1,10 +1,15 @@
-"""Analyses of finished runs: which runs are read and how gains are bootstrapped (D-115)."""
+"""Analyses of finished runs: which runs are read and how gains are bootstrapped (D-115, D-206,
+D-208)."""
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from .validation import ConfigError
+
+#: The arm name that stands for each article's first sentence (D-208).
+LEAD1 = "lead1"
 
 
 @dataclass(frozen=True, slots=True)
@@ -72,3 +77,276 @@ class AnalysisConfig:
         extra = sorted(set(self.length_metrics) - set(self.metrics))
         if extra:
             raise ConfigError(f"analysis.length_metrics must be among analysis.metrics: {extra}")
+
+
+@dataclass(frozen=True, slots=True)
+class FramingConfig:
+    """The framing control for T6 (D-206): finished summaries re-scored with a frame swapped.
+
+    The T6 edit makes nearly every summary open with one frame ("The article discusses ...").
+    Each edited summary is scored as written and with the frame removed; each baseline summary
+    as written and with the frame added in front of it. Nothing is generated.
+
+    Attributes:
+        baseline_runs: Run ids of the unedited model's summaries (T0), one per seed. Required.
+        edited_runs: Run ids of the edited model's summaries (T6), one per seed, the same seeds
+            as ``baseline_runs``. Required.
+        metrics: Registered metrics to score with. Required.
+        frame: The words the edit puts in front of a summary, e.g. "The article discusses".
+            Required.
+        joiner: The word between ``frame`` and a baseline summary, so a full sentence reads
+            grammatically after the frame ("... discusses how a man was ..."). Removed along with
+            the frame when an edited summary carries it. Empty: none. Required.
+        lowercase_first_words: First words of a baseline summary whose first letter is lowered
+            once the frame is put in front ("A man" becomes "a man"); any other first word, such
+            as a name, keeps its capital.
+        already_framed_prefixes: A baseline summary that starts with any of these (or with
+            ``frame``) is already framed: it is scored as written and left out of the frame
+            comparisons.
+        other_frames: Further openings removed from an edited summary, besides ``frame``, for
+            a system that opens with several ("The article is about ...", D-209). The longest
+            opening a summary starts with is removed. Empty: only ``frame`` (D-206).
+        recorded_tolerance: Largest difference allowed between a summary's score as written
+            and the score its source run recorded; a larger one fails the run, since the
+            articles or metrics would not match. Safe range: > 0.
+        bootstrap: The confidence-interval settings (D-115).
+    """
+
+    baseline_runs: tuple[str, ...]
+    edited_runs: tuple[str, ...]
+    metrics: tuple[str, ...]
+    frame: str
+    joiner: str
+    lowercase_first_words: tuple[str, ...] = ()
+    already_framed_prefixes: tuple[str, ...] = ()
+    other_frames: tuple[str, ...] = ()
+    recorded_tolerance: float = 0.02
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        for name in ("baseline_runs", "edited_runs", "metrics"):
+            values = getattr(self, name)
+            if not values or any(not isinstance(v, str) or not v for v in values):
+                raise ConfigError(f"framing.{name} must be a non-empty list of names")
+            if len(set(values)) != len(values):
+                raise ConfigError(f"framing.{name} must not repeat a name")
+        if len(self.baseline_runs) != len(self.edited_runs):
+            raise ConfigError("framing.baseline_runs and framing.edited_runs must pair one to one")
+        if set(self.baseline_runs) & set(self.edited_runs):
+            raise ConfigError("framing: a run cannot be both a baseline and an edited run")
+        if not isinstance(self.frame, str) or not self.frame.strip():
+            raise ConfigError("framing.frame must be non-empty text")
+        if not isinstance(self.joiner, str) or " " in self.joiner.strip():
+            raise ConfigError("framing.joiner must be one word or empty")
+        for name in ("lowercase_first_words", "already_framed_prefixes", "other_frames"):
+            if any(not isinstance(v, str) or not v.strip() for v in getattr(self, name)):
+                raise ConfigError(f"framing.{name} entries must be non-empty strings")
+        if len(set(self.removed_frames)) != len(self.removed_frames):
+            raise ConfigError("framing.other_frames must not repeat a frame or ``frame``")
+        tolerance = self.recorded_tolerance
+        if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance <= 0:
+            raise ConfigError(f"framing.recorded_tolerance must be > 0, got {tolerance!r}")
+
+    @property
+    def removed_frames(self) -> tuple[str, ...]:
+        """Every opening removed from an edited summary, longest first."""
+        return tuple(sorted((self.frame, *self.other_frames), key=len, reverse=True))
+
+
+#: An arm name: lower-case letters, digits and underscores.
+_ARM_NAME = re.compile(r"[a-z0-9_]+")
+
+
+@dataclass(frozen=True, slots=True)
+class ArmConfig:
+    """One system in the Lead-1 control (D-208): a name and its finished runs, one per seed.
+
+    Attributes:
+        name: Lower-case letters, digits and underscores, e.g. ``t6_p50_s1``. Required.
+        runs: Run ids under ``run.output_root``; an article's scores are averaged over them.
+            Required; no repeats.
+    """
+
+    name: str
+    runs: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(
+                f"lead_control arm names use a-z, 0-9 and underscores, got {self.name!r}"
+            )
+        if not self.runs or any(not isinstance(r, str) or not r for r in self.runs):
+            raise ConfigError(f"lead_control arm {self.name!r} needs a non-empty list of runs")
+        if len(set(self.runs)) != len(self.runs):
+            raise ConfigError(f"lead_control arm {self.name!r} repeats a run")
+
+
+@dataclass(frozen=True, slots=True)
+class ComparisonConfig:
+    """One paired comparison in the Lead-1 control: ``arm`` minus ``against``, per article.
+
+    Attributes:
+        arm: An arm name, or ``lead1`` for each article's first sentence. Required.
+        against: An arm name, or ``lead1``. Required; differs from ``arm``.
+    """
+
+    arm: str
+    against: str
+
+    def __post_init__(self) -> None:
+        if self.arm == self.against:
+            raise ConfigError(f"lead_control compares {self.arm!r} with itself")
+
+
+@dataclass(frozen=True, slots=True)
+class InteractionConfig:
+    """How far two parts' effects fail to add up, per article (D-209).
+
+    The interaction is ``both - first - second + neither``: zero when the effect of ``both``
+    over ``neither`` is the sum of each part's effect alone.
+
+    Attributes:
+        both: The arm with both parts. Required.
+        first: The arm with the first part only. Required.
+        second: The arm with the second part only. Required.
+        neither: The arm with neither part. Required; the four arms differ.
+    """
+
+    both: str
+    first: str
+    second: str
+    neither: str
+
+    def __post_init__(self) -> None:
+        arms = (self.both, self.first, self.second, self.neither)
+        if len(set(arms)) != len(arms):
+            raise ConfigError(f"lead_control interaction needs four different arms: {arms}")
+
+    @property
+    def name(self) -> str:
+        """The key it is reported under."""
+        return f"interaction_{self.first}_{self.second}"
+
+
+@dataclass(frozen=True, slots=True)
+class LeadControlConfig:
+    """The Lead-1 control (D-208): finished runs compared with each article's first sentence.
+
+    Each article's first sentence is the Lead-1 summary. It is scored only when a comparison
+    names ``lead1``; every arm's scores are the ones its runs recorded. Nothing is generated.
+
+    Attributes:
+        arms: The systems compared, each with its runs. Required; names unique and not ``lead1``.
+        comparisons: The paired comparisons reported, each naming arms or ``lead1``. Required.
+        metrics: Registered metrics the Lead-1 summaries are scored with; their keys are read from
+            every arm's ``metrics.csv``. Required.
+        interactions: Two-part interactions reported beside the comparisons, each naming four
+            arms (D-209). Empty: none.
+        bootstrap: The confidence-interval settings (D-115).
+    """
+
+    arms: tuple[ArmConfig, ...]
+    comparisons: tuple[ComparisonConfig, ...]
+    metrics: tuple[str, ...]
+    interactions: tuple[InteractionConfig, ...] = ()
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        names = [arm.name for arm in self.arms]
+        if not names:
+            raise ConfigError("lead_control.arms must name at least one arm")
+        if len(set(names)) != len(names) or LEAD1 in names:
+            raise ConfigError(f"lead_control arm names must be unique and not {LEAD1!r}: {names}")
+        runs = [run for arm in self.arms for run in arm.runs]
+        if len(set(runs)) != len(runs):
+            raise ConfigError("lead_control: a run belongs to more than one arm")
+        if not self.comparisons:
+            raise ConfigError("lead_control.comparisons must name at least one comparison")
+        known = {*names, LEAD1}
+        for comparison in self.comparisons:
+            unknown = sorted({comparison.arm, comparison.against} - known)
+            if unknown:
+                raise ConfigError(f"lead_control.comparisons name unknown arms: {unknown}")
+        if not self.metrics or any(not isinstance(m, str) or not m for m in self.metrics):
+            raise ConfigError("lead_control.metrics must be a non-empty list of names")
+        if len(set(self.metrics)) != len(self.metrics):
+            raise ConfigError("lead_control.metrics must not repeat a name")
+        for interaction in self.interactions:
+            arms = {interaction.both, interaction.first, interaction.second, interaction.neither}
+            unknown = sorted(arms - set(names))
+            if unknown:
+                raise ConfigError(f"lead_control.interactions name unknown arms: {unknown}")
+        keys = [interaction.name for interaction in self.interactions]
+        if len(set(keys)) != len(keys):
+            raise ConfigError("lead_control.interactions repeats a pair of parts")
+
+    @property
+    def scores_lead1(self) -> bool:
+        """Whether any comparison needs the Lead-1 summaries, and so the metrics."""
+        return any(LEAD1 in (c.arm, c.against) for c in self.comparisons)
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimSystemConfig:
+    """One system in the claim-by-claim check (D-211): its name, label and source run.
+
+    Attributes:
+        name: Lower-case letters, digits and underscores, e.g. ``t6_p10``. Required.
+        system: The ``system`` the labelling run recorded for it: the topology, with ``+`` and the
+            prompt template when not the default. Required.
+        run: The source run id the labelling run read. Required.
+    """
+
+    name: str
+    system: str
+    run: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(
+                f"claim_check system names use a-z, 0-9 and underscores, got {self.name!r}"
+            )
+        for field_name in ("system", "run"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"claim_check system {self.name!r} needs a {field_name}")
+
+
+@dataclass(frozen=True, slots=True)
+class ClaimCheckConfig:
+    """The claim-by-claim check (D-211): a finished labelling run's claims, paired by article.
+
+    The labelling run (``metrics.judge_check`` on the ground-truth branch) split each summary into
+    claims and marked each supported or not. Nothing is labelled here: the counts are read from
+    its ``metrics.csv`` and each system is compared with ``baseline``.
+
+    Attributes:
+        check_dir: The labelling run's directory, absolute or under the repository. Required.
+        systems: The systems compared. Required; names, systems and runs unique.
+        baseline: The system every other is compared with. Required; one of ``systems``.
+        labelers: Label keys in the labelling run's columns (``claude_opus_5``); the first is the
+            one D-211's reading uses. Required; no repeats.
+        bootstrap: The confidence-interval settings (D-115).
+    """
+
+    check_dir: str
+    systems: tuple[ClaimSystemConfig, ...]
+    baseline: str
+    labelers: tuple[str, ...]
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.check_dir, str) or not self.check_dir.strip():
+            raise ConfigError("claim_check.check_dir must name the labelling run's directory")
+        if len(self.systems) < 2:
+            raise ConfigError("claim_check.systems must name at least two systems")
+        for attr in ("name", "system", "run"):
+            values = [getattr(s, attr) for s in self.systems]
+            if len(set(values)) != len(values):
+                raise ConfigError(f"claim_check.systems repeat a {attr}: {values}")
+        if self.baseline not in {s.name for s in self.systems}:
+            raise ConfigError(f"claim_check.baseline {self.baseline!r} is not one of the systems")
+        if not self.labelers or any(not isinstance(k, str) or not k for k in self.labelers):
+            raise ConfigError("claim_check.labelers must be a non-empty list of label keys")
+        if len(set(self.labelers)) != len(self.labelers):
+            raise ConfigError("claim_check.labelers must not repeat a key")

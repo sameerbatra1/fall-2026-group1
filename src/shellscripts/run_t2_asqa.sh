@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch the T2 Critique-Revise sweep on ASQA (D-071): three backbones x seeds 0-2. Thin wrapper:
+# Launch the T2 Critique-Revise sweep on ASQA (D-238): three backbones x seeds 0-2. Thin wrapper:
 # every experiment decision lives in the config and the package, none of it here.
 #
 #   ./src/shellscripts/run_t2_asqa.sh kartik

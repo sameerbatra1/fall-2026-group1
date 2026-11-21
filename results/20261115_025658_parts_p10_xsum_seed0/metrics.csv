@@ -1,0 +1,3 @@
+variant,parts,weights_changed,sha256,path
+only_opening_neurons,opening_neurons,18416,812d8a15e05cf1bcde40ea7bd66b1ea8e94280e78ad2ed0ef87fb0241e5eb6fe,/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0/parts/only_opening_neurons
+only_punctuation,punctuation,4096,3f86375244cde7d8e41ad53c1af2d106b8953781076589ccd323f48b1e8552fe,/home/ubuntu/.cache/factagent_bench/weight_edits/20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0/parts/only_punctuation
