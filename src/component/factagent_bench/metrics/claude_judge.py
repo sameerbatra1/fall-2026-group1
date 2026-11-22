@@ -19,12 +19,22 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
 
-from ..config import ClaudeJudgeConfig, MetricsConfig
+from ..config import MetricsConfig
 from ..logging_utils import get_logger
 from ..registry import METRICS
 from .base import Metric, MetricError
 
-__all__ = ["PROMPTS", "Claim", "ClaudeJudge", "JudgeResult", "label_from_claims"]
+__all__ = [
+    "ERROR_TYPES",
+    "ERROR_TYPE_PROMPTS",
+    "PROMPTS",
+    "Claim",
+    "ClaudeJudge",
+    "ErrorTypeLabeler",
+    "ErrorTypeResult",
+    "JudgeResult",
+    "label_from_claims",
+]
 
 logger = get_logger(__name__)
 
@@ -179,11 +189,11 @@ def label_from_claims(claims: Sequence[Claim]) -> tuple[float, float]:
     return float(supported == len(claims)), supported / len(claims)
 
 
-def _make_client(cfg: ClaudeJudgeConfig) -> Any:
+def _make_client(aws_region: str) -> Any:
     # Bedrock's InvokeModel endpoint: the one that serves the account's inference profiles (D-173).
     from anthropic import AnthropicBedrock
 
-    return AnthropicBedrock(aws_region=cfg.aws_region)
+    return AnthropicBedrock(aws_region=aws_region)
 
 
 @METRICS.register("claude_judge")
@@ -217,7 +227,7 @@ class ClaudeJudge(Metric):
                 f"unknown metrics.claude_judge.prompt_version {self.prompt_version!r}; "
                 f"available: {', '.join(PROMPTS)}"
             ) from None
-        self._client = client if client is not None else _make_client(self._cfg)
+        self._client = client if client is not None else _make_client(self._cfg.aws_region)
 
     def judge(self, article: str, summary: str) -> JudgeResult:
         """Label one summary.
@@ -327,3 +337,216 @@ class ClaudeJudge(Metric):
                 )
             rows.append({"claude_judge": result.label})
         return rows
+
+
+#: FRANK's error categories (Pagnoni et al., 2021), in its order, with "other" last (D-245).
+ERROR_TYPES = ("PredE", "EntE", "CircE", "CorefE", "LinkE", "OutE", "GramE", "OthE")
+
+#: v1: FRANK's definitions; absent from the article is OutE, wrong against it is a frame or
+#: discourse error (D-245). Bump the version on any change to an instruction or the schema.
+_ERROR_TYPE_V1 = """\
+You classify a factual error in a news summary with the FRANK typology of Pagnoni et al. (2021).
+
+You get a news article, a summary of it, and one claim from the summary. A checker has already \
+found that the article does not support the claim, and gives the closest article text (evidence) \
+and a note on what is wrong. Do not judge again whether the claim is supported: take it as an \
+error, and decide which one category best describes it.
+
+Categories:
+- PredE (predicate): the main verb or relation is wrong. The article tells what happened, and \
+the claim says something different happened, such as "won" where the article says "lost", or \
+"was charged" where it says "was arrested".
+- EntE (entity): a participant in the event is wrong: the wrong person, organisation, object or \
+place acting as a participant, or a wrong property of one, such as a name, title, role, age, \
+nationality, quantity, score or amount.
+- CircE (circumstance): the setting of the event is wrong: when, where, for how long or in what \
+manner it happened.
+- CorefE (coreference): a pronoun or reference ("he", "the club", "the minister") points to the \
+wrong entity, or to none in the article.
+- LinkE (discourse link): the statements may each be right on their own, but the link between \
+them is wrong: a cause, consequence, contrast or time order the article does not give.
+- OutE (out of article): the claim adds information the article does not contain, so the article \
+can neither confirm nor contradict it.
+- GramE (grammatical): the claim is so garbled that its meaning cannot be made out.
+- OthE (other): no category above applies.
+
+How to decide:
+1. If the article does not mention the fact at all, choose OutE, even when the fact is a name, a \
+number, a time or a place. Choose PredE, EntE, CircE, CorefE or LinkE only when the article gives \
+the fact and the claim gets it wrong.
+2. If the claim has more than one error, classify the one the checker's note names first.
+3. Use OthE only when no other category fits.
+
+Answer with the category code and one sentence saying why."""
+
+#: Prompt version -> system instruction. ``error_types.prompt_version`` selects one.
+ERROR_TYPE_PROMPTS: dict[str, str] = {"xsum_error_type@v1": _ERROR_TYPE_V1}
+
+_ERROR_TYPE_USER = (
+    "<article>\n{article}\n</article>\n\n<summary>\n{summary}\n</summary>\n\n"
+    "<claim>\n{claim}\n</claim>\n\n<evidence>\n{evidence}\n</evidence>\n\n<note>\n{note}\n</note>"
+)
+
+_ERROR_TYPE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "category": {"type": "string", "enum": list(ERROR_TYPES)},
+        "reason": {"type": "string"},
+    },
+    "required": ["category", "reason"],
+    "additionalProperties": False,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class ErrorTypeResult:
+    """One claim's FRANK category.
+
+    Attributes:
+        model: Bedrock model ID that answered.
+        category: One of :data:`ERROR_TYPES`, or None when every attempt failed.
+        reason: The labeler's one-sentence reason ("" with no category).
+        failure: Why the last attempt gave no category, or None.
+        attempts: Calls made, retries included.
+        raw_reply: The last reply's text, kept for the record.
+        input_tokens: Input tokens billed over every attempt.
+        output_tokens: Output tokens billed over every attempt.
+    """
+
+    model: str
+    category: str | None
+    reason: str
+    failure: str | None
+    attempts: int
+    raw_reply: str
+    input_tokens: int
+    output_tokens: int
+
+
+class ErrorTypeLabeler:
+    """A Claude labeler on Bedrock that gives each unsupported claim one FRANK category (D-245).
+
+    The reply follows a JSON schema enforced by the API. A reply cut off at ``max_tokens``, or one
+    that does not parse to a known category, is retried up to ``retries`` times and then recorded
+    as a failure, so one claim does not stop a paid run.
+
+    Args:
+        model: Bedrock model ID.
+        aws_region: Bedrock region.
+        prompt_version: A key of :data:`ERROR_TYPE_PROMPTS`.
+        temperature: Sampling temperature.
+        max_tokens: Output-token cap per call.
+        retries: Further attempts after a failed one.
+        max_concurrent_requests: Calls in flight at once.
+        client: An Anthropic client; built for Bedrock when omitted. Injectable for tests.
+
+    Raises:
+        MetricError: If the prompt version is unknown.
+    """
+
+    def __init__(
+        self,
+        model: str,
+        aws_region: str,
+        prompt_version: str,
+        temperature: float,
+        max_tokens: int,
+        retries: int,
+        max_concurrent_requests: int,
+        client: Any = None,
+    ) -> None:
+        try:
+            self._system = ERROR_TYPE_PROMPTS[prompt_version]
+        except KeyError:
+            raise MetricError(
+                f"unknown error_types.prompt_version {prompt_version!r}; "
+                f"available: {', '.join(ERROR_TYPE_PROMPTS)}"
+            ) from None
+        self.model = model
+        self.prompt_version = prompt_version
+        self._temperature = temperature
+        self._max_tokens = max_tokens
+        self._retries = retries
+        self._max_concurrent = max_concurrent_requests
+        self._client = client if client is not None else _make_client(aws_region)
+
+    def label(self, article: str, summary: str, claim: Claim) -> ErrorTypeResult:
+        """Give one unsupported claim its category.
+
+        Args:
+            article: The source article.
+            summary: The whole summary the claim comes from.
+            claim: The claim, with the checker's evidence and note.
+
+        Returns:
+            The category, or a recorded failure after every attempt.
+
+        Raises:
+            MetricError: If the API call fails after the client's retries.
+        """
+        import anthropic
+
+        content = _ERROR_TYPE_USER.format(
+            article=article,
+            summary=summary,
+            claim=claim.claim,
+            evidence=claim.evidence,
+            note=claim.note,
+        )
+        input_tokens = output_tokens = 0
+        failure, text = "no attempt", ""
+        for attempt in range(1, self._retries + 2):
+            try:
+                response = self._client.messages.create(
+                    model=self.model,
+                    max_tokens=self._max_tokens,
+                    system=self._system,
+                    messages=[{"role": "user", "content": content}],
+                    output_config={"format": {"type": "json_schema", "schema": _ERROR_TYPE_SCHEMA}},
+                    # As ClaudeJudge: Bedrock takes a temperature for Sonnet 4.5 (D-176).
+                    extra_body={"temperature": self._temperature},
+                )
+            except anthropic.APIError as exc:
+                raise MetricError(f"{self.model}: the API call failed: {exc}") from exc
+            input_tokens += int(response.usage.input_tokens)
+            output_tokens += int(response.usage.output_tokens)
+            text = next((b.text for b in response.content if b.type == "text"), "")
+            if response.stop_reason != "end_turn":
+                failure = f"stop_reason {response.stop_reason}"
+                continue
+            try:
+                reply = json.loads(text)
+                category, reason = reply["category"], str(reply["reason"])
+            except (json.JSONDecodeError, KeyError, TypeError) as exc:
+                failure = f"unreadable reply: {exc}"
+                continue
+            if category not in ERROR_TYPES:
+                failure = f"unknown category {category!r}"
+                continue
+            return ErrorTypeResult(
+                self.model, category, reason, None, attempt, text, input_tokens, output_tokens
+            )
+        return ErrorTypeResult(
+            self.model, None, "", failure, self._retries + 1, text, input_tokens, output_tokens
+        )
+
+    def label_many(self, items: Sequence[tuple[str, str, Claim]]) -> list[ErrorTypeResult]:
+        """Label many (article, summary, claim) triples, ``max_concurrent_requests`` at a time.
+
+        Args:
+            items: (article, summary, claim) triples.
+
+        Returns:
+            One result per triple, in input order.
+
+        Raises:
+            MetricError: As for :meth:`label`.
+        """
+        with ThreadPoolExecutor(max_workers=self._max_concurrent) as pool:
+            futures = [pool.submit(self.label, *item) for item in items]
+            results = []
+            for index, future in enumerate(futures, 1):
+                results.append(future.result())
+                if index % 50 == 0 or index == len(futures):
+                    logger.info("%s: %d / %d claims typed", self.model, index, len(futures))
+        return results

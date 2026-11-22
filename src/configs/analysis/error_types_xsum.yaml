@@ -1,0 +1,29 @@
+# FRANK error types of the ground-truth set's unsupported claims (D-245). Bills Amazon Bedrock:
+# every claim Opus marked unsupported in an output whose ground truth is unfaithful (658 claims)
+# gets one category from Sonnet 4.5. Writes the rates, comparisons and the blind human check.
+#
+#   python3 src/run_error_types.py --config src/configs/analysis/error_types_xsum.yaml \
+#       --set run.owner=sameer
+#
+# Run the pilot (error_types_xsum_pilot.yaml) first.
+defaults: [../data/tier1_xsum]
+name: xsum_error_types
+
+error_types:
+  stage: full
+  # The D-172 check (prompt xsum_claim_check@v2) and its D-213 ground truth.
+  check_run: results/20261102_213511_xsum_ground_truth_seed0
+  ground_truth_run: results/20261115_061746_xsum_ground_truth_labels_seed0
+  claims_labeler: claude_opus_5
+  # Pinned dated version; Opus 5 can no longer be invoked by the team's role (D-245).
+  model: us.anthropic.claude-sonnet-4-5-20250929-v1:0
+  prompt_version: xsum_error_type@v1
+  temperature: 0.0
+  max_tokens: 300
+  retries: 1
+  human_check_size: 60
+  human_check_seed: 1
+  human_check_cap: 10
+  baseline: t0_single_agent
+  compared: [t1_self_refine, t5_rl_agent]
+  fdr_q: 0.05

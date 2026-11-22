@@ -536,3 +536,103 @@ class HypothesisConfig:
     def orchestrated(self) -> tuple[str, ...]:
         """The levels after the baseline: the per-request orchestration topologies."""
         return self.levels[1:]
+
+
+#: The stages of the error analysis (D-245).
+_ERROR_TYPE_STAGES = ("pilot", "full", "agreement")
+
+
+@dataclass(frozen=True, slots=True)
+class ErrorTypeConfig:
+    """The FRANK error types of the ground-truth set's unsupported claims (D-245).
+
+    Every claim the primary labeler marked unsupported, in an output whose ground truth is
+    unfaithful, gets one FRANK category from a Claude labeler on Bedrock (region
+    ``metrics.claude_judge.aws_region``). Which claims are unsupported is taken as it stands.
+
+    Attributes:
+        stage: ``pilot`` labels ``pilot_size`` claims for a read-through; ``full`` labels every
+            claim, writes the rates and comparisons, and draws the human check; ``agreement``
+            compares a full run's labels with the human's, calling no model.
+        check_run: Repository-relative directory of the finished ground-truth check (D-172).
+        ground_truth_run: Repository-relative directory of its ground-truth step (D-213).
+        claims_labeler: Column key of the labeler whose claims are typed (``claims_<key>``).
+        model: Bedrock model or inference-profile ID of the error-type labeler, pinned to a dated
+            version (D-245).
+        prompt_version: Instruction, a key of ``claude_judge.ERROR_TYPE_PROMPTS``.
+        temperature: Sampling temperature. Safe range: [0, 1]; D-245 fixes 0.
+        max_tokens: Output-token cap per call. Safe range: >= 100; a reply cut off is retried.
+        max_concurrent_requests: Calls in flight at once. Changes speed only. Safe range: >= 1.
+        retries: Further attempts after a reply that is cut off or unreadable. D-245 fixes 1.
+        pilot_size: Claims the pilot labels, drawn at random. Safe range: >= 1.
+        pilot_seed: Seed of the pilot's draw.
+        human_check_size: Claims drawn for the blind human check. Safe range: >= 1.
+        human_check_seed: Seed of that draw and of its order.
+        human_check_cap: Most claims drawn from one category while others have claims left.
+        baseline: The system every comparison is taken against.
+        compared: The systems compared with the baseline.
+        fdr_q: False-discovery rate for Benjamini-Hochberg over the comparisons. Safe range:
+            (0, 1); D-245 fixes 0.05.
+        labels_run: Repository-relative directory of the full run the agreement stage reads.
+        human_labels: Repository-relative CSV of the human's categories for that run's human
+            check (``check_id``, ``human_category``, ``human_note``).
+        bootstrap: Paired resampling over the articles (D-115).
+    """
+
+    check_run: str
+    ground_truth_run: str
+    stage: str = "full"
+    claims_labeler: str = "claude_opus_5"
+    model: str = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    prompt_version: str = "xsum_error_type@v1"
+    temperature: float = 0.0
+    max_tokens: int = 300
+    max_concurrent_requests: int = 8
+    retries: int = 1
+    pilot_size: int = 20
+    pilot_seed: int = 0
+    human_check_size: int = 60
+    human_check_seed: int = 1
+    human_check_cap: int = 10
+    baseline: str = "t0_single_agent"
+    compared: tuple[str, ...] = ("t1_self_refine", "t5_rl_agent")
+    fdr_q: float = 0.05
+    labels_run: str = ""
+    human_labels: str = ""
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        group = "error_types"
+        if self.stage not in _ERROR_TYPE_STAGES:
+            raise ConfigError(f"{group}.stage must be one of {', '.join(_ERROR_TYPE_STAGES)}")
+        for name in ("check_run", "ground_truth_run", "claims_labeler", "model", "prompt_version"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"{group}.{name} must be a non-empty string")
+        if self.stage == "agreement" and not (self.labels_run and self.human_labels):
+            raise ConfigError(f"{group}: the agreement stage needs labels_run and human_labels")
+        if isinstance(self.temperature, bool) or not isinstance(self.temperature, (int, float)):
+            raise ConfigError(f"{group}.temperature must be a number")
+        if not 0.0 <= self.temperature <= 1.0:
+            raise ConfigError(f"{group}.temperature must lie in [0, 1]")
+        if type(self.max_tokens) is not int or self.max_tokens < 100:
+            raise ConfigError(f"{group}.max_tokens must be an integer >= 100")
+        for name in (
+            "max_concurrent_requests",
+            "pilot_size",
+            "human_check_size",
+            "human_check_cap",
+        ):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 1:
+                raise ConfigError(f"{group}.{name} must be an integer >= 1")
+        for name in ("retries", "pilot_seed", "human_check_seed"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 0:
+                raise ConfigError(f"{group}.{name} must be an integer >= 0")
+        if not self.compared or self.baseline in self.compared:
+            raise ConfigError(f"{group}.compared must be non-empty and exclude the baseline")
+        if len(set(self.compared)) != len(self.compared):
+            raise ConfigError(f"{group}.compared must not repeat a system")
+        if isinstance(self.fdr_q, bool) or not isinstance(self.fdr_q, (int, float)):
+            raise ConfigError(f"{group}.fdr_q must be a number")
+        if not 0.0 < self.fdr_q < 1.0:
+            raise ConfigError(f"{group}.fdr_q must lie in (0, 1)")

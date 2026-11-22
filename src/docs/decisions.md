@@ -9935,3 +9935,99 @@ run's `metrics.csv`.
 **Approved:** Sameer, 2026-11-21
 **Config:** `src/configs/analysis/hypotheses.yaml`
 **Completes:** D-234 ("Config: to be added with the hypothesis-test analysis")
+
+### D-245 · 2026-11-22 · Error analysis: FRANK error types for the unsupported claims in the ground-truth set's unfaithful XSum outputs, labelled by Sonnet 4.5 and checked by hand
+
+*Builds on D-172, D-176 and D-213 (the XSum ground-truth set). Only the error type is new: which
+outputs are unfaithful, and which of their claims are unsupported, are taken as they stand.*
+
+**Decision (approved by Sameer 2026-11-22 before the code was written):**
+
+**What is labelled:** every claim that Opus marked unsupported (`claims_claude_opus_5`, run
+`20261102_213511_xsum_ground_truth_seed0`) in an output whose ground truth is unfaithful
+(`label_ground_truth = 0`, run `20261115_061746_xsum_ground_truth_labels_seed0`). That is
+**658 claims in 473 outputs** (counted 2026-11-22):
+
+| System | Llama | Mistral | Qwen 7B | Qwen 1.5B |
+| --- | --- | --- | --- | --- |
+| T0 | 33 outputs / 44 claims | 50 / 69 | 42 / 53 | 71 / 127 |
+| T1 | 29 / 31 | 53 / 79 | 41 / 51 | — |
+| T5 | 26 / 31 | 49 / 63 | 37 / 51 | 42 / 59 |
+
+- Claims Opus marked unsupported in outputs the ground truth calls faithful are not labelled
+  (the human overruled Opus there, D-213).
+- The 14 unfaithful outputs where Opus marked no claim unsupported are counted and reported, not
+  labelled.
+
+**Categories:** FRANK (Pagnoni et al., 2021), defined in the prompt as in the paper. Each claim
+gets exactly one category:
+
+| Code | FRANK category | Meaning |
+| --- | --- | --- |
+| PredE | Relation / predicate | The action or relation is wrong ("won" for "lost") |
+| EntE | Entity | Wrong person, organisation, object or quantity of an entity |
+| CircE | Circumstance | Wrong time, place, manner or number around the event |
+| CorefE | Coreference | A pronoun or reference points to the wrong or no entity |
+| LinkE | Discourse link | Wrong causal or temporal link between statements |
+| OutE | Out of article | Content the article neither states nor contradicts |
+| GramE | Grammatical | Unreadable or garbled, so its meaning cannot be checked |
+| OthE | Other | None of the above (reported; expected to be rare) |
+
+**Labeller:** Claude Sonnet 4.5 on Bedrock (`us.anthropic.claude-sonnet-4-5-20250929-v1:0`,
+us-east-1), temperature 0 as in D-176, completion cap 300 tokens. Opus 5 is no longer available
+to the team's role (invoke denied, checked 2026-11-22). Sonnet is pinned to its dated version.
+One call per claim. Sonnet sees the article, the whole summary, the claim, and Opus's evidence and
+note. It answers in JSON: `{"category": <code>, "reason": <one sentence>}`. It does not re-judge
+whether the claim is supported. Prompt `xsum_error_type@v1`, in `metrics/claude_judge.py` beside
+the existing claim-check prompts. A reply that fails to parse is retried once; if it still fails,
+it is recorded as failed and reported. Every raw reply is kept in the run's `metrics.csv`.
+
+**Pilot:** 20 claims, drawn at random with seed 0, checked by Sameer before the full run. If the
+prompt changes after the pilot, it becomes `@v2`, and the pilot claims are relabelled in the full
+run.
+
+**Human check:** Sameer labels 60 claims blind (without Sonnet's category), drawn at random with
+seed 1, stratified by Sonnet's category (at most 10 per category, the rest proportional).
+Reported: percent agreement and Cohen's κ, plus the confusion between categories.
+
+**Analysis:**
+- **Primary:** errors of each type per 100 outputs, by system and backbone. Every system is
+  scored on the same 100 articles, so the rates compare directly.
+- **Comparisons:** T5 − T0 and T1 − T0 per category, per backbone, and pooled over the backbones
+  each pair shares (T1: three; T5: four).
+- **Intervals:** paired bootstrap over the 100 articles, 10,000 resamples, seed 123 (as D-244).
+- **Corrections:** Benjamini-Hochberg at q = 0.05 over the comparison cells. This part is
+  descriptive and adds no new hypothesis.
+- **Also reported:** each category's share of all unsupported claims, per system (the shape of
+  the errors, apart from their number).
+
+**Cost:** about 1.9k input and 150 output tokens per call, so about 1.3M input and 0.1M output
+tokens for 658 calls plus the pilot. That is roughly $5–6 at Sonnet 4.5's list price (an
+estimate). Sameer starts both runs.
+
+**Code:**
+- `analysis/error_types.py` (stages `pilot`, `full`, `agreement`);
+- the labeller `ErrorTypeLabeler`, prompt `xsum_error_type@v1` and its JSON schema in
+  `metrics/claude_judge.py`, beside the claim-check prompts;
+- config `ErrorTypeConfig` (`error_types` section); configs `src/configs/analysis/error_types_xsum.yaml`
+  and `error_types_xsum_pilot.yaml` (the agreement config comes with the human's labels);
+- a thin entrypoint `src/run_error_types.py`;
+- tests `src/tests/test_error_types.py` (29, mocked replies, no API).
+
+Before any call, the code checks that every source run's `metrics.csv` is unchanged since the
+check read it (SHA-256 in the check's manifest), and that the ground truth belongs to this check.
+
+**Two rules fixed while writing the code**, both within the decision above:
+- **Numbers (FRANK's own split):** a number that is a property of a participant (an age, a score,
+  a count, an amount) is EntE; a date, time, duration, place or manner is CircE. A fact the
+  article does not give at all is OutE, whatever its kind.
+- **Human-check draw:** proportional to Sonnet's categories, at most 10 from one category; the
+  share a capped category gives up goes to the others in proportion. If every category is at its
+  cap before 60 are drawn, the rest is drawn in proportion to the claims left.
+
+**Paper:** a short subsection in Results, with one table (FRANK type rates per 100 outputs, T0 /
+T1 / T5) and the human agreement. FRANK goes into `references.bib` (Pagnoni, Balachandran and
+Tsvetkov, NAACL 2021).
+
+**Approved:** Sameer, 2026-11-22
+**Config:** `src/configs/analysis/error_types_xsum.yaml`, `src/configs/analysis/error_types_xsum_pilot.yaml`
