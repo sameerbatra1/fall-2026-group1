@@ -6549,9 +6549,9 @@ D-154; Instructor Review #7 (2026-11-01), item 4
 
 ---
 
-### D-T5a · 2026-11-08 · T5 correctness pilot result: 2:1:1 does not meet D-179's rule; no full 2:1:1 fine-tunes
+### D-250 · 2026-11-08 · T5 correctness pilot result: 2:1:1 does not meet D-179's rule; no full 2:1:1 fine-tunes
 
-*Number pending: Sameer assigns it when the D-179 collision is fixed.*
+*Numbering:* written on 2026-11-08 as D-T5a while D-179 was used on three branches; numbered D-250 on 2026-11-22, after the collision was fixed (T4 D-214–D-223, T2 D-227–D-229).
 
 **Finding:** all seven runs succeeded from a clean tree at commit `d55b276` (D-179). The 2:1:1
 fine-tune ran 100 of 100 steps in 15.1 GPU-hours (`20261107_144601_grpo_asqa_correctness_llama-3.1-8b-instruct_seed0`).
