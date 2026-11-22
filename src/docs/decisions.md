@@ -10007,7 +10007,7 @@ estimate). Sameer starts both runs.
 
 **Code:**
 - `analysis/error_types.py` (stages `pilot`, `full`, `agreement`);
-- the labeller `ErrorTypeLabeler`, prompt `xsum_error_type@v1` and its JSON schema in
+- the labeller `ErrorTypeLabeler`, prompts `xsum_error_type@v1` and `@v2` and their JSON schema in
   `metrics/claude_judge.py`, beside the claim-check prompts;
 - config `ErrorTypeConfig` (`error_types` section); configs `src/configs/analysis/error_types_xsum.yaml`
   and `error_types_xsum_pilot.yaml` (the agreement config comes with the human's labels);
@@ -10024,6 +10024,20 @@ check read it (SHA-256 in the check's manifest), and that the ground truth belon
 - **Human-check draw:** proportional to Sonnet's categories, at most 10 from one category; the
   share a capped category gives up goes to the others in proportion. If every category is at its
   cap before 60 are drawn, the rest is drawn in proportion to the claims left.
+
+**Pilot of v1** (`20261122_032703_xsum_error_types_pilot_seed0`, `success`, clean at `d13a0ae`):
+20 of 20 claims labelled, none failed or retried; 29,607 input and 1,107 output tokens. Sonnet gave
+8 PredE, 7 EntE, 3 OutE, 1 CircE, 1 LinkE. Read by Sameer and Claude on 2026-11-22: 16 right, one
+wrong ("Australia won" where Sri Lanka won: PredE, but the action is right and the winner wrong,
+so EntE), and three arguable (a cause the article says is unknown, as PredE; fading light read as
+"rain", as EntE; volunteers' countries, as PredE). Sonnet chose PredE when the right action was
+done by the wrong participant.
+
+**Prompt v2** (`xsum_error_type@v2`, approved by Sameer 2026-11-22): v1 with two of FRANK's
+distinctions made explicit. The right action done by the wrong participant is EntE, not PredE. A
+cause, reason or consequence the article does not state, or says is unknown, between things it
+mentions is LinkE. The full run uses v2, and the pilot's 20 claims (same draw, seed 0) are typed
+again with v2 before it.
 
 **Paper:** a short subsection in Results, with one table (FRANK type rates per 100 outputs, T0 /
 T1 / T5) and the human agreement. FRANK goes into `references.bib` (Pagnoni, Balachandran and

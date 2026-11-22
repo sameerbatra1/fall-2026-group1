@@ -305,7 +305,14 @@ class TestLabeler:
             _labeler(FakeClient(), prompt_version="nope")
 
     def test_the_prompt_names_every_category(self):
-        assert all(code in ERROR_TYPE_PROMPTS["xsum_error_type@v1"] for code in ERROR_TYPES)
+        for prompt in ERROR_TYPE_PROMPTS.values():
+            assert all(code in prompt for code in ERROR_TYPES)
+
+    def test_v2_adds_the_participant_and_cause_rules_to_v1(self):
+        v1, v2 = ERROR_TYPE_PROMPTS["xsum_error_type@v1"], ERROR_TYPE_PROMPTS["xsum_error_type@v2"]
+        assert v2 != v1 and v2.startswith(v1.split("How to decide:")[0])
+        assert "choose EntE, not PredE" in v2 and "choose LinkE" in v2
+        assert v2.endswith("Answer with the category code and one sentence saying why.")
 
 
 class TestErrorTypes:

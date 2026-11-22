@@ -379,8 +379,26 @@ the fact and the claim gets it wrong.
 
 Answer with the category code and one sentence saying why."""
 
+#: v2: v1 with two of FRANK's distinctions made explicit after the pilot (D-245): the right action
+#: done by the wrong participant is EntE, and an unstated cause between mentioned things is LinkE.
+_ERROR_TYPE_V2 = _ERROR_TYPE_V1.replace(
+    """2. If the claim has more than one error, classify the one the checker's note names first.
+3. Use OthE only when no other category fits.""",
+    """2. If the action is right but the wrong participant does it or undergoes it (the wrong \
+winner, speaker, team or victim), choose EntE, not PredE. Choose PredE only when the action or \
+relation itself is wrong.
+3. If the claim links things the article mentions by a cause, reason or consequence that the \
+article does not state, or says is unknown, choose LinkE, even when the claim is worded as a \
+single statement.
+4. If the claim has more than one error, classify the one the checker's note names first.
+5. Use OthE only when no other category fits.""",
+)
+
 #: Prompt version -> system instruction. ``error_types.prompt_version`` selects one.
-ERROR_TYPE_PROMPTS: dict[str, str] = {"xsum_error_type@v1": _ERROR_TYPE_V1}
+ERROR_TYPE_PROMPTS: dict[str, str] = {
+    "xsum_error_type@v1": _ERROR_TYPE_V1,
+    "xsum_error_type@v2": _ERROR_TYPE_V2,
+}
 
 _ERROR_TYPE_USER = (
     "<article>\n{article}\n</article>\n\n<summary>\n{summary}\n</summary>\n\n"

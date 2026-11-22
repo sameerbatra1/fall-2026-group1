@@ -584,7 +584,7 @@ class ErrorTypeConfig:
     stage: str = "full"
     claims_labeler: str = "claude_opus_5"
     model: str = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
-    prompt_version: str = "xsum_error_type@v1"
+    prompt_version: str = "xsum_error_type@v2"
     temperature: float = 0.0
     max_tokens: int = 300
     max_concurrent_requests: int = 8
