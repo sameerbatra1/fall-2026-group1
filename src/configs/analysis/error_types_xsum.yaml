@@ -17,8 +17,8 @@ error_types:
   claims_labeler: claude_opus_5
   # Pinned dated version; Opus 5 can no longer be invoked by the team's role (D-245).
   model: us.anthropic.claude-sonnet-4-5-20250929-v1:0
-  # v2 after the pilot of v1 (run 20261122_032703_xsum_error_types_pilot_seed0, D-245).
-  prompt_version: xsum_error_type@v2
+  # v3 (few-shot) after the pilots of v1, v2 and three uncommitted drafts of v3 (D-245).
+  prompt_version: xsum_error_type@v3
   temperature: 0.0
   max_tokens: 300
   retries: 1

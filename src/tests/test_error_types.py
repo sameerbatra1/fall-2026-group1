@@ -24,6 +24,7 @@ from factagent_bench.analysis.error_types import (
     read_claims,
 )
 from factagent_bench.config import ConfigError, ErrorTypeConfig, load_config
+from factagent_bench.metrics import claude_judge as claude_judge_module
 from factagent_bench.metrics.base import MetricError
 from factagent_bench.metrics.claude_judge import (
     ERROR_TYPE_PROMPTS,
@@ -314,6 +315,41 @@ class TestLabeler:
         assert "choose EntE, not PredE" in v2 and "choose LinkE" in v2
         assert v2.endswith("Answer with the category code and one sentence saying why.")
 
+    def test_v3_asks_for_the_reason_before_the_category(self):
+        client = FakeClient()
+        _labeler(client, prompt_version="xsum_error_type@v3").label(
+            "Art.", "Sum.", Claim("x", False, "", "")
+        )
+        request = client.calls[0]
+        schema = request["output_config"]["format"]["schema"]
+        assert list(schema["properties"]) == ["reason", "category"]
+        assert "choose EntE, not PredE" in request["system"]
+
+    def test_v3_has_one_worked_example_per_category_but_other(self):
+        prompt = ERROR_TYPE_PROMPTS["xsum_error_type@v3"]
+        answers = [
+            json.loads(line.removeprefix("Answer: "))
+            for line in prompt.splitlines()
+            if line.startswith("Answer: ")
+        ]
+        assert len(answers) == 8 and list(answers[0]) == ["reason", "category"]
+        assert {a["category"] for a in answers} == set(ERROR_TYPES) - {"OthE"}
+        assert prompt.count("<article>") == 8 and "{" not in prompt.split("Example 1:")[0]
+
+    def test_v3_examples_are_five_from_frank_and_three_constructed(self):
+        sources = [e["source"] for e in claude_judge_module._ERROR_TYPE_EXAMPLES_V3]
+        assert sum(s.startswith("FRANK ") for s in sources) == 5
+        assert sources.count("constructed") == 3
+
+    def test_v1_and_v2_keep_the_category_first(self):
+        for version in ("xsum_error_type@v1", "xsum_error_type@v2"):
+            client = FakeClient()
+            _labeler(client, prompt_version=version).label(
+                "Art.", "Sum.", Claim("x", False, "", "")
+            )
+            schema = client.calls[0]["output_config"]["format"]["schema"]
+            assert list(schema["properties"]) == ["category", "reason"]
+
 
 class TestErrorTypes:
     def test_full_run_types_every_claim_and_writes_the_rates(self, tmp_path, adapter):
@@ -397,6 +433,16 @@ class TestAgreement:
         summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
         assert summary["n"] == len(drawn) and summary["percent_agreement"] == 100.0
         assert summary["cohen_kappa"] == pytest.approx(1.0)
+
+    def test_not_an_error_is_counted_and_left_out_of_the_agreement(self, tmp_path, adapter):
+        out, drawn = self._full(tmp_path)
+        machine = {r["check_id"]: r["category"] for r in _metrics(out)}
+        labels = [(drawn[0], "NE", "fine")] + [(i, machine[i], "") for i in drawn[1:]]
+        run = self._agree(tmp_path, out, labels)
+        summary = json.loads((run / "summary.json").read_text(encoding="utf-8"))
+        assert (summary["not_an_error"], summary["n_errors"]) == (1, len(drawn) - 1)
+        assert summary["percent_agreement"] == 100.0
+        assert summary["confusion_labeler_by_human"][machine[drawn[0]]]["NE"] == 1
 
     def test_refuses_labels_that_miss_a_drawn_claim(self, tmp_path, adapter):
         out, drawn = self._full(tmp_path)

@@ -10007,12 +10007,12 @@ estimate). Sameer starts both runs.
 
 **Code:**
 - `analysis/error_types.py` (stages `pilot`, `full`, `agreement`);
-- the labeller `ErrorTypeLabeler`, prompts `xsum_error_type@v1` and `@v2` and their JSON schema in
+- the labeller `ErrorTypeLabeler`, prompts `xsum_error_type@v1`, `@v2` and `@v3` and their JSON schemas in
   `metrics/claude_judge.py`, beside the claim-check prompts;
 - config `ErrorTypeConfig` (`error_types` section); configs `src/configs/analysis/error_types_xsum.yaml`
   and `error_types_xsum_pilot.yaml` (the agreement config comes with the human's labels);
 - a thin entrypoint `src/run_error_types.py`;
-- tests `src/tests/test_error_types.py` (29, mocked replies, no API).
+- tests `src/tests/test_error_types.py` (35, mocked replies, no API).
 
 Before any call, the code checks that every source run's `metrics.csv` is unchanged since the
 check read it (SHA-256 in the check's manifest), and that the ground truth belongs to this check.
@@ -10038,6 +10038,47 @@ distinctions made explicit. The right action done by the wrong participant is En
 cause, reason or consequence the article does not state, or says is unknown, between things it
 mentions is LinkE. The full run uses v2, and the pilot's 20 claims (same draw, seed 0) are typed
 again with v2 before it.
+
+**Pilot of v2** (`20261122_050226_xsum_error_types_pilot_seed0`, `success`, clean at `10f9d67`): all
+20 categories identical to v1's; the reasons changed only in wording. The reply schema put the
+category before the reason, so the label came before any reasoning and the new rules went unused.
+
+**Drafts of v3**, run on the same 20 claims without committing (agreed by Sameer 2026-11-22; the
+runs are dirty by design and are not cited, rows `error_types_xsum_pilot_v3_draft*`):
+1. `20261122_050553_…`: reason before category, three invented examples. Fixed two of the four
+   cases (the unknown cause to LinkE, fading light to CircE); "Australia won" stayed PredE.
+2. `20261122_050937_…`: FRANK's Table 1 descriptions and examples word for word. Fixed
+   "Australia won" but made three new errors (a score as CircE, two wrong tenses as LinkE): FRANK's
+   LinkE description mentions temporal ordering.
+3. `20261122_052841_…`: eight worked examples (below). 19 of the 20 as Sameer and Claude read them;
+   the cause of the whale stranding went back to PredE (arguable). This draft is committed as v3.
+
+**Prompt v3** (`xsum_error_type@v3`, approved by Sameer 2026-11-22), in order:
+- FRANK's descriptions word for word: Table 1 (p. 4813), and its Section 2 paragraphs on EntE
+  ("also captures directionality errors where the elements are interchanged") and LinkE ("a
+  discourse link between different statements"); OthE from the end of Section 2.
+- Six rules: absent from the article is OutE; the right action by the wrong or swapped participant
+  is EntE; the wrong tense or status of one event is PredE, and LinkE needs two statements; a
+  number that is a participant's property is EntE, a date, time, place or occasion CircE; with
+  several errors, the one the checker's note names first; OthE last.
+- The reason before the category in the reply schema.
+- Eight worked examples, each a full input with its answer:
+  - **Five from FRANK's published XSum annotations** (github.com/artidoro/frank, MIT licence),
+    one each for PredE, EntE, CircE, OutE and GramE. Each sentence was given that one category by
+    all three FRANK annotators; among those, the shortest article. The 13 FRANK articles that are
+    in our 500-article evaluation sample (2 of them among the check's 100) were excluded. Article
+    and summary are FRANK's text (an escaping backslash before apostrophes removed); the claim,
+    evidence, note and reason are ours.
+  - **Three constructed**, for CorefE, LinkE and a wrong tense (PredE): invented names and places,
+    topics not in our data (a lighthouse, an orchid, a steam railway). Checked on 2026-11-22
+    against the 500 evaluation articles, the check's 1,100 summaries and its 6,999 claims: highest
+    TF-IDF cosine 0.19, and no invented name or topic word occurs in any of them.
+  - No OthE example: FRANK's data has no sentence its annotators agree is OthE.
+- About 3,400 tokens; the full run costs about $10 at Sonnet 4.5's list price (an estimate).
+
+**Human check: "Not an Error".** Sameer may also mark a claim NE (FRANK's "Not an Error") when the
+claim Opus flagged is not wrong; the ground truth labelled whole outputs, not claims. NE claims
+are counted and left out of the agreement and kappa. Sonnet still chooses one of the eight.
 
 **Paper:** a short subsection in Results, with one table (FRANK type rates per 100 outputs, T0 /
 T1 / T5) and the human agreement. FRANK goes into `references.bib` (Pagnoni, Balachandran and

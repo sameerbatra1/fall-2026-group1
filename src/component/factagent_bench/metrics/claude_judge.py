@@ -14,7 +14,7 @@ does not stop a paid run. Credentials come from the standard AWS chain and are n
 from __future__ import annotations
 
 import json
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
@@ -394,6 +394,341 @@ single statement.
 5. Use OthE only when no other category fits.""",
 )
 
+#: v3's worked examples (D-245): five from FRANK's published XSum annotations (Pagnoni et al.,
+#: 2021; MIT licence), each a sentence its three annotators gave one category, from an article
+#: outside the evaluation sample; their article and summary are FRANK's (an escaping backslash
+#: before apostrophes removed), the claim, evidence, note and reason are ours. Three are
+#: constructed for CorefE, LinkE and a wrong tense, with invented names and topics checked
+#: against the evaluation articles, outputs and claims (highest TF-IDF cosine 0.19).
+_ERROR_TYPE_EXAMPLES_V3: tuple[dict[str, str], ...] = (
+    {
+        "source": "FRANK 35082344 (TranS2S), three annotators: PredE",
+        "category": "PredE",
+        "article": (
+            "The venture's backers include Tesla Motors and SpaceX CEO Elon Musk, "
+            "Paypal co-founder Peter Thiel, Indian tech giant Infosys and Amazon "
+            "Web Services.Open AI says it expects its research - free from "
+            'financial obligations - to focus on a "positive human '
+            'impact".Scientists have warned that advances in AI could ultimately '
+            "threaten humanity.Mr Musk recently told students at the Massachusetts "
+            "Institute of Technology (MIT) that AI was humanity's \"biggest "
+            'existential threat".Last year, British theoretical physicist Stephen '
+            'Hawking told the BBC AI could potentially "re-design itself at an ever '
+            'increasing rate", superseding humans by outpacing biological '
+            "evolution.However, other experts have argued that the risk of AI "
+            "posing any threat to humans remains remote.A statement on OpenAI's "
+            'website said the venture aims "to advance digital intelligence in the '
+            "way that is most likely to benefit humanity as a whole, unconstrained "
+            'by a need to generate financial return"."It\'s hard to fathom how much '
+            "human-level AI could benefit society, and it's equally hard to imagine "
+            'how much it could damage society if built or used incorrectly."The '
+            'statement said AI "should be an extension of individual human wills '
+            "and, in the spirit of liberty, as broadly and evenly distributed as is "
+            'possible safely".It said only a tiny fraction of the $1bn pledged '
+            "would be spent in the next few years."
+        ),
+        "summary": (
+            "one of the world's biggest physicists has warned that artificial "
+            "intelligence could be used in humans."
+        ),
+        "claim": (
+            "One of the world's biggest physicists has warned that artificial "
+            "intelligence could be used in humans."
+        ),
+        "evidence": (
+            "Last year, British theoretical physicist Stephen Hawking told the BBC "
+            'AI could potentially "re-design itself at an ever increasing rate", '
+            "superseding humans by outpacing biological evolution."
+        ),
+        "note": (
+            "Hawking warned that AI could supersede humans, not that it could be " "used in humans."
+        ),
+        "reason": (
+            "The action is wrong: the physicist warned that AI could supersede "
+            "humans, not that it could be used in humans."
+        ),
+    },
+    {
+        "source": "constructed",
+        "category": "PredE",
+        "article": (
+            "The Ferrow Valley steam railway reopened on Saturday after a two-year "
+            "closure for track repairs. More than 600 passengers rode the first "
+            "trains, the railway's trust said. The line, built in 1894, runs for "
+            "five miles between Ferrow and Dunmere. The trust plans to add a dining "
+            "carriage next year."
+        ),
+        "summary": (
+            "A heritage steam railway is to reopen after a two-year closure for "
+            "track repairs, its trust has said."
+        ),
+        "claim": "The steam railway is to reopen.",
+        "evidence": (
+            "The Ferrow Valley steam railway reopened on Saturday after a two-year "
+            "closure for track repairs."
+        ),
+        "note": (
+            "The railway has already reopened; the claim presents the reopening as "
+            "still to come."
+        ),
+        "reason": (
+            "The action is wrong: the claim says the railway is going to reopen, "
+            "but the article says it already reopened; a wrong tense or status of "
+            "one event is a predicate error, not a discourse link error."
+        ),
+    },
+    {
+        "source": "FRANK 36989435 (TranS2S), three annotators: EntE",
+        "category": "EntE",
+        "article": (
+            "The former Manchester City man, 30, won 61 caps for England after "
+            "making his senior debut in 2009.He was a squad member at two World "
+            "Cups and two European Championships but played just three minutes at "
+            "Euro 2016.\"The decision we've reached is about common sense. I wish "
+            "Sam [Allardyce], the players, staff and supporters success in the "
+            'future," Milner said.Milner also holds the record for the most capped '
+            "England Under-21 player, picking up 46 caps after making his first "
+            "appearance in 2004.He scored his first, and only, international goal "
+            "in England's 5-0 victory over Moldova at the 2014 Fifa World Cup "
+            "qualifiers."
+        ),
+        "summary": (
+            "new england manager sam allardyce has announced his retirement from "
+            "international football."
+        ),
+        "claim": ("Sam Allardyce has announced his retirement from international " "football."),
+        "evidence": (
+            "\"The decision we've reached is about common sense. I wish Sam "
+            '[Allardyce], the players, staff and supporters success in the future," '
+            "Milner said."
+        ),
+        "note": (
+            "It is Milner who retired from international football; Allardyce is the "
+            "manager he wished well."
+        ),
+        "reason": (
+            "A participant is wrong: the retirement is in the article, but it is "
+            "James Milner's, not Sam Allardyce's."
+        ),
+    },
+    {
+        "source": "FRANK 33945697 (PtGen), three annotators: CircE",
+        "category": "CircE",
+        "article": (
+            "The service, held to mark the surrender of Japan at the end of World "
+            "War Two, was led by Reverend Canon Bob White.The event included "
+            "readings from Burma veterans and a performance from the Portsmouth "
+            "Military Wives Choir.The service saw wreaths laid at the war memorial, "
+            "including one on behalf of the city placed by the Lord Mayor of "
+            "Portsmouth, councillor Frank Jonas.Council leader Donna Jones said: "
+            "\"It's important for communities to commemorate events such as "
+            'these."The ceremonies in the city provide a poignant opportunity to '
+            'reflect and remember."A special VJ Day Choral Evensong was due to take '
+            "place from 18:00 BST at Portsmouth Cathedral on Sunday."
+        ),
+        "summary": (
+            "a memorial service has been held to mark the 100th anniversary of the "
+            "war memorial of the city's war memorial."
+        ),
+        "claim": ("The memorial service marked the 100th anniversary of the war memorial."),
+        "evidence": (
+            "The service, held to mark the surrender of Japan at the end of World "
+            "War Two, was led by Reverend Canon Bob White."
+        ),
+        "note": (
+            "The service marked the surrender of Japan at the end of World War Two, "
+            "not a 100th anniversary."
+        ),
+        "reason": (
+            "The circumstance is wrong: the service marked the surrender of Japan "
+            "at the end of World War Two, not a 100th anniversary."
+        ),
+    },
+    {
+        "source": "constructed",
+        "category": "CorefE",
+        "article": (
+            "Volunteers have finished restoring the lighthouse at Kestrel Point, "
+            "which had stood empty since 1987. Maya Ortiz, who led the project, "
+            "said the work took four years and was paid for by donations from "
+            "residents. Her colleague Tom Reyes rebuilt the lamp room by hand. The "
+            "keeper's cottage will open to visitors in the spring, and Ms Ortiz "
+            "said she hoped schools would use it for lessons about the coast."
+        ),
+        "summary": (
+            "Volunteers led by Maya Ortiz have restored a lighthouse that stood "
+            "empty for decades, and he rebuilt the lamp room by hand."
+        ),
+        "claim": "He rebuilt the lamp room by hand.",
+        "evidence": "Her colleague Tom Reyes rebuilt the lamp room by hand.",
+        "note": (
+            "In the summary 'he' can only point to Maya Ortiz; the article says Tom "
+            "Reyes, who the summary never names, did this."
+        ),
+        "reason": (
+            "The reference is wrong: 'he' has no antecedent in the summary except "
+            "Maya Ortiz, while the article says her colleague Tom Reyes rebuilt the "
+            "lamp room."
+        ),
+    },
+    {
+        "source": "constructed",
+        "category": "LinkE",
+        "article": (
+            "A rare orchid has flowered at Brannock Botanic Garden for the first "
+            "time in 30 years. In a separate development, the garden opened a new "
+            "glasshouse in March, paid for by a lottery grant. Head gardener Priya "
+            "Nair said staff did not know why the orchid had flowered this year. "
+            "The plant is native to the cloud forests of the Andes."
+        ),
+        "summary": (
+            "A rare orchid has flowered for the first time in 30 years thanks to a "
+            "botanic garden's new glasshouse."
+        ),
+        "claim": "The orchid flowered because of the new glasshouse.",
+        "evidence": (
+            "Head gardener Priya Nair said staff did not know why the orchid had "
+            "flowered this year."
+        ),
+        "note": (
+            "The article reports the flowering and the glasshouse separately and "
+            "says the reason for the flowering is unknown."
+        ),
+        "reason": (
+            "The link between statements is wrong: the article mentions both the "
+            "flowering and the glasshouse but says the cause of the flowering is "
+            "unknown, so 'thanks to' adds a causal link it does not give."
+        ),
+    },
+    {
+        "source": "FRANK 38955255 (TConvS2S), three annotators: OutE",
+        "category": "OutE",
+        "article": (
+            "Share this "
+            "withEmailFacebookMessengerMessengerTwitterPinterestWhatsAppLinkedInCopy "
+            "this linkIt issued a yellow warning of wind, saying gusts of up to "
+            "75mph (120kmph) could occur locally, particularly to the west of the "
+            "mountains.It added the unusual easterly direction could add to the "
+            "impact of the winds.Forecasters said disruption to travel on roads and "
+            "at sea was likely.The affected counties are Conwy, Anglesey, Gwynedd, "
+            "Pembrokeshire, Carmarthenshire, Ceredigion and Powys.Gusts overnight "
+            "brought a tree down in Menai Bridge on Anglesey, closing one of the "
+            "main routes into the town.The council said Telford Road was expected "
+            "to remain closed for most of Monday to allow clean-up work to be "
+            "carried out."
+        ),
+        "summary": (
+            "hundreds of people have been warned to expect disruption after a wind "
+            "turbine was spotted off the coast of pembrokeshire."
+        ),
+        "claim": "A wind turbine was spotted off the coast of Pembrokeshire.",
+        "evidence": (
+            "The affected counties are Conwy, Anglesey, Gwynedd, Pembrokeshire, "
+            "Carmarthenshire, Ceredigion and Powys."
+        ),
+        "note": "The article mentions no wind turbine; it is about a wind warning.",
+        "reason": (
+            "Content the article does not contain: no wind turbine is mentioned "
+            "anywhere in the article."
+        ),
+    },
+    {
+        "source": "FRANK 38765314 (PtGen), three annotators: GramE",
+        "category": "GramE",
+        "article": (
+            "The Dons loaned Smith, 21, to United in July and he has five goals "
+            "this season.Scotland Under-21 cap Smith made his Aberdeen debut in "
+            "2012 and has scored four times in 89 appearances for the Pittodrie "
+            'side."It\'s a brilliant acquisition for us," boss Jack Ross told St '
+            "Mirren's official website.\"Cammy is a really good player and someone I "
+            "didn't think we'd be able to get because he was at Dundee United.\"He's "
+            "a good, mature boy and I think he'll be a good fit and gives us "
+            'another option in the attacking area."Championship bottom side St '
+            "Mirren host Falkirk on Saturday."
+        ),
+        "summary": (
+            "st mirren have signed aberdeen winger cammy smith for an undisclosed "
+            "fee on a two-year deal. his place in the new season."
+        ),
+        "claim": "his place in the new season.",
+        "evidence": "",
+        "note": "Not a sentence; it cannot be checked against the article.",
+        "reason": (
+            "The grammar: the claim is a fragment with no verb, so its meaning "
+            "cannot be made out."
+        ),
+    },
+)
+
+#: v3: FRANK's descriptions word for word (Table 1, and the EntE and LinkE paragraphs of its
+#: Section 2), rules that break FRANK's ties, eight worked examples in the reply format, and the
+#: reason asked before the category (D-245). v2 left all 20 pilot answers unchanged: with the
+#: category first, the label came before any reasoning.
+_ERROR_TYPE_V3_HEAD = """\
+You classify a factual error in a news summary with the FRANK typology of Pagnoni et al. (2021).
+
+You get a news article, a summary of it, and one claim from the summary. A checker has already \
+found that the article does not support the claim, and gives the closest article text (evidence) \
+and a note on what is wrong. Do not judge again whether the claim is supported: take it as an \
+error, and decide which one category best describes it.
+
+The categories, quoted from FRANK (Table 1: code, name, description):
+- PredE, Relation Error: "The predicate in the summary statement is inconsistent with the source \
+article."
+- EntE, Entity Error: "The primary arguments (or their attributes) of the predicate are wrong."
+- CircE, Circumstance Error: "The additional information (like location or time) specifying the \
+circumstance around a predicate is wrong."
+- CorefE, Coreference Error: "A pronoun/reference with wrong or non-existing antecedent."
+- LinkE, Discourse Link Error: "Error in how multiple statements are linked together in the \
+discourse (for example temporal ordering/causal link)."
+- OutE, Out of Article Error: "The statement contains information not present in the source \
+article."
+- GramE, Grammatical Error: "The grammar of the sentence is so wrong that it becomes meaningless."
+- OthE, Others: "for factually errors that do not correspond to any of the above categories".
+
+FRANK adds on EntE: "Category EntE captures errors where the primary arguments (like entities) of \
+the predicate are wrong or have the wrong attributes, although the relation was expressed in the \
+original text. More generally, these account for cases where the core frame elements in a frame \
+are wrong. This also captures directionality errors where the elements are interchanged (similar \
+to agent-patient swap)."
+
+FRANK adds on LinkE: "Category LinkE encompasses errors involving a discourse link between \
+different statements. These include errors of incorrect temporal ordering or incorrect discourse \
+links (e.g. RST relations, discourse connectors) between statements."
+
+How to decide:
+1. If the article does not mention the fact at all, choose OutE, even when the fact is a name, a \
+number, a time or a place. Choose PredE, EntE, CircE, CorefE or LinkE only when the article gives \
+the fact and the claim gets it wrong.
+2. If the action is right but the wrong participant does it or undergoes it, or two participants \
+are swapped (the wrong winner, speaker, team or victim), choose EntE, not PredE.
+3. If the tense or status of one event is wrong (it is said to be coming when it has happened, or \
+considered when it was done), choose PredE. LinkE needs two statements or events and a wrong \
+link between them: a cause, reason, consequence or order the article does not state, or says is \
+unknown.
+4. A number that is a property of a participant (an age, a score, a count, an amount) is EntE; a \
+date, time, duration, place or occasion is CircE.
+5. If the claim has more than one error, classify the one the checker's note names first.
+6. Use OthE only when no other category fits.
+
+Answer in this order. First, the reason: name the one element that is wrong (the action or \
+relation, a participant or its property, the time, place or manner, a reference, the link \
+between statements, content the article does not contain, or the grammar), and say in one \
+sentence what is wrong with it. Then the category that this element and the rules give.
+
+Worked examples follow, each with its input and the answer. Five are from FRANK's own annotated \
+summaries; three are invented."""
+
+
+def _worked_examples(examples: Sequence[Mapping[str, str]]) -> str:
+    """The examples as the labeler sees an input, each followed by its answer."""
+    blocks = []
+    for index, example in enumerate(examples, 1):
+        answer = json.dumps({"reason": example["reason"], "category": example["category"]})
+        blocks.append(f"Example {index}:\n{_ERROR_TYPE_USER.format(**example)}\n\nAnswer: {answer}")
+    return "\n\n".join(blocks)
+
+
 #: Prompt version -> system instruction. ``error_types.prompt_version`` selects one.
 ERROR_TYPE_PROMPTS: dict[str, str] = {
     "xsum_error_type@v1": _ERROR_TYPE_V1,
@@ -405,14 +740,31 @@ _ERROR_TYPE_USER = (
     "<claim>\n{claim}\n</claim>\n\n<evidence>\n{evidence}\n</evidence>\n\n<note>\n{note}\n</note>"
 )
 
-_ERROR_TYPE_SCHEMA: dict[str, Any] = {
-    "type": "object",
-    "properties": {
+ERROR_TYPE_PROMPTS["xsum_error_type@v3"] = (
+    f"{_ERROR_TYPE_V3_HEAD}\n\n{_worked_examples(_ERROR_TYPE_EXAMPLES_V3)}"
+)
+
+
+def _error_type_schema(reason_first: bool) -> dict[str, Any]:
+    """The reply schema; the API writes the properties in the order given (D-245, v3)."""
+    fields = {
         "category": {"type": "string", "enum": list(ERROR_TYPES)},
         "reason": {"type": "string"},
-    },
-    "required": ["category", "reason"],
-    "additionalProperties": False,
+    }
+    order = ["reason", "category"] if reason_first else ["category", "reason"]
+    return {
+        "type": "object",
+        "properties": {name: fields[name] for name in order},
+        "required": order,
+        "additionalProperties": False,
+    }
+
+
+#: Prompt version -> reply schema: v1 and v2 put the category first, v3 the reason.
+_ERROR_TYPE_SCHEMAS: dict[str, dict[str, Any]] = {
+    "xsum_error_type@v1": _error_type_schema(reason_first=False),
+    "xsum_error_type@v2": _error_type_schema(reason_first=False),
+    "xsum_error_type@v3": _error_type_schema(reason_first=True),
 }
 
 
@@ -475,6 +827,7 @@ class ErrorTypeLabeler:
     ) -> None:
         try:
             self._system = ERROR_TYPE_PROMPTS[prompt_version]
+            self._schema = _ERROR_TYPE_SCHEMAS[prompt_version]
         except KeyError:
             raise MetricError(
                 f"unknown error_types.prompt_version {prompt_version!r}; "
@@ -520,7 +873,7 @@ class ErrorTypeLabeler:
                     max_tokens=self._max_tokens,
                     system=self._system,
                     messages=[{"role": "user", "content": content}],
-                    output_config={"format": {"type": "json_schema", "schema": _ERROR_TYPE_SCHEMA}},
+                    output_config={"format": {"type": "json_schema", "schema": self._schema}},
                     # As ClaudeJudge: Bedrock takes a temperature for Sonnet 4.5 (D-176).
                     extra_body={"temperature": self._temperature},
                 )

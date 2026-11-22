@@ -16,7 +16,8 @@ Stages (``error_types.stage``):
   category's share of the claims. ``human_check.csv`` lists the claims drawn for the blind human
   check, without system, backbone or category.
 - ``agreement`` compares a full run's categories with the human's (percent agreement, Cohen's
-  kappa, confusion) and calls no model.
+  kappa, confusion) and calls no model. The human may also mark a claim ``NE``, FRANK's "Not an
+  Error"; agreement is computed on the claims the human calls errors.
 
 Usage (``pilot`` and ``full`` bill Amazon Bedrock)::
 
@@ -53,6 +54,7 @@ from .hypotheses import benjamini_hochberg, bootstrap_p
 __all__ = [
     "ErrorTypeAgreement",
     "ErrorTypes",
+    "NOT_AN_ERROR",
     "TypedClaim",
     "allocate",
     "cohen_kappa_multi",
@@ -61,6 +63,10 @@ __all__ = [
 ]
 
 logger = get_logger(__name__)
+
+#: FRANK's "Not an Error": the human's label for a claim that is not wrong (D-245). Only the human
+#: may give it; the labeler always picks one of :data:`ERROR_TYPES`.
+NOT_AN_ERROR = "NE"
 
 #: The columns of ``human_check.csv``; the human fills the last two.
 _HUMAN_COLUMNS = (
@@ -581,6 +587,9 @@ class ErrorTypeAgreement:
         Raises:
             AnalysisError: If the label run is not a full run, or the human's file does not cover
                 exactly its human check or gives an unknown category.
+
+        The human may mark a claim ``NE`` (not an error). Those claims are counted, and agreement
+        and kappa are computed on the claims the human calls errors.
         """
         labels_dir = self._repo_root / self._et.labels_run
         summary, manifest, raw = _read_run(labels_dir)
@@ -594,7 +603,7 @@ class ErrorTypeAgreement:
         human: dict[str, str] = {}
         for r in _csv_rows(human_raw):
             value = r["human_category"].strip()
-            if value not in ERROR_TYPES:
+            if value not in (*ERROR_TYPES, NOT_AN_ERROR):
                 raise AnalysisError(f"{r['check_id']}: unknown category {value!r}")
             if r["check_id"] in human:
                 raise AnalysisError(f"{r['check_id']} is labelled twice")
@@ -602,8 +611,11 @@ class ErrorTypeAgreement:
         if set(human) != set(drawn):
             raise AnalysisError("the human's labels do not cover exactly the human check")
         pairs = [(machine[i], human[i]) for i in drawn]
-        a, b = [x for x, _ in pairs], [y for _, y in pairs]
-        confusion = {m: {h: 0 for h in ERROR_TYPES} for m in ERROR_TYPES}
+        errors = [(x, y) for x, y in pairs if y != NOT_AN_ERROR]
+        if not errors:
+            raise AnalysisError("the human marked every drawn claim not an error")
+        a, b = [x for x, _ in errors], [y for _, y in errors]
+        confusion = {m: {h: 0 for h in (*ERROR_TYPES, NOT_AN_ERROR)} for m in ERROR_TYPES}
         for x, y in pairs:
             confusion[x][y] += 1
         extra = {
@@ -618,13 +630,16 @@ class ErrorTypeAgreement:
                 run.metrics.write({"check_id": check_id, "labeler": x, "human": y})
             run.add_summary(
                 n=len(pairs),
-                percent_agreement=100.0 * sum(x == y for x, y in pairs) / len(pairs),
+                not_an_error=len(pairs) - len(errors),
+                n_errors=len(errors),
+                percent_agreement=100.0 * sum(x == y for x, y in errors) / len(errors),
                 cohen_kappa=cohen_kappa_multi(a, b),
                 confusion_labeler_by_human=confusion,
                 agreement_by_labeler_category={
                     c: {
                         "n": sum(x == c for x in a),
                         "agree": sum(x == y == c for x, y in pairs),
+                        "not_an_error": sum(x == c and y == NOT_AN_ERROR for x, y in pairs),
                     }
                     for c in ERROR_TYPES
                 },
