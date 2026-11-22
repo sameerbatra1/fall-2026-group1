@@ -9571,3 +9571,37 @@ no generation.
 `data/tier3_ragtruth_summary.yaml`, `topology/t2_critique_revise.yaml`;
 `src/shellscripts/run_t2_sweep.sh`
 **Supersedes:** `src/shellscripts/run_t2_asqa.sh` (launcher only; D-238's prompts are unchanged)
+
+### D-248 · 2026-11-22 · Preamble check: Llama's CNN/DM summaries re-scored with their "Here is a … summary:" line removed
+
+*Instructor Review #9 asked for a decision on Llama's preambles (LLAMA-PREAMBLE). The benchmark has always scored outputs as written; no entry recorded that, and no run measured what the preamble does to the gains.*
+
+**What is measured** (counted 2026-11-22 from the runs the cost configs list; prefix match on "Here is / Here's / Sure / Certainly / Below is"):
+
+| Llama-3.1-8B, CNN/DM | Outputs with a preamble | MiniCheck with / without (different articles) |
+| --- | --- | --- |
+| T0 | 904 of 1,500 (60.3%) | 0.733 / 0.832 |
+| T1 Self-Refine | 8.7% | 0.772 / 0.812 |
+| T2 Critique-Revise | 1.6% | 0.730 / 0.863 |
+| T3 debate, T4 PEV | 0% | — |
+| T5 RL-trained | 68.3% | 0.770 / 0.869 |
+
+XSum: 0% on every backbone. SAMSum: Llama 7.7%, Qwen 3.0%, Mistral 1.3%. CNN/DM Mistral and Qwen: 0%. Almost every preamble is one line: "Here is a three-sentence summary of the article:" (1,505) or "Here is a summary of the article in three sentences:" (544), then a blank line.
+
+**The concern:** on Llama CNN/DM, T0 and T5 keep the preamble, while T1, T2 and T4 drop it. If MiniCheck scores the preamble line low, part of T1, T2 and T4's gain over T0 there comes from dropping it, and T5's gain is understated. The with/without gap above compares different articles, so it cannot settle this.
+
+**Decision (approved by Sameer 2026-11-22 before the code was written):**
+- **Main rule unchanged:** every output is scored as written. The published tables stay as they are.
+- **Sensitivity check:** the 18 Llama CNN/DM runs of the cost config (T0–T5, seeds 0–2) are re-scored with MiniCheck, the headline metric, with the preamble removed.
+- **Strip rule:** the output's first line is removed, with the blank lines after it, when that line starts with "Here is" or "Here's" and ends with a colon, and text follows. Nothing else is changed.
+  This catches all 2,082 preambles the prefix count finds (T0 904, T1 130, T2 24, T5 1,024; T3 and T4 none).
+- **Scoring:** every output with a preamble is scored twice, as written and stripped. Outputs without one keep the score their run recorded. The as-written re-scores must match the recorded scores within 0.02, or the run fails, as in D-206.
+- **Report:**
+  - each topology's mean MiniCheck as written and with preambles stripped;
+  - each topology's gain over T0 both ways (an article's seeds averaged first, paired bootstrap over the 500 articles, 10,000 resamples, seed 123, D-115);
+  - the change in each gain.
+- **Code:** `benchmarks/preamble_control.py`, reusing `rescoring.py` (D-206, D-208). Config `src/configs/analysis/preamble_llama_cnndm.yaml`, entrypoint `src/score_preamble_control.py`, tests with fake scores (20), and progress lines in the log while it scores.
+- **Run:** GPU, MiniCheck only, 4,164 texts (2,082 outputs with a preamble, each scored twice); Sameer starts it.
+
+**Approved:** Sameer, 2026-11-22
+**Config:** `src/configs/analysis/preamble_llama_cnndm.yaml`
