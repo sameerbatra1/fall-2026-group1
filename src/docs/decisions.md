@@ -10076,6 +10076,10 @@ runs are dirty by design and are not cited, rows `error_types_xsum_pilot_v3_draf
   - No OthE example: FRANK's data has no sentence its annotators agree is OthE.
 - About 3,400 tokens; the full run costs about $10 at Sonnet 4.5's list price (an estimate).
 
+**Pilot of v3** (`20261122_053101_xsum_error_types_pilot_seed0`, `success`, clean at `bb66ca8`):
+20 of 20 labelled, none failed or retried; every category equal to the third draft's; 88,207
+input and 919 output tokens.
+
 **Human check: "Not an Error".** Sameer may also mark a claim NE (FRANK's "Not an Error") when the
 claim Opus flagged is not wrong; the ground truth labelled whole outputs, not claims. NE claims
 are counted and left out of the agreement and kappa. Sonnet still chooses one of the eight.
