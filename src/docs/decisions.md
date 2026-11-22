@@ -10090,3 +10090,83 @@ Tsvetkov, NAACL 2021).
 
 **Approved:** Sameer, 2026-11-22
 **Config:** `src/configs/analysis/error_types_xsum.yaml`, `src/configs/analysis/error_types_xsum_pilot.yaml`
+
+### D-246 · 2026-11-22 · Error analysis results (D-245): T5 makes fewer errors of every common type, so the mix stays the same; about 40% of unsupported claims are wrong entities; Sonnet and Sameer agree moderately (κ 0.44), most often splitting "not in the article" from a wrong frame
+
+*Results of D-245. Prompt `xsum_error_type@v3`, Sonnet 4.5 on Bedrock.*
+
+**Runs**, all `success`, clean:
+- pilot of v3: `20261122_053101_xsum_error_types_pilot_seed0` (at `bb66ca8`), as recorded in D-245;
+- full run: `20261122_053148_xsum_error_types_seed0` (at `137d012`). All 658 claims were labelled, none
+  failed or retried. It used 2,868,522 input and 31,729 output tokens and took 136 s;
+- agreement: `20261122_065559_xsum_error_types_agreement_seed0` (at `3b7242b`). It reads the full
+  run and Sameer's labels (`src/docs/human_labels/d245_error_types.csv`, 2026-11-22) and calls no
+  model.
+
+**Sonnet's categories, all 658 claims:** EntE 272 (41%), PredE 142 (22%), OutE 118 (18%),
+CircE 72 (11%), LinkE 54 (8%). Sonnet gave no CorefE, GramE or OthE.
+
+**The mix of error types hardly differs by system** (share of each system's unsupported claims):
+
+| System | Claims | EntE | PredE | OutE | CircE | LinkE |
+| --- | --- | --- | --- | --- | --- | --- |
+| T0 | 293 | 40% | 20% | 22% | 12% | 6% |
+| T1 | 161 | 43% | 22% | 16% | 9% | 10% |
+| T5 | 204 | 41% | 23% | 15% | 11% | 10% |
+
+**Errors per 100 outputs** (each system on the same 100 articles):
+
+| Backbone | T0 | T1 | T5 |
+| --- | --- | --- | --- |
+| Llama | 44 | 31 | 31 |
+| Mistral | 69 | 79 | 63 |
+| Qwen 7B | 53 | 51 | 51 |
+| Qwen 1.5B | 127 | — | 59 |
+
+**Against T0** (errors per 100 outputs; paired bootstrap over the 100 articles, 10,000 resamples,
+seed 123; Benjamini-Hochberg at q = 0.05 over the 72 category cells, the totals left out):
+
+| Comparison | All errors | EntE | PredE | OutE | CircE | LinkE |
+| --- | --- | --- | --- | --- | --- | --- |
+| T5, pooled (4 backbones) | -22.2 [-30.8, -14.0] | -8.5 [-14.5, -2.0] | -3.0 [-7.5, +1.5] | **-8.2 [-12.2, -4.5]** | -3.0 [-6.8, +0.5] | +0.5 [-2.2, +3.2] |
+| T5, Qwen 1.5B | -68.0 [-88.0, -48.0] | **-23.0 [-37.0, -10.0]** | **-14.0 [-24.0, -4.0]** | **-21.0 [-31.0, -12.0]** | -11.0 [-22.0, -1.0] | +1.0 [-5.0, +7.0] |
+| T5, Llama | -13.0 [-26.0, -1.0] | -8.0 [-17.0, +1.0] | -2.0 [-8.0, +3.0] | -6.0 [-12.0, +0.0] | +2.0 [-3.0, +7.0] | +1.0 [-2.0, +5.0] |
+| T5, Mistral | -6.0 [-23.0, +11.0] | +1.0 [-10.0, +12.0] | +1.0 [-8.0, +10.0] | -4.0 [-13.0, +4.0] | -4.0 [-10.0, +2.0] | +0.0 [-6.0, +6.0] |
+| T5, Qwen 7B | -2.0 [-13.0, +9.0] | -4.0 [-13.0, +5.0] | +3.0 [-5.0, +11.0] | -2.0 [-8.0, +3.0] | +1.0 [-3.0, +6.0] | +0.0 [-4.0, +4.0] |
+| T1, pooled (3 backbones) | -1.7 [-9.3, +5.7] | -0.3 [-4.7, +4.0] | +2.3 [-0.7, +5.3] | -4.3 [-8.0, -1.0] | -0.7 [-3.0, +1.7] | +1.3 [-1.0, +4.0] |
+| T1, Llama | -13.0 [-25.0, -3.0] | -4.0 [-12.0, +3.0] | -3.0 [-7.0, +0.0] | **-8.0 [-14.0, -3.0]** | +0.0 [-4.0, +4.0] | +2.0 [-2.0, +6.0] |
+| T1, Mistral | +10.0 [-5.0, +25.0] | +4.0 [-6.0, +14.0] | +8.0 [+2.0, +15.0] | -4.0 [-10.0, +2.0] | +0.0 [-5.0, +5.0] | +2.0 [-3.0, +7.0] |
+| T1, Qwen 7B | -2.0 [-9.0, +5.0] | -1.0 [-6.0, +4.0] | +2.0 [-3.0, +7.0] | -1.0 [-6.0, +4.0] | -2.0 [-5.0, +0.0] | +0.0 [-4.0, +4.0] |
+
+Bold: significant after Benjamini-Hochberg. Five of the 72 cells are significant: T5 pooled OutE;
+T5 Qwen 1.5B EntE, PredE and OutE; T1 Llama OutE. T1 was not run on Qwen 1.5B, so the two pooled
+rows cover different backbones.
+
+**Human check** (60 claims, drawn by Sonnet's category, labelled blind by Sameer):
+- 4 marked NE (not an error). The agreement below is on the other 56.
+- **Agreement 53.6%, Cohen's κ 0.44.**
+- Sonnet's OutE is the most reliable: Sameer agreed on 10 of 12. PredE is the least: 3 of 12.
+- The largest disagreement: 10 claims Sonnet called a frame error (3 PredE, 3 EntE, 2 CircE, 2
+  LinkE), Sameer called OutE.
+- Sameer used CorefE 3 times, GramE 4 times and OthE once; Sonnet used none of them.
+- The full confusion table is in the agreement run's `summary.json`.
+- Labels are kept exactly as Sameer wrote them.
+
+**What the results say:**
+- **Training lowers the number of errors, not their kind.** T5 has 22 fewer errors per 100
+  outputs than T0, pooled over four backbones, and the shares of the five types barely move.
+- **The drop is mostly on the 1.5B model** (127 to 59 per 100). On the 7–8B models, T5 removes 13
+  (Llama), 6 (Mistral) and 2 (Qwen 7B) errors per 100.
+- **OutE falls most clearly:** -8.2 per 100 pooled, the one pooled cell that survives
+  Benjamini-Hochberg. Since Sonnet labels some claims as frame errors that the human calls OutE,
+  this drop is, if anything, an underestimate.
+- **Self-refinement (T1) does not change the error count overall** (-1.7 pooled). It removes OutE on
+  Llama (-8.0), and adds PredE on Mistral (+8.0, not significant after correction).
+- **Wrong entities are the most common error for every system** (about 40%). On XSum, FRANK found
+  OutE and EntE the most frequent (Pagnoni et al., 2021, Section 4; summaries from 2018–2019
+  models). Here OutE comes third, after EntE and PredE. That gap may be partly the labeller, since
+  the human called OutE where Sonnet saw a frame error, and partly newer models.
+- **The categories are moderately reliable** (κ 0.44). The paper reports the human agreement beside
+  the table, and treats the split between OutE and the frame errors as the least certain.
+
+**Approved:** Sameer, 2026-11-22
