@@ -2597,6 +2597,14 @@ under `grpo_args`.
 
 ---
 
+### D-064 to D-067 · unused numbers
+
+*Added 2026-11-22 (Instructor Review #9, DNUM-COLLIDE2).*
+
+D-064 to D-067 were reserved for T2's decisions while T2 was on its own branch. T2's
+decisions reached main as D-227 to D-229 instead (#78), so these four numbers were never used. No
+entry, config or result refers to them.
+
 ### D-068 · 2026-10-15 · T5 XSum fine-tunes complete; no evaluation article in the training pool; actual peak memory; driver change
 
 **Decision:** The three runs below are T5 for XSum as D-060 defines it: each run's `checkpoint-625`,
@@ -9571,3 +9579,51 @@ no generation.
 `data/tier3_ragtruth_summary.yaml`, `topology/t2_critique_revise.yaml`;
 `src/shellscripts/run_t2_sweep.sh`
 **Supersedes:** `src/shellscripts/run_t2_asqa.sh` (launcher only; D-238's prompts are unchanged)
+
+### D-247 · 2026-11-22 · Old T2 XSum runs removed from `main`; kept in git history at `8eb2c05`
+
+*Instructor Review #9 (T2-STALE-RESULTS): "remove the old T2 runs that #114 put into results/".*
+
+**Decision (approved by Sameer 2026-11-22):** the 21 T2 XSum runs below are removed from
+`results/` on `main` by Sameer. They stay in the repository's history, unchanged: every one is
+present at commit `8eb2c05` (main, 2026-11-20, "Merge pull request #131"), and can be restored
+with `git checkout 8eb2c05 -- results/<run_id>`. No new folder is added to `main` (Review #9 counted
+the removal of `.dump/` as a fix).
+
+**Why:**
+- 3 runs at `d61990c` (2026-10-05) predate the T2 prompt fix: they send a system message, which
+  every later T2 run folds into the user message.
+- 18 runs at `3b979ed` and `4df6f60` (2026-10-17/18) are dirty (`manifest.git.dirty: true`), so
+  they cannot be cited.
+- None is in `src/run_matrix.csv`, `decisions.md`, any analysis config or the paper (checked
+  2026-11-22). The paper's T2 XSum numbers come from the clean runs merged with #78.
+- Leaving them in `results/` risks a wrong run reaching a table.
+
+**Note:** `demo/fig/demo_data.js` contains outputs copied from the three `d61990c` runs. Removing
+the folders does not break the demo, but the demo shows pre-fix T2 outputs; that is a separate fix.
+
+**Runs removed from `main`:**
+
+- `20261005_024028_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed0`
+- `20261005_065038_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed1`
+- `20261005_083325_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed2`
+- `20261017_220116_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed0`
+- `20261017_232446_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed1`
+- `20261018_004433_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed2`
+- `20261018_020441_t2_critique_revise_tier1_xsum_mistral-7b-instruct-v0.3_seed0`
+- `20261018_044236_t2_critique_revise_tier1_xsum_mistral-7b-instruct-v0.3_seed1`
+- `20261018_071740_t2_critique_revise_tier1_xsum_mistral-7b-instruct-v0.3_seed2`
+- `20261018_095133_t2_critique_revise_tier1_xsum_llama-3.1-8b-instruct_seed0`
+- `20261018_112730_t2_critique_revise_tier1_xsum_llama-3.1-8b-instruct_seed1`
+- `20261018_130050_t2_critique_revise_tier1_xsum_llama-3.1-8b-instruct_seed2`
+- `20261018_185951_t2_critique_revise_no_nli_tier1_xsum_qwen2.5-7b-instruct_seed0`
+- `20261018_192055_t2_critique_revise_no_nli_tier1_xsum_qwen2.5-7b-instruct_seed1`
+- `20261018_193922_t2_critique_revise_no_nli_tier1_xsum_qwen2.5-7b-instruct_seed2`
+- `20261018_195744_t2_critique_revise_no_nli_tier1_xsum_mistral-7b-instruct-v0.3_seed0`
+- `20261018_204036_t2_critique_revise_no_nli_tier1_xsum_mistral-7b-instruct-v0.3_seed1`
+- `20261018_212115_t2_critique_revise_no_nli_tier1_xsum_mistral-7b-instruct-v0.3_seed2`
+- `20261018_215959_t2_critique_revise_no_nli_tier1_xsum_llama-3.1-8b-instruct_seed0`
+- `20261018_223512_t2_critique_revise_no_nli_tier1_xsum_llama-3.1-8b-instruct_seed1`
+- `20261018_230710_t2_critique_revise_no_nli_tier1_xsum_llama-3.1-8b-instruct_seed2`
+
+**Approved:** Sameer, 2026-11-22
