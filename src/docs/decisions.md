@@ -9571,3 +9571,50 @@ no generation.
 `data/tier3_ragtruth_summary.yaml`, `topology/t2_critique_revise.yaml`;
 `src/shellscripts/run_t2_sweep.sh`
 **Supersedes:** `src/shellscripts/run_t2_asqa.sh` (launcher only; D-238's prompts are unchanged)
+
+### D-205 · 2026-11-29 · T6 cost without the credential wait: each edit is charged its editor calls and the instance hours it worked, not the hours it waited for new keys; T5's fine-tunes at the same hourly rate
+
+*D-208 reported each edit's cost twice, as recorded and "without key wait", and left the second to
+"D-205 once that rule is written". The paper quotes the second column, and no run computed it. This
+entry writes the rule and the run that computes it. The number was reserved on 2026-11-13; the
+entry is written on 2026-11-29, after every run it reads.*
+
+**Rule:**
+- **Editor:** the run's recorded `cost.editor_usd` (D-202 prices). Unchanged.
+- **Instance:** (`cost.wall_clock_s` − `credential_wait_s`) ÷ 3,600 × the recorded
+  `cost.instance_usd_per_hour`. `credential_wait_s` is the time the harness waited for valid AWS
+  credentials before an editor call (D-201): the machine was held, but the method was not working,
+  and the wait depends on the account's key rotation, not on T6. D-202 recorded the wait apart so
+  it could be taken out when comparing.
+- **Total:** editor + instance. The recorded total (D-202) is reported beside it.
+- **T5, for comparison:** each Llama-3.2-1B fine-tune's recorded `training_gpu_hours` (D-199) ×
+  the same rate. T5 makes no editor calls.
+- **Rate:** $1.212 per hour, g5.2xlarge on demand, us-east-1 (D-202). Every edit recorded this rate;
+  the run refuses an edit priced at another.
+- A source run that did not succeed, ran from a dirty tree, or lacks a cost field is refused.
+
+**Check** (worked out by hand from each run's `summary.json` on 2026-11-29; the run is the citable
+source and must reproduce these):
+
+| Edit (run) | Wait, h | Instance h worked | Editor | Instance | Total | Recorded total |
+| --- | --- | --- | --- | --- | --- | --- |
+| p10 (`20261112_203935`) | 3.17 | 2.27 | $16.41 | $2.75 | $19.15 | $23.00 |
+| p25 (`20261113_035047`) | 5.48 | 4.97 | $28.77 | $6.02 | $34.79 | $41.44 |
+| p50 seed 0 (`20261113_143244`) | 1.00 | 4.26 | $26.15 | $5.16 | $31.31 | $32.53 |
+| p50 seed 1 (`20261113_200516`) | 0.57 | 2.76 | $20.71 | $3.34 | $24.05 | $24.75 |
+| p50 seed 2 (`20261113_233926`) | 1.04 | 3.59 | $23.31 | $4.36 | $27.67 | $28.93 |
+
+T5 fine-tunes (`20261108_220313`, `20261109_180816`, `20261109_104043`): 12.32, 12.46 and 12.40
+GPU-h recorded. Paper draft 2 gives p10 as $19.16 because it adds the rounded parts.
+
+**Code:** `src/component/factagent_bench/benchmarks/edit_cost.py` (`EditCost`; reads
+`summary.json` and `manifest.json` only, generates nothing, CPU); `EditCostConfig` and
+`CostRunConfig` in `config/analysis.py`, section `edit_cost` in `ExperimentConfig`; entrypoint
+`src/score_edit_cost.py`; tests `src/tests/test_edit_cost.py`.
+
+**Run:** `edit_cost_t6_xsum`, CPU only; Sameer starts it.
+
+**Source:** D-199, D-201, D-202, D-208
+**Approved:** Sameer, 2026-11-29
+**Config:** `src/configs/analysis/edit_cost_t6_xsum.yaml`
+**Supersedes:** —
