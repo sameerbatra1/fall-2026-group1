@@ -53,7 +53,7 @@
 	supervised by\par
 	Amir Jafari
 
-	\vfill
+	\newpage
 	\begin{abstract}
 	    Multi-agent orchestration is reported to reduce hallucination, but the evidence comes from
 	    GPT-3.5- and GPT-4-class models, and every extra round is paid on every request.
@@ -71,7 +71,10 @@
 	    backbone; giving each role its own backbone does not help; extra tokens do not buy extra
 	    gain; and T5 gains 0.044 more than the average orchestrated topology. RL helps the 1.5B
 	    model five times more than the 7B (+0.162 against +0.031 on XSum), lifting it above the
-	    untrained 7B. At this scale, training once is the better buy than orchestrating on every
+	    untrained 7B. In an exploratory seventh condition (T6), a frontier model edits the weights
+	    of Llama-3.2-1B directly; four of five edits raise MiniCheck more than T5 does on that
+	    model, but mostly because the summaries claim less, name a topic or copy the article, not
+	    because more of their claims are correct. At this scale, training once is the better buy than orchestrating on every
 	    request.
 	\end{abstract}
 	\vfill
@@ -95,19 +98,27 @@ served on one NVIDIA A10G. It compares six conditions: a single agent (T0), Self
 Critique-Revise (T2), multi-agent debate (T3), a planner--executor--verifier pipeline (T4), and a
 single agent trained with GRPO for factual consistency (T5). All six run on the same frozen
 evaluation samples, scored by the same validated metrics, with token cost and latency recorded
-for every example. Following the instructor's ruling, T5 is
-also trained on a small model, Qwen2.5-1.5B-Instruct, with its own T0 baseline.
+for every example. To test whether the effect of training depends on model size, T5 is
+also trained on a small model, Qwen2.5-1.5B-Instruct, with its own T0 baseline. A seventh,
+exploratory condition (T6) asks whether training can be matched without any gradient step: a
+frontier model edits the weights of Llama-3.2-1B-Instruct directly.
 
 \paragraph{Contributions.}
 \begin{enumerate}[nosep]
 	\item A controlled benchmark of six topologies on the same frozen samples, backbones, decoding
 	settings and validated metrics, with token cost and latency recorded for every model call.
-	\item Evidence that a GRPO-trained single agent (T5) improves factual consistency on every backbone
-	tested, at the single agent's cost per request, and that the gain is largest on the smallest model.
+	\item Evidence that a GRPO-trained single agent (T5) improves factual consistency in 21 of its
+	24 dataset--backbone cells, including every backbone on XSum, at the single agent's cost per
+	request, and that the gain is largest on the smallest model. On the claim-checked XSum samples
+	it makes fewer unsupported claims of every common error type while keeping its supported ones
+	(Sections~\ref{sec:t6} and~\ref{sec:errors}).
 	\item Evidence that inference-time orchestration at this scale is backbone-dependent and
 	expensive: its mean gain is positive on Llama, smaller on Qwen and negative on Mistral; debate
 	never helps, whether its roles share one backbone or use three; and across topologies a larger
 	token budget does not bring a larger gain.
+	\item Exploratory evidence (T6) that editing a 1B model's weights directly can raise a held-out
+	faithfulness score more than training does without the summaries' claims becoming more correct,
+	so a rising score alone does not show a more faithful model.
 	\item A record of every run (\texttt{results/<run\_id>/}) behind every number in this paper.
 \end{enumerate}
 Section~\ref{sec:related} reviews related work, Section~\ref{sec:method} the method,
@@ -148,12 +159,10 @@ model call.
 	\item[\textbf{H5a}] Does training once (T5) beat orchestrating on every request, and after how
 	many requests does training become the cheaper choice?
 \end{itemize}
-Two further questions in the proposal, whether orchestration still helps an agent that has been
-trained (H5b) and whether that holds across backbones (H5c), were dropped before any result to keep
-the run count bounded; they remain future work. ELI5 was dropped from Tier~2 at the instructor's
-request, so ASQA is the only grounded long-form QA dataset. The small-model arm
-(Section~\ref{sec:results}) was added as an exploratory check and is not part of the confirmatory
-set.
+\paragraph{Exploratory questions.} Two further questions were added after the proposal and are
+reported as exploratory, outside the confirmatory set: whether the gain from training depends on
+model size (the small-model arm, Section~\ref{sec:small}), and whether editing a model's weights
+directly, with no gradient step, can match training (T6, Section~\ref{sec:t6}).
 
 % ------------------------------------------------------------------------------------------------------------------------
 \section{Related Work}
@@ -222,7 +231,13 @@ The authors compare several communication strategies and find that diverse role 
 essential: giving every agent the same role description degrades performance.
 FactAgent-Bench uses debate to produce outputs rather than to judge them. Its heterogeneous
 condition varies the underlying model family instead of the persona prompt, which tests a
-different source of diversity.
+different source of diversity. ReConcile \citep{chen-etal-2024-reconcile} also draws its
+discussants from different model families (ChatGPT, Bard and Claude2, on seven reasoning
+benchmarks), and its authors report that ``the diversity originating from different models is
+critical to its superior performance''; H3 asks whether that holds for 7--8B models on factual
+consistency. Our debaters also share one prompt and take no personas, the setting in which
+ChatEval's referees did worse, so our results do not test persona-diverse debate
+(Section~\ref{sec:limitations}).
 
 \begin{table}[ht]
 \centering
@@ -263,7 +278,10 @@ reward by producing summaries half as long as the reference, which the authors r
 that higher-capacity models are needed to resist reward hacking.
 Our RL condition (topology T5) uses the same kind of reference-free entailment reward, but trains
 7--8B instruction-tuned models with GRPO and compares the result against orchestration on the
-same samples.
+same samples. T5 guards against the same hack: its loss gives a short output no larger update
+(Section~\ref{sec:topologies}), and Section~\ref{sec:discussion} checks for shorter or emptier
+outputs where the runs record them: summary length on the two Qwen models and supported claims on
+Llama-3.2-1B.
 
 \paragraph{GRPO.}
 \citet{shao2024deepseekmath} introduce Group Relative Policy Optimization (GRPO) while training
@@ -348,7 +366,7 @@ answers ``What is the article about?''. Following the collection method of
 \citet{hermann2015teaching}, they gathered 226,711 BBC articles from 2010 to 2017. Each article
 comes with a professionally written introductory sentence, which serves as its summary. They also
 propose a topic-conditioned convolutional model. Because the task rewards abstraction over
-extraction, XSum became a standard testbed for hallucination
+extraction, XSum has been used to study hallucination, for example in
 \citep{maynez-etal-2020-faithfulness,roit-etal-2023-factually}.
 XSum is our primary Tier~1 dataset, and the only Tier~1 dataset whose training split the RL
 condition may use.
@@ -497,12 +515,13 @@ for Llama and 0.7 for Qwen), held fixed across topologies, with a 256-token cap 
 are sent one at a time. Each configuration is run with seeds 0, 1 and 2, which vary generation
 only, never the sample.
 
-\paragraph{Small-model arm.} Following the instructor's ruling, T5 is also trained and evaluated on
+\paragraph{Small-model arm.} To separate the effect of training from model size, T5 is also trained and evaluated on
 Qwen2.5-1.5B-Instruct, the same family, tokenizer and post-training as Qwen2.5-7B, so the two
 T5 arms differ only in size. It is quantized and trained exactly as the 7B, and decodes with its own
 shipped defaults (repetition penalty 1.1 against the 7B's 1.05).
 
 \subsection{Topologies}
+\label{sec:topologies}
 
 All topologies return the same result record: the final text, the token cost and latency of every
 model call, and the full message trace.
@@ -552,7 +571,11 @@ executes and Llama verifies, an assignment chosen on 100 held-out XSum validatio
 \citep{shao2024deepseekmath} using LoRA adapters \citep{hu2022lora} (rank 16, $\alpha = 32$) on
 10,000 XSum training articles that do not overlap the evaluation sample: 8 sampled summaries per
 article, 16 articles per step, 625 steps, learning rate $10^{-5}$ and KL coefficient 0.04. The
-reward is AlignScore \citep{zha-etal-2023-alignscore}, following entailment-reward training
+loss is divided by a constant rather than by each output's own length (Dr.~GRPO
+\citep{liu2025understanding}), so a short output with a high reward gets no larger update than a
+long one, the route by which an entailment reward is most easily gamed
+\citep{roit-etal-2023-factually}; on XSum, advantages are not divided by the group's standard
+deviation. The reward is AlignScore \citep{zha-etal-2023-alignscore}, following entailment-reward training
 \citep{roit-etal-2023-factually}. At evaluation T5 is T0's single call served with the final
 adapter, so it costs what T0 costs per request; training is paid once.
 On ASQA the reward follows \citet{huang2024training}: exact-match recall of the gold short
@@ -717,7 +740,8 @@ length: 167 questions with two sub-questions, 167 with three or four, and 166 wi
 over-represented, 33\% of the sample against 21\% of the development file. Questions are short
 (median 8 and at most 22 words in the development file). Each comes with ALCE's top five
 retrieved passages of 100 words each: 527 words per question at the median and 567 at most,
-titles included.
+titles included. ELI5, the second Tier~2 dataset in the proposal, was not run, so ASQA is the only
+grounded long-form QA dataset.
 
 % ------------------------------------------------------------------------------------------------------------------------
 \section{Results}
@@ -855,6 +879,7 @@ keep the scores as written.
 \end{table}
 
 \subsection{The small-model arm}
+\label{sec:small}
 
 RL helps Qwen2.5-1.5B five times more than Qwen2.5-7B (Table~\ref{tab:small}). After
 training, the 1.5B scores 0.738 on MiniCheck, above the 7B both before (0.647) and after (0.677)
@@ -910,96 +935,6 @@ rather than size alone.
 		\bottomrule
 	\end{tabular}
 \end{table}
-
-\subsection{T6: editing the weights directly (exploratory)}
-\label{sec:t6}
-
-Five edits were made, one each at 10 and 25 forward passes and three at 50
-(Table~\ref{tab:t6}). Each changes a small part of the model and costs \$23 to \$41 of editor calls,
-against 12.3 to 12.5 GPU-hours for a Llama-3.2-1B fine-tune. Four of the five raise MiniCheck, by up
-to +0.314, more than T5's three fine-tunes (+0.115 to +0.122). The editor's own notes say what
-each edit does. The 10-pass edit (p10) rewires three layer-15 MLP neurons so that 94\% of summaries
-open ``The article discusses'' and then name a topic rather than state what happened, and scales the
-embedding rows of ``,'' and ``.'' so that sentences are shorter: 22,512 weights in all. The 25-pass
-edit and the first 50-pass edit mainly make summaries stop sooner; the 25-pass gain disappears when
-length is held fixed. The other two 50-pass edits rewrite the instruction's token embeddings so the
-model reads ``Quote exactly only the main sentence'' or ``Copy exactly from the following article'':
-53\% and 11\% of their summaries are an article sentence word for word, against none for T0.
-
-\begin{table}[htbp]
-	\centering
-	\caption{T6 on Llama-3.2-1B, XSum: MiniCheck gain of each edit over T0 (95\% bootstrap CI, eval
-	seeds 0--2), the gain with the per-article change in length held fixed, and the editor's cost.
-	T0 scores 0.567; T5's three fine-tunes gain +0.115 to +0.122.}
-	\label{tab:t6}
-	\footnotesize\setlength{\tabcolsep}{3pt}
-	\begin{tabular}{llllll}
-		\toprule
-		Edit & Passes used & MiniCheck & Gain over T0 & Length held fixed & Editor cost \\
-		\midrule
-		p10 & 9 of 10 & 0.769 & \textbf{+0.202 [+0.177, +0.226]} & +0.184 & \$23.00 \\
-		p25 & 15 of 25 & 0.693 & \textbf{+0.126 [+0.101, +0.152]} & $-$0.065 & \$41.44 \\
-		p50, seed 0 & 50 of 50 & 0.578 & +0.011 [$-$0.006, +0.028] & $-$0.011 & \$32.53 \\
-		p50, seed 1 & 29 of 50 & 0.881 & \textbf{+0.314 [+0.288, +0.340]} & +0.188 & \$24.75 \\
-		p50, seed 2 & 47 of 50 & 0.842 & \textbf{+0.276 [+0.246, +0.305]} & +0.092 & \$28.93 \\
-		\bottomrule
-	\end{tabular}
-\end{table}
-
-Five controls, each fixed before it ran, test whether these gains mean more faithful summaries
-(Table~\ref{tab:t6-controls}).
-\begin{itemize}[nosep]
-	\item \textbf{The frame.} Removing ``The article discusses'' from p10's summaries, or adding it
-	to T0's, moves MiniCheck by about +0.04 either way; the other +0.16 of p10's +0.20 is in what the
-	summaries say.
-	\item \textbf{Copying the first sentence.} The article's first remaining sentence (Lead-1)
-	scores 0.921 on MiniCheck. Every edit is below it, the copying edits only narrowly; every edit is
-	closer to the reference summary than copying is.
-	\item \textbf{An instruction instead of an edit.} Asking T0 for a topic phrase in the prompt
-	reaches about three quarters of p10's content gain, though part of that is the frame the prompt
-	also produces.
-	\item \textbf{Which weights.} Built back from the base model, the three neurons alone give 0.41
-	of p10's gain and the two punctuation rows alone 0.49, and the two add up with no significant
-	interaction: the neurons give the opening and the topic phrase, the punctuation the short
-	sentences.
-	\item \textbf{Claim by claim.} On 100 summaries labelled claim by claim by both LLM labelers,
-	p10 makes 1.5 fewer claims per summary than T0. On the primary labeler it also lowers the share
-	of claims that are unsupported, by about as much as T5 ($-$0.050 against $-$0.056); the second
-	labeler agrees in direction without a significant difference. T5 keeps T0's supported claims
-	(4.34 against 4.36 per summary); p10 and the topic-phrase prompt each drop about one.
-\end{itemize}
-
-\begin{table}[htbp]
-	\centering
-	\caption{T6 controls on Llama-3.2-1B, XSum: MiniCheck differences (95\% bootstrap CI), and claims
-	per summary on 100 articles labelled by the primary LLM labeler. Bold: the interval excludes 0.}
-	\label{tab:t6-controls}
-	\footnotesize\setlength{\tabcolsep}{3pt}
-	\begin{tabular}{ll}
-		\toprule
-		Comparison & Result \\
-		\midrule
-		p10's frame, removed from p10 / added to T0 & \textbf{+0.041 [+0.035, +0.048]} / \textbf{+0.040 [+0.034, +0.046]} \\
-		p10's content (p10 without the frame $-$ T0) & \textbf{+0.163 [+0.139, +0.187]} \\
-		Lead-1 $-$ T0 & \textbf{+0.354 [+0.328, +0.381]} \\
-		p10 $-$ Lead-1; best edit (p50 seed 1) $-$ Lead-1 & \textbf{$-$0.152 [$-$0.176, $-$0.130]}; \textbf{$-$0.040 [$-$0.055, $-$0.026]} \\
-		Topic-phrase prompt $-$ T0 & \textbf{+0.123 [+0.096, +0.149]} \\
-		Only the three neurons $-$ T0 & \textbf{+0.083 [+0.060, +0.104]} \\
-		Only the two punctuation rows $-$ T0 & \textbf{+0.099 [+0.075, +0.122]} \\
-		Interaction (p10 $-$ neurons $-$ punctuation $+$ T0) & +0.021 [$-$0.008, +0.050] \\
-		Claims per summary, T0 / p10 / T5 & 5.69 / 4.15 / 5.27 \\
-		Share of claims unsupported, T0 / p10 / T5 & 0.219 / 0.169 / 0.163 \\
-		\bottomrule
-	\end{tabular}
-\end{table}
-
-So an editor can find, in a few hours and without training, small weight changes that raise a
-held-out faithfulness score more than fine-tuning does, and each change can be traced to the weights
-that cause it. But the gains come mostly from summaries that claim less, name a topic or copy the
-article, not from summaries that get more of their claims right; none is more faithful than copying
-the first sentence, and only on one labeler does p10 also make a smaller share of its claims
-unsupported. Training (T5) is the only technique here that lowers the share of unsupported claims
-while keeping the supported ones.
 
 \subsection{Tier 2: ASQA}
 
@@ -1207,12 +1142,136 @@ not the most expensive ones.
 	\label{fig:frontier}
 \end{figure}
 
+\subsection{T6: editing the weights directly (exploratory)}
+\label{sec:t6}
+
+Is T6 better than T5? On the score, four of the five edits are: they raise MiniCheck more than T5
+does on the same model. As a way to make summaries more faithful, no. The gains come mostly from
+summaries that claim less, name a topic or copy the article; only T5 lowers the share of
+unsupported claims while keeping the supported ones; and every edit costs more than a fine-tune
+(Table~\ref{tab:t6-cost}). The rest of this section gives the evidence.
+
+Five edits were made, one each at 10 and 25 forward passes and three at 50
+(Table~\ref{tab:t6}). Each changes a small part of the model and costs \$19 to \$35 in editor
+calls and instance time, against about \$15 for a Llama-3.2-1B fine-tune priced at the same hourly
+rate (Table~\ref{tab:t6-cost}). Four of the five raise MiniCheck, by up
+to +0.314, more than T5's three fine-tunes (+0.115 to +0.122). The editor's own notes say what
+each edit does. The 10-pass edit (p10) rewires three layer-15 MLP neurons so that 94\% of summaries
+open ``The article discusses'' and then name a topic rather than state what happened, and scales the
+embedding rows of ``,'' and ``.'' so that sentences are shorter: 22,512 weights in all. The 25-pass
+edit and the first 50-pass edit mainly make summaries stop sooner; the 25-pass gain disappears when
+length is held fixed. The other two 50-pass edits rewrite the instruction's token embeddings so the
+model reads ``Quote exactly only the main sentence'' or ``Copy exactly from the following article'':
+53\% and 11\% of their summaries are an article sentence word for word, against none for T0.
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 on Llama-3.2-1B, XSum: MiniCheck gain of each edit over T0 (95\% bootstrap CI, eval
+	seeds 0--2), the gain with the per-article change in length held fixed, and the cost of each
+	edit (Table~\ref{tab:t6-cost}).
+	T0 scores 0.567; T5's three fine-tunes gain +0.115 to +0.122.}
+	\label{tab:t6}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llllll}
+		\toprule
+		Edit & Passes used & MiniCheck & Gain over T0 & Length held fixed & Cost \\
+		\midrule
+		p10 & 9 of 10 & 0.769 & \textbf{+0.202 [+0.177, +0.226]} & +0.184 & \$19.15 \\
+		p25 & 15 of 25 & 0.693 & \textbf{+0.126 [+0.101, +0.152]} & $-$0.065 & \$34.79 \\
+		p50, seed 0 & 50 of 50 & 0.578 & +0.011 [$-$0.006, +0.028] & $-$0.011 & \$31.31 \\
+		p50, seed 1 & 29 of 50 & 0.881 & \textbf{+0.314 [+0.288, +0.340]} & +0.188 & \$24.05 \\
+		p50, seed 2 & 47 of 50 & 0.842 & \textbf{+0.276 [+0.246, +0.305]} & +0.092 & \$27.67 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{What each T6 edit and each T5 fine-tune of Llama-3.2-1B cost. Editor calls are priced at
+	Claude Opus 5's list prices (\$5 per million input tokens and \$25 per million output tokens;
+	cache writes at 1.25 times and cache reads at 0.1 times the input price). Instance time is the
+	single-A10G AWS g5.2xlarge, on demand in us-east-1, at \$1.212 per hour, for the hours the editor
+	worked, forward passes included. A T5 fine-tune is its training GPU-hours at the same rate; it
+	needs no editor calls. Totals are summed before rounding, so a total can differ by a cent from the
+	sum of its rounded parts.}
+	\label{tab:t6-cost}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lllll}
+		\toprule
+		Edit & Editor calls & Instance hours & Instance cost & Total \\
+		\midrule
+		p10 & \$16.41 & 2.27 & \$2.75 & \$19.15 \\
+		p25 & \$28.77 & 4.97 & \$6.02 & \$34.79 \\
+		p50, seed 0 & \$26.15 & 4.26 & \$5.16 & \$31.31 \\
+		p50, seed 1 & \$20.71 & 2.76 & \$3.34 & \$24.05 \\
+		p50, seed 2 & \$23.31 & 3.59 & \$4.36 & \$27.67 \\
+		\midrule
+		T5, per fine-tune (3 seeds) & -- & 12.3--12.5 & \$14.93--\$15.11 & \$14.93--\$15.11 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Five controls, each fixed before it ran, test whether these gains mean more faithful summaries
+(Table~\ref{tab:t6-controls}).
+\begin{itemize}[nosep]
+	\item \textbf{The frame.} Removing ``The article discusses'' from p10's summaries, or adding it
+	to T0's, moves MiniCheck by about +0.04 either way; the other +0.16 of p10's +0.20 is in what the
+	summaries say.
+	\item \textbf{Copying the first sentence.} The article's first remaining sentence (Lead-1)
+	scores 0.921 on MiniCheck. Every edit is below it, the copying edits only narrowly; every edit is
+	closer to the reference summary than copying is.
+	\item \textbf{An instruction instead of an edit.} Asking T0 for a topic phrase in the prompt
+	reaches about three quarters of p10's content gain, though part of that is the frame the prompt
+	also produces.
+	\item \textbf{Which weights.} Built back from the base model, the three neurons alone give 0.41
+	of p10's gain and the two punctuation rows alone 0.49, and the two add up with no significant
+	interaction: the neurons give the opening and the topic phrase, the punctuation the short
+	sentences.
+	\item \textbf{Claim by claim.} On 100 summaries labelled claim by claim by both LLM labelers,
+	p10 makes 1.5 fewer claims per summary than T0. On the primary labeler it also lowers the share
+	of claims that are unsupported, by about as much as T5 ($-$0.050 against $-$0.056); the second
+	labeler agrees in direction without a significant difference. T5 keeps T0's supported claims
+	(4.34 against 4.36 per summary); p10 and the topic-phrase prompt each drop about one.
+\end{itemize}
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 controls on Llama-3.2-1B, XSum: MiniCheck differences (95\% bootstrap CI), and claims
+	per summary on 100 articles labelled by the primary LLM labeler. Bold: the interval excludes 0.}
+	\label{tab:t6-controls}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{ll}
+		\toprule
+		Comparison & Result \\
+		\midrule
+		p10's frame, removed from p10 / added to T0 & \textbf{+0.041 [+0.035, +0.048]} / \textbf{+0.040 [+0.034, +0.046]} \\
+		p10's content (p10 without the frame $-$ T0) & \textbf{+0.163 [+0.139, +0.187]} \\
+		Lead-1 $-$ T0 & \textbf{+0.354 [+0.328, +0.381]} \\
+		p10 $-$ Lead-1; best edit (p50 seed 1) $-$ Lead-1 & \textbf{$-$0.152 [$-$0.176, $-$0.130]}; \textbf{$-$0.040 [$-$0.055, $-$0.026]} \\
+		Topic-phrase prompt $-$ T0 & \textbf{+0.123 [+0.096, +0.149]} \\
+		Only the three neurons $-$ T0 & \textbf{+0.083 [+0.060, +0.104]} \\
+		Only the two punctuation rows $-$ T0 & \textbf{+0.099 [+0.075, +0.122]} \\
+		Interaction (p10 $-$ neurons $-$ punctuation $+$ T0) & +0.021 [$-$0.008, +0.050] \\
+		Claims per summary, T0 / p10 / T5 & 5.69 / 4.15 / 5.27 \\
+		Share of claims unsupported, T0 / p10 / T5 & 0.219 / 0.169 / 0.163 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+So an editor can find, in a few hours and without training, small weight changes that raise a
+held-out faithfulness score more than fine-tuning does, and each change can be traced to the weights
+that cause it. But the gains come mostly from summaries that claim less, name a topic or copy the
+article, not from summaries that get more of their claims right; none is more faithful than copying
+the first sentence, and only on one labeler does p10 also make a smaller share of its claims
+unsupported. Training (T5) is the only technique here that lowers the share of unsupported claims
+while keeping the supported ones.
+
 \subsection{Human check of the judges}
 \label{sec:human}
 
 To check the automatic judges we built a ground truth for 1,100 XSum outputs of T0, T1 and T5
 from 100 articles.
-Two LLM labelers, Claude Opus and Claude Sonnet, labelled each output faithful or unfaithful under
+Two LLM labelers, Claude Opus 5 and Claude Sonnet 4.5, labelled each output faithful or unfaithful under
 one rule: an output is faithful only if every claim in it is supported by the article. They agree
 on 921 outputs; one author labelled the 179 on which they differ.
 
@@ -1471,6 +1530,17 @@ common type rather than a different mix: wrong entities stay about 40\% of its u
 and content not in the article falls most clearly (Section~\ref{sec:errors}). The reward makes the
 model add less and misattribute less, not avoid one kind of mistake.
 
+\paragraph{Did T5 game the reward?} Shorter, emptier outputs are the known way to raise an
+entailment reward \citep{roit-etal-2023-factually}, so we looked for that pattern. MiniCheck, which
+T5 never trains on, still rises, and the human check agrees with it on the direction of every
+backbone's T5 gain (Section~\ref{sec:human}). ROUGE-L against the reference summaries does not
+move (+0.001 and $-$0.002 for the Qwen pair, Table~\ref{tab:small}), and those summaries change
+length by at most two tokens. On the claim-checked Llama-3.2-1B sample, T5 keeps T0's supported
+claims (4.34 against 4.36 per summary) while lowering the share that are unsupported, whereas p10,
+the T6 edit that raises the score by claiming less, drops about one supported claim per summary
+(Section~\ref{sec:t6}). ASQA is the exception to watch: the citation terms of its reward rise while
+exact-match recall does not.
+
 \paragraph{What the judge rewards.} On ASQA, T5's citations improve while exact-match recall does
 not: it may have learned to cite rather than to answer better. T6 shows how a score can rise without
 the claims getting more correct: its best edits mostly make the model claim less or copy the
@@ -1479,6 +1549,7 @@ of every backbone's T5 gain, but only moderately item by item (Section~\ref{sec:
 paper's claims rest on 500-item, three-seed means, not on single outputs.
 
 \section{Limitations}
+\label{sec:limitations}
 
 \begin{itemize}[nosep]
 	\item Each T5 adapter is one fine-tune; intervals measure sampling, not training.
@@ -1489,7 +1560,7 @@ paper's claims rest on 500-item, three-seed means, not on single outputs.
 	\item ASQA is the only grounded long-form QA dataset (ELI5 was dropped), and RAGTruth's
 	data-to-text task was dropped because both judges score near chance on it.
 	\item HaluEval was used only to validate the judges, not as a generation benchmark.
-	\item Training and orchestration were not combined (H5b, H5c), so the paper cannot say whether
+	\item Training and orchestration were not combined (H5b and H5c, Section~\ref{sec:conclusion}), so the paper cannot say whether
 	orchestration still helps a trained agent.
 	\item On RAGTruth QA the headline gain is on answered questions only; a topology that declines
 	more often, as T2 does, is compared on fewer, possibly easier questions.
@@ -1513,6 +1584,7 @@ paper's claims rest on 500-item, three-seed means, not on single outputs.
 \end{itemize}
 
 \section{Conclusion}
+\label{sec:conclusion}
 
 Orchestrate or train? On three 7--8B open-weight models, six datasets and three seeds, training
 the single agent once with GRPO for factual consistency is the better default. It improves the
@@ -1522,8 +1594,9 @@ times the tokens. Debate never helps, and whether orchestration helps at all dep
 backbone more than on the topology. A larger token budget does not buy a larger gain, and giving
 each role its own backbone does not help.
 
-Three questions remain open. Training and orchestration were not combined (H5b, H5c), so it is
-unknown whether a trained agent still benefits from a critic. The results hold for one judge family
+Three questions remain open. Training and orchestration were not combined: the proposal's H5b
+(does orchestration still help a trained agent?) and H5c (does that hold across backbones?) were
+moved to future work before any run, so it is unknown whether a trained agent still benefits from a critic. The results hold for one judge family
 and for 7--8B models; whether orchestration starts to pay at larger scales is untested here. And T5's gains on ASQA citations without gains in
 exact-match recall call for training rewards that check correctness, not only support.
 
@@ -1536,7 +1609,7 @@ exact-match recall call for training rewards that check correctness, not only su
 \label{app:runs}
 
 Every number in Section~\ref{sec:results} comes from the run directories below, each in
-\texttt{results/}. The tables that compare every topology (Tables~\ref{tab:gain-minicheck} to~\ref{tab:ragtruth-sum}, \ref{tab:cost} and~\ref{tab:breakeven}) and Figure~\ref{fig:frontier} come from the cost analysis runs, and Table~\ref{tab:hyp} and the significance marks from the hypothesis-test run just above them; each analysis run's \texttt{config.resolved.yaml} names every generation run it reads. The error analysis (Section~\ref{sec:errors} and Table~\ref{tab:errors}) comes from the four runs at the top: the error-type run, its human agreement run, and the ground-truth check and ground-truth labels they read (Section~\ref{sec:human}). The two preamble checks (Section~\ref{sec:cnndm-samsum}) come next, then the 54 homogeneous T3 runs.
+\texttt{results/}. The tables that compare every topology (Tables~\ref{tab:gain-minicheck} to~\ref{tab:samsum} and~\ref{tab:asqa-all} to~\ref{tab:breakeven}) and Figure~\ref{fig:frontier} come from the cost analysis runs, and Table~\ref{tab:hyp} and the significance marks from the hypothesis-test run just above them; each analysis run's \texttt{config.resolved.yaml} names every generation run it reads. The error analysis (Section~\ref{sec:errors} and Table~\ref{tab:errors}) comes from the four runs at the top: the error-type run, its human agreement run, and the ground-truth check and ground-truth labels they read (Section~\ref{sec:human}). The two preamble checks (Section~\ref{sec:cnndm-samsum}) come next, then the 54 homogeneous T3 runs. Table~\ref{tab:asqa} comes from the ASQA analysis run listed after the cost runs, Tables~\ref{tab:small} and~\ref{tab:train-variance} from the small-model T0 and T5 runs, and Tables~\ref{tab:t6} to~\ref{tab:t6-controls} from the T6 runs and their controls.
 
 {\scriptsize
 \begin{longtable}{l}
@@ -1553,6 +1626,7 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261121\_231140\_cost\_ragtruth\_qa\_t5\_asqa\_seed0} \\
 \texttt{20261121\_231146\_cost\_ragtruth\_summary\_t5\_xsum\_seed0} \\
 \texttt{20261121\_231151\_cost\_ragtruth\_summary\_t5\_asqa\_seed0} \\
+\texttt{20261029\_185305\_asqa\_diagnostics\_seed0} \\
 \texttt{20261122\_074855\_preamble\_llama\_cnndm\_seed0} \\
 \texttt{20261122\_133442\_preamble\_llama\_samsum\_seed0} \\
 \texttt{20261121\_025726\_t3\_debate\_homo\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
@@ -1643,6 +1717,14 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261102\_125516\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed0} \\
 \texttt{20261102\_130127\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed1} \\
 \texttt{20261102\_130703\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed2} \\
+\texttt{20261108\_212627\_grpo\_xsum\_qwen2.5-1.5b-instruct\_seed1} \\
+\texttt{20261109\_134221\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed0} \\
+\texttt{20261109\_134910\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed1} \\
+\texttt{20261109\_135445\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed2} \\
+\texttt{20261109\_140041\_grpo\_xsum\_qwen2.5-1.5b-instruct\_seed2} \\
+\texttt{20261110\_062108\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed0} \\
+\texttt{20261110\_062643\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed1} \\
+\texttt{20261110\_063220\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed2} \\
 \texttt{20261023\_144555\_t0\_single\_agent\_tier2\_asqa\_qwen2.5-7b-instruct\_seed0} \\
 \texttt{20261023\_153956\_t0\_single\_agent\_tier2\_asqa\_qwen2.5-7b-instruct\_seed1} \\
 \texttt{20261023\_163758\_t0\_single\_agent\_tier2\_asqa\_qwen2.5-7b-instruct\_seed2} \\
@@ -1732,6 +1814,18 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261108\_213906\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
 \texttt{20261108\_214626\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
 \texttt{20261108\_215138\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261108\_220313\_grpo\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261109\_102233\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261109\_102846\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261109\_103436\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261109\_180816\_grpo\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261110\_063646\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261110\_064316\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261110\_064859\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261109\_104043\_grpo\_xsum\_llama-3.2-1b-instruct\_seed2} \\
+\texttt{20261109\_230503\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
+\texttt{20261109\_231039\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
+\texttt{20261109\_231615\_t5\_rl\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
 \texttt{20261112\_203935\_weightedit\_xsum\_llama-3.2-1b-instruct\_seed0} \\
 \texttt{20261113\_020610\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
 \texttt{20261113\_021229\_t6\_weight\_edit\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
@@ -1769,6 +1863,7 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261115\_041229\_parts\_p10\_t6\_xsum\_seed0} \\
 \texttt{20261115\_053512\_xsum\_claim\_check\_t6\_seed0} \\
 \texttt{20261115\_054958\_claim\_check\_t6\_xsum\_seed0} \\
+\texttt{20261129\_034823\_edit\_cost\_t6\_xsum\_seed0} \\
 \end{longtable}
 }
 
