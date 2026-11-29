@@ -1,0 +1,123 @@
+{
+  "run_id": "20261129_034823_edit_cost_t6_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-29T03:48:23.000807+00:00",
+  "ended_at": "2026-11-29T03:48:24.277980+00:00",
+  "wall_clock_s": 1.277,
+  "records_written": 8,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "edits": [
+    {
+      "kind": "edit",
+      "name": "p10",
+      "source_run": "20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+      "editor_usd": 16.4062,
+      "wall_clock_hours": 5.439964166666666,
+      "credential_wait_hours": 3.174100277777778,
+      "instance_hours": 2.2658638888888882,
+      "instance_usd": 2.7462270333333323,
+      "total_usd": 19.152427033333332,
+      "recorded_total_usd": 22.9994
+    },
+    {
+      "kind": "edit",
+      "name": "p25",
+      "source_run": "20261113_035047_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+      "editor_usd": 28.7738,
+      "wall_clock_hours": 10.450841944444445,
+      "credential_wait_hours": 5.484281666666667,
+      "instance_hours": 4.966560277777778,
+      "instance_usd": 6.019471056666667,
+      "total_usd": 34.79327105666667,
+      "recorded_total_usd": 41.4402
+    },
+    {
+      "kind": "edit",
+      "name": "p50_s0",
+      "source_run": "20261113_143244_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+      "editor_usd": 26.1534,
+      "wall_clock_hours": 5.261389722222223,
+      "credential_wait_hours": 1.0039413888888888,
+      "instance_hours": 4.257448333333334,
+      "instance_usd": 5.160027380000001,
+      "total_usd": 31.31342738,
+      "recorded_total_usd": 32.5302
+    },
+    {
+      "kind": "edit",
+      "name": "p50_s1",
+      "source_run": "20261113_200516_weightedit_xsum_llama-3.2-1b-instruct_seed1",
+      "editor_usd": 20.7079,
+      "wall_clock_hours": 3.332247777777778,
+      "credential_wait_hours": 0.5724227777777778,
+      "instance_hours": 2.759825,
+      "instance_usd": 3.3449079,
+      "total_usd": 24.052807899999998,
+      "recorded_total_usd": 24.7466
+    },
+    {
+      "kind": "edit",
+      "name": "p50_s2",
+      "source_run": "20261113_233926_weightedit_xsum_llama-3.2-1b-instruct_seed2",
+      "editor_usd": 23.3112,
+      "wall_clock_hours": 4.632946111111111,
+      "credential_wait_hours": 1.0387677777777777,
+      "instance_hours": 3.5941783333333333,
+      "instance_usd": 4.35614414,
+      "total_usd": 27.667344139999997,
+      "recorded_total_usd": 28.9264
+    }
+  ],
+  "fine_tunes": [
+    {
+      "kind": "fine_tune",
+      "name": "t5_seed0",
+      "source_run": "20261108_220313_grpo_xsum_llama-3.2-1b-instruct_seed0",
+      "editor_usd": 0.0,
+      "wall_clock_hours": null,
+      "credential_wait_hours": null,
+      "instance_hours": 12.3181,
+      "instance_usd": 14.929537199999999,
+      "total_usd": 14.929537199999999,
+      "recorded_total_usd": null
+    },
+    {
+      "kind": "fine_tune",
+      "name": "t5_seed1",
+      "source_run": "20261109_180816_grpo_xsum_llama-3.2-1b-instruct_seed1",
+      "editor_usd": 0.0,
+      "wall_clock_hours": null,
+      "credential_wait_hours": null,
+      "instance_hours": 12.4647,
+      "instance_usd": 15.1072164,
+      "total_usd": 15.1072164,
+      "recorded_total_usd": null
+    },
+    {
+      "kind": "fine_tune",
+      "name": "t5_seed2",
+      "source_run": "20261109_104043_grpo_xsum_llama-3.2-1b-instruct_seed2",
+      "editor_usd": 0.0,
+      "wall_clock_hours": null,
+      "credential_wait_hours": null,
+      "instance_hours": 12.4013,
+      "instance_usd": 15.030375600000001,
+      "total_usd": 15.030375600000001,
+      "recorded_total_usd": null
+    }
+  ],
+  "range": {
+    "edit_total_usd": {
+      "min": 19.152427033333332,
+      "max": 34.79327105666667
+    },
+    "fine_tune_total_usd": {
+      "min": 14.929537199999999,
+      "max": 15.1072164
+    }
+  },
+  "instance_usd_per_hour": 1.212
+}

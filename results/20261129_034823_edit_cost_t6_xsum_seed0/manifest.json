@@ -1,0 +1,83 @@
+{
+  "run_id": "20261129_034823_edit_cost_t6_xsum_seed0",
+  "owner": "sameer",
+  "config_name": "edit_cost_t6_xsum",
+  "started_at": "2026-11-29T03:48:23.000807+00:00",
+  "git": {
+    "sha": "61adcc0d3629b40446299d3e7a67a90e908b4980",
+    "branch": "t6-edit-cost",
+    "dirty": false,
+    "untracked_files": 1
+  },
+  "seeding": {
+    "seed": 0,
+    "python": true,
+    "numpy": "2.4.6",
+    "torch": "2.13.0+cu130",
+    "torch_cuda": true,
+    "deterministic": false
+  },
+  "gpu": {
+    "available": true,
+    "name": "NVIDIA A10G",
+    "total_vram_gib": 22.06,
+    "driver": "595.99.02",
+    "cuda": "13.0"
+  },
+  "libraries": {
+    "torch": "2.13.0",
+    "transformers": "5.17.0",
+    "vllm": "0.27.1",
+    "trl": "1.14.1",
+    "peft": "0.21.2",
+    "bitsandbytes": "0.50.2",
+    "datasets": "5.0.1",
+    "accelerate": "1.15.0",
+    "numpy": "2.4.6"
+  },
+  "python": "3.14.4",
+  "platform": "Linux-7.0.0-1017-aws-x86_64-with-glibc2.43",
+  "hostname": "ip-10-0-2-107",
+  "source_runs": [
+    {
+      "run_id": "20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+      "sha": "9895def731c7cf7d55e8d0d903522efc088f71f8",
+      "dirty": false
+    },
+    {
+      "run_id": "20261113_035047_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+      "sha": "97a15090c0bc9ae4bf289e886081c3e847b9c6ea",
+      "dirty": false
+    },
+    {
+      "run_id": "20261113_143244_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+      "sha": "97a15090c0bc9ae4bf289e886081c3e847b9c6ea",
+      "dirty": false
+    },
+    {
+      "run_id": "20261113_200516_weightedit_xsum_llama-3.2-1b-instruct_seed1",
+      "sha": "97a15090c0bc9ae4bf289e886081c3e847b9c6ea",
+      "dirty": false
+    },
+    {
+      "run_id": "20261113_233926_weightedit_xsum_llama-3.2-1b-instruct_seed2",
+      "sha": "97a15090c0bc9ae4bf289e886081c3e847b9c6ea",
+      "dirty": false
+    },
+    {
+      "run_id": "20261108_220313_grpo_xsum_llama-3.2-1b-instruct_seed0",
+      "sha": "506bd58989ad9bb657229e7eb38f6ac0d1ed328f",
+      "dirty": false
+    },
+    {
+      "run_id": "20261109_180816_grpo_xsum_llama-3.2-1b-instruct_seed1",
+      "sha": "68a3ba5a4b363df8bcb9513b92256d8ee89564df",
+      "dirty": false
+    },
+    {
+      "run_id": "20261109_104043_grpo_xsum_llama-3.2-1b-instruct_seed2",
+      "sha": "506bd58989ad9bb657229e7eb38f6ac0d1ed328f",
+      "dirty": false
+    }
+  ]
+}
