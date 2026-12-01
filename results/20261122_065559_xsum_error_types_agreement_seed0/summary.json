@@ -1,0 +1,149 @@
+{
+  "run_id": "20261122_065559_xsum_error_types_agreement_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-22T06:55:59.823304+00:00",
+  "ended_at": "2026-11-22T06:56:01.127340+00:00",
+  "wall_clock_s": 1.304,
+  "records_written": 60,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "n": 60,
+  "not_an_error": 4,
+  "n_errors": 56,
+  "percent_agreement": 53.57142857142857,
+  "cohen_kappa": 0.44086021505376344,
+  "confusion_labeler_by_human": {
+    "PredE": {
+      "PredE": 3,
+      "EntE": 1,
+      "CircE": 2,
+      "CorefE": 1,
+      "LinkE": 0,
+      "OutE": 3,
+      "GramE": 0,
+      "OthE": 1,
+      "NE": 1
+    },
+    "EntE": {
+      "PredE": 0,
+      "EntE": 7,
+      "CircE": 2,
+      "CorefE": 1,
+      "LinkE": 0,
+      "OutE": 3,
+      "GramE": 1,
+      "OthE": 0,
+      "NE": 0
+    },
+    "CircE": {
+      "PredE": 0,
+      "EntE": 0,
+      "CircE": 5,
+      "CorefE": 0,
+      "LinkE": 0,
+      "OutE": 2,
+      "GramE": 2,
+      "OthE": 0,
+      "NE": 2
+    },
+    "CorefE": {
+      "PredE": 0,
+      "EntE": 0,
+      "CircE": 0,
+      "CorefE": 0,
+      "LinkE": 0,
+      "OutE": 0,
+      "GramE": 0,
+      "OthE": 0,
+      "NE": 0
+    },
+    "LinkE": {
+      "PredE": 1,
+      "EntE": 0,
+      "CircE": 1,
+      "CorefE": 1,
+      "LinkE": 5,
+      "OutE": 2,
+      "GramE": 1,
+      "OthE": 0,
+      "NE": 0
+    },
+    "OutE": {
+      "PredE": 0,
+      "EntE": 0,
+      "CircE": 0,
+      "CorefE": 0,
+      "LinkE": 1,
+      "OutE": 10,
+      "GramE": 0,
+      "OthE": 0,
+      "NE": 1
+    },
+    "GramE": {
+      "PredE": 0,
+      "EntE": 0,
+      "CircE": 0,
+      "CorefE": 0,
+      "LinkE": 0,
+      "OutE": 0,
+      "GramE": 0,
+      "OthE": 0,
+      "NE": 0
+    },
+    "OthE": {
+      "PredE": 0,
+      "EntE": 0,
+      "CircE": 0,
+      "CorefE": 0,
+      "LinkE": 0,
+      "OutE": 0,
+      "GramE": 0,
+      "OthE": 0,
+      "NE": 0
+    }
+  },
+  "agreement_by_labeler_category": {
+    "PredE": {
+      "n": 11,
+      "agree": 3,
+      "not_an_error": 1
+    },
+    "EntE": {
+      "n": 14,
+      "agree": 7,
+      "not_an_error": 0
+    },
+    "CircE": {
+      "n": 9,
+      "agree": 5,
+      "not_an_error": 2
+    },
+    "CorefE": {
+      "n": 0,
+      "agree": 0,
+      "not_an_error": 0
+    },
+    "LinkE": {
+      "n": 11,
+      "agree": 5,
+      "not_an_error": 0
+    },
+    "OutE": {
+      "n": 11,
+      "agree": 10,
+      "not_an_error": 1
+    },
+    "GramE": {
+      "n": 0,
+      "agree": 0,
+      "not_an_error": 0
+    },
+    "OthE": {
+      "n": 0,
+      "agree": 0,
+      "not_an_error": 0
+    }
+  }
+}

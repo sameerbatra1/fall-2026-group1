@@ -422,3 +422,217 @@ class ClaimCheckConfig:
             raise ConfigError("claim_check.labelers must be a non-empty list of label keys")
         if len(set(self.labelers)) != len(self.labelers):
             raise ConfigError("claim_check.labelers must not repeat a key")
+
+
+@dataclass(frozen=True, slots=True)
+class HypothesisDatasetConfig:
+    """One dataset in the hypothesis tests (D-244): the cost analyses that list its runs.
+
+    Attributes:
+        name: Short name the results are reported under, e.g. ``xsum``. Required; a-z, 0-9, ``_``.
+        configs: Analysis configs (paths under the repository) whose ``analysis.runs`` are read.
+            Required. With more than one, every topology but the trained one must list the same
+            runs in each, and the trained topology's gain is averaged over the configs (one per
+            T5 adapter on RAGTruth, D-244).
+    """
+
+    name: str
+    configs: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(
+                f"hypotheses dataset names use a-z, 0-9 and underscores, got {self.name!r}"
+            )
+        if not self.configs or any(not isinstance(c, str) or not c for c in self.configs):
+            raise ConfigError(f"hypotheses dataset {self.name!r} needs a non-empty list of configs")
+        if len(set(self.configs)) != len(self.configs):
+            raise ConfigError(f"hypotheses dataset {self.name!r} repeats a config")
+
+
+@dataclass(frozen=True, slots=True)
+class HeterogeneousPairConfig:
+    """A heterogeneous topology and its homogeneous counterpart, for H3 (D-244).
+
+    Attributes:
+        heterogeneous: The topology with each role on its own backbone, e.g. ``t3_debate``; its
+            runs name one backbone. Required.
+        homogeneous: The same topology with every role on the cell's backbone, e.g.
+            ``t3_debate_homo``; must be one of ``levels``. Required.
+    """
+
+    heterogeneous: str
+    homogeneous: str
+
+    def __post_init__(self) -> None:
+        if not self.heterogeneous or not self.homogeneous:
+            raise ConfigError("hypotheses.pairs entries name two topologies")
+        if self.heterogeneous == self.homogeneous:
+            raise ConfigError(f"hypotheses.pairs compares {self.heterogeneous!r} with itself")
+
+
+@dataclass(frozen=True, slots=True)
+class HypothesisConfig:
+    """The pooled tests of H1 to H5a and the per-cell table marks (D-234, D-244).
+
+    Every gain is a topology's MiniCheck gain over the baseline on the same backbone, items paired
+    and seeds averaged within an item as in the result tables (D-115; kept pairs only when the
+    dataset's configs set ``pair_exclude``, D-162). Each bootstrap resample draws one set of items
+    per dataset and uses it for every topology and backbone of that dataset.
+
+    Attributes:
+        datasets: The datasets pooled over. Required; names unique.
+        levels: H1's topologies in order of elaboration, the baseline first (rank 0). The levels
+            after the first are the orchestrated topologies of H2, H4 and H5a. Required; >= 3.
+        trained_topology: The topology trained once (T5), compared in H5a.
+        pairs: Heterogeneous topologies and their homogeneous counterparts, for H3. Required.
+        metric: The ``metrics.csv`` key every gain is taken on.
+        tokens_key: The ``metrics.csv`` key with an item's tokens over all its calls (H4).
+        holm_alpha: Family-wise error rate for Holm's procedure over H1 to H5a. Safe range: (0, 1);
+            D-234 fixes 0.05.
+        fdr_q: False-discovery rate for Benjamini-Hochberg over the table cells. Safe range:
+            (0, 1); D-234 fixes 0.05.
+        bootstrap: The resampling settings (D-115).
+    """
+
+    datasets: tuple[HypothesisDatasetConfig, ...]
+    levels: tuple[str, ...]
+    pairs: tuple[HeterogeneousPairConfig, ...]
+    trained_topology: str = "t5_rl_agent"
+    metric: str = "minicheck"
+    tokens_key: str = "total_tokens"
+    holm_alpha: float = 0.05
+    fdr_q: float = 0.05
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        names = [d.name for d in self.datasets]
+        if not names or len(set(names)) != len(names):
+            raise ConfigError(f"hypotheses.datasets must be non-empty with unique names: {names}")
+        if len(self.levels) < 3 or len(set(self.levels)) != len(self.levels):
+            raise ConfigError("hypotheses.levels must name at least three different topologies")
+        if self.trained_topology in self.levels:
+            raise ConfigError("hypotheses.trained_topology must not be one of the levels")
+        if not self.pairs:
+            raise ConfigError("hypotheses.pairs must name at least one pair (H3)")
+        for pair in self.pairs:
+            if pair.homogeneous not in self.levels[1:]:
+                raise ConfigError(f"hypotheses.pairs: {pair.homogeneous!r} is not a level")
+            if pair.heterogeneous in (*self.levels, self.trained_topology):
+                raise ConfigError(f"hypotheses.pairs: {pair.heterogeneous!r} is already tested")
+        for name in ("holm_alpha", "fdr_q"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise ConfigError(f"hypotheses.{name} must be a number, got {value!r}")
+            if not 0.0 < value < 1.0:
+                raise ConfigError(f"hypotheses.{name} must lie in (0, 1), got {value!r}")
+
+    @property
+    def baseline(self) -> str:
+        """The topology every gain is taken against (rank 0 of ``levels``)."""
+        return self.levels[0]
+
+    @property
+    def orchestrated(self) -> tuple[str, ...]:
+        """The levels after the baseline: the per-request orchestration topologies."""
+        return self.levels[1:]
+
+
+#: The stages of the error analysis (D-245).
+_ERROR_TYPE_STAGES = ("pilot", "full", "agreement")
+
+
+@dataclass(frozen=True, slots=True)
+class ErrorTypeConfig:
+    """The FRANK error types of the ground-truth set's unsupported claims (D-245).
+
+    Every claim the primary labeler marked unsupported, in an output whose ground truth is
+    unfaithful, gets one FRANK category from a Claude labeler on Bedrock (region
+    ``metrics.claude_judge.aws_region``). Which claims are unsupported is taken as it stands.
+
+    Attributes:
+        stage: ``pilot`` labels ``pilot_size`` claims for a read-through; ``full`` labels every
+            claim, writes the rates and comparisons, and draws the human check; ``agreement``
+            compares a full run's labels with the human's, calling no model.
+        check_run: Repository-relative directory of the finished ground-truth check (D-172).
+        ground_truth_run: Repository-relative directory of its ground-truth step (D-213).
+        claims_labeler: Column key of the labeler whose claims are typed (``claims_<key>``).
+        model: Bedrock model or inference-profile ID of the error-type labeler, pinned to a dated
+            version (D-245).
+        prompt_version: Instruction, a key of ``claude_judge.ERROR_TYPE_PROMPTS``.
+        temperature: Sampling temperature. Safe range: [0, 1]; D-245 fixes 0.
+        max_tokens: Output-token cap per call. Safe range: >= 100; a reply cut off is retried.
+        max_concurrent_requests: Calls in flight at once. Changes speed only. Safe range: >= 1.
+        retries: Further attempts after a reply that is cut off or unreadable. D-245 fixes 1.
+        pilot_size: Claims the pilot labels, drawn at random. Safe range: >= 1.
+        pilot_seed: Seed of the pilot's draw.
+        human_check_size: Claims drawn for the blind human check. Safe range: >= 1.
+        human_check_seed: Seed of that draw and of its order.
+        human_check_cap: Most claims drawn from one category while others have claims left.
+        baseline: The system every comparison is taken against.
+        compared: The systems compared with the baseline.
+        fdr_q: False-discovery rate for Benjamini-Hochberg over the comparisons. Safe range:
+            (0, 1); D-245 fixes 0.05.
+        labels_run: Repository-relative directory of the full run the agreement stage reads.
+        human_labels: Repository-relative CSV of the human's categories for that run's human
+            check (``check_id``, ``human_category``, ``human_note``).
+        bootstrap: Paired resampling over the articles (D-115).
+    """
+
+    check_run: str
+    ground_truth_run: str
+    stage: str = "full"
+    claims_labeler: str = "claude_opus_5"
+    model: str = "us.anthropic.claude-sonnet-4-5-20250929-v1:0"
+    prompt_version: str = "xsum_error_type@v3"
+    temperature: float = 0.0
+    max_tokens: int = 300
+    max_concurrent_requests: int = 8
+    retries: int = 1
+    pilot_size: int = 20
+    pilot_seed: int = 0
+    human_check_size: int = 60
+    human_check_seed: int = 1
+    human_check_cap: int = 10
+    baseline: str = "t0_single_agent"
+    compared: tuple[str, ...] = ("t1_self_refine", "t5_rl_agent")
+    fdr_q: float = 0.05
+    labels_run: str = ""
+    human_labels: str = ""
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        group = "error_types"
+        if self.stage not in _ERROR_TYPE_STAGES:
+            raise ConfigError(f"{group}.stage must be one of {', '.join(_ERROR_TYPE_STAGES)}")
+        for name in ("check_run", "ground_truth_run", "claims_labeler", "model", "prompt_version"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ConfigError(f"{group}.{name} must be a non-empty string")
+        if self.stage == "agreement" and not (self.labels_run and self.human_labels):
+            raise ConfigError(f"{group}: the agreement stage needs labels_run and human_labels")
+        if isinstance(self.temperature, bool) or not isinstance(self.temperature, (int, float)):
+            raise ConfigError(f"{group}.temperature must be a number")
+        if not 0.0 <= self.temperature <= 1.0:
+            raise ConfigError(f"{group}.temperature must lie in [0, 1]")
+        if type(self.max_tokens) is not int or self.max_tokens < 100:
+            raise ConfigError(f"{group}.max_tokens must be an integer >= 100")
+        for name in (
+            "max_concurrent_requests",
+            "pilot_size",
+            "human_check_size",
+            "human_check_cap",
+        ):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 1:
+                raise ConfigError(f"{group}.{name} must be an integer >= 1")
+        for name in ("retries", "pilot_seed", "human_check_seed"):
+            if type(getattr(self, name)) is not int or getattr(self, name) < 0:
+                raise ConfigError(f"{group}.{name} must be an integer >= 0")
+        if not self.compared or self.baseline in self.compared:
+            raise ConfigError(f"{group}.compared must be non-empty and exclude the baseline")
+        if len(set(self.compared)) != len(self.compared):
+            raise ConfigError(f"{group}.compared must not repeat a system")
+        if isinstance(self.fdr_q, bool) or not isinstance(self.fdr_q, (int, float)):
+            raise ConfigError(f"{group}.fdr_q must be a number")
+        if not 0.0 < self.fdr_q < 1.0:
+            raise ConfigError(f"{group}.fdr_q must lie in (0, 1)")
