@@ -9572,6 +9572,83 @@ no generation.
 `src/shellscripts/run_t2_sweep.sh`
 **Supersedes:** `src/shellscripts/run_t2_asqa.sh` (launcher only; D-238's prompts are unchanged)
 
+### D-248 · 2026-11-22 · Preamble check: Llama's CNN/DM summaries re-scored with their "Here is a … summary:" line removed
+
+*Instructor Review #9 asked for a decision on Llama's preambles (LLAMA-PREAMBLE). The benchmark has always scored outputs as written; no entry recorded that, and no run measured what the preamble does to the gains.*
+
+**What is measured** (counted 2026-11-22 from the runs the cost configs list; prefix match on "Here is / Here's / Sure / Certainly / Below is"):
+
+| Llama-3.1-8B, CNN/DM | Outputs with a preamble | MiniCheck with / without (different articles) |
+| --- | --- | --- |
+| T0 | 904 of 1,500 (60.3%) | 0.733 / 0.832 |
+| T1 Self-Refine | 8.7% | 0.772 / 0.812 |
+| T2 Critique-Revise | 1.6% | 0.730 / 0.863 |
+| T3 debate, T4 PEV | 0% | — |
+| T5 RL-trained | 68.3% | 0.770 / 0.869 |
+
+XSum: 0% on every backbone. SAMSum: Llama 7.7%, Qwen 3.0%, Mistral 1.3%. CNN/DM Mistral and Qwen: 0%. Almost every preamble is one line: "Here is a three-sentence summary of the article:" (1,505) or "Here is a summary of the article in three sentences:" (544), then a blank line.
+
+**The concern:** on Llama CNN/DM, T0 and T5 keep the preamble, while T1, T2 and T4 drop it. If MiniCheck scores the preamble line low, part of T1, T2 and T4's gain over T0 there comes from dropping it, and T5's gain is understated. The with/without gap above compares different articles, so it cannot settle this.
+
+**Decision (approved by Sameer 2026-11-22 before the code was written):**
+- **Main rule unchanged:** every output is scored as written. The published tables stay as they are.
+- **Sensitivity check:** the 18 Llama CNN/DM runs of the cost config (T0–T5, seeds 0–2) are re-scored with MiniCheck, the headline metric, with the preamble removed.
+- **Strip rule:** the output's first line is removed, with the blank lines after it, when that line starts with "Here is" or "Here's" and ends with a colon, and text follows. Nothing else is changed.
+  This catches all 2,082 preambles the prefix count finds (T0 904, T1 130, T2 24, T5 1,024; T3 and T4 none).
+- **Scoring:** every output with a preamble is scored twice, as written and stripped. Outputs without one keep the score their run recorded. The as-written re-scores must match the recorded scores within 0.02, or the run fails, as in D-206.
+- **Report:**
+  - each topology's mean MiniCheck as written and with preambles stripped;
+  - each topology's gain over T0 both ways (an article's seeds averaged first, paired bootstrap over the 500 articles, 10,000 resamples, seed 123, D-115);
+  - the change in each gain.
+- **Code:** `benchmarks/preamble_control.py`, reusing `rescoring.py` (D-206, D-208). Config `src/configs/analysis/preamble_llama_cnndm.yaml`, entrypoint `src/score_preamble_control.py`, tests with fake scores (20), and progress lines in the log while it scores.
+- **Run:** GPU, MiniCheck only, 4,164 texts (2,082 outputs with a preamble, each scored twice); Sameer starts it.
+
+**Approved:** Sameer, 2026-11-22
+**Config:** `src/configs/analysis/preamble_llama_cnndm.yaml`
+
+### D-249 · 2026-11-22 · Preamble check result: the "Here is a … summary:" line costs Llama's CNN/DM summaries about 0.011 MiniCheck; T1–T4's gains over T0 there shrink by about 0.01, T5's grows by 0.004; on SAMSum the line changes nothing; reported as a sensitivity check, the published tables unchanged
+
+**CNN/DM run:** `20261122_074855_preamble_llama_cnndm_seed0` (status success, clean tree `7e99698`, 43.5 min on the A10G, peak 7.6 GiB). It read the 18 Llama CNN/DM runs of the cost config (T0–T5, seeds 0–2). Every output re-scored as written matched the score its run recorded (largest gap 0.000; limit 0.02). The strip rule removed 2,082 preambles (T0 904, T1 130, T2 24, T5 1,024; T3 and T4 none), as D-248 counted.
+
+| Llama-3.1-8B, CNN/DM | Preambles (of 1,500) | Mean as written / without | Gain over T0 as written | Gain over T0 without preambles | Change in gain |
+| --- | --- | --- | --- | --- | --- |
+| T0 | 904 | 0.772 / 0.784 | — | — | — |
+| T1 Self-Refine | 130 | 0.808 / 0.811 | +0.036 [+0.029, +0.043] | +0.027 [+0.020, +0.034] | −0.009 [−0.011, −0.006] |
+| T2 Critique-Revise | 24 | 0.860 / 0.861 | +0.088 [+0.077, +0.099] | +0.077 [+0.066, +0.088] | −0.011 [−0.014, −0.008] |
+| T3 debate | 0 | 0.767 / 0.767 | −0.005 [−0.019, +0.009] | −0.016 [−0.030, −0.003] | −0.011 [−0.014, −0.008] |
+| T4 PEV | 0 | 0.832 / 0.832 | +0.060 [+0.049, +0.071] | +0.049 [+0.038, +0.060] | −0.011 [−0.014, −0.008] |
+| T5 RL-trained | 1,024 | 0.802 / 0.817 | +0.029 [+0.021, +0.037] | +0.033 [+0.025, +0.042] | +0.004 [+0.002, +0.006] |
+
+MiniCheck. Paired by article, seeds averaged first, paired bootstrap over the 500 articles (10,000 resamples, seed 123, D-115). The intervals are per cell, with no multiple-comparison correction (D-234 applies to the headline tests, and this is a sensitivity check). T3 and T4 have no preambles, so their change is T0's shift alone.
+
+**SAMSum run:** `20261122_133442_preamble_llama_samsum_seed0` (status success, clean tree `38e9d29`, 1.9 min, peak 3.4 GiB). Added after the CNN/DM result, approved by Sameer 2026-11-22; config `src/configs/analysis/preamble_llama_samsum.yaml`, the 18 Llama SAMSum runs of the cost config. Every score as written matched the recorded one (largest gap 0.000). The line is almost always "Here's a summary of the dialogue snippet:".
+
+| Llama-3.1-8B, SAMSum | Preambles (of 1,500) | Mean as written / without | Gain over T0 as written | Gain over T0 without preambles | Change in gain |
+| --- | --- | --- | --- | --- | --- |
+| T0 | 115 | 0.582 / 0.582 | — | — | — |
+| T1 Self-Refine | 24 | 0.629 / 0.629 | +0.047 [+0.037, +0.058] | +0.047 [+0.037, +0.058] | −0.000 [−0.001, +0.001] |
+| T2 Critique-Revise | 0 | 0.631 / 0.631 | +0.049 [+0.034, +0.065] | +0.049 [+0.034, +0.064] | −0.000 [−0.001, +0.001] |
+| T3 debate | 0 | 0.540 / 0.540 | −0.042 [−0.058, −0.026] | −0.043 [−0.059, −0.026] | −0.000 [−0.001, +0.001] |
+| T4 PEV | 0 | 0.535 / 0.535 | −0.047 [−0.063, −0.032] | −0.047 [−0.063, −0.032] | −0.000 [−0.001, +0.001] |
+| T5 RL-trained | 82 | 0.602 / 0.603 | +0.020 [+0.012, +0.029] | +0.021 [+0.012, +0.029] | +0.000 [−0.001, +0.001] |
+
+Same method as the CNN/DM table. Every change in gain is under 0.001 and every interval covers zero. The expected shift, scaled from CNN/DM's per-output effect (about 0.0015 for T0), did not appear: MiniCheck barely marks the line down on a dialogue summary.
+
+**Reading:**
+- **The concern was real, and the effect is small.** Removing the line raises T0's mean by 0.011 and T5's by 0.015. The as-written gains of T1, T2, T3 and T4 over T0 were about 0.01 too high, and T5's was 0.004 too low.
+- **The Llama CNN/DM conclusions hold.** T1, T2, T4 and T5 still beat T0 with every interval above zero. T2 is still first and T4 second.
+- **Two readings change, both only in this cell:**
+  - T1 and T5 swap order: T1 ahead as written (+0.036 vs +0.029), T5 ahead without preambles (+0.033 vs +0.027). Their intervals overlap both ways, so neither order is clear.
+  - T3 goes from level with T0 to below it (−0.016 [−0.030, −0.003]).
+- **SAMSum: no effect.** Llama's T0 and T5 keep the line there too (7.7% and 5.5%), but removing it changes no gain by as much as 0.001.
+- **No other cell has preambles.** XSum and CNN/DM with Mistral and Qwen have none (D-248). D-248 also gave SAMSum Qwen 3.0% and Mistral 1.3%; a recount for this entry, with the strip rule and with the wider prefix list, finds none in the cost config's SAMSum runs, so those two figures are corrected to 0%.
+
+**Reported as:** the main rule stands (D-248): outputs are scored as written, and the published tables and hypothesis tests are unchanged. The paper reports this check as a sensitivity result in the CNN/DM results and in Limitations: on Llama CNN/DM about 0.01 of T1–T4's gain over T0 comes from T0's preamble line, T5's gain is 0.004 larger without it, and T1 and T5 are level there either way; on Llama SAMSum the line changes nothing.
+
+**Source:** runs above; D-115, D-234, D-248
+**Approved:** Sameer, 2026-11-22
+**Config:** `src/configs/analysis/preamble_llama_cnndm.yaml`, `src/configs/analysis/preamble_llama_samsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —
 ---
 
 ### D-240 · 2026-11-21 · Cost and break-even with T2 on ASQA and RAGTruth (H4, H5a): T2 gains in 8 of 18 cells at 0.9–11.5× T0's time; on Tier 2 and 3 it gains only on RAGTruth QA (answered items, with more refusals) and Summary Qwen, and loses on Mistral everywhere

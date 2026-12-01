@@ -1,0 +1,50 @@
+# Preamble check (D-248): Llama-3.1-8B's SAMSum outputs re-scored with MiniCheck, the headline
+# metric, after removing a first line such as "Here's a summary of the dialogue snippet:".
+# Nothing is generated; only MiniCheck loads. The published tables still score outputs as written.
+#
+#   python3 src/score_preamble_control.py --config src/configs/analysis/preamble_llama_samsum.yaml \
+#       --set run.owner=sameer
+#
+# The runs are the Llama SAMSum runs of src/configs/analysis/cost_samsum.yaml, seeds 0-2.
+defaults: [../base]
+name: preamble_llama_samsum
+
+preamble:
+  baseline: t0_single_agent
+  metric: minicheck
+  # A preamble line starts with one of these (ignoring case) and ends with a colon.
+  starts: ["Here is", "Here's", "Here’s"]
+  recorded_tolerance: 0.02
+  # Texts scored between progress lines in the log (done, elapsed, time left).
+  progress_every: 100
+  topologies:
+    - topology: t0_single_agent
+      runs:
+        - 20260930_161914_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed0
+        - 20261001_000802_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed1
+        - 20261001_002248_t0_single_agent_tier1_samsum_llama-3.1-8b-instruct_seed2
+    - topology: t1_self_refine
+      runs:
+        - 20261107_200239_t1_self_refine_tier1_samsum_llama-3.1-8b-instruct_seed0
+        - 20261107_231521_t1_self_refine_tier1_samsum_llama-3.1-8b-instruct_seed1
+        - 20261108_003510_t1_self_refine_tier1_samsum_llama-3.1-8b-instruct_seed2
+    - topology: t2_critique_revise
+      runs:
+        - 20261116_081618_t2_critique_revise_tier1_samsum_llama-3.1-8b-instruct_seed0
+        - 20261116_092244_t2_critique_revise_tier1_samsum_llama-3.1-8b-instruct_seed1
+        - 20261116_102300_t2_critique_revise_tier1_samsum_llama-3.1-8b-instruct_seed2
+    - topology: t3_debate
+      runs:
+        - 20261108_141721_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed0
+        - 20261108_154628_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed1
+        - 20261108_171513_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed2
+    - topology: t4_pev
+      runs:
+        - 20261113_030817_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed0
+        - 20261113_070201_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed1
+        - 20261113_110122_t4_pev_tier1_samsum_llama-3.1-8b-instruct_seed2
+    - topology: t5_rl_agent
+      runs:
+        - 20261023_233312_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed0
+        - 20261024_003444_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed1
+        - 20261024_013556_t5_rl_agent_tier1_samsum_llama-3.1-8b-instruct_seed2

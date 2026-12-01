@@ -25,6 +25,8 @@ from .analysis import (
     FramingConfig,
     InteractionConfig,
     LeadControlConfig,
+    PreambleConfig,
+    PreambleTopologyConfig,
     TrainingCost,
 )
 from .data import DataConfig, SourceFile
@@ -98,6 +100,8 @@ __all__ = [
     "ComparisonConfig",
     "InteractionConfig",
     "LeadControlConfig",
+    "PreambleConfig",
+    "PreambleTopologyConfig",
     "load_config",
     "load_group",
     "apply_overrides",
