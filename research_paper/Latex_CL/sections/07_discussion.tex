@@ -1,28 +1,58 @@
 \section{Discussion}
 \label{sec:discussion}
 
-\paragraph{Training versus orchestration.} At 7--8B scale, the trained single agent improves
-held-out factual consistency on every backbone and both tasks at the untrained agent's cost per
-request, while Self-Refine's effect depends on the backbone and costs several times more tokens.
-\todo{Complete once Critique-Revise, debate and the pipeline are in: does any orchestration
-topology match T5's gain, and at what cost per MiniCheck point? Amortize T5's one-time training
-cost (Table~\ref{tab:small}) over the number of requests at which it breaks even.}
+\paragraph{Training versus orchestration.} At 7--8B, training the single agent once is the more
+reliable way to raise factual consistency. T5 gains in 21 of its 24 cells at T0's cost per request,
+and pooled over datasets and backbones it gains 0.044 more than the average orchestrated topology.
+No orchestrated topology gains in more than 8 of 18 cells, and each pays its extra calls again on
+every request. Orchestration is not useless: on Llama, Critique-Revise and Planner-Executor-Verifier
+gain more than T5 on XSum and CNN/DM. On CNN/DM about 0.01 of that lead comes from a one-line
+preamble that T0 and T5 keep and T2 and T4 drop; without it T2 and T4 still lead
+(Section~\ref{sec:cnndm-samsum}). Where T5 gains at least as much as a slower topology, its
+training is usually repaid within 3,000 to 50,000 requests (Table~\ref{tab:breakeven}).
 
-\paragraph{Model size.} Training helps the 1.5B model far more than the 7B and lifts it above the
-untrained 7B. For a fixed serving budget, training a smaller model once may substitute for serving
-a larger one. \todo{Qualify with the training-variance and human-check results.}
+\paragraph{The backbone decides whether orchestration helps.} The same topology helps Llama and
+hurts Mistral (H2). The run records show part of why. Llama's self-feedback seldom declares a
+summary correct, so it keeps revising; Mistral's critic seldom gives the exact phrase that ends
+the loop, so most of its outputs are rewritten four times; and as a debate judge Mistral falls back
+to a coin flip on 8.3\% of items. Orchestration at this scale depends on each model following the
+protocol's control phrases, and these models follow them unevenly.
 
-\paragraph{Faithfulness is not correctness.} On ASQA, citation recall and precision rise by 0.11 to
-0.30 while exact-match recall does not move. A reward that measures support for what is said does
-not reward saying the right thing, so the trained agent may have learned to cite rather than to
-answer better. \todo{Link to the error analysis (Section~\ref{sec:errors}).}
+\paragraph{Debate.} Debate never helped: not on any of the 24 cells, heterogeneous or homogeneous.
+The homogeneous runs rule out the explanation that mixing backbones caused the losses, and the
+debaters are not idle, since their first summaries differ on 97.8\% of items. At this scale two
+rounds of reading another summary do not make an output more supported by its source, and on Llama
+and Mistral they make it less.
 
-\paragraph{Reward and judge.} AlignScore (the reward) and MiniCheck (the judge) are different models
-trained on different data, but they agree at $r \approx 0.7$ on our outputs, so a gain on the judge
-is not fully independent of the reward. The human check (Section~\ref{sec:human}) tests the judge
-directly: against human-validated labels MiniCheck is a weak judge of single outputs
+\paragraph{Model size.} RL helps the 1.5B model far more than the 7B and lifts it above the
+untrained 7B. Training once may substitute for a larger model.
+
+\paragraph{What training changes.} On the human-checked XSum sample, T5 makes fewer errors of every
+common type rather than a different mix: wrong entities stay about 40\% of its unsupported claims,
+and content not in the article falls most clearly (Section~\ref{sec:errors}). The reward makes the
+model add less and misattribute less, not avoid one kind of mistake.
+
+\paragraph{Did T5 game the reward?} Shorter, emptier outputs are the known way to raise an
+entailment reward \citep{roit-etal-2023-factually}, so we looked for that pattern. MiniCheck, which
+T5 never trains on, still rises, and the human check agrees with it on the direction of every
+backbone's T5 gain (Section~\ref{sec:human}). ROUGE-L against the reference summaries does not
+move (+0.001 and $-$0.002 for the Qwen pair, Table~\ref{tab:small}), and those summaries change
+length by at most two tokens. On the claim-checked Llama-3.2-1B sample, T5 keeps T0's supported
+claims (4.34 against 4.36 per summary) while lowering the share that are unsupported, whereas p10,
+the T6 edit that raises the score by claiming less, drops about one supported claim per summary
+(Section~\ref{sec:t6}). ASQA is the exception to watch: the citation terms of its reward rise while
+exact-match recall does not.
+
+\paragraph{Reward and judge.} AlignScore (the reward) and MiniCheck (the judge) are different models trained on
+different data, but they are not independent: judging the citations of 3,000 ASQA answers of T0,
+they agree at Pearson $r = 0.73$ on citation recall and 0.67 on citation precision, so a gain on
+the judge is not fully independent of the reward. The human check (Section~\ref{sec:human}) tests
+the judge directly: against human-validated labels MiniCheck is a weak judge of single outputs
 (ROC AUC 0.687) but agrees with the ground truth on the direction of every gain.
 
-\paragraph{Why self-correction fails on some backbones.} \todo{Summarize Section~\ref{sec:errors}:
-feedback that never says \texttt{NONE}, critics that miss the stop phrase, revisions that add new
-unsupported content.}
+\paragraph{What the judge rewards.} On ASQA, T5's citations improve while exact-match recall does
+not: it may have learned to cite rather than to answer better. T6 shows how a score can rise without
+the claims getting more correct: its best edits mostly make the model claim less or copy the
+article (Section~\ref{sec:t6}). MiniCheck agrees with the human-checked ground truth on the direction
+of every backbone's T5 gain, but only moderately item by item (Section~\ref{sec:human}), so the
+paper's claims rest on 500-item, three-seed means, not on single outputs.

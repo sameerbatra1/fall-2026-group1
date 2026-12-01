@@ -1,5 +1,5 @@
 \section{Data Analysis}
-\label{sec:data}
+\label{sec:eda}
 
 Tables~\ref{tab:eda-integrity}--\ref{tab:eda-extractive} summarize the full test splits of XSum
 and CNN/DailyMail (11,334 and 11,490 rows). XSum's summaries are short and highly abstractive:
@@ -11,7 +11,7 @@ opening: 42.4\% of their words appear in its first tenth. The integrity checks f
 summaries or duplicate IDs; the one empty XSum document and the other very short ones are removed
 by the 20-word filter before sampling.
 
-\begin{table}[t]
+\begin{table}[htbp]
 	\centering
 	\caption{Data integrity, full test splits.}
 	\label{tab:eda-integrity}
@@ -31,7 +31,7 @@ by the 20-word filter before sampling.
 	\end{tabular}
 \end{table}
 
-\begin{table}[t]
+\begin{table}[htbp]
 	\centering
 	\caption{Length in whitespace words, full test splits.}
 	\label{tab:eda-length}
@@ -52,7 +52,7 @@ by the 20-word filter before sampling.
 	\end{tabular}
 \end{table}
 
-\begin{table}[t]
+\begin{table}[htbp]
 	\centering
 	\caption{Abstractiveness (5,000 sampled pairs), extractive coverage and density
 	\citep{grusky-etal-2018-newsroom} (2,000 sampled pairs), and lead bias (all pairs).}
@@ -72,4 +72,12 @@ by the 20-word filter before sampling.
 	\end{tabular}
 \end{table}
 
-\todo{ASQA sample statistics (question and answer length, passages per question).}
+\paragraph{ASQA.} The ASQA sample is 500 of the 948 questions in ALCE's development file, drawn
+in three equal strata by the number of sub-questions, ASQA's measure of ambiguity, rather than by
+length: 167 questions with two sub-questions, 167 with three or four, and 166 with five or six
+(by count, 167, 79, 88, 60 and 106 with two to six). Highly ambiguous questions are therefore
+over-represented, 33\% of the sample against 21\% of the development file. Questions are short
+(median 8 and at most 22 words in the development file). Each comes with ALCE's top five
+retrieved passages of 100 words each: 527 words per question at the median and 567 at most,
+titles included. ELI5, the second Tier~2 dataset in the proposal, was not run, so ASQA is the only
+grounded long-form QA dataset.
