@@ -9649,3 +9649,152 @@ Same method as the CNN/DM table. Every change in gain is under 0.001 and every i
 **Approved:** Sameer, 2026-11-22
 **Config:** `src/configs/analysis/preamble_llama_cnndm.yaml`, `src/configs/analysis/preamble_llama_samsum.yaml`; `src/run_matrix.csv`
 **Supersedes:** —
+---
+
+### D-240 · 2026-11-21 · Cost and break-even with T2 on ASQA and RAGTruth (H4, H5a): T2 gains in 8 of 18 cells at 0.9–11.5× T0's time; on Tier 2 and 3 it gains only on RAGTruth QA (answered items, with more refusals) and Summary Qwen, and loses on Mistral everywhere
+
+*Completes D-237, which left T2 on ASQA and RAGTruth out until its runs were in `main` (D-238,
+D-239). Same method, configs and bootstrap as D-237; the only change is T2's 27 runs added to the
+five ASQA and RAGTruth configs.*
+
+**Analysis runs**, all `success`, clean at `72880a1`: `20261121_010347_cost_asqa_seed0`,
+`_010354_cost_ragtruth_qa_t5_asqa`, `_010359_cost_ragtruth_qa_t5_xsum`,
+`_010404_cost_ragtruth_summary_t5_asqa`, `_010409_cost_ragtruth_summary_t5_xsum` (each `…_seed0`).
+Every other topology's gains and costs in these five runs are identical to D-237's runs on the same
+configs (checked 2026-11-21), so D-237's tables stand; only T2's rows are new.
+
+**T2 against T0, same backbone** (MiniCheck gain, seeds averaged, 95% bootstrap; bold: interval
+excludes 0; s / item with × T0 in brackets). T2's rows are the same in both adapter runs of a task:
+
+| Dataset | Backbone | MiniCheck gain | Tokens × T0 | s / item (× T0) | GPU-h / 500 |
+| --- | --- | --- | --- | --- | --- |
+| ASQA | Llama | -0.004 [-0.018, +0.011] | 2.0 | 4.2 (3.4) | 0.58 |
+| ASQA | Qwen | -0.007 [-0.020, +0.006] | 1.4 | 1.4 (1.3) | 0.19 |
+| ASQA | Mistral | **-0.086 [-0.102, -0.069]** | 4.2 | 18.2 (11.5) | 2.53 |
+| RAGTruth QA | Llama | **+0.071 [+0.025, +0.116]** (82 of 150) | 8.3 | 5.9 (5.8) | 0.82 |
+| RAGTruth QA | Qwen | **+0.063 [+0.026, +0.098]** (92 of 150) | 2.7 | 1.4 (0.9) | 0.20 |
+| RAGTruth QA | Mistral | -0.026 [-0.054, +0.002] (140 of 150) | 10.4 | 14.0 (6.8) | 1.95 |
+| RAGTruth Summary | Llama | +0.001 [-0.012, +0.016] | 4.0 | 6.9 (3.0) | 0.96 |
+| RAGTruth Summary | Qwen | **+0.019 [+0.001, +0.035]** | 2.2 | 2.8 (1.6) | 0.39 |
+| RAGTruth Summary | Mistral | **-0.124 [-0.147, -0.103]** | 10.6 | 25.7 (8.8) | 3.57 |
+
+**RAGTruth QA, refusals:** the headline gain is on answered pairs only (D-162); the counts are the
+questions kept, of 150. T2 declines more often than T0 on every backbone: Llama 42.9% → 45.8%,
+Qwen 15.3% → 43.8%, Mistral 4.9% → 21.3%. Over all 150 questions, with a declined answer scored as
+it stands, T2's MiniCheck gain is Llama -0.001 [-0.048, +0.045], Qwen **-0.140 [-0.193, -0.091]**,
+Mistral **-0.086 [-0.114, -0.060]**. T2 Qwen's time below T0's (0.9×) comes from the extra short
+refusals.
+
+**D-237's summary row for T2, updated** (was "5 of 9 (Tier 1 only so far)", 1.2–10.5, 2.3–15.8):
+
+| Topology | Cells with a gain over T0 | Time per item × T0 | Tokens per item × T0 |
+| --- | --- | --- | --- |
+| T2 Critique-Revise | 8 of 18 | 0.9–11.5 | 1.4–15.8 |
+
+**Break-even and trade-offs added:**
+- **New break-even:** RAGTruth Summary, XSum adapter, Qwen: T5 +0.022 against T2 +0.019; T5's
+  training is repaid after 150,770 items, since T2 Qwen is only 1.6× slower than T0. With it,
+  D-237's count becomes: where T5 gains at least as much as a slower topology, training is repaid
+  within 3,000–50,000 items in 9 of 11 cases (exceptions: XSum Qwen against T1, 291,878; this
+  one).
+- **New trade-offs (T2 gains more than T5):** RAGTruth QA, T2 Llama and Qwen, against both adapters
+  (answered items, with the refusals above); RAGTruth Summary, T2 Qwen against the ASQA adapter
+  (+0.019 against +0.002).
+- **No break-even:** T2 does not gain in the other cells (ASQA all three, QA Mistral, Summary Llama
+  and Mistral).
+
+**What the runs say:**
+- **T2 does not carry over to grounded QA.** On ASQA it is level with T0 on Llama and Qwen and
+  loses on Mistral. On Tier 1 it was the strongest prompted topology on Llama (D-237).
+- **Mistral:** T2 loses in every Tier 2 and Tier 3 cell (-0.086 to -0.124 on ASQA and Summary),
+  at 7–12× T0's time. As on Tier 1 (D-229), Mistral's Critic seldom passes a draft, so most items
+  run the full 4 rounds: converged outputs, seeds 0/1/2, ASQA 92 / 79 / 98 of 500, RAGTruth QA
+  67 / 59 / 51 of 150, Summary 36 / 44 / 45 of 150 (Qwen 493–495 of 500 on ASQA, 132–150 of 150 on
+  RAGTruth), counted from the runs' `metrics.csv` (`converged`), 2026-11-21.
+- **RAGTruth QA:** T2's gain on Llama and Qwen is on fewer answered questions; on Qwen it goes with
+  nearly three times T0's refusal rate, and over all questions Qwen loses. The gain is real on the
+  pairs D-162 keeps, but it is not a free improvement.
+- **H4 and H5a:** D-237's reading stands. T5 still gains in 21 of 24 cells at 1.0–1.2× T0's time;
+  T2 joins T1 and T4 in gaining in under half of its cells.
+
+**Source:** the five analysis runs above; T2's runs (D-238, D-239); `src/configs/analysis/cost_*.yaml`;
+D-162, D-229, D-237
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/analysis/cost_{asqa,ragtruth_qa_t5_xsum,ragtruth_qa_t5_asqa,ragtruth_summary_t5_xsum,ragtruth_summary_t5_asqa}.yaml`
+**Supersedes:** D-237's T2 summary row ("Tier 1 only so far") and its break-even count (9 of 10)
+
+---
+
+### D-241 · 2026-11-21 · Inter-annotator check (D-235): on the 25 outputs the labelers agree on, the three humans side with them on 23; on the 50 disagreements the humans agree only fairly (Fleiss' κ 0.36) and their majority sides with Opus on 35
+
+*Results of D-235. All sheets were returned before the key was opened: Kartik and Siddhanth
+labelled P01 to P75, Sameer the 25 agreed items, blind (his packet was re-sent unchanged on
+2026-11-21 and labelled before he saw any other sheet).*
+
+**Labels** (coding: F = 1 faithful, U = 0), committed unchanged as received, in
+`src/docs/human_labels/`:
+
+| File | Labeller | Items | SHA-256 |
+| --- | --- | --- | --- |
+| `d235_kartik.csv` | Kartik | 75 | `c16362d9…7a5991d1` |
+| `d235_siddhanth.csv` | Siddhanth | 75 | `ba59d249…5d49271b19` |
+| `d235_sameer.csv` | Sameer (transcribed from his message, with his confidence column) | 25 | `de9a3533…c0004aed` |
+| `d235_key.csv` | item key: group, source run, example ID, both labelers' labels, Sameer's D-213 label on the 50 disagreements | 75 | `9be21205…2ca8d5d7e` |
+
+The outputs are from `20261102_213511_xsum_ground_truth_seed0`.
+
+**25 agreed outputs** (Opus and Sonnet gave the same label; 14 faithful, 11 unfaithful by it):
+
+| Labeller | Agrees with the labelers' label | On their faithful / unfaithful |
+| --- | --- | --- |
+| Kartik | 23 / 25 | 13 / 14, 10 / 11 |
+| Siddhanth | 24 / 25 | 13 / 14, 11 / 11 |
+| Sameer | 23 / 25 | 13 / 14, 10 / 11 |
+| Majority of the three | 23 / 25 (92%; Wilson 95% CI 75–98%) | |
+
+Fleiss' κ over the three humans 0.839 (bootstrap 95% CI 0.626–1.000); all three agree on 22 of 25.
+Cohen's κ: Kartik–Sameer 1.000, Kartik–Siddhanth 0.759, Siddhanth–Sameer 0.759. The majority
+differs from the labelers on two items: P23 (labelers U, majority F: "suspension of her records"
+merges a life ban and annulled records) and P34 (labelers F, majority U: "Europa League" is the
+true competition but the article never names it; it gives only clues).
+
+**50 disagreements** (Opus and Sonnet differed), with Sameer's D-213 labels as the third human:
+
+| Pair | Cohen's κ (bootstrap 95% CI) | Same label |
+| --- | --- | --- |
+| Kartik – Siddhanth | 0.451 (0.216, 0.680) | 36 / 50 |
+| Kartik – Sameer | 0.444 (0.190, 0.680) | 36 / 50 |
+| Siddhanth – Sameer | 0.184 (−0.087, 0.444) | 30 / 50 |
+| Fleiss' κ, all three | 0.356 (0.161, 0.537) | all agree on 26 / 50 |
+
+Faithful: Kartik 27, Siddhanth 19, Sameer 23 of 50. The majority of the three sides with Opus on
+35 of 50 (70%; Wilson 56–81%) and with Sonnet on 15. Sameer's D-213 label equals the majority on
+40 of 50; alone, it sided with Opus on 41.
+
+**What the check says:**
+- **Agreed labels hold.** Where the two Claude labelers agree (921 of 1,100 outputs), three humans
+  side with them on about 92% of a sample, with near-perfect agreement among themselves. This
+  replaces D-213's untested assumption that the agreed labels are correct.
+- **Disagreements are hard for humans too.** Agreement on them is only fair, mostly because
+  Siddhanth reads the rule more strictly (19 of 50 faithful). The causes, from the labellers'
+  notes: whether a true fact the article leaves unnamed counts (P34), how strictly a hedge must be
+  kept ("believed to have joined" for "feared they travelled to join", P36), and whether merging
+  two facts is a fair paraphrase (P23).
+- **Opus remains the better single labeler,** but less clearly than D-213's one human showed
+  (35 of 50 by majority, against 41 of 50 by Sameer alone).
+- **Rough accuracy estimate,** weighting the two samples by their shares (921 agreed, 179
+  disagreements) and taking the human majority as truth: Opus about 88%, Sonnet about 82%. This
+  replaces D-213's upper bounds (97.1% and 86.6%); it rests on 75 items and is an estimate, not a
+  measurement.
+
+**How computed:** counts and κ are computed directly from the four files above (Fleiss' κ and
+Cohen's κ, binary labels); intervals by 10,000 bootstrap resamples of items, seed 20261121, and
+Wilson intervals for proportions. No run directory: the computation was done outside the package
+before the freeze; moving it into `judge_check` is left for after it.
+
+**Source:** the four label files above; `20261102_213511_xsum_ground_truth_seed0`; D-172, D-175,
+D-213, D-235; proposal Week 14
+**Approved:** pending (Sameer)
+**Config:** none (labels collected on paper)
+**Supersedes:** D-213's "Not done" note on the agreed outputs, and its labeler accuracies as the
+only estimate
