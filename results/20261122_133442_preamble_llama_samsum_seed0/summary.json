@@ -1,0 +1,168 @@
+{
+  "run_id": "20261122_133442_preamble_llama_samsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-22T13:34:42.760272+00:00",
+  "ended_at": "2026-11-22T13:36:34.247277+00:00",
+  "wall_clock_s": 111.487,
+  "records_written": 9000,
+  "peak_vram_gib": 3.39,
+  "error": null,
+  "metric": "minicheck",
+  "counts": {
+    "t0_single_agent": {
+      "outputs": 1500,
+      "with_preamble": 115
+    },
+    "t1_self_refine": {
+      "outputs": 1500,
+      "with_preamble": 24
+    },
+    "t2_critique_revise": {
+      "outputs": 1500,
+      "with_preamble": 0
+    },
+    "t3_debate": {
+      "outputs": 1500,
+      "with_preamble": 0
+    },
+    "t4_pev": {
+      "outputs": 1500,
+      "with_preamble": 0
+    },
+    "t5_rl_agent": {
+      "outputs": 1500,
+      "with_preamble": 82
+    }
+  },
+  "means": {
+    "t0_single_agent": {
+      "as_written": 0.581898994267755,
+      "without_preamble": 0.5820490548186295
+    },
+    "t1_self_refine": {
+      "as_written": 0.6291422506049118,
+      "without_preamble": 0.6292492362323576
+    },
+    "t2_critique_revise": {
+      "as_written": 0.6309916454144088,
+      "without_preamble": 0.6309916454144088
+    },
+    "t3_debate": {
+      "as_written": 0.5394562258955654,
+      "without_preamble": 0.5394562258955654
+    },
+    "t4_pev": {
+      "as_written": 0.5346404973609437,
+      "without_preamble": 0.5346404973609437
+    },
+    "t5_rl_agent": {
+      "as_written": 0.6023386534861915,
+      "without_preamble": 0.6025967434094559
+    }
+  },
+  "gains": {
+    "t1_self_refine": {
+      "as_written": {
+        "estimate": 0.04724325633715671,
+        "low": 0.03684036526581193,
+        "high": 0.05754577463320371,
+        "articles": 500
+      },
+      "without_preamble": {
+        "estimate": 0.04720018141372819,
+        "low": 0.036825029955420883,
+        "high": 0.05756669096544868,
+        "articles": 500
+      },
+      "change": {
+        "estimate": -4.3074923428514875e-05,
+        "low": -0.001046136898900131,
+        "high": 0.0010803811491397579,
+        "articles": 500
+      }
+    },
+    "t2_critique_revise": {
+      "as_written": {
+        "estimate": 0.04909265114665377,
+        "low": 0.033883818270463405,
+        "high": 0.06448287802651595,
+        "articles": 500
+      },
+      "without_preamble": {
+        "estimate": 0.04894259059577934,
+        "low": 0.033667636447812205,
+        "high": 0.0643105554321812,
+        "articles": 500
+      },
+      "change": {
+        "estimate": -0.0001500605508744246,
+        "low": -0.0011772723542298712,
+        "high": 0.0009883994957365623,
+        "articles": 500
+      }
+    },
+    "t3_debate": {
+      "as_written": {
+        "estimate": -0.042442768372189646,
+        "low": -0.058318757660954124,
+        "high": -0.026098238022425956,
+        "articles": 500
+      },
+      "without_preamble": {
+        "estimate": -0.042592828923064076,
+        "low": -0.05858235286715327,
+        "high": -0.02618504556117662,
+        "articles": 500
+      },
+      "change": {
+        "estimate": -0.0001500605508744246,
+        "low": -0.0011772723542298707,
+        "high": 0.0009883994957365623,
+        "articles": 500
+      }
+    },
+    "t4_pev": {
+      "as_written": {
+        "estimate": -0.047258496906811484,
+        "low": -0.063004874023078,
+        "high": -0.03174062126277953,
+        "articles": 500
+      },
+      "without_preamble": {
+        "estimate": -0.04740855745768591,
+        "low": -0.06329035663481881,
+        "high": -0.03166077333834572,
+        "articles": 500
+      },
+      "change": {
+        "estimate": -0.00015006055087442448,
+        "low": -0.0011772723542298707,
+        "high": 0.0009883994957365623,
+        "articles": 500
+      }
+    },
+    "t5_rl_agent": {
+      "as_written": {
+        "estimate": 0.02043965921843641,
+        "low": 0.01147033717645344,
+        "high": 0.029346575029099677,
+        "articles": 500
+      },
+      "without_preamble": {
+        "estimate": 0.02054768859082636,
+        "low": 0.011532452824808893,
+        "high": 0.029425824724616714,
+        "articles": 500
+      },
+      "change": {
+        "estimate": 0.00010802937238994537,
+        "low": -0.0006733026784808481,
+        "high": 0.0010780987190628889,
+        "articles": 500
+      }
+    }
+  },
+  "recorded_max_abs_diff": 0.0
+}

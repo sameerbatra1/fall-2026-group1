@@ -47,6 +47,16 @@ analysis:
     - 20261026_201800_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed0
     - 20261026_220654_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed1
     - 20261027_000618_t1_self_refine_tier2_asqa_mistral-7b-instruct-v0.3_seed2
+    # t2_critique_revise
+    - 20261116_152704_t2_critique_revise_tier2_asqa_qwen2.5-7b-instruct_seed0
+    - 20261116_184118_t2_critique_revise_tier2_asqa_qwen2.5-7b-instruct_seed1
+    - 20261116_220303_t2_critique_revise_tier2_asqa_qwen2.5-7b-instruct_seed2
+    - 20261116_132644_t2_critique_revise_tier2_asqa_llama-3.1-8b-instruct_seed0
+    - 20261116_141351_t2_critique_revise_tier2_asqa_llama-3.1-8b-instruct_seed1
+    - 20261116_150035_t2_critique_revise_tier2_asqa_llama-3.1-8b-instruct_seed2
+    - 20261116_154919_t2_critique_revise_tier2_asqa_mistral-7b-instruct-v0.3_seed0
+    - 20261116_190422_t2_critique_revise_tier2_asqa_mistral-7b-instruct-v0.3_seed1
+    - 20261116_222554_t2_critique_revise_tier2_asqa_mistral-7b-instruct-v0.3_seed2
     # t3_debate
     - 20261108_141641_t3_debate_tier2_asqa_llama-3.1-8b-instruct_seed0
     - 20261108_160413_t3_debate_tier2_asqa_llama-3.1-8b-instruct_seed1
