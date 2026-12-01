@@ -1,0 +1,33 @@
+{
+  "run_id": "20261121_063425_t3_debate_homo_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 2,
+  "started_at": "2026-11-21T06:34:25.124892+00:00",
+  "ended_at": "2026-11-21T06:57:08.686668+00:00",
+  "wall_clock_s": 1363.562,
+  "records_written": 150,
+  "peak_vram_gib": 3.45,
+  "error": null,
+  "n_examples": 150,
+  "n_blank_outputs": 0,
+  "length_cap_rate": 0.0,
+  "newline_rate": 0.4066666666666667,
+  "mean_output_tokens": 75.2,
+  "prompt_tokens": 735760,
+  "completion_tokens": 69198,
+  "total_tokens": 804958,
+  "generation_wall_clock_s": 1051.9924305920085,
+  "mean_example_wall_clock_s": 7.0132828706133905,
+  "metric_means": {
+    "alignscore": 0.6376690585911274,
+    "minicheck": 0.5908466769705935,
+    "refusal": 0.16666666666666666,
+    "refusal_mention": 0.17333333333333334,
+    "self_refine_example_overlap": 0.0
+  },
+  "decided_by_verdict": 35,
+  "decided_by_comparison": 101,
+  "decided_by_coin_flip": 0,
+  "converged": 14
+}

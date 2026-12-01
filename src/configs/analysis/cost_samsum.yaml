@@ -61,6 +61,16 @@ analysis:
     - 20261108_141721_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed0
     - 20261108_154628_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed1
     - 20261108_171513_t3_debate_tier1_samsum_llama-3.1-8b-instruct_seed2
+    # t3_debate_homo
+    - 20261121_093010_t3_debate_homo_tier1_samsum_qwen2.5-7b-instruct_seed0
+    - 20261121_093724_t3_debate_homo_tier1_samsum_qwen2.5-7b-instruct_seed1
+    - 20261121_093916_t3_debate_homo_tier1_samsum_qwen2.5-7b-instruct_seed2
+    - 20261121_104151_t3_debate_homo_tier1_samsum_llama-3.1-8b-instruct_seed0
+    - 20261121_104817_t3_debate_homo_tier1_samsum_llama-3.1-8b-instruct_seed1
+    - 20261121_105033_t3_debate_homo_tier1_samsum_llama-3.1-8b-instruct_seed2
+    - 20261121_114735_t3_debate_homo_tier1_samsum_mistral-7b-instruct-v0.3_seed0
+    - 20261121_115351_t3_debate_homo_tier1_samsum_mistral-7b-instruct-v0.3_seed1
+    - 20261121_115551_t3_debate_homo_tier1_samsum_mistral-7b-instruct-v0.3_seed2
     # t4_pev
     - 20261112_211054_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed0
     - 20261112_231046_t4_pev_tier1_samsum_qwen2.5-7b-instruct_seed1

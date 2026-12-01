@@ -432,6 +432,7 @@ class TestSelfRefineCell:
             "requires_weight_edit": False,
             "role_backbones": [],
             "prompt_template": None,
+            "role_seed_offsets": [],
         }
         manifest = json.loads((path / "manifest.json").read_text())
         assert manifest["prompt_templates"] == {
@@ -570,6 +571,7 @@ def test_main_merges_a_topology_group_file_only_into_its_own_cells(stubs):
             "requires_weight_edit": False,
             "role_backbones": [],
             "prompt_template": None,
+            "role_seed_offsets": [],
         },
         "t0_single_agent": None,
     }

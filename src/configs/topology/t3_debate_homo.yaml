@@ -1,0 +1,12 @@
+# T3 homogeneous debate (D-242). Merged by the runner for --topology t3_debate_homo (D-100).
+# T3's debate (D-174, D-178) with both debaters and the judge on the cell's backbone, served once
+# for the whole run; a run is named by that backbone like T0-T2.
+topology:
+  name: t3_debate_homo
+  # Same rounds as heterogeneous T3 (D-174): Du et al. 2024, §3.1. Safe range: >= 1.
+  max_rounds: 2
+  # Du et al.'s debaters share one model and one prompt and differ only through sampling. Debater
+  # A keeps the run's seed; debater B adds 100, so no debater's seed equals another run seed's
+  # (seeds 0-2) and the three seeds stay independent. Safe range: integers >= 0, debaters unequal.
+  role_seed_offsets:
+    - debater_b=100

@@ -157,18 +157,19 @@ class BenchmarkRunner:
         agent_cfg = AgentConfig(
             dataset=cfg.data.name, seed=cfg.run.seed, prompt_template=topology_cfg.prompt_template
         )
+        agent_cfgs = self._agent_configs(topology, topology_cfg, agent_cfg)
         if role_backbones:
             clients = {
                 spec.name: get_client(cfg.serving, cfg.sampling, spec)
                 for spec in role_backbones.values()
             }
             agents = {
-                role: AGENTS.build(role, agent_cfg, clients[role_backbones[role].name])
+                role: AGENTS.build(role, agent_cfgs[role], clients[role_backbones[role].name])
                 for role in topology.ROLES
             }
         else:
             client = get_client(cfg.serving, cfg.sampling, backbone)
-            agents = {role: AGENTS.build(role, agent_cfg, client) for role in topology.ROLES}
+            agents = {role: AGENTS.build(role, agent_cfgs[role], client) for role in topology.ROLES}
         adapter = DATASETS.build(cfg.data.name, cfg.data)
         examples = [adapter.as_example(row) for row in adapter.build()]
 
@@ -278,6 +279,26 @@ class BenchmarkRunner:
             topology.finish(example, tuple(trace))
             for example, trace in zip(examples, traces, strict=True)
         ]
+
+    def _agent_configs(
+        self, topology: Any, topology_cfg: TopologyConfig, agent_cfg: AgentConfig
+    ) -> dict[str, AgentConfig]:
+        """Each role's agent config: the run's, with the role's seed offset added (D-242).
+
+        Raises:
+            BenchmarkError: If ``role_seed_offsets`` names a role the topology does not have.
+        """
+        offsets = topology_cfg.seed_offset_by_role()
+        unknown = sorted(set(offsets) - set(topology.ROLES))
+        if unknown:
+            raise BenchmarkError(
+                f"topology.role_seed_offsets names roles {unknown} that topology "
+                f"{topology_cfg.name!r} does not have; its roles are {list(topology.ROLES)}"
+            )
+        return {
+            role: dataclasses.replace(agent_cfg, seed=agent_cfg.seed + offsets.get(role, 0))
+            for role in topology.ROLES
+        }
 
     def _role_backbones(
         self,

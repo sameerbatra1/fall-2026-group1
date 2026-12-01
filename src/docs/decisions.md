@@ -9717,7 +9717,134 @@ before the freeze; moving it into `judge_check` is left for after it.
 
 **Source:** the four label files above; `20261102_213511_xsum_ground_truth_seed0`; D-172, D-175,
 D-213, D-235; proposal Week 14
-**Approved:** pending (Sameer)
+**Approved:** Sameer, 2026-11-21
 **Config:** none (labels collected on paper)
 **Supersedes:** D-213's "Not done" note on the agreed outputs, and its labeler accuracies as the
 only estimate
+
+---
+
+### D-242 · 2026-11-21 · Homogeneous T3: T3's debate with every role on one backbone, debater B seeded 100 apart; 54 runs, one seed per instance
+
+*Runs the configuration the proposal's Week 7 sets out and the 17 Nov checklist had dropped
+("Homogeneous T3: not run"). T3 has so far run only heterogeneously (D-174), so its result mixes
+debate with backbone diversity; this removes that confound in H1 and gives H3 a second test.*
+
+**Decision:**
+
+| | Homogeneous T3 (`t3_debate_homo`) | Heterogeneous T3 (`t3_debate`, D-174) |
+| --- | --- | --- |
+| Backbones | debater A, debater B and the judge all on the cell's backbone, served once per run | Qwen and Mistral debate, Llama judges |
+| Debate, prompts, rounds, judge, tie rules | unchanged (D-174, D-178): round 0 + 2 rounds, identical prompts, no personas | — |
+| Request seed | debater A and the judge: the run's seed; debater B: run seed + 100 (`topology.role_seed_offsets`) | every role: the run's seed |
+| Run name | `t3_debate_homo_<task>_<backbone>_seed<n>`, by the cell's backbone | by the judge's backbone |
+| Decoding | D-007, unchanged | — |
+
+**Why a seed offset:** Du et al.'s main protocol runs copies of one model on one prompt; their
+answers differ only because sampling differs. Here each request carries a fixed seed (D-003), so
+two debaters on one backbone with one prompt and one seed would write the same first summary and
+the debate would end at once (D-007 noted this). Debater B's offset restores independent sampling
+without touching any prompt. 100, not 1: with +1, debater B in seed 0 would sample as debater A in
+seed 1 on the same article, and the three seeds would not be independent. Heterogeneous T3 keeps
+no offset, so its runs stay reproducible; the topology refuses equal debater offsets.
+
+**Runs:** 3 backbones × 6 datasets (XSum, CNN/DM, SAMSum, ASQA, RAGTruth QA, RAGTruth Summary) ×
+seeds 0–2 = 54, the frozen samples of every other topology. One seed per instance (seed 0 on
+instance 1, seed 1 on 2, seed 2 on 3), each running the 18 cells back to back, fastest task first
+(XSum, RAGTruth QA, RAGTruth Summary, SAMSum, ASQA, CNN/DM) and Qwen, Llama, Mistral within a task,
+so whole tasks finish together if time runs short.
+
+**Estimate:** heterogeneous T3's generation time per run (XSum 0.95 h, CNN/DM 1.54, SAMSum 1.08,
+ASQA 1.28, RAGTruth QA 0.50, Summary 0.59; seed-0 runs) plus about 0.15 h for one model load and
+scoring, so about 6.8 h per backbone and seed, 20.5 h per instance and 62 GPU-hours in all.
+Homogeneous Mistral may run slower than this mix.
+
+**Smoke test** (before the 54 runs, a few minutes): Qwen, XSum, seed 0, 3 articles
+(`data.n_samples=3`), MiniCheck only. Passes if the run succeeds and the two debaters' round-0
+summaries differ on every article. Not a result.
+
+**Code:** `HomogeneousDebate` in `topologies/t3_debate.py` (T3 with a backbone check that refuses
+`role_backbones` and equal debater offsets); `TopologyConfig.role_seed_offsets` (`config/topology.py`,
+shared core); the runner adds each role's offset to the run's seed (`benchmarks/runner.py`).
+Tests: `test_t3_debate.py` (`TestHomogeneousDebate`, `TestSeedOffsetConfig`).
+
+**Source:** proposal Weeks 7–8; Du et al. 2024 (§2.1, §3.1); D-003, D-007, D-174, D-178; T3's
+heterogeneous runs (run_matrix rows `t3_*`)
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/topology/t3_debate_homo.yaml`
+**Supersedes:** the 17 Nov checklist's "Homogeneous T3: not run"
+
+### D-243 · 2026-11-21 · Homogeneous T3 results (H1, H3, H4): one-backbone debate never beats T0; level on Qwen, loses on Llama and Mistral in every task; against heterogeneous T3 it is better on four of six tasks and worse on two
+
+*Results of D-242. Same method, configs and bootstrap as D-237 and D-240; the only change is
+homogeneous T3's 54 runs added to the eight cost configs.*
+
+**Runs:** 54 `t3_debate_homo` runs (3 backbones × 6 datasets × seeds 0–2) plus the 3-item smoke run,
+all `success`, clean at `459573f`, every item present once and scored by MiniCheck, debater B's seed
+offset 100 in every config (checked 2026-11-21). Run IDs are in `src/run_matrix.csv` (`t3homo_*`).
+
+**Analysis runs**, all `success`, clean at `672f871`: `20261121_231102_cost_xsum_seed0`,
+`_231110_cost_cnndm`, `_231118_cost_samsum`, `_231127_cost_asqa`,
+`_231134_cost_ragtruth_qa_t5_xsum`, `_231140_cost_ragtruth_qa_t5_asqa`,
+`_231146_cost_ragtruth_summary_t5_xsum`, `_231151_cost_ragtruth_summary_t5_asqa` (each `…_seed0`).
+Every other topology's gains, costs and break-even entries are identical to the previous runs on
+the same configs (D-237, D-240; checked 2026-11-21), so those tables stand; only homogeneous T3's
+rows are new. Homogeneous T3's rows are the same in both adapter runs of a RAGTruth task.
+
+**The seed offset works:** debater A's and debater B's round-0 answers differ on 20,246 of 20,700
+items (97.8%): Qwen 95.6%, Llama 97.8%, Mistral 100.0% of 6,900 each (counted from the runs'
+`trace.jsonl`, 2026-11-21).
+
+**Homogeneous T3 against T0, same backbone** (MiniCheck gain, seeds averaged, 95% bootstrap; bold:
+interval excludes 0). Heterogeneous T3 (Qwen and Mistral debate, Llama judges, D-174) is compared
+with Llama's T0, so it is listed under Llama:
+
+| Dataset | Qwen | Llama | Mistral | Mean of three | Heterogeneous T3 |
+| --- | --- | --- | --- | --- | --- |
+| XSum | -0.000 [-0.017, +0.016] | **-0.039 [-0.056, -0.021]** | **-0.128 [-0.146, -0.112]** | -0.056 | **-0.078 [-0.104, -0.053]** |
+| CNN/DM | +0.005 [-0.003, +0.014] | **-0.010 [-0.019, -0.001]** | **-0.078 [-0.091, -0.065]** | -0.028 | -0.005 [-0.019, +0.009] |
+| SAMSum | -0.008 [-0.017, +0.002] | **-0.067 [-0.080, -0.054]** | **-0.093 [-0.106, -0.080]** | -0.056 | **-0.042 [-0.058, -0.026]** |
+| ASQA | -0.006 [-0.014, +0.002] | **-0.033 [-0.047, -0.019]** | **-0.069 [-0.083, -0.055]** | -0.036 | **-0.044 [-0.063, -0.026]** |
+| RAGTruth QA | +0.000 [-0.013, +0.014] (129) | **-0.039 [-0.070, -0.012]** (94) | **-0.076 [-0.097, -0.055]** (145) | -0.038 | **-0.064 [-0.098, -0.030]** (98) |
+| RAGTruth Summary | +0.006 [-0.008, +0.019] | **-0.029 [-0.039, -0.019]** | **-0.080 [-0.096, -0.064]** | -0.034 | **-0.093 [-0.111, -0.074]** |
+
+RAGTruth QA is on answered pairs only (D-162); the counts are the questions kept, of 150. Over all
+150 questions, with a declined answer scored as it stands, homogeneous T3 gains on Llama
+**+0.114 [+0.070, +0.160]** and Qwen **+0.033 [+0.010, +0.060]** and loses on Mistral
+**-0.072 [-0.092, -0.051]** (heterogeneous T3: **+0.141 [+0.095, +0.187]**); these gains come
+from answering questions T0 declined, not from better answers.
+
+**Cost** (tokens per item × T0; seconds per item × T0): homogeneous T3 costs 7.0–14.1× T0's tokens
+and 5.4–6.9× its time on every backbone and task, about the same as heterogeneous T3 (7.8–14.5×,
+5.7–11.8×). The full per-cell figures are in the analysis runs' `summary.json` (`cost`).
+
+**Break-even:** homogeneous T3 has no significant gain over T0 in any cell, so it adds no
+break-even and no trade-off with T5 (`t5_rl_agent_vs_t3_debate_homo`: "other topology does not
+gain" in all 24 entries).
+
+**How the judge decided** (all 54 runs, 6,900 items per backbone):
+
+| Backbone | By verdict | By comparison | Coin flip | Debaters converged |
+| --- | --- | --- | --- | --- |
+| Qwen | 6.6% | 85.2% | 0.0% | 8.2% |
+| Llama | 22.4% | 76.3% | 0.0% | 1.3% |
+| Mistral | 3.0% | 88.5% | 8.3% | 0.2% |
+
+Heterogeneous T3's judge (Llama) used no coin flips.
+
+**What the runs say:**
+- **Debate on one backbone does not help.** Homogeneous T3 is level with T0 on Qwen in all six
+  tasks and below T0 on Llama and Mistral in all six. It never beats T0 on answered items.
+- **Mistral loses most** (-0.069 to -0.128), as with T2 (D-229, D-240). Its judge falls back to a
+  coin flip on 8.3% of items.
+- **Against heterogeneous T3 (H3):** the mean over the three homogeneous backbones is above
+  heterogeneous T3 on XSum, ASQA, RAGTruth QA and RAGTruth Summary, and below it on CNN/DM and
+  SAMSum. Using different backbones does not help debate in a consistent direction. These are point
+  comparisons; the paired test of heterogeneous against the mean homogeneous T3, with the
+  correction (D-234), is part of the H1–H5 test code, not this entry.
+- **For H1:** heterogeneous T3's losses (D-174, D-196, D-198) were not caused by mixing backbones.
+  Debate itself, with these prompts and 7–8B models, does not raise MiniCheck.
+
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/analysis/cost_*.yaml` (eight configs, `# t3_debate_homo` blocks)
+**Completes:** D-242
