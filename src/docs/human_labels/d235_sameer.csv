@@ -1,0 +1,26 @@
+Item,F/U,Unsupported part (if U),Confidence
+P01,F,,high
+P02,U,"""led by Glen Muirhead"": Team Brewster is skipped by Brewster; Glen plays third. (""Scottish teams"" / ""in Scotland"" are also only implied by Perth and Braehead.)",high
+P03,U,"""fifth one-day international"" (series is level at 1-1); ""by an innings and 82 runs"" (article says won by 82 runs); first name ""Shane"" (article gives only Faulkner)",high
+P06,U,"""about half of its zoo-related tours"": article says about half a dozen tours out of 3,500",high
+P08,U,"""126 all out"": article gives no total; 59-3 and 107 behind implies 166",high
+P10,F,,high
+P19,U,"""growing interest in unofficial streaming"": article gives one survey figure, no trend, and does not link it to the Sky deal",medium
+P20,F,,high
+P21,F,,medium
+P23,F,"Borderline: ""suspension of her records"" merges two facts (Lee suspended for life; her records annulled)",low
+P26,F,,high
+P28,U,"""raised questions about his mental health struggles throughout his life"" not in article; ""shortly after learning"" and stating the suicide as fact go beyond ""officials believe""",high
+P32,F,,high
+P33,U,"""killed at least 15 others"": the 15 deaths were Monday's bombs in Kabul and Paktia; ""second attack destroyed another bus"": the army bus in western Kabul was the one largely destroyed, the second bus attack injured four",high
+P34,U,"""Europa League"": competition is never named in the article (everything else is supported)",low
+P36,F,"Minor: ""believed to have joined"" is slightly stronger than ""feared they travelled to join""",medium
+P41,F,,high
+P42,U,"Aponso called ""Australia's"" bowler; ""bowled Sri Lanka out for 206"" and Australia winning by 82 runs reverse the article (Sri Lanka bowled Australia out and won)",high
+P46,F,,high
+P51,F,,high
+P52,F,,high
+P57,F,,high
+P64,U,"""pilot whales"": species is not stated in the article",high
+P67,F,,high
+P70,U,"""fifth consecutive Open Championship appearance"": article says fifth time in six years",high

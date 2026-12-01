@@ -49,6 +49,16 @@ analysis:
     - 20261108_085552_t1_self_refine_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed0
     - 20261108_091025_t1_self_refine_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1
     - 20261108_092431_t1_self_refine_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed2
+    # t2_critique_revise
+    - 20261117_211145_t2_critique_revise_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0
+    - 20261117_221718_t2_critique_revise_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed1
+    - 20261117_232201_t2_critique_revise_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2
+    - 20261117_213210_t2_critique_revise_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0
+    - 20261117_223737_t2_critique_revise_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed1
+    - 20261117_234253_t2_critique_revise_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2
+    - 20261117_213716_t2_critique_revise_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed0
+    - 20261117_233059_t2_critique_revise_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1
+    - 20261118_012652_t2_critique_revise_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed2
     # t3_debate
     - 20261109_012130_t3_debate_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0
     - 20261109_021400_t3_debate_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed1
