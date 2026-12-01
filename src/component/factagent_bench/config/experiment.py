@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from .analysis import (
     AnalysisConfig,
     ClaimCheckConfig,
+    EditCostConfig,
     FramingConfig,
     LeadControlConfig,
     PreambleConfig,
@@ -126,6 +127,7 @@ class ExperimentConfig:
         lead_control: The Lead-1 control (D-208), or None for any other run.
         weight_parts: The parts of a T6 edit to build checkpoints from (D-209), or None.
         claim_check: The claim-by-claim check's comparison (D-211), or None.
+        edit_cost: The T6 cost comparison (D-205), or None for any other run.
         preamble: The preamble check (D-248), or None.
     """
 
@@ -148,4 +150,5 @@ class ExperimentConfig:
     lead_control: LeadControlConfig | None = None
     weight_parts: WeightPartsConfig | None = None
     claim_check: ClaimCheckConfig | None = None
+    edit_cost: EditCostConfig | None = None
     preamble: PreambleConfig | None = None

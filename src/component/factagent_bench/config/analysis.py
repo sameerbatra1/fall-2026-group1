@@ -359,6 +359,57 @@ class LeadControlConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class CostRunConfig:
+    """One finished run whose cost the T6 cost comparison reads (D-205).
+
+    Attributes:
+        name: Lower-case letters, digits and underscores, e.g. ``p10``. Required.
+        run: The run id under ``run.output_root``. Required.
+    """
+
+    name: str
+    run: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(f"edit_cost names use a-z, 0-9 and underscores, got {self.name!r}")
+        if not isinstance(self.run, str) or not self.run:
+            raise ConfigError(f"edit_cost entry {self.name!r} needs a run id")
+
+
+@dataclass(frozen=True, slots=True)
+class EditCostConfig:
+    """What each T6 edit and each T5 fine-tune cost, with the credential wait left out (D-205).
+
+    An edit is charged its recorded editor dollars (D-202) and the instance hours it worked: its
+    recorded wall clock less the time it waited for new credentials (D-201), at its recorded
+    hourly rate. A fine-tune is charged its recorded training GPU-hours at the same rate.
+
+    Attributes:
+        instance_usd_per_hour: US dollars per instance hour. Every edit's recorded rate must equal
+            it, so edits and fine-tunes are priced alike. Required; > 0.
+        edits: T6 weight-editing runs. Required; names and runs unique.
+        fine_tunes: T5 training runs. Required; names and runs unique.
+    """
+
+    instance_usd_per_hour: float
+    edits: tuple[CostRunConfig, ...]
+    fine_tunes: tuple[CostRunConfig, ...]
+
+    def __post_init__(self) -> None:
+        rate = self.instance_usd_per_hour
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not rate > 0:
+            raise ConfigError(f"edit_cost.instance_usd_per_hour must be > 0, got {rate!r}")
+        if not self.edits or not self.fine_tunes:
+            raise ConfigError("edit_cost needs at least one edit and one fine-tune")
+        entries = (*self.edits, *self.fine_tunes)
+        names = [entry.name for entry in entries]
+        runs = [entry.run for entry in entries]
+        if len(set(names)) != len(names) or len(set(runs)) != len(runs):
+            raise ConfigError("edit_cost repeats a name or a run")
+
+
+@dataclass(frozen=True, slots=True)
 class ClaimSystemConfig:
     """One system in the claim-by-claim check (D-211): its name, label and source run.
 
