@@ -473,3 +473,67 @@ class ClaimCheckConfig:
             raise ConfigError("claim_check.labelers must be a non-empty list of label keys")
         if len(set(self.labelers)) != len(self.labelers):
             raise ConfigError("claim_check.labelers must not repeat a key")
+
+
+@dataclass(frozen=True, slots=True)
+class PreambleTopologyConfig:
+    """One topology's runs in the preamble check (D-248).
+
+    Attributes:
+        topology: The topology's name, as in the run IDs.
+        runs: Its run IDs, one per seed. Required; unique.
+    """
+
+    topology: str
+    runs: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.topology, str) or not self.topology.strip():
+            raise ConfigError("preamble.topologies: every topology needs a name")
+        if not self.runs or len(set(self.runs)) != len(self.runs):
+            raise ConfigError(f"preamble.topologies[{self.topology}].runs: non-empty and unique")
+
+
+@dataclass(frozen=True, slots=True)
+class PreambleConfig:
+    """The preamble check (D-248): finished outputs re-scored with an opening line removed.
+
+    An output's first line is a preamble when it starts with one of ``starts`` (ignoring case)
+    and ends with a colon, and text follows it. Each such output is scored as written and with
+    the line removed; every other output keeps the score its run recorded. Nothing is generated.
+
+    Attributes:
+        topologies: The topologies compared, each with its runs. Required; names unique.
+        baseline: The topology every gain is taken against; one of ``topologies``.
+        metric: The registered metric to score with, and the ``metrics.csv`` key it writes.
+        starts: First words that open a preamble line, e.g. "Here is".
+        recorded_tolerance: Largest difference allowed between a score as written here and the
+            score its run recorded; a larger one fails the run (D-206). Safe range: > 0.
+        progress_every: Texts scored between progress lines in the log. Changes logging only.
+            Safe range: >= 1.
+        bootstrap: The confidence-interval settings (D-115).
+    """
+
+    topologies: tuple[PreambleTopologyConfig, ...]
+    baseline: str = "t0_single_agent"
+    metric: str = "minicheck"
+    starts: tuple[str, ...] = ("Here is", "Here's", "Here’s")
+    recorded_tolerance: float = 0.02
+    progress_every: int = 100
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        if type(self.progress_every) is not int or self.progress_every < 1:
+            raise ConfigError("preamble.progress_every must be an integer >= 1")
+        names = [t.topology for t in self.topologies]
+        if not names or len(set(names)) != len(names):
+            raise ConfigError(f"preamble.topologies must be non-empty and unique: {names}")
+        if self.baseline not in names:
+            raise ConfigError(f"preamble.baseline {self.baseline!r} is not one of the topologies")
+        if not self.starts or any(not isinstance(s, str) or not s.strip() for s in self.starts):
+            raise ConfigError("preamble.starts must be non-empty strings")
+        if not isinstance(self.metric, str) or not self.metric.strip():
+            raise ConfigError("preamble.metric must be a metric name")
+        tolerance = self.recorded_tolerance
+        if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance <= 0:
+            raise ConfigError(f"preamble.recorded_tolerance must be > 0, got {tolerance!r}")

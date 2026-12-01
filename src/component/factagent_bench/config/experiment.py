@@ -10,6 +10,7 @@ from .analysis import (
     EditCostConfig,
     FramingConfig,
     LeadControlConfig,
+    PreambleConfig,
 )
 from .data import DataConfig
 from .measurement import MeasurementConfig
@@ -127,6 +128,7 @@ class ExperimentConfig:
         weight_parts: The parts of a T6 edit to build checkpoints from (D-209), or None.
         claim_check: The claim-by-claim check's comparison (D-211), or None.
         edit_cost: The T6 cost comparison (D-205), or None for any other run.
+        preamble: The preamble check (D-248), or None.
     """
 
     run: RunConfig
@@ -149,3 +151,4 @@ class ExperimentConfig:
     weight_parts: WeightPartsConfig | None = None
     claim_check: ClaimCheckConfig | None = None
     edit_cost: EditCostConfig | None = None
+    preamble: PreambleConfig | None = None
