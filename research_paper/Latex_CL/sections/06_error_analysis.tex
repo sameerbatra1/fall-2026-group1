@@ -1,54 +1,98 @@
 \section{Error Analysis}
-\label{sec:errors}
+\label{sec:error-analysis}
 
 Aggregate scores say how much each condition helps, not what it changes. This section asks which
 kinds of unsupported content each condition removes, keeps or introduces.
 
-\subsection{Error taxonomy}
+\subsection{What kind of errors?}
+\label{sec:errors}
 
-\todo{Annotation protocol: sample \pending{} items per condition and backbone (stratified by
-whether MiniCheck changed), label each unsupported span with one category, report inter-annotator
-agreement. Proposed categories, following \citet{maynez-etal-2020-faithfulness} and
-\citet{ramprasad-etal-2024-analyzing}: intrinsic contradiction; extrinsic entity (name, title,
-nationality); extrinsic number or date; wrong relation (who did what); circumstantial inference;
-over-generalization or vagueness.}
+The ground truth says which outputs are unfaithful; it does not say how. We typed every claim Opus
+marked unsupported in an output whose ground truth is unfaithful (658 claims in 473 outputs) with
+the FRANK typology \citep{pagnoni-etal-2021-understanding}: a wrong predicate (PredE), a wrong entity
+or entity attribute (EntE), a wrong circumstance such as time or place (CircE), a wrong reference
+(CorefE), a wrong link between statements (LinkE), content not in the article (OutE), garbled text
+(GramE), or other (OthE). Claude Sonnet 4.5 labelled each claim at temperature 0. It saw the
+article, the summary, the claim and Opus's evidence and note, and gave a one-sentence reason before
+the category; it did not judge again whether the claim was supported. The instruction quotes
+FRANK's definitions word for word, adds rules for its ties (the right action by the wrong
+participant is EntE; a wrong tense of one event is PredE; LinkE needs two statements), and gives
+eight worked examples: five from FRANK's own annotations, with articles outside our evaluation
+sample, and three constructed on topics absent from our data. The instruction was fixed after a
+20-claim pilot.
 
-\begin{table}[t]
+One author then labelled 60 claims blind, drawn across Sonnet's categories, and could mark a claim
+not an error (NE). Four were marked NE. On the other 56, the author and Sonnet agree on 54\%
+(Cohen's $\kappa$ = 0.44, moderate agreement). Sonnet's OutE is the most reliable (10 of 12 agreed)
+and its PredE the least (3 of 12). The largest split is between content not in the article and a
+wrong frame: on 10 claims Sonnet saw a wrong entity, predicate, circumstance or link, and the
+author saw content the article does not contain. Sonnet never used CorefE, GramE or OthE; the
+author used them on 8 claims. The category counts below are therefore approximate, and OutE is
+more likely under- than over-counted.
+
+\begin{table}[htbp]
 	\centering
-	\caption{Share of unsupported spans by category, XSum, per condition (\pending{} annotated items each).}
+	\caption{Unsupported claims per 100 XSum outputs, by FRANK type, on the 100 articles of the ground
+	truth (seed 0). Each output is one summary; a faithful output counts zero. Sonnet assigned no
+	CorefE, GramE or OthE.}
 	\label{tab:errors}
 	\footnotesize\setlength{\tabcolsep}{4pt}
-	\begin{tabular}{lrrrr}
+	\begin{tabular}{llrrrrrr}
 		\toprule
-		Category & T0 & T1 & T2 & T5 \\
+		Backbone & System & EntE & PredE & OutE & CircE & LinkE & All \\
 		\midrule
-		Intrinsic contradiction & \pending & \pending & \pending & \pending \\
-		Extrinsic entity & \pending & \pending & \pending & \pending \\
-		Extrinsic number or date & \pending & \pending & \pending & \pending \\
-		Wrong relation & \pending & \pending & \pending & \pending \\
-		Circumstantial inference & \pending & \pending & \pending & \pending \\
-		Vagueness / over-generalization & \pending & \pending & \pending & \pending \\
+		Llama-3.1-8B & T0 & 21 & 5 & 13 & 3 & 2 & 44 \\
+		 & T1 Self-Refine & 17 & 2 & 5 & 3 & 4 & 31 \\
+		 & T5 RL-trained & 13 & 3 & 7 & 5 & 3 & 31 \\
+		\midrule
+		Mistral-7B & T0 & 26 & 12 & 16 & 9 & 6 & 69 \\
+		 & T1 Self-Refine & 30 & 20 & 12 & 9 & 8 & 79 \\
+		 & T5 RL-trained & 27 & 13 & 12 & 5 & 6 & 63 \\
+		\midrule
+		Qwen2.5-7B & T0 & 24 & 12 & 9 & 4 & 4 & 53 \\
+		 & T1 Self-Refine & 23 & 14 & 8 & 2 & 4 & 51 \\
+		 & T5 RL-trained & 20 & 15 & 7 & 5 & 4 & 51 \\
+		\midrule
+		Qwen2.5-1.5B & T0 & 47 & 30 & 25 & 19 & 6 & 127 \\
+		 & T5 RL-trained & 24 & 16 & 4 & 8 & 7 & 59 \\
+		\midrule
+		\multicolumn{2}{l}{Share of all claims: T0} & 40\% & 20\% & 22\% & 12\% & 6\% & 293 \\
+		\multicolumn{2}{l}{\phantom{Share of all claims: }T1} & 43\% & 22\% & 16\% & 9\% & 10\% & 161 \\
+		\multicolumn{2}{l}{\phantom{Share of all claims: }T5} & 41\% & 23\% & 15\% & 11\% & 10\% & 204 \\
 		\bottomrule
 	\end{tabular}
 \end{table}
 
-\subsection{What training changes}
+Training lowers the number of errors, not their kind (Table~\ref{tab:errors}). Wrong entities are
+about 40\% of every system's unsupported claims, and the shares of the five types barely move.
+Pooled over the four backbones, T5 has 22 fewer unsupported claims per 100 outputs than T0
+($-22.2$, 95\% CI [$-30.8$, $-14.0$]; paired bootstrap over the articles). Most of the drop is on
+the 1.5B model (127 to 59); on the 7--8B models T5 removes 13 (Llama), 6 (Mistral) and 2 (Qwen)
+per 100. Content not in the article falls most clearly: $-8.2$ [$-12.2$, $-4.5$], the only pooled
+category that stays significant under Benjamini-Hochberg over the 72 category comparisons. Wrong
+entities fall by about as much ($-8.5$ [$-14.5$, $-2.0$]) but do not survive the correction. Self-Refine
+leaves the count unchanged ($-1.7$ [$-9.3$, $+5.7$], three backbones): it removes content not in the
+article on Llama ($-8.0$ [$-14.0$, $-3.0$]), and no type rises significantly after the correction.
 
-\todo{How T5 outputs differ from T0 beyond the score: length (Table~\ref{tab:small}), extractive
-coverage and density against the article (as in Table~\ref{tab:eda-extractive}), hedging and
-vagueness, and whether the 1.5B arm's larger drift from its base model (KL 0.052 against 0.008)
-shows up as more extractive or vaguer summaries, the reward hacking reported by
-\citet{roit-etal-2023-factually}.}
+On XSum, FRANK found content not in the article and wrong entities the most frequent errors of
+2018--2019 summarizers \citep{pagnoni-etal-2021-understanding}. Here wrong entities lead and
+content not in the article comes third, after wrong predicates. Part of that gap may come from the
+labeller, which the human check shows calls some of that content a wrong frame, and part from newer
+models that add less from outside the article.
 
-\subsection{Why self-correction stalls}
+\subsection{A detected failure: T1 copied its worked examples}
+\label{sec:leak}
 
-\todo{Per backbone: how often the first feedback is \texttt{NONE}, how many iterations run, and
-how often a revision introduces a new unsupported claim. Llama's feedback rarely says
-\texttt{NONE}; Qwen's usually does on the first round; Mistral's critic rarely produces the exact
-stop phrase.}
+The first T1 runs placed three full worked examples and the real article in one long message,
+each labelled exactly like the real task. Llama and Mistral often summarized one of the worked
+examples instead of the article: 38.9\% and 48.9\% of their final outputs, against 0.1\% for
+Qwen. We withdrew those runs, moved the worked examples into earlier chat turns, labelled the item
+under work explicitly, and added the worked-example overlap check to every run. In all
+re-runs the overlap is zero, and the tables report only the re-runs. We
+report this as prompt contamination, not as a finding about self-refinement; it shows why each
+output must be checked against what it was asked to summarize.
 
-\subsection{One article through three topologies}
-\label{sec:onearticle}
+\subsection{One article}
 
 Figure~\ref{fig:example} follows one XSum article through T0, T1 and T2 on Llama. The article
 calls a match's losing side ``the 2016 Women's Africa Cup of Nations qualifiers''; every topology
