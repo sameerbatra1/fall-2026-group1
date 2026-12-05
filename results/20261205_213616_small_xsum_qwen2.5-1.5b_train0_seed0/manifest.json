@@ -1,0 +1,73 @@
+{
+  "run_id": "20261205_213616_small_xsum_qwen2.5-1.5b_train0_seed0",
+  "owner": "sameer",
+  "config_name": "small_xsum_qwen2.5-1.5b_train0",
+  "started_at": "2026-12-05T21:36:16.834967+00:00",
+  "git": {
+    "sha": "5f292164e848e0ca14beeeb4b2ecf6e70e821b57",
+    "branch": "paper-review-2",
+    "dirty": false,
+    "untracked_files": 4
+  },
+  "seeding": {
+    "seed": 0,
+    "python": true,
+    "numpy": "2.4.6",
+    "torch": "2.13.0+cu130",
+    "torch_cuda": true,
+    "deterministic": false
+  },
+  "gpu": {
+    "available": true,
+    "name": "NVIDIA A10G",
+    "total_vram_gib": 22.06,
+    "driver": "595.99.02",
+    "cuda": "13.0"
+  },
+  "libraries": {
+    "torch": "2.13.0",
+    "transformers": "5.17.0",
+    "vllm": "0.27.1",
+    "trl": "1.14.1",
+    "peft": "0.21.2",
+    "bitsandbytes": "0.50.2",
+    "datasets": "5.0.1",
+    "accelerate": "1.15.0",
+    "numpy": "2.4.6"
+  },
+  "python": "3.14.4",
+  "platform": "Linux-7.0.0-1017-aws-x86_64-with-glibc2.43",
+  "hostname": "ip-10-0-2-107",
+  "source_runs": [
+    {
+      "run_id": "20261101_202236_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed0",
+      "metrics_sha256": "2b0109a543c22f4ff84edfc5ff635004ec626d090b93558f3e6cd1799514bf37",
+      "trace_sha256": "cc95745954b9c80e104308b277caefafcc133d0ae48c19e69b1ce861c65507e3"
+    },
+    {
+      "run_id": "20261101_202837_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed1",
+      "metrics_sha256": "b6c942661350fea628b831fc08e915dc1c1de2b027b735829219bfbb544dcd9f",
+      "trace_sha256": "4c70655b397b5049e9f3252acb4253282b2bb59ec33b4803b202837f329f33cd"
+    },
+    {
+      "run_id": "20261101_203339_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed2",
+      "metrics_sha256": "0cb6547063db3fee56442ac5bc969929539dce1ca32afffe78f285c984f7befd",
+      "trace_sha256": "60f02e365e13f466ec1b85a1e539864b5df77799f7d7e5e377c97a19e04a24cd"
+    },
+    {
+      "run_id": "20261102_125516_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed0",
+      "metrics_sha256": "151f1a72b50a199f34e2caefd331ae39db718ec7b40ca90c65285573ad19bc56",
+      "trace_sha256": "4db09a743a0dfa62b749fbfd525f8d7f48715b7468cfd31b7d3f9b467ea7576f"
+    },
+    {
+      "run_id": "20261102_130127_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed1",
+      "metrics_sha256": "699583a75c96102603f040152974d990ab1fd006ea7f875c7d3e841ad2113141",
+      "trace_sha256": "57847ffcaae86840a21a74f23ef4491bf9f151d850e069728d27ea21742dc15a"
+    },
+    {
+      "run_id": "20261102_130703_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed2",
+      "metrics_sha256": "2d41349680004ac89135b1f1acce66f1539b485328ff4c7ad9a0d71d88728d5d",
+      "trace_sha256": "120a619decf812760f85a44f3ab7d077ad64d1defcefe4782d8b887ff42bb01b"
+    }
+  ]
+}
