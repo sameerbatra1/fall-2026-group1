@@ -9895,7 +9895,456 @@ before the freeze; moving it into `judge_check` is left for after it.
 
 **Source:** the four label files above; `20261102_213511_xsum_ground_truth_seed0`; D-172, D-175,
 D-213, D-235; proposal Week 14
-**Approved:** pending (Sameer)
+**Approved:** Sameer, 2026-11-21
 **Config:** none (labels collected on paper)
 **Supersedes:** D-213's "Not done" note on the agreed outputs, and its labeler accuracies as the
 only estimate
+
+---
+
+### D-242 · 2026-11-21 · Homogeneous T3: T3's debate with every role on one backbone, debater B seeded 100 apart; 54 runs, one seed per instance
+
+*Runs the configuration the proposal's Week 7 sets out and the 17 Nov checklist had dropped
+("Homogeneous T3: not run"). T3 has so far run only heterogeneously (D-174), so its result mixes
+debate with backbone diversity; this removes that confound in H1 and gives H3 a second test.*
+
+**Decision:**
+
+| | Homogeneous T3 (`t3_debate_homo`) | Heterogeneous T3 (`t3_debate`, D-174) |
+| --- | --- | --- |
+| Backbones | debater A, debater B and the judge all on the cell's backbone, served once per run | Qwen and Mistral debate, Llama judges |
+| Debate, prompts, rounds, judge, tie rules | unchanged (D-174, D-178): round 0 + 2 rounds, identical prompts, no personas | — |
+| Request seed | debater A and the judge: the run's seed; debater B: run seed + 100 (`topology.role_seed_offsets`) | every role: the run's seed |
+| Run name | `t3_debate_homo_<task>_<backbone>_seed<n>`, by the cell's backbone | by the judge's backbone |
+| Decoding | D-007, unchanged | — |
+
+**Why a seed offset:** Du et al.'s main protocol runs copies of one model on one prompt; their
+answers differ only because sampling differs. Here each request carries a fixed seed (D-003), so
+two debaters on one backbone with one prompt and one seed would write the same first summary and
+the debate would end at once (D-007 noted this). Debater B's offset restores independent sampling
+without touching any prompt. 100, not 1: with +1, debater B in seed 0 would sample as debater A in
+seed 1 on the same article, and the three seeds would not be independent. Heterogeneous T3 keeps
+no offset, so its runs stay reproducible; the topology refuses equal debater offsets.
+
+**Runs:** 3 backbones × 6 datasets (XSum, CNN/DM, SAMSum, ASQA, RAGTruth QA, RAGTruth Summary) ×
+seeds 0–2 = 54, the frozen samples of every other topology. One seed per instance (seed 0 on
+instance 1, seed 1 on 2, seed 2 on 3), each running the 18 cells back to back, fastest task first
+(XSum, RAGTruth QA, RAGTruth Summary, SAMSum, ASQA, CNN/DM) and Qwen, Llama, Mistral within a task,
+so whole tasks finish together if time runs short.
+
+**Estimate:** heterogeneous T3's generation time per run (XSum 0.95 h, CNN/DM 1.54, SAMSum 1.08,
+ASQA 1.28, RAGTruth QA 0.50, Summary 0.59; seed-0 runs) plus about 0.15 h for one model load and
+scoring, so about 6.8 h per backbone and seed, 20.5 h per instance and 62 GPU-hours in all.
+Homogeneous Mistral may run slower than this mix.
+
+**Smoke test** (before the 54 runs, a few minutes): Qwen, XSum, seed 0, 3 articles
+(`data.n_samples=3`), MiniCheck only. Passes if the run succeeds and the two debaters' round-0
+summaries differ on every article. Not a result.
+
+**Code:** `HomogeneousDebate` in `topologies/t3_debate.py` (T3 with a backbone check that refuses
+`role_backbones` and equal debater offsets); `TopologyConfig.role_seed_offsets` (`config/topology.py`,
+shared core); the runner adds each role's offset to the run's seed (`benchmarks/runner.py`).
+Tests: `test_t3_debate.py` (`TestHomogeneousDebate`, `TestSeedOffsetConfig`).
+
+**Source:** proposal Weeks 7–8; Du et al. 2024 (§2.1, §3.1); D-003, D-007, D-174, D-178; T3's
+heterogeneous runs (run_matrix rows `t3_*`)
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/topology/t3_debate_homo.yaml`
+**Supersedes:** the 17 Nov checklist's "Homogeneous T3: not run"
+
+### D-243 · 2026-11-21 · Homogeneous T3 results (H1, H3, H4): one-backbone debate never beats T0; level on Qwen, loses on Llama and Mistral in every task; against heterogeneous T3 it is better on four of six tasks and worse on two
+
+*Results of D-242. Same method, configs and bootstrap as D-237 and D-240; the only change is
+homogeneous T3's 54 runs added to the eight cost configs.*
+
+**Runs:** 54 `t3_debate_homo` runs (3 backbones × 6 datasets × seeds 0–2) plus the 3-item smoke run,
+all `success`, clean at `459573f`, every item present once and scored by MiniCheck, debater B's seed
+offset 100 in every config (checked 2026-11-21). Run IDs are in `src/run_matrix.csv` (`t3homo_*`).
+
+**Analysis runs**, all `success`, clean at `672f871`: `20261121_231102_cost_xsum_seed0`,
+`_231110_cost_cnndm`, `_231118_cost_samsum`, `_231127_cost_asqa`,
+`_231134_cost_ragtruth_qa_t5_xsum`, `_231140_cost_ragtruth_qa_t5_asqa`,
+`_231146_cost_ragtruth_summary_t5_xsum`, `_231151_cost_ragtruth_summary_t5_asqa` (each `…_seed0`).
+Every other topology's gains, costs and break-even entries are identical to the previous runs on
+the same configs (D-237, D-240; checked 2026-11-21), so those tables stand; only homogeneous T3's
+rows are new. Homogeneous T3's rows are the same in both adapter runs of a RAGTruth task.
+
+**The seed offset works:** debater A's and debater B's round-0 answers differ on 20,246 of 20,700
+items (97.8%): Qwen 95.6%, Llama 97.8%, Mistral 100.0% of 6,900 each (counted from the runs'
+`trace.jsonl`, 2026-11-21).
+
+**Homogeneous T3 against T0, same backbone** (MiniCheck gain, seeds averaged, 95% bootstrap; bold:
+interval excludes 0). Heterogeneous T3 (Qwen and Mistral debate, Llama judges, D-174) is compared
+with Llama's T0, so it is listed under Llama:
+
+| Dataset | Qwen | Llama | Mistral | Mean of three | Heterogeneous T3 |
+| --- | --- | --- | --- | --- | --- |
+| XSum | -0.000 [-0.017, +0.016] | **-0.039 [-0.056, -0.021]** | **-0.128 [-0.146, -0.112]** | -0.056 | **-0.078 [-0.104, -0.053]** |
+| CNN/DM | +0.005 [-0.003, +0.014] | **-0.010 [-0.019, -0.001]** | **-0.078 [-0.091, -0.065]** | -0.028 | -0.005 [-0.019, +0.009] |
+| SAMSum | -0.008 [-0.017, +0.002] | **-0.067 [-0.080, -0.054]** | **-0.093 [-0.106, -0.080]** | -0.056 | **-0.042 [-0.058, -0.026]** |
+| ASQA | -0.006 [-0.014, +0.002] | **-0.033 [-0.047, -0.019]** | **-0.069 [-0.083, -0.055]** | -0.036 | **-0.044 [-0.063, -0.026]** |
+| RAGTruth QA | +0.000 [-0.013, +0.014] (129) | **-0.039 [-0.070, -0.012]** (94) | **-0.076 [-0.097, -0.055]** (145) | -0.038 | **-0.064 [-0.098, -0.030]** (98) |
+| RAGTruth Summary | +0.006 [-0.008, +0.019] | **-0.029 [-0.039, -0.019]** | **-0.080 [-0.096, -0.064]** | -0.034 | **-0.093 [-0.111, -0.074]** |
+
+RAGTruth QA is on answered pairs only (D-162); the counts are the questions kept, of 150. Over all
+150 questions, with a declined answer scored as it stands, homogeneous T3 gains on Llama
+**+0.114 [+0.070, +0.160]** and Qwen **+0.033 [+0.010, +0.060]** and loses on Mistral
+**-0.072 [-0.092, -0.051]** (heterogeneous T3: **+0.141 [+0.095, +0.187]**); these gains come
+from answering questions T0 declined, not from better answers.
+
+**Cost** (tokens per item × T0; seconds per item × T0): homogeneous T3 costs 7.0–14.1× T0's tokens
+and 5.4–6.9× its time on every backbone and task, about the same as heterogeneous T3 (7.8–14.5×,
+5.7–11.8×). The full per-cell figures are in the analysis runs' `summary.json` (`cost`).
+
+**Break-even:** homogeneous T3 has no significant gain over T0 in any cell, so it adds no
+break-even and no trade-off with T5 (`t5_rl_agent_vs_t3_debate_homo`: "other topology does not
+gain" in all 24 entries).
+
+**How the judge decided** (all 54 runs, 6,900 items per backbone):
+
+| Backbone | By verdict | By comparison | Coin flip | Debaters converged |
+| --- | --- | --- | --- | --- |
+| Qwen | 6.6% | 85.2% | 0.0% | 8.2% |
+| Llama | 22.4% | 76.3% | 0.0% | 1.3% |
+| Mistral | 3.0% | 88.5% | 8.3% | 0.2% |
+
+Heterogeneous T3's judge (Llama) used no coin flips.
+
+**What the runs say:**
+- **Debate on one backbone does not help.** Homogeneous T3 is level with T0 on Qwen in all six
+  tasks and below T0 on Llama and Mistral in all six. It never beats T0 on answered items.
+- **Mistral loses most** (-0.069 to -0.128), as with T2 (D-229, D-240). Its judge falls back to a
+  coin flip on 8.3% of items.
+- **Against heterogeneous T3 (H3):** the mean over the three homogeneous backbones is above
+  heterogeneous T3 on XSum, ASQA, RAGTruth QA and RAGTruth Summary, and below it on CNN/DM and
+  SAMSum. Using different backbones does not help debate in a consistent direction. These are point
+  comparisons; the paired test of heterogeneous against the mean homogeneous T3, with the
+  correction (D-234), is part of the H1–H5 test code, not this entry.
+- **For H1:** heterogeneous T3's losses (D-174, D-196, D-198) were not caused by mixing backbones.
+  Debate itself, with these prompts and 7–8B models, does not raise MiniCheck.
+
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/analysis/cost_*.yaml` (eight configs, `# t3_debate_homo` blocks)
+**Completes:** D-242
+
+### D-244 · 2026-11-21 · Hypothesis tests H1 to H5a (D-234): design and results; the score does not rise with elaboration, depends on the backbone, is not helped by mixing backbones or by spending more tokens, and training beats orchestrating
+
+*Implements D-234's correction: one pooled test per hypothesis, Holm over the five, and
+Benjamini-Hochberg over the table cells. Uses every topology's runs, homogeneous T3 included
+(D-242, D-243).*
+
+**Decision (approved by Sameer 2026-11-21 before the code was written):**
+
+| | Pooled statistic | Cells |
+| --- | --- | --- |
+| H1 | In each dataset × backbone, the least-squares slope of MiniCheck gain on level rank (T0 = 0, T1 = 1, T2 = 2, homogeneous T3 = 3, T4 = 4); mean over cells | 18 |
+| H2 | Each backbone's mean gain of T1–T4 over the six datasets; Wald test that the three are equal (2 df, covariance from the bootstrap) | 18 |
+| H3 | Per dataset, heterogeneous gain minus the mean of its homogeneous counterpart's three backbones, for T3 (`t3_debate` against `t3_debate_homo`) and T4 (`t4_pev_hetero` against `t4_pev`); mean over the 12 | 12 |
+| H4 | Spearman correlation over cells between log(tokens per item ÷ T0's) and gain, T1–T4 | 72 |
+| H5a | In each dataset × backbone, T5's gain minus the mean gain of T1–T4; mean over cells | 18 |
+
+- **Every H1 level runs on the cell's own backbone** (T3 and T4 homogeneous), so H1 measures the
+  topology, not the mixing of backbones; the heterogeneous T3 and T4 enter only H3.
+- **Gains** are the result tables' gains: MiniCheck over T0 on the same backbone, seeds averaged
+  within an item (D-115); RAGTruth QA on answered pairs only (D-162). On RAGTruth, T5's gain is the
+  mean of its two adapters (XSum-trained and ASQA-trained).
+- **Bootstrap:** 10,000 resamples, seed 123. Each resample draws one set of items per dataset,
+  from one generator in dataset order, and uses it for every topology and backbone of that
+  dataset, so every comparison stays paired. p-values as D-234 (two-sided, twice the smaller tail
+  share; resolution 0.0001), except H2's, from the chi-square distribution of the Wald statistic.
+- **Holm** over H1 to H5a at α = 0.05; **Benjamini-Hochberg** at q = 0.05 over the 108 table
+  cells (every topology's gain over T0 on each dataset and backbone; T5 once per adapter on
+  RAGTruth).
+
+**Code:** `analysis/hypotheses.py`, config `src/configs/analysis/hypotheses.yaml` (reads the run
+lists of the eight cost configs), entrypoint `src/run_hypothesis_tests.py`, tests
+`src/tests/test_hypotheses.py`; committed as `c20c215`.
+
+**Run:** `20261121_233256_hypotheses_seed0`, `success`, clean at `c20c215`; 378 source runs, 108
+cells. Every cell's gain equals the cost analyses' (D-237, D-240, D-243; checked 2026-11-21).
+
+**Results** (estimate, 95% bootstrap interval, raw p, Holm-adjusted p):
+
+| | Estimate [95%] | p | Holm p | Result |
+| --- | --- | --- | --- | --- |
+| H1 slope per level | -0.004 [-0.005, -0.003] | < 0.0001 | < 0.0001 | significant, negative |
+| H2 Wald χ² (2 df) | 328.9 | < 10⁻⁷⁰ | < 10⁻⁷⁰ | significant |
+| H3 hetero − mean homo | -0.006 [-0.011, -0.001] | 0.023 | 0.047 | significant, negative |
+| H4 Spearman | +0.03 [-0.02, +0.08] | 0.207 | 0.207 | not significant |
+| H5a T5 − mean T1–T4 | +0.044 [+0.041, +0.047] | < 0.0001 | < 0.0001 | significant |
+
+**Mean gain by level (H1)**, over the 18 cells: T1 +0.010 [+0.008, +0.013], T2 +0.005
+[-0.001, +0.010], homogeneous T3 -0.041 [-0.045, -0.038], T4 +0.007 [+0.002, +0.013].
+
+**Mean gain of T1–T4 by backbone (H2):** Llama +0.018 [+0.013, +0.024], Qwen +0.006
+[+0.002, +0.011], Mistral -0.039 [-0.043, -0.034].
+
+**H3 by dataset** (heterogeneous minus mean homogeneous):
+
+| Dataset | T3 | T4 |
+| --- | --- | --- |
+| XSum | -0.023 [-0.048, +0.001] | +0.016 [-0.005, +0.037] |
+| CNN/DM | +0.022 [+0.008, +0.037] | -0.049 [-0.063, -0.036] |
+| SAMSum | +0.014 [-0.003, +0.030] | +0.017 [+0.004, +0.031] |
+| ASQA | -0.009 [-0.027, +0.010] | -0.027 [-0.042, -0.011] |
+| RAGTruth QA | -0.026 [-0.061, +0.009] | -0.003 [-0.033, +0.028] |
+| RAGTruth Summary | -0.059 [-0.078, -0.039] | +0.053 [+0.039, +0.067] |
+
+**Table cells (Benjamini-Hochberg):** 78 of 108 cells are significant at q = 0.05; 80 have a raw
+95% interval that excludes 0. The two that lose their mark: CNN/DM T4 Qwen -0.014
+[-0.028, -0.000] (p 0.047, q 0.063) and RAGTruth Summary T1 Llama +0.012 [+0.000, +0.027]
+(p 0.043, q 0.059). No cell gains a mark. The per-cell gains, p-values and q-values are in the
+run's `metrics.csv`.
+
+**What the tests say:**
+- **H1:** the score does not rise as the topology grows more elaborate. T1, T2 and T4 each gain
+  about +0.005 to +0.010 over T0; debate (T3) loses 0.041, which makes the slope negative. The
+  answer is a plateau with a reversal at debate, not a rise.
+- **H2:** the benefit depends strongly on the backbone: positive on Llama and Qwen, negative on
+  Mistral.
+- **H3:** putting each role on its own backbone does not help; on average it is slightly worse
+  than the homogeneous mean, and the sign varies by dataset and topology. The pooled result only
+  just passes Holm (0.047).
+- **H4:** spending more tokens is not associated with a larger gain (T1–T4 cost 1.4–87.6× T0's
+  tokens per item over the 72 cells, from the cost analysis runs of D-243).
+- **H5a:** training once (T5) gains 0.044 more than the average orchestration topology, pooled
+  over six datasets and three backbones; the break-even counts are those of D-237, D-240 and D-243.
+
+**Approved:** Sameer, 2026-11-21
+**Config:** `src/configs/analysis/hypotheses.yaml`
+**Completes:** D-234 ("Config: to be added with the hypothesis-test analysis")
+
+### D-245 · 2026-11-22 · Error analysis: FRANK error types for the unsupported claims in the ground-truth set's unfaithful XSum outputs, labelled by Sonnet 4.5 and checked by hand
+
+*Builds on D-172, D-176 and D-213 (the XSum ground-truth set). Only the error type is new: which
+outputs are unfaithful, and which of their claims are unsupported, are taken as they stand.*
+
+**Decision (approved by Sameer 2026-11-22 before the code was written):**
+
+**What is labelled:** every claim that Opus marked unsupported (`claims_claude_opus_5`, run
+`20261102_213511_xsum_ground_truth_seed0`) in an output whose ground truth is unfaithful
+(`label_ground_truth = 0`, run `20261115_061746_xsum_ground_truth_labels_seed0`). That is
+**658 claims in 473 outputs** (counted 2026-11-22):
+
+| System | Llama | Mistral | Qwen 7B | Qwen 1.5B |
+| --- | --- | --- | --- | --- |
+| T0 | 33 outputs / 44 claims | 50 / 69 | 42 / 53 | 71 / 127 |
+| T1 | 29 / 31 | 53 / 79 | 41 / 51 | — |
+| T5 | 26 / 31 | 49 / 63 | 37 / 51 | 42 / 59 |
+
+- Claims Opus marked unsupported in outputs the ground truth calls faithful are not labelled
+  (the human overruled Opus there, D-213).
+- The 14 unfaithful outputs where Opus marked no claim unsupported are counted and reported, not
+  labelled.
+
+**Categories:** FRANK (Pagnoni et al., 2021), defined in the prompt as in the paper. Each claim
+gets exactly one category:
+
+| Code | FRANK category | Meaning |
+| --- | --- | --- |
+| PredE | Relation / predicate | The action or relation is wrong ("won" for "lost") |
+| EntE | Entity | Wrong person, organisation, object or quantity of an entity |
+| CircE | Circumstance | Wrong time, place, manner or number around the event |
+| CorefE | Coreference | A pronoun or reference points to the wrong or no entity |
+| LinkE | Discourse link | Wrong causal or temporal link between statements |
+| OutE | Out of article | Content the article neither states nor contradicts |
+| GramE | Grammatical | Unreadable or garbled, so its meaning cannot be checked |
+| OthE | Other | None of the above (reported; expected to be rare) |
+
+**Labeller:** Claude Sonnet 4.5 on Bedrock (`us.anthropic.claude-sonnet-4-5-20250929-v1:0`,
+us-east-1), temperature 0 as in D-176, completion cap 300 tokens. Opus 5 is no longer available
+to the team's role (invoke denied, checked 2026-11-22). Sonnet is pinned to its dated version.
+One call per claim. Sonnet sees the article, the whole summary, the claim, and Opus's evidence and
+note. It answers in JSON: `{"category": <code>, "reason": <one sentence>}`. It does not re-judge
+whether the claim is supported. Prompt `xsum_error_type@v1`, in `metrics/claude_judge.py` beside
+the existing claim-check prompts. A reply that fails to parse is retried once; if it still fails,
+it is recorded as failed and reported. Every raw reply is kept in the run's `metrics.csv`.
+
+**Pilot:** 20 claims, drawn at random with seed 0, checked by Sameer before the full run. If the
+prompt changes after the pilot, it becomes `@v2`, and the pilot claims are relabelled in the full
+run.
+
+**Human check:** Sameer labels 60 claims blind (without Sonnet's category), drawn at random with
+seed 1, stratified by Sonnet's category (at most 10 per category, the rest proportional).
+Reported: percent agreement and Cohen's κ, plus the confusion between categories.
+
+**Analysis:**
+- **Primary:** errors of each type per 100 outputs, by system and backbone. Every system is
+  scored on the same 100 articles, so the rates compare directly.
+- **Comparisons:** T5 − T0 and T1 − T0 per category, per backbone, and pooled over the backbones
+  each pair shares (T1: three; T5: four).
+- **Intervals:** paired bootstrap over the 100 articles, 10,000 resamples, seed 123 (as D-244).
+- **Corrections:** Benjamini-Hochberg at q = 0.05 over the comparison cells. This part is
+  descriptive and adds no new hypothesis.
+- **Also reported:** each category's share of all unsupported claims, per system (the shape of
+  the errors, apart from their number).
+
+**Cost:** about 1.9k input and 150 output tokens per call, so about 1.3M input and 0.1M output
+tokens for 658 calls plus the pilot. That is roughly $5–6 at Sonnet 4.5's list price (an
+estimate). Sameer starts both runs.
+
+**Code:**
+- `analysis/error_types.py` (stages `pilot`, `full`, `agreement`);
+- the labeller `ErrorTypeLabeler`, prompts `xsum_error_type@v1`, `@v2` and `@v3` and their JSON schemas in
+  `metrics/claude_judge.py`, beside the claim-check prompts;
+- config `ErrorTypeConfig` (`error_types` section); configs `src/configs/analysis/error_types_xsum.yaml`
+  and `error_types_xsum_pilot.yaml` (the agreement config comes with the human's labels);
+- a thin entrypoint `src/run_error_types.py`;
+- tests `src/tests/test_error_types.py` (35, mocked replies, no API).
+
+Before any call, the code checks that every source run's `metrics.csv` is unchanged since the
+check read it (SHA-256 in the check's manifest), and that the ground truth belongs to this check.
+
+**Two rules fixed while writing the code**, both within the decision above:
+- **Numbers (FRANK's own split):** a number that is a property of a participant (an age, a score,
+  a count, an amount) is EntE; a date, time, duration, place or manner is CircE. A fact the
+  article does not give at all is OutE, whatever its kind.
+- **Human-check draw:** proportional to Sonnet's categories, at most 10 from one category; the
+  share a capped category gives up goes to the others in proportion. If every category is at its
+  cap before 60 are drawn, the rest is drawn in proportion to the claims left.
+
+**Pilot of v1** (`20261122_032703_xsum_error_types_pilot_seed0`, `success`, clean at `d13a0ae`):
+20 of 20 claims labelled, none failed or retried; 29,607 input and 1,107 output tokens. Sonnet gave
+8 PredE, 7 EntE, 3 OutE, 1 CircE, 1 LinkE. Read by Sameer and Claude on 2026-11-22: 16 right, one
+wrong ("Australia won" where Sri Lanka won: PredE, but the action is right and the winner wrong,
+so EntE), and three arguable (a cause the article says is unknown, as PredE; fading light read as
+"rain", as EntE; volunteers' countries, as PredE). Sonnet chose PredE when the right action was
+done by the wrong participant.
+
+**Prompt v2** (`xsum_error_type@v2`, approved by Sameer 2026-11-22): v1 with two of FRANK's
+distinctions made explicit. The right action done by the wrong participant is EntE, not PredE. A
+cause, reason or consequence the article does not state, or says is unknown, between things it
+mentions is LinkE. The full run uses v2, and the pilot's 20 claims (same draw, seed 0) are typed
+again with v2 before it.
+
+**Pilot of v2** (`20261122_050226_xsum_error_types_pilot_seed0`, `success`, clean at `10f9d67`): all
+20 categories identical to v1's; the reasons changed only in wording. The reply schema put the
+category before the reason, so the label came before any reasoning and the new rules went unused.
+
+**Drafts of v3**, run on the same 20 claims without committing (agreed by Sameer 2026-11-22; the
+runs are dirty by design and are not cited, rows `error_types_xsum_pilot_v3_draft*`):
+1. `20261122_050553_…`: reason before category, three invented examples. Fixed two of the four
+   cases (the unknown cause to LinkE, fading light to CircE); "Australia won" stayed PredE.
+2. `20261122_050937_…`: FRANK's Table 1 descriptions and examples word for word. Fixed
+   "Australia won" but made three new errors (a score as CircE, two wrong tenses as LinkE): FRANK's
+   LinkE description mentions temporal ordering.
+3. `20261122_052841_…`: eight worked examples (below). 19 of the 20 as Sameer and Claude read them;
+   the cause of the whale stranding went back to PredE (arguable). This draft is committed as v3.
+
+**Prompt v3** (`xsum_error_type@v3`, approved by Sameer 2026-11-22), in order:
+- FRANK's descriptions word for word: Table 1 (p. 4813), and its Section 2 paragraphs on EntE
+  ("also captures directionality errors where the elements are interchanged") and LinkE ("a
+  discourse link between different statements"); OthE from the end of Section 2.
+- Six rules: absent from the article is OutE; the right action by the wrong or swapped participant
+  is EntE; the wrong tense or status of one event is PredE, and LinkE needs two statements; a
+  number that is a participant's property is EntE, a date, time, place or occasion CircE; with
+  several errors, the one the checker's note names first; OthE last.
+- The reason before the category in the reply schema.
+- Eight worked examples, each a full input with its answer:
+  - **Five from FRANK's published XSum annotations** (github.com/artidoro/frank, MIT licence),
+    one each for PredE, EntE, CircE, OutE and GramE. Each sentence was given that one category by
+    all three FRANK annotators; among those, the shortest article. The 13 FRANK articles that are
+    in our 500-article evaluation sample (2 of them among the check's 100) were excluded. Article
+    and summary are FRANK's text (an escaping backslash before apostrophes removed); the claim,
+    evidence, note and reason are ours.
+  - **Three constructed**, for CorefE, LinkE and a wrong tense (PredE): invented names and places,
+    topics not in our data (a lighthouse, an orchid, a steam railway). Checked on 2026-11-22
+    against the 500 evaluation articles, the check's 1,100 summaries and its 6,999 claims: highest
+    TF-IDF cosine 0.19, and no invented name or topic word occurs in any of them.
+  - No OthE example: FRANK's data has no sentence its annotators agree is OthE.
+- About 3,400 tokens; the full run costs about $10 at Sonnet 4.5's list price (an estimate).
+
+**Pilot of v3** (`20261122_053101_xsum_error_types_pilot_seed0`, `success`, clean at `bb66ca8`):
+20 of 20 labelled, none failed or retried; every category equal to the third draft's; 88,207
+input and 919 output tokens.
+
+**Human check: "Not an Error".** Sameer may also mark a claim NE (FRANK's "Not an Error") when the
+claim Opus flagged is not wrong; the ground truth labelled whole outputs, not claims. NE claims
+are counted and left out of the agreement and kappa. Sonnet still chooses one of the eight.
+
+**Paper:** a short subsection in Results, with one table (FRANK type rates per 100 outputs, T0 /
+T1 / T5) and the human agreement. FRANK goes into `references.bib` (Pagnoni, Balachandran and
+Tsvetkov, NAACL 2021).
+
+**Approved:** Sameer, 2026-11-22
+**Config:** `src/configs/analysis/error_types_xsum.yaml`, `src/configs/analysis/error_types_xsum_pilot.yaml`
+
+### D-246 · 2026-11-22 · Error analysis results (D-245): T5 makes fewer errors of every common type, so the mix stays the same; about 40% of unsupported claims are wrong entities; Sonnet and Sameer agree moderately (κ 0.44), most often splitting "not in the article" from a wrong frame
+
+*Results of D-245. Prompt `xsum_error_type@v3`, Sonnet 4.5 on Bedrock.*
+
+**Runs**, all `success`, clean:
+- pilot of v3: `20261122_053101_xsum_error_types_pilot_seed0` (at `bb66ca8`), as recorded in D-245;
+- full run: `20261122_053148_xsum_error_types_seed0` (at `137d012`). All 658 claims were labelled, none
+  failed or retried. It used 2,868,522 input and 31,729 output tokens and took 136 s;
+- agreement: `20261122_065559_xsum_error_types_agreement_seed0` (at `3b7242b`). It reads the full
+  run and Sameer's labels (`src/docs/human_labels/d245_error_types.csv`, 2026-11-22) and calls no
+  model.
+
+**Sonnet's categories, all 658 claims:** EntE 272 (41%), PredE 142 (22%), OutE 118 (18%),
+CircE 72 (11%), LinkE 54 (8%). Sonnet gave no CorefE, GramE or OthE.
+
+**The mix of error types hardly differs by system** (share of each system's unsupported claims):
+
+| System | Claims | EntE | PredE | OutE | CircE | LinkE |
+| --- | --- | --- | --- | --- | --- | --- |
+| T0 | 293 | 40% | 20% | 22% | 12% | 6% |
+| T1 | 161 | 43% | 22% | 16% | 9% | 10% |
+| T5 | 204 | 41% | 23% | 15% | 11% | 10% |
+
+**Errors per 100 outputs** (each system on the same 100 articles):
+
+| Backbone | T0 | T1 | T5 |
+| --- | --- | --- | --- |
+| Llama | 44 | 31 | 31 |
+| Mistral | 69 | 79 | 63 |
+| Qwen 7B | 53 | 51 | 51 |
+| Qwen 1.5B | 127 | — | 59 |
+
+**Against T0** (errors per 100 outputs; paired bootstrap over the 100 articles, 10,000 resamples,
+seed 123; Benjamini-Hochberg at q = 0.05 over the 72 category cells, the totals left out):
+
+| Comparison | All errors | EntE | PredE | OutE | CircE | LinkE |
+| --- | --- | --- | --- | --- | --- | --- |
+| T5, pooled (4 backbones) | -22.2 [-30.8, -14.0] | -8.5 [-14.5, -2.0] | -3.0 [-7.5, +1.5] | **-8.2 [-12.2, -4.5]** | -3.0 [-6.8, +0.5] | +0.5 [-2.2, +3.2] |
+| T5, Qwen 1.5B | -68.0 [-88.0, -48.0] | **-23.0 [-37.0, -10.0]** | **-14.0 [-24.0, -4.0]** | **-21.0 [-31.0, -12.0]** | -11.0 [-22.0, -1.0] | +1.0 [-5.0, +7.0] |
+| T5, Llama | -13.0 [-26.0, -1.0] | -8.0 [-17.0, +1.0] | -2.0 [-8.0, +3.0] | -6.0 [-12.0, +0.0] | +2.0 [-3.0, +7.0] | +1.0 [-2.0, +5.0] |
+| T5, Mistral | -6.0 [-23.0, +11.0] | +1.0 [-10.0, +12.0] | +1.0 [-8.0, +10.0] | -4.0 [-13.0, +4.0] | -4.0 [-10.0, +2.0] | +0.0 [-6.0, +6.0] |
+| T5, Qwen 7B | -2.0 [-13.0, +9.0] | -4.0 [-13.0, +5.0] | +3.0 [-5.0, +11.0] | -2.0 [-8.0, +3.0] | +1.0 [-3.0, +6.0] | +0.0 [-4.0, +4.0] |
+| T1, pooled (3 backbones) | -1.7 [-9.3, +5.7] | -0.3 [-4.7, +4.0] | +2.3 [-0.7, +5.3] | -4.3 [-8.0, -1.0] | -0.7 [-3.0, +1.7] | +1.3 [-1.0, +4.0] |
+| T1, Llama | -13.0 [-25.0, -3.0] | -4.0 [-12.0, +3.0] | -3.0 [-7.0, +0.0] | **-8.0 [-14.0, -3.0]** | +0.0 [-4.0, +4.0] | +2.0 [-2.0, +6.0] |
+| T1, Mistral | +10.0 [-5.0, +25.0] | +4.0 [-6.0, +14.0] | +8.0 [+2.0, +15.0] | -4.0 [-10.0, +2.0] | +0.0 [-5.0, +5.0] | +2.0 [-3.0, +7.0] |
+| T1, Qwen 7B | -2.0 [-9.0, +5.0] | -1.0 [-6.0, +4.0] | +2.0 [-3.0, +7.0] | -1.0 [-6.0, +4.0] | -2.0 [-5.0, +0.0] | +0.0 [-4.0, +4.0] |
+
+Bold: significant after Benjamini-Hochberg. Five of the 72 cells are significant: T5 pooled OutE;
+T5 Qwen 1.5B EntE, PredE and OutE; T1 Llama OutE. T1 was not run on Qwen 1.5B, so the two pooled
+rows cover different backbones.
+
+**Human check** (60 claims, drawn by Sonnet's category, labelled blind by Sameer):
+- 4 marked NE (not an error). The agreement below is on the other 56.
+- **Agreement 53.6%, Cohen's κ 0.44.**
+- Sonnet's OutE is the most reliable: Sameer agreed on 10 of 12. PredE is the least: 3 of 12.
+- The largest disagreement: 10 claims Sonnet called a frame error (3 PredE, 3 EntE, 2 CircE, 2
+  LinkE), Sameer called OutE.
+- Sameer used CorefE 3 times, GramE 4 times and OthE once; Sonnet used none of them.
+- The full confusion table is in the agreement run's `summary.json`.
+- Labels are kept exactly as Sameer wrote them.
+
+**What the results say:**
+- **Training lowers the number of errors, not their kind.** T5 has 22 fewer errors per 100
+  outputs than T0, pooled over four backbones, and the shares of the five types barely move.
+- **The drop is mostly on the 1.5B model** (127 to 59 per 100). On the 7–8B models, T5 removes 13
+  (Llama), 6 (Mistral) and 2 (Qwen 7B) errors per 100.
+- **OutE falls most clearly:** -8.2 per 100 pooled, the one pooled cell that survives
+  Benjamini-Hochberg. Since Sonnet labels some claims as frame errors that the human calls OutE,
+  this drop is, if anything, an underestimate.
+- **Self-refinement (T1) does not change the error count overall** (-1.7 pooled). It removes OutE on
+  Llama (-8.0), and adds PredE on Mistral (+8.0, not significant after correction).
+- **Wrong entities are the most common error for every system** (about 40%). On XSum, FRANK found
+  OutE and EntE the most frequent (Pagnoni et al., 2021, Section 4; summaries from 2018–2019
+  models). Here OutE comes third, after EntE and PredE. That gap may be partly the labeller, since
+  the human called OutE where Sonnet saw a frame error, and partly newer models.
+- **The categories are moderately reliable** (κ 0.44). The paper reports the human agreement beside
+  the table, and treats the split between OutE and the frame errors as the least certain.
+
+**Approved:** Sameer, 2026-11-22

@@ -1,0 +1,171 @@
+{
+  "run_id": "20261121_233256_hypotheses_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-21T23:32:56.390331+00:00",
+  "ended_at": "2026-11-21T23:32:57.633824+00:00",
+  "wall_clock_s": 1.244,
+  "records_written": 108,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "hypotheses": {
+    "H1": {
+      "statistic": "mean slope per level",
+      "estimate": -0.003675666924001903,
+      "low": -0.004830218158655175,
+      "high": -0.0025140471500146506,
+      "p": 0.0,
+      "n_cells": 18,
+      "p_adjusted": 0.0,
+      "reject": true
+    },
+    "H2": {
+      "statistic": "Wald chi-square, backbone means equal",
+      "estimate": 328.87720400648493,
+      "df": 2,
+      "p": 3.847889023453916e-72,
+      "n_cells": 18,
+      "p_adjusted": 1.1543667070361748e-71,
+      "reject": true
+    },
+    "H3": {
+      "statistic": "heterogeneous minus mean homogeneous gain",
+      "estimate": -0.006134258607790442,
+      "low": -0.011488767025385996,
+      "high": -0.0009416701976090094,
+      "p": 0.0234,
+      "n_cells": 12,
+      "parts": {
+        "xsum/t3_debate": {
+          "estimate": -0.022678220250491196,
+          "low": -0.04781785537237338,
+          "high": 0.0014486893438736554
+        },
+        "xsum/t4_pev_hetero": {
+          "estimate": 0.015556791034354488,
+          "low": -0.005216929353750499,
+          "high": 0.03660018052779744
+        },
+        "cnndm/t3_debate": {
+          "estimate": 0.022182387512299152,
+          "low": 0.0076288152030897045,
+          "high": 0.03681217498231874
+        },
+        "cnndm/t4_pev_hetero": {
+          "estimate": -0.049244078858369816,
+          "low": -0.06273687854457045,
+          "high": -0.035974857575176204
+        },
+        "samsum/t3_debate": {
+          "estimate": 0.013612091600614648,
+          "low": -0.0027230783325540276,
+          "high": 0.02982633564685209
+        },
+        "samsum/t4_pev_hetero": {
+          "estimate": 0.017276863527296144,
+          "low": 0.003522324414345478,
+          "high": 0.030691976441595794
+        },
+        "asqa/t3_debate": {
+          "estimate": -0.008610596024590404,
+          "low": -0.027010789370145494,
+          "high": 0.009853030621610005
+        },
+        "asqa/t4_pev_hetero": {
+          "estimate": -0.026594366393076427,
+          "low": -0.0420427232179063,
+          "high": -0.010732539240276047
+        },
+        "ragtruth_qa/t3_debate": {
+          "estimate": -0.026102628122858407,
+          "low": -0.06053490370674635,
+          "high": 0.00918983025340149
+        },
+        "ragtruth_qa/t4_pev_hetero": {
+          "estimate": -0.003254861465091262,
+          "low": -0.03328696170025469,
+          "high": 0.027699030282175033
+        },
+        "ragtruth_summary/t3_debate": {
+          "estimate": -0.05854969692318437,
+          "low": -0.07817862285532227,
+          "high": -0.038535975045206554
+        },
+        "ragtruth_summary/t4_pev_hetero": {
+          "estimate": 0.05279521106961216,
+          "low": 0.038718038853343587,
+          "high": 0.0674858876383991
+        }
+      },
+      "p_adjusted": 0.0468,
+      "reject": true
+    },
+    "H4": {
+      "statistic": "Spearman, log tokens x baseline against gain",
+      "estimate": 0.028040388449417968,
+      "low": -0.020710335069779394,
+      "high": 0.08277059617981863,
+      "p": 0.2072,
+      "n_cells": 72,
+      "p_adjusted": 0.2072,
+      "reject": false
+    },
+    "H5a": {
+      "statistic": "trained gain minus mean orchestration gain",
+      "estimate": 0.043727952476809495,
+      "low": 0.04065171600551772,
+      "high": 0.046856286924588174,
+      "p": 0.0,
+      "n_cells": 18,
+      "p_adjusted": 0.0,
+      "reject": true
+    }
+  },
+  "levels": {
+    "t1_self_refine": {
+      "estimate": 0.010251581925158515,
+      "low": 0.00764779506857223,
+      "high": 0.01291840387066902
+    },
+    "t2_critique_revise": {
+      "estimate": 0.004558852579824143,
+      "low": -0.0005324090609402468,
+      "high": 0.009753887661725982
+    },
+    "t3_debate_homo": {
+      "estimate": -0.04124697021123409,
+      "low": -0.044808012324248206,
+      "high": -0.037741866434392375
+    },
+    "t4_pev": {
+      "estimate": 0.0073709414481867835,
+      "low": 0.0022490005149539897,
+      "high": 0.012549285582098784
+    }
+  },
+  "backbones": {
+    "llama-3.1-8b-instruct": {
+      "estimate": 0.018034900644147586,
+      "low": 0.012527998211791158,
+      "high": 0.02356621181355723
+    },
+    "mistral-7b-instruct-v0.3": {
+      "estimate": -0.038608174058203264,
+      "low": -0.04304381475197789,
+      "high": -0.034149413826829476
+    },
+    "qwen2.5-7b-instruct": {
+      "estimate": 0.0062740777205071915,
+      "low": 0.0022122593337639664,
+      "high": 0.010506287535036588
+    }
+  },
+  "cells": {
+    "n": 108,
+    "significant_bh": 78,
+    "fdr_q": 0.05
+  },
+  "holm_alpha": 0.05,
+  "p_resolution": 0.0001
+}

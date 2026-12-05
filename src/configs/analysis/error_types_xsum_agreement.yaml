@@ -1,0 +1,13 @@
+# Agreement of the FRANK error types with Sameer's blind labels of the 60-claim human check
+# (D-245). Reads the full run and the label file; calls no model.
+#
+#   python3 src/run_error_types.py --config src/configs/analysis/error_types_xsum_agreement.yaml \
+#       --set run.owner=sameer
+defaults: [error_types_xsum]
+name: xsum_error_types_agreement
+
+error_types:
+  stage: agreement
+  labels_run: results/20261122_053148_xsum_error_types_seed0
+  # Sameer's labels, 2026-11-22 (FRANK codes, or NE for "Not an Error").
+  human_labels: src/docs/human_labels/d245_error_types.csv

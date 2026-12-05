@@ -36,6 +36,7 @@ from factagent_bench.metrics import Metric
 from factagent_bench.registry import DATASETS, METRICS, SERVING, TOPOLOGIES
 from factagent_bench.serving import BackboneSpec, ChatClient, Completion, VLLMServer
 from factagent_bench.topologies import Debate, TopologyError
+from factagent_bench.topologies.t3_debate import HomogeneousDebate
 from factagent_bench.types import AgentState, Example, Message, TokenCost
 
 CONFIGS = Path(__file__).resolve().parents[1] / "configs"
@@ -468,6 +469,114 @@ class TestRunner:
     def test_roles_must_match_the_topology(self, stubs):
         with pytest.raises(BenchmarkError, match="exactly the roles"):
             BenchmarkRunner(_cfg(roles=("debater_a=llama", "judge=mistral")), stubs).run(CELL)
+
+
+# --- homogeneous T3 (D-242) ---------------------------------------------------------------------
+
+HOMO = TopologyConfig(name="t3_debate_homo", max_rounds=2, role_seed_offsets=("debater_b=100",))
+HOMO_CELL = BenchmarkCell(topology="t3_debate_homo", backbone="mistral", task="stub_task")
+
+
+class SeedClient(EchoClient):
+    """Echoes its backbone and the request's seed, and records every seed it was sent."""
+
+    seeds: list[int | None] = []
+
+    def complete(self, prompt, seed=None, system=None, turns=()):
+        SeedClient.seeds.append(seed)
+        assert RecordingServer.running == {self.backbone.name}, "called a model not served"
+        if prompt.startswith(XSUM_JUDGE.instruction):
+            return Completion("Yes", TokenCost(10, 1), 0.1, "stop")
+        return Completion(f"by {self.backbone.name} seed {seed}", TokenCost(10, 1), 0.1, "stop")
+
+
+def _homo_cfg(topology=HOMO):
+    return dataclasses.replace(
+        _cfg(),
+        topology=topology,
+        serving=ServingConfig(client="seed_client", model_registry="model_registry.csv"),
+    )
+
+
+class TestHomogeneousDebate:
+    def test_is_registered_under_its_own_name_and_named_by_the_cell(self):
+        assert TOPOLOGIES.get("t3_debate_homo") is HomogeneousDebate
+        assert HomogeneousDebate.ROLES == Debate.ROLES
+        assert HomogeneousDebate.NAMING_ROLE is None
+
+    def test_needs_max_rounds_and_refuses_role_backbones(self):
+        with pytest.raises(TopologyError, match="max_rounds"):
+            HomogeneousDebate(dataclasses.replace(HOMO, max_rounds=None))
+        with pytest.raises(TopologyError, match="t3_debate"):
+            HomogeneousDebate(dataclasses.replace(HOMO, role_backbones=ROLES))
+
+    @pytest.mark.parametrize("offsets", [(), ("debater_a=5", "debater_b=5"), ("judge=100",)])
+    def test_debaters_with_the_same_seed_are_refused(self, offsets):
+        with pytest.raises(TopologyError, match="different seed offsets"):
+            HomogeneousDebate(dataclasses.replace(HOMO, role_seed_offsets=offsets))
+
+    def test_runs_on_one_server_with_debater_b_seeded_apart(self, stubs):
+        SeedClient.seeds = []
+        with SERVING.temporary("seed_client", SeedClient):
+            path = BenchmarkRunner(_homo_cfg(), stubs).run(HOMO_CELL)
+        assert RecordingServer.events == ["start mistral", "stop mistral"]
+        trace = [json.loads(line) for line in (path / "trace.jsonl").read_text().splitlines()]
+        first = {row["role"]: row["content"] for row in trace if row["round_index"] == 0}
+        assert first["debater_a"] == "by mistral seed 0"
+        assert first["debater_b"] == "by mistral seed 100"
+        assert set(SeedClient.seeds) == {0, 100}
+        assert path.name.endswith("_t3_debate_homo_stub_task_mistral_seed0")
+        assert "role_backbones" not in json.loads((path / "manifest.json").read_text())
+
+    def test_offsets_follow_the_run_seed(self, stubs):
+        SeedClient.seeds = []
+        cfg = dataclasses.replace(_homo_cfg(), run=RunConfig(owner="sameer", seed=2))
+        with SERVING.temporary("seed_client", SeedClient):
+            BenchmarkRunner(cfg, stubs).run(HOMO_CELL)
+        assert set(SeedClient.seeds) == {2, 102}
+
+    def test_an_offset_for_a_role_the_topology_lacks_is_refused(self, stubs):
+        topology = dataclasses.replace(HOMO, role_seed_offsets=("debater_b=100", "critic=1"))
+        with (
+            SERVING.temporary("seed_client", SeedClient),
+            pytest.raises(BenchmarkError, match="critic"),
+        ):
+            BenchmarkRunner(_homo_cfg(topology), stubs).run(HOMO_CELL)
+
+    def test_heterogeneous_t3_keeps_one_seed_for_every_role(self, stubs):
+        SeedClient.seeds = []
+        cfg = dataclasses.replace(
+            _cfg(), serving=ServingConfig(client="seed_client", model_registry="model_registry.csv")
+        )
+        with SERVING.temporary("seed_client", SeedClient):
+            BenchmarkRunner(cfg, stubs).run(CELL)
+        assert set(SeedClient.seeds) == {0}
+
+
+class TestSeedOffsetConfig:
+    def test_offsets_parse_to_a_mapping_and_default_to_empty(self):
+        assert HOMO.seed_offset_by_role() == {"debater_b": 100}
+        assert T3.seed_offset_by_role() == {}
+
+    @pytest.mark.parametrize(
+        "entries",
+        [("debater_b",), ("debater_b=x",), ("debater_b=-1",), ("=3",), ("a=1", "a=2")],
+    )
+    def test_malformed_negative_or_repeated_offsets_are_refused(self, entries):
+        with pytest.raises(ConfigError):
+            TopologyConfig(name="t3_debate_homo", role_seed_offsets=entries)
+
+    def test_shipped_yaml_sets_two_rounds_and_offsets_debater_b(self):
+        cfg = load_config(
+            CONFIGS / "data" / "tier1_xsum.yaml",
+            ["run.owner=sameer"],
+            extra_paths=[CONFIGS / "topology" / "t3_debate_homo.yaml"],
+        )
+        assert cfg.topology.name == "t3_debate_homo"
+        assert cfg.topology.max_rounds == 2
+        assert cfg.topology.role_backbones == ()
+        assert cfg.topology.seed_offset_by_role() == {"debater_b": 100}
+        HomogeneousDebate(cfg.topology)
 
 
 # --- judge selection ----------------------------------------------------------------------------

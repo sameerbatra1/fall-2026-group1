@@ -61,6 +61,16 @@ analysis:
     - 20261103_002128_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed0
     - 20261103_014215_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed1
     - 20261103_030328_t3_debate_tier1_xsum_llama-3.1-8b-instruct_seed2
+    # t3_debate_homo
+    - 20261121_025726_t3_debate_homo_tier1_xsum_qwen2.5-7b-instruct_seed0
+    - 20261121_030329_t3_debate_homo_tier1_xsum_qwen2.5-7b-instruct_seed1
+    - 20261121_030507_t3_debate_homo_tier1_xsum_qwen2.5-7b-instruct_seed2
+    - 20261121_034546_t3_debate_homo_tier1_xsum_llama-3.1-8b-instruct_seed0
+    - 20261121_035413_t3_debate_homo_tier1_xsum_llama-3.1-8b-instruct_seed1
+    - 20261121_035539_t3_debate_homo_tier1_xsum_llama-3.1-8b-instruct_seed2
+    - 20261121_043918_t3_debate_homo_tier1_xsum_mistral-7b-instruct-v0.3_seed0
+    - 20261121_044728_t3_debate_homo_tier1_xsum_mistral-7b-instruct-v0.3_seed1
+    - 20261121_044918_t3_debate_homo_tier1_xsum_mistral-7b-instruct-v0.3_seed2
     # t4_pev
     - 20261106_154216_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed0
     - 20261106_173140_t4_pev_tier1_xsum_qwen2.5-7b-instruct_seed1

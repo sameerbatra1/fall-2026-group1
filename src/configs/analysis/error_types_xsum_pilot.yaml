@@ -1,0 +1,13 @@
+# Pilot of the FRANK error analysis (D-245): 20 claims drawn at random (seed 0), typed by
+# Sonnet 4.5, written with the labeler's answers to pilot_review.csv for Sameer to read. Bills
+# Amazon Bedrock (a few cents).
+#
+#   python3 src/run_error_types.py --config src/configs/analysis/error_types_xsum_pilot.yaml \
+#       --set run.owner=sameer
+defaults: [error_types_xsum]
+name: xsum_error_types_pilot
+
+error_types:
+  stage: pilot
+  pilot_size: 20
+  pilot_seed: 0

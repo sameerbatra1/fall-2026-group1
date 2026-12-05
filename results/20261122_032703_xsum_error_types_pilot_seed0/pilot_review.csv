@@ -1,0 +1,345 @@
+check_id,article,summary,claim,evidence,note,category,reason
+58-3,"The Beyond Caravaggio exhibition features the work of the Italian artist and 30 other artists from all over Europe who were influenced by him.
+It is a collaboration with the National Galleries in London and Dublin.
+Edinburgh is the last stop for the works inspired by the man known as the ""bad boy"" of early 17th Century art.
+This is the first exhibition of works by Caravaggio and his followers ever to be shown in Scotland.
+Michelangelo Merisi da Caravaggio was just 39 when he died in 1610.
+Four years earlier he had murdered a man after a quarrel over a game of tennis and spent the rest of his life as a fugitive.
+Christopher Baker, the acting director of the Scottish National Gallery, told BBC Scotland that Caravaggio was a ""revolutionary artist"".
+He said: ""You could see him as the archetypal bad boy artist who in his private life has a tempestuous time, who behaves appallingly, who is often in the courts and who is on the run having committed murder.
+""In addition to all of that he is a great creative force.
+""He produces these extraordinary pictures, which unsurprisingly, had an extraordinary impact and inspired other painters, who travelled to Rome and Naples from right across Europe and thought 'I need to do that, I want a piece of that as well'.
+""That is the story this exhibition tells.""
+One of the paintings in the exhibition, The Taking of Christ (1602), is from the National Gallery of Ireland, where it is on indefinite loan from the Jesuit Community in Dublin.
+It was rediscovered in 1990 in a Jesuits' residence in the Irish capital.
+Aidan Weston-Lewis, the curator of exhibition at the Scottish National Gallery, said it was ""frustrating"" to think that it was offered to the Scottish National Gallery for free in 1921 and turned down.
+He said it was the only painting by Caravaggio that has ever been in a Scottish private collection.
+It was bought by Scottish country gentleman William Hamilton Nisbet in Rome in 1802, directly from the Mattei family who had commissioned it 200 years earlier.
+The painting was on display at Biel House in East Lothian for 120 years.
+Mr Weston-Lewis said: ""His descendants bequeathed a large group of pictures from that collection to the Scottish National Gallery.
+""We didn't have space for them all.
+""They were paraded in front of the trustees at the next board meeting and some were selected and some weren't.
+""Very sadly from our point of view this painting got away. It was turned down.""
+Mr Weston-Lewis said the painting had been mistakenly re-attributed to a Caravaggio follower but even so the reputation of the Italian artist was so low at this time that the painting would not have been thought worth saving.
+He said: ""There was a degree of ignorance. It was only in the middle of the 20th Century that his reputation was resurrected fully.
+""Now one could argue he's probably the most popular of all Old Master painters, or certainly up there among them.""
+Caravaggio's dramatic lighting and compositions, and his radically new approach to subject matter, exerted a huge influence on artists such as Gentileschi, Ribera, Valentin and Ter Brugghen.
+Mr Baker said: ""It is not just the style of painting but the new types of subject matter, often secular subjects that he excelled at producing, that thrilled other people.
+""But also it's gaming, being in pubs, misbehaving, having a good time, this heady world of pleasure comes into painting at this moment through him, and that's what everybody else wants a bit of.""
+The four paintings by Caravaggio to be shown in the exhibition include The Supper at Emmaus (1601) and Boy bitten by a Lizard (about 1594-5) as well as The Taking of Christ (1602).
+Ribera's The Martyrdom of St Bartholomew (1634), which was in the Cranstoun family collection at Corehouse in Lanarkshire for more than 170 years, has been borrowed for this exhibition from the National Gallery of Art in Washington.
+Another painting, Christ displaying his Wounds (c.1625-35) by Spadarino, has been borrowed from Perth Museum and Art Gallery.
+Beyond Caravaggio is on display at the National Galleries in Scotland from 17 June to 24 September. Entrance to the exhibit costs Â£12.","The Beyond Caravaggio exhibition showcases artworks inspired by the controversial Italian Renaissance painter, including pieces like ""The Supper at Emmaus"" and ""Boy bitten by a Lizard,"" highlighting his revolutionary style and influence on European art during his lifetime.",Caravaggio was a Renaissance painter.,"Edinburgh is the last stop for the works inspired by the man known as the ""bad boy"" of early 17th Century art.","Article places him in early 17th Century art, not the Renaissance.",CircE,"The claim incorrectly identifies the time period of Caravaggio's work as Renaissance when the article specifies he was from the early 17th Century, which is a circumstantial error about when he worked."
+137-6,"The children, who had previously lived in areas controlled by Boko Haram, were held in a military barracks in the north-eastern city of Maiduguri, a UN spokesman told the BBC.
+Details of the children's ages and the length of their detention have not been given.
+The army has not made any comment.
+Human rights groups argue that there is no proper legal process for civilians, including children, who are detained by the army as part of their counter-insurgency operations.
+""We fear that there are still kids who are being at least temporarily detained because they are being released from Boko Haram areas by the army but then kept for a while,"" Manuel Fontaine, regional director for the UN Children's fund (Unicef) in Central and West Africa, told Reuters news agency.
+Earlier this month, 21 of the more than 200 Chibok schoolgirls abducted by Boko Haram two years ago were released and reunited with their families.
+Nigeria has been fighting a seven-year insurgency against Boko Haram, with the army retaking much of the territory under the Islamist militants' control in the past 20 months.
+'Boko Haram took my children'
+Town divided by Boko Haram legacy
+On patrol against Boko Haram
+Who are Boko Haram?","A UN spokesman has informed the BBC that children who previously lived in areas controlled by Boko Haram were held in a military barracks in the north-eastern city of Maiduguri, and UN regional director Manuel Fontaine fears that there may be children being temporarily detained without a proper legal process.",Fontaine stated/feared that the detention occurs without a proper legal process.,"Human rights groups argue that there is no proper legal process for civilians, including children, who are detained by the army as part of their counter-insurgency operations.","The lack of legal process is argued by human rights groups, not attributed to Fontaine.",EntE,"The claim incorrectly attributes the statement about lack of proper legal process to Fontaine, when the article states it was argued by human rights groups."
+219-6,"Alexander sustained a broken cheekbone in the last week's victory over former club Rangers.
+And Gallacher twisted his ankle in training, making him a doubt for Sunday's Edinburgh derby with Hibernian at Tynecastle.
+Hollis, 28, spent four seasons at Well after a six-year spell with Airdrie.
+He became a free agent after leaving Motherwell this summer.
+""I said earlier in the week that we would be looking at the situation after Neil's injury,"" Hearts head coach Robbie Neilson told his club website.
+""Lee's an experienced goalkeeper and has spent the last few seasons with Motherwell and has played in Europe for them."""," In the last week, Hearts footballer Alexander suffered a broken cheekbone, and goalkeeper Gallacher twisted his ankle, leaving both in doubt for upcoming matches, and Neilson revealed he might consider signing experienced goalkeeper Lee Hollis as a replacement.",Neilson revealed he might consider signing Lee Hollis as a replacement,"""Lee's an experienced goalkeeper and has spent the last few seasons with Motherwell and has played in Europe for them.""","Article presents Hollis as already recruited/described, not as a mere possibility being considered",PredE,"The claim says Neilson 'might consider signing' Hollis, suggesting it is a possibility under consideration, but the article presents Hollis as already recruited or being brought in, making the main action (considering versus actually signing) wrong."
+221-2,"Zipping up a thick jacket and pulling on a pair of gloves, Mohammed is ready for a hard day's graft.
+He is one of a number of refugees and asylum seekers living in Belfast who spend their spare time doing voluntary conservation and preservation work in the Mourne mountains in County Down.
+In Algeria, his home country, he was a police officer, but ""problems with my government and a terrorist group"" forced him to flee.
+He has been in Northern Ireland for 18 months now - it is his ""new home"".
+These mountains are where Mohammed and others displaced from their homelands come regularly to find peace.
+They are working with the Mourne Heritage Trust, which looks after this area of outstanding natural beauty, to rebuild dry-stone walls and repair mountain paths.
+The walls are one of the most unmistakable features of the Mournes, with hundreds of miles stretching over mountain peaks, dividing land and providing shelter for livestock and other wildlife.
+The skills to build them - patience, an eye for a good stone, and a strong back, among other things - have been passed down through generations.
+And now these refugees are learning them, too.
+For Mohammed, this is his first time working on the walls: ""I think it's very good experience for me.""
+With about 100 Syrian refugees expected to arrive in Northern Ireland before Christmas, the volunteer scheme could soon play a bigger role in offering a tranquil retreat to more people who have left conflict-hit countries.
+Mediation Northern Ireland is one of the charities helping refugees and asylum seekers to settle into their new lives.
+Mary McAnulty from the organisation says it works closely with the Mourne Heritage Trust.
+The intention has been to help the refugees to make new friends, improve their language skills and explore part the country they now call home.
+""Lots of people suffer from anxieties, so having a day out of Belfast is great,"" Mary says.
+""If your world is very small, just the area you live in, then these can be your hills.
+""I love to see people becoming proud of it and feeling that they have a sense of place.""
+Amar, who has moved to Belfast with his family from Sudan, says getting outside the city ""is good for me"".
+And for Elizabeth, who is Colombian, the fresh countryside air is ""good for my mind"".
+But it is not just a one-way thing.
+Large areas of walls have become damaged due to erosion and increasing visitor numbers, and the Mourne Heritage Trust relies on volunteers to do the repair work.
+Ranger John McEvoy says the trust is indebted to the refugees.
+""They're willing to get the sleeves rolled up, get stuck into it,"" he explains.
+""As the day goes on, you'll see them lifting the stone, doing exactly as we're doing.""
+And Dean Fitzpatrick, a Mourne man who comes from a family of stoneworkers, says you do not have to be born and bred in the shadow of the mountains to chip in.
+""There are boys here who aren't stonemasons at all, from all different parts of the world,"" he says.
+""They're doing as good as anybody and they've only been here an hour or two.""
+As Mohammed removes his gloves and wipes his brow after the work is done, his smile is wide.
+""Here it's very quiet - everything is perfect for me here.""","Volunteers from Syria, Iraq, and elsewhere are working on preserving the stunning landscapes of the Mourne Mountains in Northern Ireland, using skills learned during their own homeland conflicts.",The volunteers include people from Syria.,"With about 100 Syrian refugees expected to arrive in Northern Ireland before Christmas, the volunteer scheme could soon play a bigger role in offering a tranquil retreat to more people who have left conflict-hit countries.","Syrians have not yet arrived; volunteers named are from Algeria, Sudan and Colombia",PredE,"The claim states volunteers include people from Syria as a present fact, but the article indicates Syrian refugees are expected to arrive in the future, not that they are currently volunteering."
+379-2,"The Supreme Court case related to federal law limiting gun ownership for people convicted of domestic violence.
+Justice Thomas has said in the past he prefers not to ""badger"" lawyers as they present their arguments in court.
+He spoke weeks after the death of one of the most conservative Supreme Court members, Justice Antonin Scalia, which may shift the court's balance of power.
+Justice Thomas on Monday asked a lawyer for the Department of Justice whether the violation of any law ""suspends a [person's] constitutional rights"".
+The court is considering placing new limits on the reach of the federal law banning people convicted of domestic violence from owning guns.
+It was the court's second week of oral arguments - when justices are given the chance to question lawyers about their briefs - since the death of Justice Scalia, a friend and fellow conservative of Justice Thomas.
+The last time he was reported to have asked a question at the high court was during a death penalty case in February 2006.
+Explaining his silence over the years, Justice Thomas told the Associated Press in 2013: ""We have a lifetime to go back in chambers and to argue with each other.""
+He told a group of students in 2000 that ""there's no reason to add to the volume. I also believe strongly, unless I want an answer, I don't ask things... Usually, if you wait long enough, someone will ask your question"".","The US Supreme Court's conservative justice, Justice Thomas, has been silent during recent oral arguments due to the loss of another conservative justice, Scalia.",Justice Thomas was silent during the recent oral arguments.,"Justice Thomas on Monday asked a lawyer for the Department of Justice whether the violation of any law ""suspends a [person's] constitutional rights"".","Article says he spoke/asked a question at the recent arguments, breaking a long silence.",PredE,"The claim states Thomas 'was silent' during recent oral arguments, but the article reports he actually 'asked a lawyer' a question, making the main predicate (being silent versus speaking) incorrect."
+436-3,"Many of the elements that make up the foundation of the modern world originated in China, including paper, gunpowder, credit banking, the compass and paper money.
+China stagnated for more than two decades under the rigid Communist rule of the founder of the People's Republic, Mao Zedong.
+But China now has the world's fastest-growing economy and is undergoing what has been described as a second industrial revolution.
+It has also launched an ambitious space exploration programme, involving plans to set up a space station by 2020.
+The People's Republic of China (PRC) was founded in 1949 after the Communist Party defeated the previously dominant nationalist Kuomintang in a civil war.
+The Kuomintang retreated to Taiwan, creating two rival Chinese states - the PRC on the mainland and the Republic of China based on Taiwan.
+China profile - home
+Country profiles - home
+Country profiles compiled by BBC Monitoring
+Beijing says the island of Taiwan is a part of Chinese territory that must be reunited with the mainland.
+The claim has in the past led to tension and threats of invasion, but since 2008 the two governments have moved towards a more cooperative atmosphere.
+The leadership of Mao Zedong oversaw the often brutal implementation of a Communist vision of society.
+Millions died in the Great Leap Forward - a programme of state control over agriculture and rapid industrialisation - and the Cultural Revolution, a chaotic attempt to root out elements seen as hostile to Communist rule.
+However, Mao's death in 1976 ushered in a new leadership and economic reform. In the early 1980s the government dismantled collective farming and again allowed private enterprise.
+The rate of economic change has not been matched by political reform, with the Communist Party - the world's largest political party - retaining its monopoly on power and maintaining strict control over the people.
+The authorities still crack down on any signs of opposition and send outspoken dissidents to labour camps.
+Nowadays China is one of the world's top exporters and is attracting record amounts of foreign investment. In turn, it is investing billions of dollars abroad.
+The collapse in international export markets that accompanied the global financial crisis of 2009 initially hit China hard, but its economy was among the first in the world to rebound, quickly returning to growth.
+In February 2011 it formally overtook Japan to become the world's second-largest economy, though by early 2012 the debt crisis in the eurozone - one of the biggest markets for Chinese goods - was beginning to act as a drag on China's growth.
+As a member of the World Trade Organisation, China benefits from access to foreign markets. But relations with trading partners have been strained over China's huge trade surplus and the piracy of goods.
+The former has led to demands for Beijing to raise the value of its currency, the renminbi, which would make Chinese goods more expensive for foreign buyers and possibly hold back exports. Beijing has responded with a gradual easing of restrictions on trading in the currency.
+Some Chinese fear that the rise of private enterprise and the demise of state-run industries carries heavy social costs such as unemployment and instability.
+Moreover, the fast-growing economy has fuelled the demand for energy. China is the largest oil consumer after the US, and the world's biggest producer and consumer of coal. It spends billions of dollars in pursuit of foreign energy supplies. There has been a massive investment in hydro-power, including the $25bn Three Gorges Dam project.
+The economic disparity between urban China and the rural hinterlands is among the largest in the world. In recent decades many impoverished rural dwellers have flocked to the country's eastern cities, which have enjoyed a construction boom.
+By the beginning of 2012, city dwellers appeared to outnumber the rural population for the first time, according to official figures.
+Social discontent manifests itself in protests by farmers and workers. Tens of thousands of people travel to Beijing each year to lodge petitions with the authorities in the hope of finding redress for alleged corruption, land seizures and evictions.
+Other pressing problems include corruption, which affects every level of society, and the growing rate of HIV infection. A downside of the economic boom has been environmental degradation; China is home to many of the world's most-polluted cities.
+Human rights campaigners continue to criticise China for executing hundreds of people every year and for failing to stop torture, as well as for continuing to censor political and artistic expression.
+The country is keen to stamp down on what it sees as dissent among its ethnic minorities, including Muslim Uighurs in the north-west.
+Chinese rule over Tibet is controversial. Human rights groups accuse the authorities of the systematic destruction of Tibetan Buddhist culture and the persecution of monks loyal to the Dalai Lama, the exiled spiritual leader who is campaigning for autonomy within China."," China, established as the People's Republic in 1949 under Mao Zedong's Communist rule, underwent prolonged stagnation that led to millions of deaths in the Great Leap Forward and the Cultural Revolution. Post-Mao's death, China has experienced significant economic growth, launching an ambitious space exploration program and attaining a major presence in global trade. Despite the Communist Party retaining strict control over the populace, addressing domestic issues like corruption, HIV infection, and environmental degradation, China is one of the world's top exporters and has attracted record amounts of foreign investment.",The stagnation led to millions of deaths in the Great Leap Forward and the Cultural Revolution.,"Millions died in the Great Leap Forward - a programme of state control over agriculture and rapid industrialisation - and the Cultural Revolution, a chaotic attempt to root out elements seen as hostile to Communist rule.",Article reports the deaths but does not say stagnation caused them.,LinkE,"The claim incorrectly links stagnation as the cause of millions of deaths, while the article presents stagnation and the deaths as separate facts without establishing a causal relationship between them."
+443-2,"The Roughyeds, fourth from bottom of the second tier, led 24-6 at the break with tries from Will Hope, Richard Lepori, Steve Roper and Adam Clay.
+Shaun Lunt, Dane Tilse, Maurice Blair and Joe Wardill crossed after the break to give the Super League side hope.
+But missed conversions proved costly as Gary Middlehurst and Lepori's second try secured victory for Oldham.
+Hull KR coach James Webster described his side's performance as an ""utter embarrassment"".
+Media playback is not supported on this device
+Rovers, who lost 50-0 to Leeds in last year's final at Wembley, have only won twice in Super League this season and lost 40-0 to Catalans Dragons in their last match.
+They were still expected to beat part-timers Oldham, who are in their first season in the Championship after winning promotion from League 1.
+Yet Oldham outscored them six tries to five, while Lewis Palfrey's six goals to Ben Cockayne's one gave the second-tier side an ultimately comfortable margin of victory against the hosts, who finished with 12 men after Cockayne was sent to the sin-bin moments before Lepori's try with the game's last move.
+Meanwhile, last season's Championship winners and Challenge Cup giant killers Leigh, who knocked out Super League sides Wakefield and Salford, are out after losing 10-8 at League 1 side Toulouse.
+Batley Bulldogs are also through to the sixth round after a 28-10 victory over fellow Championship side Featherstone Rovers.
+Oldham Roughyeds coach Scott Naylor: ""This is probably the biggest win since the club reformed [in 1997]. We spoke about getting to 20 minutes, then 30 minutes and see what happens.
+""We didn't expect the half-time score to be 24-6 and we knew they would come out in the second half and have a go after getting a bit of a roasting. For the club, this is something we'll cherish.
+""It's a massive day for Oldham and it could be a massive night for the players. I'll go home and have a few beers with my family.""
+Hull KR coach James Webster: ""It was the biggest embarrassment of my career since before I left school. What we dished up was utter embarrassment.
+""I've protected these boys since I've been here, but I have to apologise to everyone associated with this club. That is not of a level that's needed to pick up the wage they pick up.
+""Supporters give up cars, holidays to follow this club because I deal with these people every day. I understand what people think and it's all true.
+""Well done to Oldham because I thought they played very well.""
+Hull KR: Cockayne, Wardill, Sio, Thornley, Dixon, Blair, Marsh, Tilse, Lunt, Green, Greenwood, Clarkson, Walker.
+Replacements: Mulhern, Donaldson, Boudebza, Lawler.
+Oldham: Lepori, Clay, Gee, Grimshaw, Chisholm, Palfrey, Roper, Joy, Owen, Spencer, Middlehurst, Langtree, Hope.
+Replacements: Ward, Hughes, Files, Thompson
+Ref: S Ansell","Oldham Roughyeds defeated Hull KR in a surprising upset, leading 34-16 and securing their first significant victory since reforming in 1997, while Hull KR's coach described the loss as the biggest embarrassment of his career.",Oldham led/won by a score of 34-16.,"The Roughyeds, fourth from bottom of the second tier, led 24-6 at the break","Article gives half-time 24-6 and six tries to five with six goals to one, implying 36-22, not 34-16",EntE,"The score is a numerical property of the match outcome, and the claim states the wrong numbers (34-16 instead of the actual final score implied by six tries and six goals versus five tries and one goal)."
+482-1,"After going down to 12 men, following Ben Flower's red card, Wigan scored 21 unanswered points to triumph.
+The Warriors have lost the past two Super League deciders at Old Trafford.
+""We will take a lot of confidence coming into the back end of the year when confidence is important going into big games,"" Smith said.
+Victory when the Catalans Dragons visit the DW Stadium next week would guarantee Wigan a home semi-final, while their hopes of clinching the League Leaders' Shield are slim as Warrington travel to second-placed Hull FC.
+Warrington only need a draw to win the first piece of Super League silverware this season.
+""We are looking just to win the game next week. Whatever comes of it, being first or second, gets us a home semi and that is what we want,"" Smith told BBC Radio Manchester.
+""We want to get to Old Trafford and want to win. We've had a disappointing couple of years, and it is all about progressing now and putting in a performance next week.""
+If Wigan do reach the final for a fourth successive season, they may be without Flower after his elbow on Declan Patton saw him sent off with 23 minutes remaining on Friday.
+It was the prop's first dismissal since receiving an early red card in Wigan's Grand Final defeat by St Helens in 2014.
+A man down and with the League Leaders' Shield being made ready for presentation to Wolves, the visitors produced a remarkable turnaround from 28-14 down in the second half.
+Josh Charnley touched town twice and Lewis Tierney completed a brace of his own before Smith edged Wigan ahead with a drop goal. Anthony Gelling's late try put the result beyond doubt.
+""As soon as we got the first try when Benny got sent off I think the belief was there to go on and do something special,"" Smith said.
+""When you come to stadiums like this and get results like that, it gives you a massive lift.""","Wigan Warriors secured a dramatic victory against Catalans Dragons after going down to 12 men, scoring 21 unanswered points to triumph, boosting their chances of reaching the semi-finals and lifting spirits within the team despite recent losses in Super League finals.",The victory was against the Catalans Dragons.,"Victory when the Catalans Dragons visit the DW Stadium next week would guarantee Wigan a home semi-final, while their hopes of clinching the League Leaders' Shield are slim as Warrington travel to second-placed Hull FC.","Catalans are next week's opponents; the win described was away against Warrington (Shield being readied for Wolves, Declan Patton elbowed).",EntE,"The claim incorrectly identifies the opponent as Catalans Dragons when the article shows the victory was against Warrington, making this an entity error where the wrong team is named as a participant in the event."
+517-1,"James Purnell said it would increase non-payment and cost the BBC £200m.
+The sum is the equivalent of BBC Four, CBBC and CBeebies, which would have to be taken off air, Mr Purnell said at an event to  relaunch the iPlayer service.
+Culture Secretary Maria Miller said the move should be discussed during talks to renew the BBC's charter before 2017.
+Mr Purnell, who previously held the post in the Labour government, said ""it would be a huge risk to do it now"".
+""The choice would be: either we take those services off or the government would have to have a higher licence fee,"" he said in reference to BBC Four - the arts and culture channel - and the BBC's children's stations.
+He argued decriminalisation would inevitably lead to greater non-payment of the TV licence, which would force an increase in the fee.
+It is currently £145.50 and has been frozen at that annual amount since 2010. It is needed to watch or record live broadcasts on any device.
+In 2012 about 155,000 people were convicted and fined for not paying the licence fee, while there were some 180,000 prosecutions.
+Mr Purnell added downgrading licence fee evasion to a civil offence would penalise the poor.
+""Either you have a low penalty - in which case the evasion rates would go up and everyone would have to pay a higher licence fee - or a penalty which is higher and more difficult to pay,"" he said.
+The BBC has previously said ""legislation is a matter for the government"".
+""Just a 1% increase in evasion would lead to the loss of around £35m, the equivalent of around 10 BBC local radio stations,"" it added.
+The government has floated the idea to ease pressure on the courts system.
+But it will not be discussed before charter renewal talks - which determine how the BBC is funded what it does and how it is managed.
+The current BBC charter runs out in 2016.
+Meanwhile, Labour MP John McDonnell has tabled an Early Day Motion in parliament calling on the BBC to reverse its decision to close BBC Three as a television channel.
+The motion stated BBC Three has been the home of programmes including Gavin and Stacey, and raised fears changes could lead to compulsory redundancies.
+It added the BBC should receive a licence fee increase that tracks inflation when the corporation's charter is renewed next year.","The British Broadcasting Corporation (BBC) is considering reducing funding for certain channels to combat increased license fee evasion, according to a report.",The BBC is considering reducing funding for certain channels.,"The sum is the equivalent of BBC Four, CBBC and CBeebies, which would have to be taken off air, Mr Purnell said at an event to relaunch the iPlayer service.","The article presents taking channels off air as a hypothetical consequence of government decriminalisation, not a BBC plan under consideration.",PredE,"The claim states the BBC 'is considering' reducing funding, but the article presents this as a hypothetical consequence ('would have to be taken off air') of a government policy change, not an active BBC consideration or plan."
+639-4,"Zipping up a thick jacket and pulling on a pair of gloves, Mohammed is ready for a hard day's graft.
+He is one of a number of refugees and asylum seekers living in Belfast who spend their spare time doing voluntary conservation and preservation work in the Mourne mountains in County Down.
+In Algeria, his home country, he was a police officer, but ""problems with my government and a terrorist group"" forced him to flee.
+He has been in Northern Ireland for 18 months now - it is his ""new home"".
+These mountains are where Mohammed and others displaced from their homelands come regularly to find peace.
+They are working with the Mourne Heritage Trust, which looks after this area of outstanding natural beauty, to rebuild dry-stone walls and repair mountain paths.
+The walls are one of the most unmistakable features of the Mournes, with hundreds of miles stretching over mountain peaks, dividing land and providing shelter for livestock and other wildlife.
+The skills to build them - patience, an eye for a good stone, and a strong back, among other things - have been passed down through generations.
+And now these refugees are learning them, too.
+For Mohammed, this is his first time working on the walls: ""I think it's very good experience for me.""
+With about 100 Syrian refugees expected to arrive in Northern Ireland before Christmas, the volunteer scheme could soon play a bigger role in offering a tranquil retreat to more people who have left conflict-hit countries.
+Mediation Northern Ireland is one of the charities helping refugees and asylum seekers to settle into their new lives.
+Mary McAnulty from the organisation says it works closely with the Mourne Heritage Trust.
+The intention has been to help the refugees to make new friends, improve their language skills and explore part the country they now call home.
+""Lots of people suffer from anxieties, so having a day out of Belfast is great,"" Mary says.
+""If your world is very small, just the area you live in, then these can be your hills.
+""I love to see people becoming proud of it and feeling that they have a sense of place.""
+Amar, who has moved to Belfast with his family from Sudan, says getting outside the city ""is good for me"".
+And for Elizabeth, who is Colombian, the fresh countryside air is ""good for my mind"".
+But it is not just a one-way thing.
+Large areas of walls have become damaged due to erosion and increasing visitor numbers, and the Mourne Heritage Trust relies on volunteers to do the repair work.
+Ranger John McEvoy says the trust is indebted to the refugees.
+""They're willing to get the sleeves rolled up, get stuck into it,"" he explains.
+""As the day goes on, you'll see them lifting the stone, doing exactly as we're doing.""
+And Dean Fitzpatrick, a Mourne man who comes from a family of stoneworkers, says you do not have to be born and bred in the shadow of the mountains to chip in.
+""There are boys here who aren't stonemasons at all, from all different parts of the world,"" he says.
+""They're doing as good as anybody and they've only been here an hour or two.""
+As Mohammed removes his gloves and wipes his brow after the work is done, his smile is wide.
+""Here it's very quiet - everything is perfect for me here."""," Refugees and asylum seekers in Belfast, including a former Algerian police officer, are working with a local conservation charity to repair ancient dry-stone walls and paths in the Mourne mountains. This volunteer project offers them a sense of community, peace, and pride in their new country, while also providing essential help to preserve the natural beauty of the area.",The dry-stone walls are ancient.,"The skills to build them - patience, an eye for a good stone, and a strong back, among other things - have been passed down through generations.",Article never dates the walls as ancient,OutE,"The article does not provide information about the age of the walls, only that the building skills have been passed down through generations, so calling them 'ancient' adds a fact not mentioned in the article."
+675-3,"The New Zealander, 19, is one shot behind joint leaders Brooke Henderson and Lee Mi-rim after two rounds at the Sahalee Country Club, Seattle.
+Canadian Henderson, who led after round one, hit a two-over 73, while South Korean Lee had a 69 to reach two under.
+Scotland's Catriona Matthew is three behind on one over par after a 67.
+Matthew's three-under score was the lowest of the round on a tough scoring day, on which early sunshine gave way to cool temperatures and rain.
+Only five players are under par at the halfway stage of the second women's major of the year with Americans Gerina Piller (69) and Brittany Lincicome (70) joining Ko on one under.
+Ko, who won the ANA Inspiration in March to add to her victory in the Evian Championship last September, said: ""If it wasn't for my putter I know I wouldn't be in this position.""
+Henderson, 18, said she was ""happy"" despite dropping a shot at the 18th to lose the outright lead.
+""It was a tough day and the conditions made it difficult, I hung in there,"" she added.","New Zealand's Lydia Ko is one shot behind the joint leaders after two rounds of the LPGA Championship, with only five players under par at the halfway stage.",The tournament is the LPGA Championship.,Only five players are under par at the halfway stage of the second women's major of the year with Americans Gerina Piller (69) and Brittany Lincicome (70) joining Ko on one under.,"Article never names the tournament, only calls it the second women's major of the year at Sahalee",OutE,"The article does not mention the tournament name 'LPGA Championship' anywhere, only referring to it as 'the second women's major of the year', so this information is added from outside the article."
+707-6,"Steve, who presents Deadly 60 on CBBC, says ""it's pretty crazy that the word 'bullying' was bandied around.""
+""It's not a word that should be used lightly and certainly not one that I ever used,"" he said.
+The pair dismissed claims earlier this month and Ola's husband James Jordan attacked Strictly producers over it.
+Ola has now said that she knows people will believe how it was reported by the Daily Mail even if it wasn't true.
+""Yes they do think it's true,"" reflects Ola, ""and it is hard being on a show for nine years and suddenly being called names, it's very hard"".
+Steve and Ola were in the bottom two on Strictly at the weekend and then lost the dance off so have now left this year's competition.
+""It's been weird for me,"" says Steve, ""that the job I do has very little press and tabloid attention and all of a sudden having all these stories coming out and not really knowing what to do with it and how to handle it has been probably the biggest learning experience of Strictly for me"".
+In a joint interview, Steve went on to say that ""the best thing"" to do when the bullying claims surfaced ""was to show that we were unified, that we were together as a team and to make sure that we just carried on smiling and carried on dancing and carried on doing our thing.""
+""And in some ways not to dignify it with a response,"" he added.
+""In other ways when it's decisively brought up to answer it as truthfully as we can and I think that we've done that and it will blow over.""
+If you've been affected by bullying and want to find out about the help that's available, go to The Surgery's homepage on the BBC Radio 1 website.
+Follow @BBCNewsbeat on Twitter and Radio1Newsbeat on YouTube"," Steve and Ola, participants on Strictly Come Dancing, have faced unfounded bullying allegations in the media. Despite the negative attention, they have chosen not to engage with the claims and instead have focused on their performances, maintaining their unity as a team. They emphasized that such accusations were not a true reflection of their experience on the show and reminded viewers to consider the source of such reports before forming judgments. They also referred readers to resources offering help for those affected by bullying.",They reminded viewers to consider the source of such reports before forming judgments.,"""Yes they do think it's true,"" reflects Ola, ""and it is hard being on a show for nine years and suddenly being called names, it's very hard"".",No such reminder in article; Ola merely accepts people will believe the report,OutE,The article does not contain any statement where Steve or Ola remind viewers to consider the source of reports before forming judgments; this advice is added information not present in the article.
+735-4,"Steve, who presents Deadly 60 on CBBC, says ""it's pretty crazy that the word 'bullying' was bandied around.""
+""It's not a word that should be used lightly and certainly not one that I ever used,"" he said.
+The pair dismissed claims earlier this month and Ola's husband James Jordan attacked Strictly producers over it.
+Ola has now said that she knows people will believe how it was reported by the Daily Mail even if it wasn't true.
+""Yes they do think it's true,"" reflects Ola, ""and it is hard being on a show for nine years and suddenly being called names, it's very hard"".
+Steve and Ola were in the bottom two on Strictly at the weekend and then lost the dance off so have now left this year's competition.
+""It's been weird for me,"" says Steve, ""that the job I do has very little press and tabloid attention and all of a sudden having all these stories coming out and not really knowing what to do with it and how to handle it has been probably the biggest learning experience of Strictly for me"".
+In a joint interview, Steve went on to say that ""the best thing"" to do when the bullying claims surfaced ""was to show that we were unified, that we were together as a team and to make sure that we just carried on smiling and carried on dancing and carried on doing our thing.""
+""And in some ways not to dignify it with a response,"" he added.
+""In other ways when it's decisively brought up to answer it as truthfully as we can and I think that we've done that and it will blow over.""
+If you've been affected by bullying and want to find out about the help that's available, go to The Surgery's homepage on the BBC Radio 1 website.
+Follow @BBCNewsbeat on Twitter and Radio1Newsbeat on YouTube","A couple from Strictly Come Dancing addressed allegations of bullying after an incident, saying they will continue to perform despite the controversy.",They said they will continue to perform despite the controversy.,Steve and Ola were in the bottom two on Strictly at the weekend and then lost the dance off so have now left this year's competition.,"They have already left the competition; the 'carried on dancing' remark was about the past, not future performances",PredE,"The claim states they 'will continue to perform' (future action) but the article shows they have already left the competition, making the main predicate wrong about the timing and nature of their performing status."
+818-3,"The technique is being hailed as a breakthrough in understanding how the trillions of complex cells in a body are descended from a single egg.
+""It has the potential to provide profound insights into how normal, diseased or damaged tissues are constructed and maintained,"" one UK biologist told the BBC.
+The work appears in Science journal.
+The human body has around 40 trillion cells, each with a highly specialised function. Yet each can trace its history back to the same starting point - a fertilised egg.
+Developmental biology is the business of unravelling how the genetic code unfolds at each cycle of cell division, how the body plan develops, and how tissues become specialised. But much of what it has revealed has depended on inference rather than a complete cell-by-cell history.
+""I actually started working on this problem as a graduate student in 2000,"" confessed Jay Shendure, lead researcher on the new scientific paper.
+""Could we find a way to record these relationships between cells in some compact form we could later read out in adult organisms?""
+The project failed then because there was no mechanism to record events in a cell's history.
+That changed with recent developments in so called CRISPR gene editing, a technique that allows researchers to make much more precise alterations to the DNA in living organisms.
+The molecular tape recorder developed by Prof Shendure's team at the University of Washington in Seattle, US, is a length of DNA inserted into the genome that contains a series of edit points which can be changed throughout an organism's life.
+Each edit records a permanent mark on the tape that is inherited by all of a cell's descendants. By examining the number and pattern of all these marks in an adult cell, the team can work back to find its origins.
+Developmental biologist James Briscoe of the Crick Institute, in London, UK, calls it ""a creative and exciting use"" of the CRISPR technique.
+""It uniquely and indelibly marks cells with a 'barcode' that is inherited in the DNA. This means you can use the barcode to trace all the progeny of barcoded cells,"" he said.
+Jay Shendure collaborated with molecular biologist Alex Schier of Harvard University to prove the technique on a classic lab organism - the zebrafish.
+Not only did they show the technique works, they could trace the lineage of hundreds of thousands of cells in mature fish. They also showed it has the power to change perceptions about biological development.
+""We can look at individual organs - say the left eye or the right eye, or the gills or the heart,"" Prof Shendure explained in an interview with the BBC's Science in Action radio programme, ""and the real surprise was that in every organ we looked at, the majority of the organ came from just a handful of progenitor cells.""
+For example, although they identified over a thousand cell lineages within one of their fish, it took only five of them to create most of the blood cells. The surprise is evident in the published paper, which includes a few suggested explanations. James Briscoe also finds the discovery remarkable.
+""It's striking that a barcode found in one organ was rarely found in another,"" he wrote in an e-mail, adding that in the early embryo, cells are often mobile and so a richer mix could be expected. An unexpectedly small group of ""founder cells"" would be one explanation.
+Or ""there could be many founding cells, from different lineages (barcodes), at early embryonic stages, but many of these lineages die off as the tissue develops.""
+Further experiments with the technique could unwrap the details. But the fact that a simple, profound question was immediately thrown up by the new technique shows just how powerful it is.
+And the technique does not have to be limited to healthy development.
+""Cancers develop by a lineage, too,"" Alex Schier told the BBC. ""Our technique can be used to follow these lineages during cancer formation - to tell us the relationships of cells within a tumour, and between the original tumour and secondary tumours formed by metastasis.""
+And Prof Shendure points out that many inherited diseases develop because of faulty genetic programming.
+""Many of these may well have their basis in the skewing of the cell lineage,"" he explained.
+The technique comes with the somewhat tortured acronym GESTALT - the German for ""shape"". It is easy to use, and could easily be improved, says Jay Shendure. James Briscoe is already thinking of ways to use it with his experimental animals - mice.
+For developmental biology, GESTALT could be the shape of things to come.","Scientists have developed a technique called GESTALT, which uses a ""molecular tape recorder"" to record the history of individual cells in an organism, allowing researchers to track the lineage of trillions of cells and potentially revolutionize our understanding of development, disease, and cancer.",The technique allows researchers to track the lineage of trillions of cells.,"Not only did they show the technique works, they could trace the lineage of hundreds of thousands of cells in mature fish.","Article says hundreds of thousands of cells, not trillions; 'trillions' refers to cells in a human body, not cells traced.",EntE,The claim states the wrong quantity for the number of cells traced - 'trillions' instead of 'hundreds of thousands' - which is an error in a numerical property of the entity being discussed.
+833-1,"Northants elected to field first and chipped away with regular wickets as Keaton Jennings, Cameron Steel and Graham Clark were all dismissed for 20.
+Buck's haul also included the wickets of in-form Paul Collingwood and top-scorer Michael Richardson (27).
+Barry McCarthy took 2-20 as Durham hit back, but Northants finished the day 59-3, 107 runs behind.
+Division Two's bottom side Durham went into the game on the back of a dramatic defeat by Glamorgan and their fragile batting line-up was exposed by Northants' seam attack in an innings which lasted just 45.2 overs.
+Northants lost Rob Newton, Alex Wakeley and Rob Keogh cheaply in reply, but Max Holden (19 not out) and Chesney Hughes (16 not out) prevented further damage before bad light brought an early close.
+Former Derbyshire and Leeward Islands batsman Hughes, who played as a 'guest' for Northants in their tour game against South Africa A, is making his first Championship appearance since last August, on a non-contract, pay-as-you-play basis.","Northants' seam attack restricted Durham to 59-3 in a 45.2-over innings, with Buck and McCarthy taking key wickets, before the visitors suffered a setback in their own reply due to the loss of several batsmen.",Durham were restricted to 59-3,"Barry McCarthy took 2-20 as Durham hit back, but Northants finished the day 59-3, 107 runs behind.","59-3 was Northants' score, not Durham's",EntE,"The claim attributes the score of 59-3 to the wrong team (Durham instead of Northants), which is an error involving the entity participating in the event."
+859-4,"The 60-year-old man was scuba diving at Agincourt Reef in Far North Queensland when he was seen to be in trouble, tour operator Quicksilver said.
+The tourist, a certified diver, was helped to the surface but could not be revived.
+It comes after two French tourists died while snorkelling on the reef at Michaelmas Cay on Wednesday.
+They are both believed to have suffered cardiac arrests.
+Paramedics were alerted to the latest tragedy just after 12.30 local time (01:30 GMT) on Friday.
+""CPR was performed on a male patient in his sixties by a nurse on board a vessel and subsequently by a doctor,"" a Queensland Ambulance spokeswoman said.
+The Association of Marine Park Tourism Operators (AMPTO) said the alarm was raised when the diver was spotted without a regulator in his mouth 15m (49ft) below sea level on the ocean floor.
+""We're not sure as to what has happened at this stage,"" a Quicksilver spokeswoman said.
+The man was travelling with his wife. It was his second dive of the day from a boat called Silver Sonic.
+AMPTO executive director Col McKenzie said the boat was carrying oxygen and defibrillation equipment and had operated for 11 years without serious incident.
+""Accidents like this are a tragedy for the surviving family members, the crew and the passengers,"" he said.
+Agincourt Reef is about 100km (62 miles) north of the city of Cairns, and about 60km north of Michaelmas Cay.",A 60-year-old man who went scuba diving off the coast of Australia died after being unable to get help during an emergency that occurred near Michaelmas Cay.,He died after being unable to get help during the emergency.,"The tourist, a certified diver, was helped to the surface but could not be revived."" ... ""CPR was performed on a male patient in his sixties by a nurse on board a vessel and subsequently by a doctor,"" a Queensland Ambulance spokeswoman said.",Contradicted: he was helped to the surface and received CPR from a nurse and a doctor.,PredE,"The claim states the man was 'unable to get help' but the article shows he was helped to the surface and received CPR from medical professionals, making the main predicate about not getting help factually wrong."
+871-2,"About 300 have already died at Farewell Spit, on the South Island, in one of the worst such cases in the country.
+Hundreds of locals and conservation department staff have been trying to save the survivors since early Friday morning, and have formed a human chain to refloat the whales.
+Scientists do not know what exactly causes whales to beach themselves.
+But it sometimes happens because the whales are old and sick, injured, or make navigational errors particularly along gentle sloping beaches.
+Sometimes when one whale is beached, it will send out a distress signal attracting other members of its pod, who then also get stranded by a receding tide.
+The conservation department said it had received a report about a possible stranding on Thursday night, but did not launch the rescue operation until Friday morning as it was too dangerous to attempt a rescue in the dark, reported the New Zealand Herald.
+Andrew Lamason, the departments regional manager, said it was one of the largest mass beachings recorded in New Zealand.
+New Zealand marine mammal charity Project Jonah. which is leading efforts to save the whales said a total of 416 whales were stranded.
+It said the surviving whales are ""being kept cool, calm and comfortable"" by medics and members of the public.
+Some of the refloated whales tried to swim back to shore, and the human chain was trying to herd them out to deeper waters, said volunteer Ana Wiles.
+She told news outlet Stuff that there were ""so many fins in the air, no breathing"".
+""We managed to float quite a few whales off and there were an awful lot of dead ones in the shallows so it was really, really sad.""
+""One of the nicest things was we managed to float off a couple [of whales] and they had babies and the babies were following,"" Ms Wiles added.
+New Zealand has one of the highest stranding rates in the world, with about 300 dolphins and whales ending up on beaches every year, according to Project Jonah..
+Many of these incidents happen at Farewell Spit. Experts say its shallow waters seems to confuse whales and hinder their ability to navigate.
+In February 2015 about 200 whales beached themselves at the same location, of which at least half died.","Huge numbers of whales have been stranded at Farewell Spit in New Zealand due to navigational difficulties caused by the shape of the beach, resulting in hundreds of deaths and causing significant environmental and economic impacts.",The stranding was caused by navigational difficulties resulting from the shape of the beach.,Scientists do not know what exactly causes whales to beach themselves.,"Article says the cause is not known; it only notes experts think shallow waters 'seem' to confuse whales, not a definite cause from the beach's shape.",PredE,"The claim states the stranding 'was caused by' navigational difficulties from the beach shape as a definite fact, but the article says scientists do not know the exact cause and only mentions shallow waters 'seem' to confuse whales as speculation, making the main predicate relation (definite causation versus unknown cause) wrong."
+911-11,"The 24 crew, mostly from Eastern Europe and Asia, are still on board the Maersk Tigris, anchored off Bandar Abbas.
+Maersk said it still did not know the reason why the Marshall Islands-flagged vessel was seized, and noted it had been in an international shipping lane.
+But Iranian authorities noted that it had been in the country's waters.
+Iranian media cited an official as saying the ship was seized based on a court order in connection with a complaint made by a private Iranian company about debts.
+On Wednesday, Maersk said it had been in contact with Singapore-based Rickmers Shipmanagement, from whom it charters the Maersk Tigris, and was ""pleased to learn that the crew is safe and under the circumstances in good spirits"".
+The crew includes a British national, but no Americans, as initial reports suggested.
+""We are continuing our efforts to obtain more information about the Iranian authorities' seizure - in international waters - of Maersk Tigris. We are not able at this point to establish or confirm the reason behind the seizure,"" Maersk added.
+""We remain in close dialogue with the Danish ministry of foreign affairs.""
+A spokesman for Rickmers Shipmanagement said the vessel had been carrying commercial goods and no ""special cargo"" such as military equipment.
+The incident has prompted the US Navy to dispatch a destroyer and a reconnaissance plane to the area to ""monitor"" the situation.
+A general distress call sent out by the Maersk Tigris on Tuesday morning was picked up by US Naval Forces Central Command (NAVCENT).
+A Pentagon spokesman said Iranian Revolutionary Guards Navy patrol vessels had approached the ship while it was moving through Iranian territorial waters, but inside an area that under international agreement is open to foreign ships making an ""innocent passage"".
+The patrol vessels ordered the container ship to go deeper into Iranian waters, but the master refused. Only when they fired warning shots across its bow, did he comply.
+The Pentagon spokesman called the actions of the patrol vessels ""inappropriate""."," A container ship, Maersk Tigris, with a multinational crew, remains anchored off Bandar Abbas, allegedly seized by Iranian authorities due to a court order related to a debt claim by a private Iranian company. The ship was in international shipping lanes, with no U.S. nationals among the crew. Maersk is seeking more information about the seizure, while the U.S. Navy has dispatched a destroyer and a reconnaissance plane to the area. The ship was initially ordered deeper into Iranian waters by Iranian Revolutionary Guards Navy patrol vessels, who subsequently fired warning shots and forced the ship to comply. The U.S. Navy described these actions as ""inappropriate"".","The U.S. Navy described these actions as ""inappropriate"".","The Pentagon spokesman called the actions of the patrol vessels ""inappropriate"".","It was a Pentagon spokesman, not the US Navy, who said this.",EntE,"The claim attributes the statement to 'the U.S. Navy' when the article specifies it was 'a Pentagon spokesman' who made the statement, making this an entity error where the wrong speaker/source is identified."
+998-4,"The left-arm seamer, 26, dismissed Kusal Perera with the final ball of the 46th over before removing Angelo Mathews and Thisara Perera in the 48th.
+Faulkner finished with 3-45 as Sri Lanka made 288 in Colombo.
+They bowled Australia out for 206 in reply to win by 82 runs and level the five-match series at 1-1.
+Slow left-armer Amila Aponso, who made his debut in the opening match of the series, finished with 4-18 in 9.2 overs, with Matthew Wade's 76 the top score for the tourists.
+Bruce Reid, Anthony Stuart, Brett Lee, Clint McKay and Dan Christian are the other Australians with ODI hat-tricks.","Australian bowler Jack Faulkner took a hat-trick to dismiss three consecutive Sri Lankan batsmen, helping Australia win by 82 runs and level the five-match series at 1-1.",Australia won the match by 82 runs.,They bowled Australia out for 206 in reply to win by 82 runs and level the five-match series at 1-1.,"Sri Lanka won by 82 runs, not Australia",PredE,The main verb relation is wrong: the claim states Australia won when the article clearly states Sri Lanka won by 82 runs.
+1053-3,"Pakistan seemed to be cruising to a draw before debutant Adil Rashid - who returned 0-163 in the first innings - turned the match with five wickets.
+Needing 99 to win, England sent out Jos Buttler and Ben Stokes in the top four.
+But they were eventually beaten by the fading light, finishing 25 runs short of a famous victory on 74-4.
+The tourists could not find the boundary frequently enough before the umpires brought the teams off, with Joe Root 33 not out.
+However, this was a hugely impressive performance from England and one that will fill them with confidence ahead of the second Test in Dubai, which begins on Thursday.
+After England concluded their innings on 598-9 in the morning, Pakistan looked assured at 113-3 shortly after tea, leading by 38 with seven second-innings wickets remaining.
+But the match turned when veteran batsman Younus Khan, playing in his 102nd Test match, mistimed a wild heave to give Rashid his first Test wicket - caught at point by Stokes.
+Rashid - whose figures in the first innings were the worst ever by a debutant - then quickly added a second victim, having Asad Shafiq caught behind for six.
+The door was opened for England, and Rashid and Moeen Ali barged through it as they polished off the last five wickets for 14 runs.
+Pakistan skipper Misbah ul-Haq - who had played with restraint for his 51 - inexplicably aimed an uncharacteristic slog at Moeen and was bowled.
+Moeen then removed Wahab Riaz caught behind, before Rashid claimed the final three wickets - all superbly caught at first slip by James Anderson.
+England sensed an unlikely victory, but their reorganised batting order could not score quickly enough as Pakistan's tactic of spin from both ends and fielders on the boundary brought them regular wickets.
+Makeshift opener Buttler was trapped lbw for four, Moeen and Stokes were caught on the boundary in quick succession, and Jonny Bairstow was stumped attempting a big shot.
+However, in truth it was mistakes earlier in the match that ultimately proved more costly as England fell just short of their first win on the subcontinent since beating India in Kolkata in 2012.
+In Pakistan's first innings, Ian Bell dropped Mohammad Hafeez (98) and Shafiq (107) at slip early in their innings.
+And Shoaib Malik, who made 245, was dismissed off a no-ball by Stuart Broad.
+England captain Alastair Cook, whose record-breaking 263 in the first innings was ultimately in vain, admitted England were frustrated to come so close to victory.
+""We'd have liked another three or four overs at the end but that's the way it goes,"" he said. ""I can't fault the guys for hanging in there on that wicket.
+""The pitch did deteriorate and spun more today which gave us hope, so it's a bit of a bittersweet finish. We knew we had to put the pressure on Pakistan and then on the last day you never know.
+""We played a good game and so did Pakistan. They were a bit sloppy today and we put them under pressure.
+""It was brilliant from Adil Rashid who I think got some unfair criticism after the first innings. He's a very fine bowler.""
+Overall this was a vastly improved overseas display from England, who were whitewashed 3-0 on their last tour of the United Arab Emirates and have not won any of their last three away series.
+In contrast to their limp displays with the bat in the 2012 series against Pakistan and more recent overseas disappointments in Australia and West Indies, England's victory charge was built on a superb total of 598-9 declared in their first innings.
+Resuming on 569-8, England added 29 quick runs in the morning session, with Rashid out for 12 in his maiden Test innings.
+But the innings hinged on Cook's magnificent 263, the longest-ever innings by an Englishman, compiled over days two, three and four.
+England's pace bowlers also showed that they could be threatening on the dusty, spin-friendly tracks of the UAE, with Ben Stokes taking 4-57 in the first innings and Anderson also taking four wickets over the course of the match.
+With England's new-look opening partnership of Cook and Moeen adding 113 for the first wicket in the first innings, and the under-pressure Bell scoring a half-century at number three, England will head to Dubai knowing that many parts of their team are in good working order.
+Former England captain Michael Vaughan: ""Many people will be watching and listening and wondering why they can't continue and I agree with them. This goes back to last night when they came off and you wonder was there a real threat to the players then. It shouldn't take the shine off what has been a good day from England and Adil Rashid.""
+Former England spinner Graeme Swann: ""I am proud of the way England played. The only way they were going to win this game was to persevere and stick it at - and they did that even though they didn't get the result in the end.
+""I'm really pleased for Adil Rashid and Moeen Ali who copped a load of stick in the first innings. I don't buy into the Pakistan time-wasting because anyone in their shoes would do the same.""
+Richard Oelmann: Umpires had no choice with current rules - Rules need changing though. England would have done the same as Pakistan if positions reversed.
+Chris Tudor: England have been 'saved by the bell' loads of times. No-one complained when play stopped at EXACTLY 6:30pm at Cardiff in 2009.
+Jonathan Wilson: England robbed. Cook out off a no ball delayed things. Lbw in Pakistan inns not given. England win if these called correctly.
+Rachel T: England will take huge heart from being within an ace of winning, having been almost written off beforehand.
+Flemming Jensen: Get rid of the light meter. Also, Pakistan being allowed to meander along at an over rate of less than 12 is an utter disgrace.",Adil Rashid and Moeen Ali helped England defeat Pakistan in a thrilling cricket match despite heavy rain and technical issues preventing the match from ending until late in the evening.,Heavy rain affected the match.,But they were eventually beaten by the fading light,"Article mentions fading light, not rain",EntE,"The claim states 'heavy rain' as the weather condition affecting the match, but the article specifies it was 'fading light' that stopped play, making this an entity error where the wrong weather phenomenon is named."

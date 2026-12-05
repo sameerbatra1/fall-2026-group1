@@ -61,6 +61,16 @@ analysis:
     - 20261109_035751_t3_debate_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
     - 20261109_045808_t3_debate_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
     - 20261109_055740_t3_debate_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    # t3_debate_homo
+    - 20261121_072503_t3_debate_homo_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261121_073239_t3_debate_homo_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261121_073424_t3_debate_homo_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    - 20261121_080054_t3_debate_homo_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261121_080843_t3_debate_homo_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261121_081100_t3_debate_homo_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    - 20261121_084230_t3_debate_homo_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0
+    - 20261121_085000_t3_debate_homo_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1
+    - 20261121_085216_t3_debate_homo_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2
     # t4_pev
     - 20261118_003448_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
     - 20261118_004012_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1

@@ -61,6 +61,16 @@ analysis:
     - 20261108_140040_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed0
     - 20261108_160358_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed1
     - 20261108_180718_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    # t3_debate_homo
+    - 20261121_170149_t3_debate_homo_tier1_cnndm_qwen2.5-7b-instruct_seed0
+    - 20261121_172146_t3_debate_homo_tier1_cnndm_qwen2.5-7b-instruct_seed1
+    - 20261121_172321_t3_debate_homo_tier1_cnndm_qwen2.5-7b-instruct_seed2
+    - 20261121_183843_t3_debate_homo_tier1_cnndm_llama-3.1-8b-instruct_seed0
+    - 20261121_185850_t3_debate_homo_tier1_cnndm_llama-3.1-8b-instruct_seed1
+    - 20261121_190036_t3_debate_homo_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - 20261121_203259_t3_debate_homo_tier1_cnndm_mistral-7b-instruct-v0.3_seed0
+    - 20261121_205347_t3_debate_homo_tier1_cnndm_mistral-7b-instruct-v0.3_seed1
+    - 20261121_205503_t3_debate_homo_tier1_cnndm_mistral-7b-instruct-v0.3_seed2
     # t4_pev
     - 20261107_151145_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed0
     - 20261107_182438_t4_pev_tier1_cnndm_qwen2.5-7b-instruct_seed1
