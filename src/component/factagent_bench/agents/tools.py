@@ -1,4 +1,4 @@
-"""Shared NLI fact-check tool the Critic uses to scrutinize a draft against its article (D-043).
+"""Shared NLI fact-check tool the Critic uses to scrutinize a draft against its article (D-253).
 
 Not a registered ``Metric``: this runs during generation, inside the Critic's own prompt-building,
 not during the separate scoring phase (see ``BenchmarkRunner`` docstring -- generation and scoring
@@ -30,7 +30,7 @@ __all__ = [
 
 logger = get_logger(__name__)
 
-#: D-043: microsoft/deberta-large-mnli (He et al. 2021, DeBERTa), pinned commit.
+#: D-253: microsoft/deberta-large-mnli (He et al. 2021, DeBERTa), pinned commit.
 NLI_MODEL = "microsoft/deberta-large-mnli"
 NLI_REVISION = "7296194b9009373def4f7c5dad292651e4b5cf4e"
 MAX_INPUT_TOKENS = 512

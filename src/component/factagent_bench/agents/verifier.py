@@ -1,5 +1,5 @@
 """The Verifier role of T4: breaks the latest draft into atomic facts with FActScore's prompt (Min
-et al. 2023) and checks every fact against the article with the shared NLI tool (D-043), run on
+et al. 2023) and checks every fact against the article with the shared NLI tool (D-253), run on
 the GPU in batches of article sentences (D-216), and against runs of consecutive sentences for a
 fact no single sentence entails (D-218). On ASQA it checks the answer's facts, citation markers
 removed, against the five search results, one passage at a time (D-220). On SAMSum it checks
@@ -516,7 +516,7 @@ class Verifier(Agent):
     generation sentence by sentence; the reply's ``- `` lines are the sentence's facts. A reply
     with no such line leaves the sentence itself as its one fact; a draft with no sentences
     fails. A fact repeated in the draft is kept once, in first-seen order. The NLI tool then
-    checks every fact against every article sentence (D-043's rule), and a fact none entails
+    checks every fact against every article sentence (D-253's rule), and a fact none entails
     against runs of 2 and 3 consecutive sentences (D-218), and the Verifier writes the report:
     under ``PASSED_HEADER`` when every fact is entailed or cleared, otherwise under
     ``FAILED_HEADER`` with the facts that are not and their NLI labels. No prompt carries a

@@ -1,5 +1,5 @@
 """T2: Critique-Revise. Generator drafts; Critic scrutinizes the draft, with the shared NLI tool or
-without it (D-049); Generator revises from the critique. The loop ends as soon as the Critic finds
+without it (D-253); Generator revises from the critique. The loop ends as soon as the Critic finds
 no factual problems, or after ``topology.max_rounds`` revisions."""
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ class CritiqueRevise(Topology):
 
     ``ROLES`` names the two registry entries this topology builds, in (generator, critic)
     order; ``CritiqueReviseNoNLI`` overrides it to swap in the no-tool Critic and inherits this
-    ``run`` unchanged (D-049).
+    ``run`` unchanged (D-253).
 
     Args:
         cfg: Must set ``max_rounds`` (``src/configs/topology/<name>.yaml``).
@@ -88,7 +88,7 @@ class CritiqueRevise(Topology):
 
 @TOPOLOGIES.register("t2_critique_revise_no_nli")
 class CritiqueReviseNoNLI(CritiqueRevise):
-    """``CritiqueRevise`` with the Critic's NLI tool access removed (D-049).
+    """``CritiqueRevise`` with the Critic's NLI tool access removed (D-253).
 
     The Critic reads the article and the draft itself and critiques from context, with no
     deterministic checker's findings spliced into its prompt. The loop, its stop rule and its

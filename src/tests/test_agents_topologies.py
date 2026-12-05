@@ -132,7 +132,7 @@ class TestGenerator:
         )
 
     def test_role_preface_defaults_to_included_when_the_topology_does_not_say(self):
-        """T2 builds AgentState without setting include_role_preface (D-048); the default must
+        """T2 builds AgentState without setting include_role_preface (D-253); the default must
         be True so it gets one without needing to touch every call site."""
         client = CannedClient()
         _generator(client).act(AgentState(example=_example(), history=(), round_index=0))
@@ -142,8 +142,8 @@ class TestGenerator:
 
     def test_no_role_preface_when_the_topology_says_so(self):
         """T0 sets include_role_preface=False to keep D-016's original zero-shot baseline
-        exact (D-048). No call, from any topology, ever sends a separate system message -- that
-        is what D-048 moved away from D-045's approach."""
+        exact (D-253). No call, from any topology, ever sends a separate system message
+        (D-253, item 4)."""
         client = CannedClient()
         _generator(client).act(
             AgentState(

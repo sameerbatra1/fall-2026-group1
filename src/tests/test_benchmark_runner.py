@@ -223,7 +223,7 @@ class TestRunnerEndToEnd:
         )
         assert {system for _, _, system in StubClient.calls} == {
             None
-        }, "T0 sends no system prompt (D-016, restored by D-045)"
+        }, "T0 sends no system prompt (D-016, D-253)"
 
     def test_manifest_records_cell_backbone_and_prompt_version(self, stubs):
         path = BenchmarkRunner(_cfg(), stubs).run(CELL)

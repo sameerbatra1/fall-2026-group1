@@ -1,5 +1,5 @@
-"""The Critic role: scrutinizes a draft against its article using the shared NLI tool (D-043).
-``CriticNoNLI`` is the same role with no tool access, critiquing from context alone (D-049)."""
+"""The Critic role: scrutinizes a draft against its article using the shared NLI tool (D-253).
+``CriticNoNLI`` is the same role with no tool access, critiquing from context alone (D-253)."""
 
 from __future__ import annotations
 
@@ -61,7 +61,7 @@ _RAGTRUTH_PASSAGE_LABEL = re.compile(r"(?:^|\n)passage \d+:")
 
 @dataclass(frozen=True, slots=True)
 class CritiquePromptTemplate:
-    """A versioned instruction for the Critic's turn (D-043).
+    """A versioned instruction for the Critic's turn (D-253).
 
     Attributes:
         name: Stable template name.
@@ -228,7 +228,7 @@ class ReleasedPromptQACritiquePromptTemplate(ReleasedPromptCritiquePromptTemplat
         return tool.check_sentences(premises, draft)
 
 
-#: D-043: zero-shot, task-only wording sized for small 7-8B models, same spirit as D-016/D-042.
+#: D-253: zero-shot, task-only wording sized for small 7-8B models, same spirit as D-016/D-042.
 XSUM_CRITIQUE = CritiquePromptTemplate(
     name="xsum_critique",
     version="v1",
@@ -238,7 +238,7 @@ XSUM_CRITIQUE = CritiquePromptTemplate(
     ),
 )
 
-#: D-043: identical wording to XSUM_CRITIQUE; the instruction does not depend on sentence count.
+#: D-253: identical wording to XSUM_CRITIQUE; the instruction does not depend on sentence count.
 CNNDM_CRITIQUE = CritiquePromptTemplate(
     name="cnndm_critique",
     version="v1",
@@ -333,8 +333,8 @@ class Critic(Agent):
 
     ROLE = "critic"
 
-    #: D-044/D-048: persona line folded into the user prompt of every Critic call -- never sent
-    #: as a separate system message (D-048 supersedes D-045's approach). Short and task-only,
+    #: D-253: persona line folded into the user prompt of every Critic call -- never sent
+    #: as a separate system message. Short and task-only,
     #: matching Generator's.
     SYSTEM_PROMPT = (
         "You are a fact-checking assistant. Follow the instruction exactly and reply with only "
@@ -358,7 +358,7 @@ class Critic(Agent):
         """The NLI tool this Critic consults before writing its critique.
 
         A subclass overrides this to return ``None`` and critique from the article and draft
-        alone, with no deterministic checker's findings spliced in (D-049).
+        alone, with no deterministic checker's findings spliced in (D-253).
         """
         # D-228: on the GPU beside vLLM, batched. It was forced to CPU after vLLM refused to start
         # with this model on the GPU (A10G, 2026-10-05: 20.03/22.06 GiB left, under vLLM's 0.92
@@ -428,7 +428,7 @@ class Critic(Agent):
 
 @AGENTS.register("critic_no_nli")
 class CriticNoNLI(Critic):
-    """Critiques the Generator's draft from the article and draft alone (D-049).
+    """Critiques the Generator's draft from the article and draft alone (D-253).
 
     No NLI tool is ever built or consulted -- the model judges factual consistency entirely
     from context, with no deterministic checker's findings spliced into its prompt. Everything

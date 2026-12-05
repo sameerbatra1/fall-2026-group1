@@ -175,7 +175,7 @@ class AgentState:
         history: Messages so far, oldest first. A tuple, so an agent cannot mutate the record.
         round_index: The round the topology is currently on.
         include_role_preface: Whether the calling topology wants this role's persona/instruction
-            folded into the user prompt this round (D-048, delivered in-band -- no separate
+            folded into the user prompt this round (D-253, delivered in-band -- no separate
             system message is ever sent, matching T0's own serving calls). Defaults to True; T0
             is the one exception (D-016's original zero-shot baseline, restored) and sets it
             False. Set by the topology, not the agent, since it is a policy choice about which
