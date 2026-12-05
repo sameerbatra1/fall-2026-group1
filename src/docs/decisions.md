@@ -2597,6 +2597,14 @@ under `grpo_args`.
 
 ---
 
+### D-064 to D-067 · unused numbers
+
+*Added 2026-11-22 (Instructor Review #9, DNUM-COLLIDE2).*
+
+D-064 to D-067 were reserved for T2's decisions while T2 was on its own branch. T2's
+decisions reached main as D-227 to D-229 instead (#78), so these four numbers were never used. No
+entry, config or result refers to them.
+
 ### D-068 · 2026-10-15 · T5 XSum fine-tunes complete; no evaluation article in the training pool; actual peak memory; driver change
 
 **Decision:** The three runs below are T5 for XSum as D-060 defines it: each run's `checkpoint-625`,
@@ -6541,9 +6549,9 @@ D-154; Instructor Review #7 (2026-11-01), item 4
 
 ---
 
-### D-T5a · 2026-11-08 · T5 correctness pilot result: 2:1:1 does not meet D-179's rule; no full 2:1:1 fine-tunes
+### D-250 · 2026-11-08 · T5 correctness pilot result: 2:1:1 does not meet D-179's rule; no full 2:1:1 fine-tunes
 
-*Number pending: Sameer assigns it when the D-179 collision is fixed.*
+*Numbering:* written on 2026-11-08 as D-T5a while D-179 was used on three branches; numbered D-250 on 2026-11-22, after the collision was fixed (T4 D-214–D-223, T2 D-227–D-229).
 
 **Finding:** all seven runs succeeded from a clean tree at commit `d55b276` (D-179). The 2:1:1
 fine-tune ran 100 of 100 steps in 15.1 GPU-hours (`20261107_144601_grpo_asqa_correctness_llama-3.1-8b-instruct_seed0`).
@@ -9572,6 +9580,176 @@ no generation.
 `src/shellscripts/run_t2_sweep.sh`
 **Supersedes:** `src/shellscripts/run_t2_asqa.sh` (launcher only; D-238's prompts are unchanged)
 
+### D-205 · 2026-11-29 · T6 cost without the credential wait: each edit is charged its editor calls and the instance hours it worked, not the hours it waited for new keys; T5's fine-tunes at the same hourly rate
+
+*D-208 reported each edit's cost twice, as recorded and "without key wait", and left the second to
+"D-205 once that rule is written". The paper quotes the second column, and no run computed it. This
+entry writes the rule and the run that computes it. The number was reserved on 2026-11-13; the
+entry is written on 2026-11-29, after every run it reads.*
+
+**Rule:**
+- **Editor:** the run's recorded `cost.editor_usd` (D-202 prices). Unchanged.
+- **Instance:** (`cost.wall_clock_s` − `credential_wait_s`) ÷ 3,600 × the recorded
+  `cost.instance_usd_per_hour`. `credential_wait_s` is the time the harness waited for valid AWS
+  credentials before an editor call (D-201): the machine was held, but the method was not working,
+  and the wait depends on the account's key rotation, not on T6. D-202 recorded the wait apart so
+  it could be taken out when comparing.
+- **Total:** editor + instance. The recorded total (D-202) is reported beside it.
+- **T5, for comparison:** each Llama-3.2-1B fine-tune's recorded `training_gpu_hours` (D-199) ×
+  the same rate. T5 makes no editor calls.
+- **Rate:** $1.212 per hour, g5.2xlarge on demand, us-east-1 (D-202). Every edit recorded this rate;
+  the run refuses an edit priced at another.
+- A source run that did not succeed, ran from a dirty tree, or lacks a cost field is refused.
+
+**Check** (worked out by hand from each run's `summary.json` on 2026-11-29; the run is the citable
+source and must reproduce these):
+
+| Edit (run) | Wait, h | Instance h worked | Editor | Instance | Total | Recorded total |
+| --- | --- | --- | --- | --- | --- | --- |
+| p10 (`20261112_203935`) | 3.17 | 2.27 | $16.41 | $2.75 | $19.15 | $23.00 |
+| p25 (`20261113_035047`) | 5.48 | 4.97 | $28.77 | $6.02 | $34.79 | $41.44 |
+| p50 seed 0 (`20261113_143244`) | 1.00 | 4.26 | $26.15 | $5.16 | $31.31 | $32.53 |
+| p50 seed 1 (`20261113_200516`) | 0.57 | 2.76 | $20.71 | $3.34 | $24.05 | $24.75 |
+| p50 seed 2 (`20261113_233926`) | 1.04 | 3.59 | $23.31 | $4.36 | $27.67 | $28.93 |
+
+T5 fine-tunes (`20261108_220313`, `20261109_180816`, `20261109_104043`): 12.32, 12.46 and 12.40
+GPU-h recorded. Paper draft 2 gives p10 as $19.16 because it adds the rounded parts.
+
+**Code:** `src/component/factagent_bench/benchmarks/edit_cost.py` (`EditCost`; reads
+`summary.json` and `manifest.json` only, generates nothing, CPU); `EditCostConfig` and
+`CostRunConfig` in `config/analysis.py`, section `edit_cost` in `ExperimentConfig`; entrypoint
+`src/score_edit_cost.py`; tests `src/tests/test_edit_cost.py`.
+
+**Run:** `edit_cost_t6_xsum`, CPU only; Sameer starts it.
+
+**Source:** D-199, D-201, D-202, D-208
+**Approved:** Sameer, 2026-11-29
+**Config:** `src/configs/analysis/edit_cost_t6_xsum.yaml`
+**Supersedes:** —
+### D-247 · 2026-11-22 · Old T2 XSum runs removed from `main`; kept in git history at `8eb2c05`
+
+*Instructor Review #9 (T2-STALE-RESULTS): "remove the old T2 runs that #114 put into results/".*
+
+**Decision (approved by Sameer 2026-11-22):** the 21 T2 XSum runs below are removed from
+`results/` on `main` by Sameer. They stay in the repository's history, unchanged: every one is
+present at commit `8eb2c05` (main, 2026-11-20, "Merge pull request #131"), and can be restored
+with `git checkout 8eb2c05 -- results/<run_id>`. No new folder is added to `main` (Review #9 counted
+the removal of `.dump/` as a fix).
+
+**Why:**
+- 3 runs at `d61990c` (2026-10-05) predate the T2 prompt fix: they send a system message, which
+  every later T2 run folds into the user message.
+- 18 runs at `3b979ed` and `4df6f60` (2026-10-17/18) are dirty (`manifest.git.dirty: true`), so
+  they cannot be cited.
+- None is in `src/run_matrix.csv`, `decisions.md`, any analysis config or the paper (checked
+  2026-11-22). The paper's T2 XSum numbers come from the clean runs merged with #78.
+- Leaving them in `results/` risks a wrong run reaching a table.
+
+**Note:** `demo/fig/demo_data.js` contains outputs copied from the three `d61990c` runs. Removing
+the folders does not break the demo, but the demo shows pre-fix T2 outputs; that is a separate fix.
+
+**Runs removed from `main`:**
+
+- `20261005_024028_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed0`
+- `20261005_065038_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed1`
+- `20261005_083325_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed2`
+- `20261017_220116_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed0`
+- `20261017_232446_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed1`
+- `20261018_004433_t2_critique_revise_tier1_xsum_qwen2.5-7b-instruct_seed2`
+- `20261018_020441_t2_critique_revise_tier1_xsum_mistral-7b-instruct-v0.3_seed0`
+- `20261018_044236_t2_critique_revise_tier1_xsum_mistral-7b-instruct-v0.3_seed1`
+- `20261018_071740_t2_critique_revise_tier1_xsum_mistral-7b-instruct-v0.3_seed2`
+- `20261018_095133_t2_critique_revise_tier1_xsum_llama-3.1-8b-instruct_seed0`
+- `20261018_112730_t2_critique_revise_tier1_xsum_llama-3.1-8b-instruct_seed1`
+- `20261018_130050_t2_critique_revise_tier1_xsum_llama-3.1-8b-instruct_seed2`
+- `20261018_185951_t2_critique_revise_no_nli_tier1_xsum_qwen2.5-7b-instruct_seed0`
+- `20261018_192055_t2_critique_revise_no_nli_tier1_xsum_qwen2.5-7b-instruct_seed1`
+- `20261018_193922_t2_critique_revise_no_nli_tier1_xsum_qwen2.5-7b-instruct_seed2`
+- `20261018_195744_t2_critique_revise_no_nli_tier1_xsum_mistral-7b-instruct-v0.3_seed0`
+- `20261018_204036_t2_critique_revise_no_nli_tier1_xsum_mistral-7b-instruct-v0.3_seed1`
+- `20261018_212115_t2_critique_revise_no_nli_tier1_xsum_mistral-7b-instruct-v0.3_seed2`
+- `20261018_215959_t2_critique_revise_no_nli_tier1_xsum_llama-3.1-8b-instruct_seed0`
+- `20261018_223512_t2_critique_revise_no_nli_tier1_xsum_llama-3.1-8b-instruct_seed1`
+- `20261018_230710_t2_critique_revise_no_nli_tier1_xsum_llama-3.1-8b-instruct_seed2`
+
+**Approved:** Sameer, 2026-11-22
+### D-248 · 2026-11-22 · Preamble check: Llama's CNN/DM summaries re-scored with their "Here is a … summary:" line removed
+
+*Instructor Review #9 asked for a decision on Llama's preambles (LLAMA-PREAMBLE). The benchmark has always scored outputs as written; no entry recorded that, and no run measured what the preamble does to the gains.*
+
+**What is measured** (counted 2026-11-22 from the runs the cost configs list; prefix match on "Here is / Here's / Sure / Certainly / Below is"):
+
+| Llama-3.1-8B, CNN/DM | Outputs with a preamble | MiniCheck with / without (different articles) |
+| --- | --- | --- |
+| T0 | 904 of 1,500 (60.3%) | 0.733 / 0.832 |
+| T1 Self-Refine | 8.7% | 0.772 / 0.812 |
+| T2 Critique-Revise | 1.6% | 0.730 / 0.863 |
+| T3 debate, T4 PEV | 0% | — |
+| T5 RL-trained | 68.3% | 0.770 / 0.869 |
+
+XSum: 0% on every backbone. SAMSum: Llama 7.7%, Qwen 3.0%, Mistral 1.3%. CNN/DM Mistral and Qwen: 0%. Almost every preamble is one line: "Here is a three-sentence summary of the article:" (1,505) or "Here is a summary of the article in three sentences:" (544), then a blank line.
+
+**The concern:** on Llama CNN/DM, T0 and T5 keep the preamble, while T1, T2 and T4 drop it. If MiniCheck scores the preamble line low, part of T1, T2 and T4's gain over T0 there comes from dropping it, and T5's gain is understated. The with/without gap above compares different articles, so it cannot settle this.
+
+**Decision (approved by Sameer 2026-11-22 before the code was written):**
+- **Main rule unchanged:** every output is scored as written. The published tables stay as they are.
+- **Sensitivity check:** the 18 Llama CNN/DM runs of the cost config (T0–T5, seeds 0–2) are re-scored with MiniCheck, the headline metric, with the preamble removed.
+- **Strip rule:** the output's first line is removed, with the blank lines after it, when that line starts with "Here is" or "Here's" and ends with a colon, and text follows. Nothing else is changed.
+  This catches all 2,082 preambles the prefix count finds (T0 904, T1 130, T2 24, T5 1,024; T3 and T4 none).
+- **Scoring:** every output with a preamble is scored twice, as written and stripped. Outputs without one keep the score their run recorded. The as-written re-scores must match the recorded scores within 0.02, or the run fails, as in D-206.
+- **Report:**
+  - each topology's mean MiniCheck as written and with preambles stripped;
+  - each topology's gain over T0 both ways (an article's seeds averaged first, paired bootstrap over the 500 articles, 10,000 resamples, seed 123, D-115);
+  - the change in each gain.
+- **Code:** `benchmarks/preamble_control.py`, reusing `rescoring.py` (D-206, D-208). Config `src/configs/analysis/preamble_llama_cnndm.yaml`, entrypoint `src/score_preamble_control.py`, tests with fake scores (20), and progress lines in the log while it scores.
+- **Run:** GPU, MiniCheck only, 4,164 texts (2,082 outputs with a preamble, each scored twice); Sameer starts it.
+
+**Approved:** Sameer, 2026-11-22
+**Config:** `src/configs/analysis/preamble_llama_cnndm.yaml`
+
+### D-249 · 2026-11-22 · Preamble check result: the "Here is a … summary:" line costs Llama's CNN/DM summaries about 0.011 MiniCheck; T1–T4's gains over T0 there shrink by about 0.01, T5's grows by 0.004; on SAMSum the line changes nothing; reported as a sensitivity check, the published tables unchanged
+
+**CNN/DM run:** `20261122_074855_preamble_llama_cnndm_seed0` (status success, clean tree `7e99698`, 43.5 min on the A10G, peak 7.6 GiB). It read the 18 Llama CNN/DM runs of the cost config (T0–T5, seeds 0–2). Every output re-scored as written matched the score its run recorded (largest gap 0.000; limit 0.02). The strip rule removed 2,082 preambles (T0 904, T1 130, T2 24, T5 1,024; T3 and T4 none), as D-248 counted.
+
+| Llama-3.1-8B, CNN/DM | Preambles (of 1,500) | Mean as written / without | Gain over T0 as written | Gain over T0 without preambles | Change in gain |
+| --- | --- | --- | --- | --- | --- |
+| T0 | 904 | 0.772 / 0.784 | — | — | — |
+| T1 Self-Refine | 130 | 0.808 / 0.811 | +0.036 [+0.029, +0.043] | +0.027 [+0.020, +0.034] | −0.009 [−0.011, −0.006] |
+| T2 Critique-Revise | 24 | 0.860 / 0.861 | +0.088 [+0.077, +0.099] | +0.077 [+0.066, +0.088] | −0.011 [−0.014, −0.008] |
+| T3 debate | 0 | 0.767 / 0.767 | −0.005 [−0.019, +0.009] | −0.016 [−0.030, −0.003] | −0.011 [−0.014, −0.008] |
+| T4 PEV | 0 | 0.832 / 0.832 | +0.060 [+0.049, +0.071] | +0.049 [+0.038, +0.060] | −0.011 [−0.014, −0.008] |
+| T5 RL-trained | 1,024 | 0.802 / 0.817 | +0.029 [+0.021, +0.037] | +0.033 [+0.025, +0.042] | +0.004 [+0.002, +0.006] |
+
+MiniCheck. Paired by article, seeds averaged first, paired bootstrap over the 500 articles (10,000 resamples, seed 123, D-115). The intervals are per cell, with no multiple-comparison correction (D-234 applies to the headline tests, and this is a sensitivity check). T3 and T4 have no preambles, so their change is T0's shift alone.
+
+**SAMSum run:** `20261122_133442_preamble_llama_samsum_seed0` (status success, clean tree `38e9d29`, 1.9 min, peak 3.4 GiB). Added after the CNN/DM result, approved by Sameer 2026-11-22; config `src/configs/analysis/preamble_llama_samsum.yaml`, the 18 Llama SAMSum runs of the cost config. Every score as written matched the recorded one (largest gap 0.000). The line is almost always "Here's a summary of the dialogue snippet:".
+
+| Llama-3.1-8B, SAMSum | Preambles (of 1,500) | Mean as written / without | Gain over T0 as written | Gain over T0 without preambles | Change in gain |
+| --- | --- | --- | --- | --- | --- |
+| T0 | 115 | 0.582 / 0.582 | — | — | — |
+| T1 Self-Refine | 24 | 0.629 / 0.629 | +0.047 [+0.037, +0.058] | +0.047 [+0.037, +0.058] | −0.000 [−0.001, +0.001] |
+| T2 Critique-Revise | 0 | 0.631 / 0.631 | +0.049 [+0.034, +0.065] | +0.049 [+0.034, +0.064] | −0.000 [−0.001, +0.001] |
+| T3 debate | 0 | 0.540 / 0.540 | −0.042 [−0.058, −0.026] | −0.043 [−0.059, −0.026] | −0.000 [−0.001, +0.001] |
+| T4 PEV | 0 | 0.535 / 0.535 | −0.047 [−0.063, −0.032] | −0.047 [−0.063, −0.032] | −0.000 [−0.001, +0.001] |
+| T5 RL-trained | 82 | 0.602 / 0.603 | +0.020 [+0.012, +0.029] | +0.021 [+0.012, +0.029] | +0.000 [−0.001, +0.001] |
+
+Same method as the CNN/DM table. Every change in gain is under 0.001 and every interval covers zero. The expected shift, scaled from CNN/DM's per-output effect (about 0.0015 for T0), did not appear: MiniCheck barely marks the line down on a dialogue summary.
+
+**Reading:**
+- **The concern was real, and the effect is small.** Removing the line raises T0's mean by 0.011 and T5's by 0.015. The as-written gains of T1, T2, T3 and T4 over T0 were about 0.01 too high, and T5's was 0.004 too low.
+- **The Llama CNN/DM conclusions hold.** T1, T2, T4 and T5 still beat T0 with every interval above zero. T2 is still first and T4 second.
+- **Two readings change, both only in this cell:**
+  - T1 and T5 swap order: T1 ahead as written (+0.036 vs +0.029), T5 ahead without preambles (+0.033 vs +0.027). Their intervals overlap both ways, so neither order is clear.
+  - T3 goes from level with T0 to below it (−0.016 [−0.030, −0.003]).
+- **SAMSum: no effect.** Llama's T0 and T5 keep the line there too (7.7% and 5.5%), but removing it changes no gain by as much as 0.001.
+- **No other cell has preambles.** XSum and CNN/DM with Mistral and Qwen have none (D-248). D-248 also gave SAMSum Qwen 3.0% and Mistral 1.3%; a recount for this entry, with the strip rule and with the wider prefix list, finds none in the cost config's SAMSum runs, so those two figures are corrected to 0%.
+
+**Reported as:** the main rule stands (D-248): outputs are scored as written, and the published tables and hypothesis tests are unchanged. The paper reports this check as a sensitivity result in the CNN/DM results and in Limitations: on Llama CNN/DM about 0.01 of T1–T4's gain over T0 comes from T0's preamble line, T5's gain is 0.004 larger without it, and T1 and T5 are level there either way; on Llama SAMSum the line changes nothing.
+
+**Source:** runs above; D-115, D-234, D-248
+**Approved:** Sameer, 2026-11-22
+**Config:** `src/configs/analysis/preamble_llama_cnndm.yaml`, `src/configs/analysis/preamble_llama_samsum.yaml`; `src/run_matrix.csv`
+**Supersedes:** —
 ---
 
 ### D-240 · 2026-11-21 · Cost and break-even with T2 on ASQA and RAGTruth (H4, H5a): T2 gains in 8 of 18 cells at 0.9–11.5× T0's time; on Tier 2 and 3 it gains only on RAGTruth QA (answered items, with more refusals) and Summary Qwen, and loses on Mistral everywhere

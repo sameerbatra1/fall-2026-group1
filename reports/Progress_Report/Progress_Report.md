@@ -197,3 +197,28 @@ Note: Use Markdown Cheat Sheet download in the directory as needed.
 * [ ] Write D-193 to D-223 into the paper by Nov 22
 * [ ] Close or merge #98 and #103; delete merged branches
 ---
+
+## Date: Week 13 - November 24 2026
+- Topics of discussion
+    - Technical freeze on Nov 22 reached; no session on Nov 24 (Thanksgiving break)
+    - T2 merged with clean re-runs (PR #78), and T2 on ASQA and RAGTruth (D-238, D-239; PRs #133, #134); T2 cost and break-even (D-240; PR #135 open) (Kartik; review and merge Sameer)
+    - Heterogeneous T4 and T4 on RAGTruth (D-224 to D-226, D-230 to D-232; PRs #123, #127) (Siddhant and Kartik)
+    - Ground truth for the judges merged (D-213; PR #98); inter-annotator check: three of us labelled 75 outputs blind, Fleiss' κ 0.84 where the LLM labelers agree, 0.36 where they disagree (D-235, D-241) (Sameer, Kartik, Siddhant)
+    - T5 on RAGTruth (D-236; PR #130); cost and break-even for every topology (D-237; PR #131); ELI5 dropped at the instructor's request (D-233; PR #128) (Sameer)
+    - Homogeneous T3: 54 runs, one backbone per debate; never beats T0 (D-242, D-243; PR open) (Sameer)
+    - Pooled hypothesis tests H1 to H5a with Holm and Benjamini-Hochberg (D-234, D-244; PR open) (Sameer)
+    - Error analysis: FRANK error types of 658 unsupported claims, labelled by Sonnet 4.5 and checked by hand on 60 claims (κ 0.44); training cuts the number of errors, not their kind (D-245, D-246; PR open) (Sameer)
+    - Paper updated with every result, the hypothesis tests, the error analysis, Discussion and Conclusion (35 pages; PR open) (Sameer)
+    - Repo clean-up after Review #9: 21 old T2 runs removed from `results/` (D-247), README install and run section, `cookbooks/`, `reports/Readme.md` (PR open) (Sameer)
+    - Journal template merged (PR #120); progress report Weeks 7 to 12 merged (PR #126)
+
+- Action Items:
+
+* [x] Journal template merged (PR #120)
+* [x] #98 merged; duplicate #56 closed
+* [x] Every result written into the paper
+* [ ] Review and merge the open PRs in order: #135, homogeneous T3, hypothesis tests and error analysis, paper, repo clean-up
+* [ ] Move the paper into the journal template by Nov 29
+* [ ] Delete merged branches once everything is on main
+* [ ] Poster draft by Nov 29; deck and 1-minute video script by Dec 1
+---

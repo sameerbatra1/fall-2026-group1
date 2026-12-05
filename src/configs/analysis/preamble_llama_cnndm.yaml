@@ -1,0 +1,50 @@
+# Preamble check (D-248): Llama-3.1-8B's CNN/DM outputs re-scored with MiniCheck, the headline
+# metric, after removing a first line such as "Here is a three-sentence summary of the article:".
+# Nothing is generated; only MiniCheck loads. The published tables still score outputs as written.
+#
+#   python3 src/score_preamble_control.py --config src/configs/analysis/preamble_llama_cnndm.yaml \
+#       --set run.owner=sameer
+#
+# The runs are the Llama CNN/DM runs of src/configs/analysis/cost_cnndm.yaml, seeds 0-2.
+defaults: [../base]
+name: preamble_llama_cnndm
+
+preamble:
+  baseline: t0_single_agent
+  metric: minicheck
+  # A preamble line starts with one of these (ignoring case) and ends with a colon.
+  starts: ["Here is", "Here's", "Here’s"]
+  recorded_tolerance: 0.02
+  # Texts scored between progress lines in the log (done, elapsed, time left).
+  progress_every: 100
+  topologies:
+    - topology: t0_single_agent
+      runs:
+        - 20260930_223824_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0
+        - 20260930_230857_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1
+        - 20260930_233844_t0_single_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - topology: t1_self_refine
+      runs:
+        - 20261107_182824_t1_self_refine_tier1_cnndm_llama-3.1-8b-instruct_seed0
+        - 20261107_201329_t1_self_refine_tier1_cnndm_llama-3.1-8b-instruct_seed1
+        - 20261107_215659_t1_self_refine_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - topology: t2_critique_revise
+      runs:
+        - 20261115_193742_t2_critique_revise_tier1_cnndm_llama-3.1-8b-instruct_seed0
+        - 20261115_211843_t2_critique_revise_tier1_cnndm_llama-3.1-8b-instruct_seed1
+        - 20261115_225518_t2_critique_revise_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - topology: t3_debate
+      runs:
+        - 20261108_140040_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed0
+        - 20261108_160358_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed1
+        - 20261108_180718_t3_debate_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - topology: t4_pev
+      runs:
+        - 20261108_003735_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed0
+        - 20261108_043919_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed1
+        - 20261108_083611_t4_pev_tier1_cnndm_llama-3.1-8b-instruct_seed2
+    - topology: t5_rl_agent
+      runs:
+        - 20261023_184340_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed0
+        - 20261023_202957_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed1
+        - 20261023_221601_t5_rl_agent_tier1_cnndm_llama-3.1-8b-instruct_seed2

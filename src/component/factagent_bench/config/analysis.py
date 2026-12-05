@@ -359,6 +359,57 @@ class LeadControlConfig:
 
 
 @dataclass(frozen=True, slots=True)
+class CostRunConfig:
+    """One finished run whose cost the T6 cost comparison reads (D-205).
+
+    Attributes:
+        name: Lower-case letters, digits and underscores, e.g. ``p10``. Required.
+        run: The run id under ``run.output_root``. Required.
+    """
+
+    name: str
+    run: str
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not _ARM_NAME.fullmatch(self.name):
+            raise ConfigError(f"edit_cost names use a-z, 0-9 and underscores, got {self.name!r}")
+        if not isinstance(self.run, str) or not self.run:
+            raise ConfigError(f"edit_cost entry {self.name!r} needs a run id")
+
+
+@dataclass(frozen=True, slots=True)
+class EditCostConfig:
+    """What each T6 edit and each T5 fine-tune cost, with the credential wait left out (D-205).
+
+    An edit is charged its recorded editor dollars (D-202) and the instance hours it worked: its
+    recorded wall clock less the time it waited for new credentials (D-201), at its recorded
+    hourly rate. A fine-tune is charged its recorded training GPU-hours at the same rate.
+
+    Attributes:
+        instance_usd_per_hour: US dollars per instance hour. Every edit's recorded rate must equal
+            it, so edits and fine-tunes are priced alike. Required; > 0.
+        edits: T6 weight-editing runs. Required; names and runs unique.
+        fine_tunes: T5 training runs. Required; names and runs unique.
+    """
+
+    instance_usd_per_hour: float
+    edits: tuple[CostRunConfig, ...]
+    fine_tunes: tuple[CostRunConfig, ...]
+
+    def __post_init__(self) -> None:
+        rate = self.instance_usd_per_hour
+        if isinstance(rate, bool) or not isinstance(rate, (int, float)) or not rate > 0:
+            raise ConfigError(f"edit_cost.instance_usd_per_hour must be > 0, got {rate!r}")
+        if not self.edits or not self.fine_tunes:
+            raise ConfigError("edit_cost needs at least one edit and one fine-tune")
+        entries = (*self.edits, *self.fine_tunes)
+        names = [entry.name for entry in entries]
+        runs = [entry.run for entry in entries]
+        if len(set(names)) != len(names) or len(set(runs)) != len(runs):
+            raise ConfigError("edit_cost repeats a name or a run")
+
+
+@dataclass(frozen=True, slots=True)
 class ClaimSystemConfig:
     """One system in the claim-by-claim check (D-211): its name, label and source run.
 
@@ -636,3 +687,67 @@ class ErrorTypeConfig:
             raise ConfigError(f"{group}.fdr_q must be a number")
         if not 0.0 < self.fdr_q < 1.0:
             raise ConfigError(f"{group}.fdr_q must lie in (0, 1)")
+
+
+@dataclass(frozen=True, slots=True)
+class PreambleTopologyConfig:
+    """One topology's runs in the preamble check (D-248).
+
+    Attributes:
+        topology: The topology's name, as in the run IDs.
+        runs: Its run IDs, one per seed. Required; unique.
+    """
+
+    topology: str
+    runs: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.topology, str) or not self.topology.strip():
+            raise ConfigError("preamble.topologies: every topology needs a name")
+        if not self.runs or len(set(self.runs)) != len(self.runs):
+            raise ConfigError(f"preamble.topologies[{self.topology}].runs: non-empty and unique")
+
+
+@dataclass(frozen=True, slots=True)
+class PreambleConfig:
+    """The preamble check (D-248): finished outputs re-scored with an opening line removed.
+
+    An output's first line is a preamble when it starts with one of ``starts`` (ignoring case)
+    and ends with a colon, and text follows it. Each such output is scored as written and with
+    the line removed; every other output keeps the score its run recorded. Nothing is generated.
+
+    Attributes:
+        topologies: The topologies compared, each with its runs. Required; names unique.
+        baseline: The topology every gain is taken against; one of ``topologies``.
+        metric: The registered metric to score with, and the ``metrics.csv`` key it writes.
+        starts: First words that open a preamble line, e.g. "Here is".
+        recorded_tolerance: Largest difference allowed between a score as written here and the
+            score its run recorded; a larger one fails the run (D-206). Safe range: > 0.
+        progress_every: Texts scored between progress lines in the log. Changes logging only.
+            Safe range: >= 1.
+        bootstrap: The confidence-interval settings (D-115).
+    """
+
+    topologies: tuple[PreambleTopologyConfig, ...]
+    baseline: str = "t0_single_agent"
+    metric: str = "minicheck"
+    starts: tuple[str, ...] = ("Here is", "Here's", "Here’s")
+    recorded_tolerance: float = 0.02
+    progress_every: int = 100
+    bootstrap: BootstrapConfig = field(default_factory=BootstrapConfig)
+
+    def __post_init__(self) -> None:
+        if type(self.progress_every) is not int or self.progress_every < 1:
+            raise ConfigError("preamble.progress_every must be an integer >= 1")
+        names = [t.topology for t in self.topologies]
+        if not names or len(set(names)) != len(names):
+            raise ConfigError(f"preamble.topologies must be non-empty and unique: {names}")
+        if self.baseline not in names:
+            raise ConfigError(f"preamble.baseline {self.baseline!r} is not one of the topologies")
+        if not self.starts or any(not isinstance(s, str) or not s.strip() for s in self.starts):
+            raise ConfigError("preamble.starts must be non-empty strings")
+        if not isinstance(self.metric, str) or not self.metric.strip():
+            raise ConfigError("preamble.metric must be a metric name")
+        tolerance = self.recorded_tolerance
+        if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance <= 0:
+            raise ConfigError(f"preamble.recorded_tolerance must be > 0, got {tolerance!r}")
