@@ -1,11 +1,10 @@
 % FactAgent-Bench, Computational Linguistics (MIT Press) submission draft.
-% Class: clv3.cls + compling.bst from CL's template package (cljournal.org stylefiles were
-% offline on 2026-11-15; copy taken from the arXiv source of a published CL article).
+% Class: clv2025.cls + compling.bst from CL's official template package (COLI-template.zip).
 % Build:  latexmk -pdf main.tex
 % Red [TODO: ...] and red "pending" mark placeholders; \pending cells are filled as runs finish.
 % CL asks for single-spaced submissions, so the [manuscript] (double-spaced) option is off.
 
-\documentclass{clv3}
+\documentclass[final]{clv2025}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -18,7 +17,7 @@
 \usepackage{enumitem}
 \usepackage[table]{xcolor}
 \usepackage{url}
-\usepackage[hidelinks]{hyperref}
+\hypersetup{hidelinks}
 \graphicspath{{Fig/}}
 
 % ---- Placeholder macros: delete their uses as results arrive -----------------------------------
@@ -26,8 +25,10 @@
 \newcommand{\pending}{\textcolor{red}{pending}}
 
 % ---- Journal metadata ------------------------------------------------------------------------
-\issue{1}{1}{2027}
-\dochead{Research Article}
+\jvol{vv}
+\jnum{nn}
+\jyear{2025}
+\dochead{Long Paper}
 \runningtitle{Orchestrate or Train?}
 \runningauthor{Batra et al.}
 
@@ -38,17 +39,10 @@
 \title{Orchestrate or Train? Factual Consistency of Small Open-Weight Language Models under
 Multi-Agent Topologies and Reinforcement Learning}
 
-\author{Sameer Batra}
-\affil{The George Washington University\\ Data Science Program\\ \texttt{sameer.batra@gwu.edu}}
-
-\author{Kartik Pruthi}
-\affil{The George Washington University\\ Data Science Program\\ \texttt{k.pruthi@gwu.edu}}
-
-\author{Siddhanth Saxena}
-\affil{The George Washington University\\ Data Science Program\\ \texttt{siddhant.saxena@gwu.edu}}
-
-\author{Amir Jafari}
-\affil{The George Washington University\\ Data Science Program\\ \texttt{ajafari@gwu.edu}}
+\author{Sameer Batra, Kartik Pruthi, Siddhanth Saxena, Amir Jafari}
+\affilblock{
+    \affil{The George Washington University, Data Science Program\\\quad \email{sameer.batra@gwu.edu}, \email{k.pruthi@gwu.edu},\\\quad \email{siddhant.saxena@gwu.edu}, \email{ajafari@gwu.edu}}
+}
 
 \maketitle
 
@@ -63,13 +57,23 @@ Multi-Agent Topologies and Reinforcement Learning}
 \input{sections/08_limitations}
 \input{sections/09_conclusion}
 
-\bibliographystyle{compling}
-\bibliography{references}
-
 \appendix
-\renewcommand{\thesection}{\Alph{section}}
+% clv2025's \appendixsection does not set a label target; this lets \label after it refer to the letter.
+\makeatletter
+\let\clappendixsection\appendixsection
+\renewcommand{\appendixsection}[1]{\clappendixsection{#1}\protected@edef\@currentlabel{\Alph{section}}}
+\makeatother
 \input{sections/appendix_runs}
 \input{sections/appendix_t6}
 \input{sections/appendix_prompts}
+
+\begin{acknowledgments}
+We thank the Data Science Program at The George Washington University for the computing resources used in this work: AWS EC2 GPU instances and access to Claude models through Amazon Bedrock. This work received no external funding.
+Generative AI was used as part of the study: Claude Opus 5 and Claude Sonnet 4.5 labelled outputs for the ground truth and the error analysis (Sections~\ref{sec:human} and~\ref{sec:errors}), and Claude Opus 5 is the editor in the exploratory weight-editing condition, T6 (Section~\ref{sec:topologies}).
+\end{acknowledgments}
+
+\bibliographystyle{compling}
+\bibliography{references}
+
 
 \end{document}

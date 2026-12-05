@@ -1,5 +1,17 @@
-\begin{thebibliography}{38}
+\begin{thebibliography}{44}
 \expandafter\ifx\csname natexlab\endcsname\relax\def\natexlab#1{#1}\fi
+
+\bibitem[{{Anthropic}(2025)}]{anthropic2025sonnet45}
+{Anthropic}. 2025.
+\newblock Claude sonnet 4.5 system card.
+\newblock
+  \url{https://assets.anthropic.com/m/12f214efcc2f457a/original/Claude-Sonnet-4-5-System-Card.pdf}.
+
+\bibitem[{{Anthropic}(2026)}]{anthropic2026opus5}
+{Anthropic}. 2026.
+\newblock Claude opus 5 system card.
+\newblock
+  \url{https://www-cdn.anthropic.com/b514064af1408018e64b1ad24e7d5e75850b4ffd/Claude+Opus+5+System+Card.pdf}.
 
 \bibitem[{Benjamini and Hochberg(1995)}]{benjamini1995controlling}
 Benjamini, Yoav and Yosef Hochberg. 1995.
@@ -71,6 +83,11 @@ Gou, Zhibin, Zhihong Shao, Yeyun Gong, Yelong Shen, Yujiu Yang, Nan Duan, and
 \newblock In \emph{International Conference on Learning Representations},
   volume 2024, pages 57734--57811.
 
+\bibitem[{Grattafiori et~al.(2024)}]{grattafiori2024llama3}
+Grattafiori, Aaron et~al. 2024.
+\newblock The {Llama} 3 herd of models.
+\newblock arXiv:2407.21783.
+
 \bibitem[{Grusky, Naaman, and Artzi(2018)}]{grusky-etal-2018-newsroom}
 Grusky, Max, Mor Naaman, and Yoav Artzi. 2018.
 \newblock Newsroom: A dataset of 1.3 million summaries with diverse extractive
@@ -111,6 +128,17 @@ Huang, Chengyu, Zeqiu Wu, Yushi Hu, and Wenya Wang. 2024.
 \newblock In \emph{Proceedings of the 62nd Annual Meeting of the Association
   for Computational Linguistics}.
 
+\bibitem[{Jiang et~al.(2023)Jiang, Sablayrolles, Mensch, Bamford, Chaplot,
+  de~las Casas, Bressand, Lengyel, Lample, Saulnier, Lavaud, Lachaux, Stock,
+  Le~Scao, Lavril, Wang, Lacroix, and El~Sayed}]{jiang2023mistral}
+Jiang, Albert~Q., Alexandre Sablayrolles, Arthur Mensch, Chris Bamford,
+  Devendra~Singh Chaplot, Diego de~las Casas, Florian Bressand, Gianna Lengyel,
+  Guillaume Lample, Lucile Saulnier, L{\'e}lio~Renard Lavaud, Marie-Anne
+  Lachaux, Pierre Stock, Teven Le~Scao, Thibaut Lavril, Thomas Wang,
+  Timoth{\'e}e Lacroix, and William El~Sayed. 2023.
+\newblock {Mistral} {7B}.
+\newblock arXiv:2310.06825.
+
 \bibitem[{Kryscinski et~al.(2020)Kryscinski, McCann, Xiong, and
   Socher}]{kryscinski-etal-2020-evaluating}
 Kryscinski, Wojciech, Bryan McCann, Caiming Xiong, and Richard Socher. 2020.
@@ -136,18 +164,20 @@ Laban, Philippe, Tobias Schnabel, Paul~N. Bennett, and Marti~A. Hearst. 2022.
 \newblock \emph{Transactions of the Association for Computational Linguistics},
   10:163--177.
 
-\bibitem[{Li et~al.(2023)Li, Cheng, Zhao, Nie, and Wen}]{li-etal-2023-halueval}
-Li, Junyi, Xiaoxue Cheng, Xin Zhao, Jian-Yun Nie, and Ji-Rong Wen. 2023.
-\newblock {H}alu{E}val: A large-scale hallucination evaluation benchmark for
-  large language models.
-\newblock In \emph{Proceedings of the 2023 Conference on Empirical Methods in
-  Natural Language Processing}, pages 6449--6464, Association for Computational
-  Linguistics, Singapore.
-
 \bibitem[{Lin(2004)}]{lin-2004-rouge}
 Lin, Chin-Yew. 2004.
 \newblock {ROUGE}: A package for automatic evaluation of summaries.
 \newblock In \emph{Text Summarization Branches Out}, pages 74--81.
+
+\bibitem[{Liu et~al.(2026)Liu, Dong, Lu, Diao, Belcak, Liu, Chen, Yin, Wang,
+  Cheng, Choi, Kautz, and Molchanov}]{liu2026gdpo}
+Liu, Shih-Yang, Xin Dong, Ximing Lu, Shizhe Diao, Peter Belcak, Mingjie Liu,
+  Min-Hung Chen, Hongxu Yin, Yu-Chiang~Frank Wang, Kwang-Ting Cheng, Yejin
+  Choi, Jan Kautz, and Pavlo Molchanov. 2026.
+\newblock {GDPO}: Group reward-decoupled normalization policy optimization for
+  multi-reward {RL} optimization.
+\newblock arXiv:2601.05242.
+\newblock NVIDIA technical report.
 
 \bibitem[{Liu et~al.(2025)Liu, Chen, Li, Qi, Pang, Du, Lee, and
   Lin}]{liu2025understanding}
@@ -173,6 +203,12 @@ Maynez, Joshua, Shashi Narayan, Bernd Bohnet, and Ryan McDonald. 2020.
 \newblock In \emph{Proceedings of the 58th Annual Meeting of the Association
   for Computational Linguistics}, pages 1906--1919, Association for
   Computational Linguistics, Online.
+
+\bibitem[{{Microsoft}(2021)}]{microsoft2021debertalargemnli}
+{Microsoft}. 2021.
+\newblock microsoft/deberta-large-mnli.
+\newblock Hugging Face model card,
+  \url{https://huggingface.co/microsoft/deberta-large-mnli}.
 
 \bibitem[{Min et~al.(2023)Min, Krishna, Lyu, Lewis, Yih, Koh, Iyyer,
   Zettlemoyer, and Hajishirzi}]{min-etal-2023-factscore}
@@ -210,6 +246,11 @@ Pagnoni, Artidoro, Vidhisha Balachandran, and Yulia Tsvetkov. 2021.
   Chapter of the Association for Computational Linguistics: Human Language
   Technologies}, pages 4812--4829, Association for Computational Linguistics,
   Online.
+
+\bibitem[{{Qwen Team}(2024)}]{qwen2025qwen25}
+{Qwen Team}. 2024.
+\newblock {Qwen2.5} technical report.
+\newblock arXiv:2412.15115.
 
 \bibitem[{Ramprasad, Ferracane, and
   Lipton(2024)}]{ramprasad-etal-2024-analyzing}
@@ -266,10 +307,13 @@ Stelmakh, Ivan, Yi~Luan, Bhuwan Dhingra, and Ming-Wei Chang. 2022.
 
 \bibitem[{Takehi et~al.(2026)Takehi, Teoh, Zhang, and
   Khattab}]{takehi2026sparks}
-Takehi, Rikiya, Teoh, Zhang, and Khattab. 2026.
-\newblock Sparks of weight-space programming.
-\newblock MIT CSAIL blog.
-\newblock Logs: \url{https://github.com/RikiyaT/lm_understand-logs}.
+Takehi, Rikiya, Jayden Teoh, Alex Zhang, and Omar Khattab. 2026.
+\newblock Sparks of weight-space programming: {LLMs} can natively read \& write
+  neural network weights.
+\newblock Blog post, MIT CSAIL,
+  \url{https://rikiyat.github.io/blog/weight-space-programming/}.
+\newblock Published 2 November 2026. Logs:
+  \url{https://github.com/RikiyaT/lm_understand-logs}.
 
 \bibitem[{Tang, Laban, and Durrett(2024)}]{tang-etal-2024-minicheck}
 Tang, Liyan, Philippe Laban, and Greg Durrett. 2024.

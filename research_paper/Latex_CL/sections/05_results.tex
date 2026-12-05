@@ -152,7 +152,7 @@ priority for the human check (Section~\ref{sec:human}).
 		& Qwen2.5-1.5B & Qwen2.5-7B \\
 		\midrule
 		MiniCheck, T0 $\to$ T5 & 0.575 $\to$ 0.738 & 0.647 $\to$ 0.677 \\
-		MiniCheck gain & \textbf{+0.162 [+0.141, +0.184]} & \textbf{+0.031 [+0.017, +0.044]} \\
+		MiniCheck gain & \textbf{+0.162 [+0.141, +0.183]} & \textbf{+0.031 [+0.017, +0.044]} \\
 		AlignScore gain & \textbf{+0.150 [+0.130, +0.171]} & \textbf{+0.038 [+0.025, +0.051]} \\
 		ROUGE-L F1 gain & +0.001 & $-$0.002 \\
 		Mean summary, tokens, T0 $\to$ T5 & 31.5 $\to$ 29.5 & 47.0 $\to$ 47.5 \\
@@ -182,8 +182,8 @@ rather than size alone.
 		\toprule
 		Model & Training seed 0 & Training seed 1 & Training seed 2 \\
 		\midrule
-		Qwen2.5-1.5B & \textbf{+0.162 [+0.141, +0.183]} & \textbf{+0.158 [+0.137, +0.180]} & \textbf{+0.145 [+0.125, +0.166]} \\
-		Llama-3.2-1B & \textbf{+0.119 [+0.099, +0.139]} & \textbf{+0.122 [+0.102, +0.143]} & \textbf{+0.115 [+0.095, +0.135]} \\
+		Qwen2.5-1.5B & \textbf{+0.162 [+0.141, +0.183]} & \textbf{+0.158 [+0.137, +0.179]} & \textbf{+0.145 [+0.124, +0.165]} \\
+		Llama-3.2-1B & \textbf{+0.119 [+0.099, +0.139]} & \textbf{+0.122 [+0.102, +0.143]} & \textbf{+0.115 [+0.094, +0.136]} \\
 		Qwen2.5-7B & \textbf{+0.031 [+0.017, +0.044]} & -- & -- \\
 		Llama-3.1-8B & \textbf{+0.054 [+0.038, +0.069]} & -- & -- \\
 		\bottomrule
@@ -456,7 +456,8 @@ from 100 articles.
 Two LLM labelers, Claude Opus 5 \citep{anthropic2026opus5} and Claude Sonnet 4.5
 \citep{anthropic2025sonnet45}, labelled each output faithful or unfaithful under
 one rule: an output is faithful only if every claim in it is supported by the article. They agree
-on 921 outputs; one author labelled the 179 on which they differ.
+on 921 outputs; one author labelled the 179 on which they differ. All human labels in this paper
+were made by the authors; no other people took part.
 
 Because that rested on one human, three authors then labelled 75 outputs blind, seeing only the
 article and the summary: 50 drawn from the disagreements and 25 from the agreed outputs

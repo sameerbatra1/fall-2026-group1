@@ -1,8 +1,8 @@
-\refstepcounter{section}\section*{Appendix~\thesection: Run Records}
+\appendixsection{Run Records}
 \label{app:runs}
 
 Every number in Section~\ref{sec:results} comes from the run directories below, each in
-\texttt{results/}. The tables that compare every topology (Tables~\ref{tab:gain-minicheck} to~\ref{tab:samsum} and~\ref{tab:asqa-all} to~\ref{tab:breakeven}) and Figure~\ref{fig:frontier} come from the cost analysis runs, and Table~\ref{tab:hyp} and the significance marks from the hypothesis-test run just above them; each analysis run's \texttt{config.resolved.yaml} names every generation run it reads. The error analysis (Section~\ref{sec:errors} and Table~\ref{tab:errors}) comes from the four runs at the top: the error-type run, its human agreement run, and the ground-truth check and ground-truth labels they read (Section~\ref{sec:human}). The two preamble checks (Section~\ref{sec:cnndm-samsum}) come next, then the 54 homogeneous T3 runs. Table~\ref{tab:asqa} comes from the ASQA analysis run listed after the cost runs, the reward--judge agreement in Section~\ref{sec:discussion} from the ASQA reward check after it, Tables~\ref{tab:small} and~\ref{tab:train-variance} from the small-model T0 and T5 runs, and Tables~\ref{tab:t6} to~\ref{tab:t6-controls} from the T6 runs and their controls. The CNN/DailyMail, SAMSum and T4 generation runs, other than
+\texttt{results/}. The tables that compare every topology (Tables~\ref{tab:gain-minicheck} to~\ref{tab:samsum} and~\ref{tab:asqa-all} to~\ref{tab:breakeven}) and Figure~\ref{fig:frontier} come from the cost analysis runs, and Table~\ref{tab:hyp} and the significance marks from the hypothesis-test run just above them; each analysis run's \texttt{config.resolved.yaml} names every generation run it reads. The error analysis (Section~\ref{sec:errors} and Table~\ref{tab:errors}) comes from the four runs at the top: the error-type run, its human agreement run, and the ground-truth check and ground-truth labels they read (Section~\ref{sec:human}). The two preamble checks (Section~\ref{sec:cnndm-samsum}) come next, then the 54 homogeneous T3 runs. Table~\ref{tab:asqa} comes from the ASQA analysis run listed after the cost runs, the reward--judge agreement in Section~\ref{sec:discussion} from the ASQA reward check after it, Tables~\ref{tab:small} and~\ref{tab:train-variance} from the six small-model analysis runs, one per adapter, listed before the small-model T0 and T5 runs they read, and Tables~\ref{tab:t6} to~\ref{tab:t6-controls} from the T6 runs and their controls. The CNN/DailyMail, SAMSum and T4 generation runs, other than
 the homogeneous T3 runs listed here, are not listed one by one: they are reached through the analysis
 runs, whose \texttt{config.resolved.yaml} names every run each reads, as do the analysis configs in
 \texttt{src/configs/analysis/}.
@@ -107,6 +107,12 @@ runs, whose \texttt{config.resolved.yaml} names every run each reads, as do the 
 \texttt{20261020\_051011\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed0} \\
 \texttt{20261020\_125719\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed1} \\
 \texttt{20261020\_131141\_t5\_rl\_agent\_tier1\_xsum\_qwen2.5-7b-instruct\_seed2} \\
+\texttt{20261205\_213616\_small\_xsum\_qwen2.5-1.5b\_train0\_seed0} \\
+\texttt{20261205\_213619\_small\_xsum\_qwen2.5-1.5b\_train1\_seed0} \\
+\texttt{20261205\_213623\_small\_xsum\_qwen2.5-1.5b\_train2\_seed0} \\
+\texttt{20261205\_213607\_small\_xsum\_llama-3.2-1b\_train0\_seed0} \\
+\texttt{20261205\_213610\_small\_xsum\_llama-3.2-1b\_train1\_seed0} \\
+\texttt{20261205\_213613\_small\_xsum\_llama-3.2-1b\_train2\_seed0} \\
 \texttt{20261101\_202236\_t0\_single\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed0} \\
 \texttt{20261101\_202837\_t0\_single\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed1} \\
 \texttt{20261101\_203339\_t0\_single\_agent\_tier1\_xsum\_qwen2.5-1.5b-instruct\_seed2} \\
