@@ -1,0 +1,26 @@
+{
+  "run_id": "20261122_050553_xsum_error_types_pilot_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-22T05:05:53.338768+00:00",
+  "ended_at": "2026-11-22T05:06:00.592322+00:00",
+  "wall_clock_s": 7.254,
+  "records_written": 20,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "stage": "pilot",
+  "n_claims": 20,
+  "labelled": 20,
+  "failed": 0,
+  "retried": 0,
+  "input_tokens": 35147,
+  "output_tokens": 893,
+  "categories": {
+    "CircE": 2,
+    "EntE": 6,
+    "PredE": 7,
+    "LinkE": 2,
+    "OutE": 3
+  }
+}

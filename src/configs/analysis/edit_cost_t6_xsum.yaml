@@ -1,0 +1,25 @@
+# T6 cost (D-205): each edit's editor dollars plus the instance hours it worked, the credential
+# wait left out; each Llama-3.2-1B T5 fine-tune's training GPU-hours at the same rate.
+#
+#   python3 src/score_edit_cost.py --config src/configs/analysis/edit_cost_t6_xsum.yaml \
+#       --set run.owner=sameer
+#
+# CPU only; reads each run's summary.json and generates nothing.
+defaults: [../base]
+name: edit_cost_t6_xsum
+
+edit_cost:
+  # g5.2xlarge on demand, us-east-1, the rate every edit recorded (D-202).
+  instance_usd_per_hour: 1.212
+  # The five T6 edits (D-206, D-208).
+  edits:
+    - {name: p10, run: 20261112_203935_weightedit_xsum_llama-3.2-1b-instruct_seed0}
+    - {name: p25, run: 20261113_035047_weightedit_xsum_llama-3.2-1b-instruct_seed0}
+    - {name: p50_s0, run: 20261113_143244_weightedit_xsum_llama-3.2-1b-instruct_seed0}
+    - {name: p50_s1, run: 20261113_200516_weightedit_xsum_llama-3.2-1b-instruct_seed1}
+    - {name: p50_s2, run: 20261113_233926_weightedit_xsum_llama-3.2-1b-instruct_seed2}
+  # The three Llama-3.2-1B T5 fine-tunes, training seeds 0-2 (D-199).
+  fine_tunes:
+    - {name: t5_seed0, run: 20261108_220313_grpo_xsum_llama-3.2-1b-instruct_seed0}
+    - {name: t5_seed1, run: 20261109_180816_grpo_xsum_llama-3.2-1b-instruct_seed1}
+    - {name: t5_seed2, run: 20261109_104043_grpo_xsum_llama-3.2-1b-instruct_seed2}

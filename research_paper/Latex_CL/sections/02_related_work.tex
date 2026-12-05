@@ -1,0 +1,302 @@
+\section{Related Work}
+\label{sec:related}
+
+\subsection{Inference-time self-correction and multi-agent orchestration}
+
+\paragraph{Self-Refine.}
+\citet{madaan2023selfrefine} propose Self-Refine, in which a single language model generates an
+output, writes feedback on it, and revises it using that feedback, iterating until a task-specific
+stopping criterion is met or for at most four iterations. Both the feedback and the refinement
+steps are few-shot prompts, so the method needs no training data, fine-tuning or reinforcement
+learning. Across seven tasks, from dialogue response generation and code optimization to math
+reasoning, Self-Refine improved GPT-3.5, ChatGPT and GPT-4 outputs by about 20\% absolute on
+average over one-step generation. When the authors instantiated it with the weaker Vicuna-13B,
+the model could not reliably produce feedback in the required format and, even given oracle
+feedback, often repeated its output instead of refining it.
+Self-Refine is our T1. We test it on 7--8B models, the regime where that weaker-model failure is
+the open question, and on factual consistency in summarization and grounded QA, which are not
+among its seven tasks.
+
+\paragraph{Reflexion.}
+\citet{shinn2023reflexion} improve language agents across repeated trials without updating model
+weights. After each attempt the agent writes a verbal reflection on the task feedback and stores
+it in an episodic memory that conditions its next attempt. The feedback can be scalar or free-form,
+and external or self-generated. Reflexion improved decision-making on ALFWorld, multi-hop
+question answering on HotPotQA, and Python programming on HumanEval, where it reached 91\% pass@1
+against 80\% for GPT-4. On the smaller starchat-beta model it gave no gain on HumanEval, and the
+authors conclude that the ability to specify self-corrections is an emergent quality of stronger,
+larger models.
+FactAgent-Bench tests that conclusion on grounded summarization and QA at 7--8B scale, where no
+external success signal is available between rounds, only the source document.
+
+\paragraph{CRITIC.}
+\citet{gou2024critic} propose CRITIC, in which a frozen language model checks its own output by
+calling external tools and then revises it using the tool feedback, repeating this
+verify-then-correct step. The tools are a web search for free-form question answering, a code
+interpreter for mathematical program synthesis, and the Perspective API for toxicity reduction.
+With ChatGPT, CRITIC gave a 7.7-point F1 gain across three QA datasets, 7.0\% absolute gains on
+three math datasets and a 79.2\% reduction in toxicity probability, and the paper also reports
+LLaMA-2 7B, 13B and 70B results. Its ablation without tools shows that relying on the model's own
+critique gives only modest gains or even degrades performance.
+Our T2 (Critique-Revise) adopts CRITIC's verify-then-correct structure with a dedicated Critic role.
+Its optional tool is an NLI entailment check against the source document rather than web search,
+so the critique is grounded in the same evidence the output is scored against.
+
+\paragraph{Multi-agent debate.}
+\citet{du2024debate} have several instances of a language model each propose an answer, read the
+other instances' answers, and update their own over several rounds until they converge on a common
+answer. Using gpt-3.5-turbo with three agents and two rounds, debate improved reasoning on
+arithmetic, GSM8K and chess. It also improved factual accuracy on a new benchmark of
+computer-scientist biographies, on MMLU, and on chess-move validity, compared with both a single
+agent and a single agent with reflection. More agents and more rounds gave further gains, though
+the authors limited both because of computational expense. They also note that debate can
+converge on an answer that is still incorrect.
+Our T3 follows this design with a judge that aggregates the final round. We ask whether the gain
+survives when every debater is a 7--8B model, and whether debaters drawn from three different
+model families do better than three copies of one model.
+
+\paragraph{ChatEval.}
+\citet{chan2024chateval} apply multi-agent debate to evaluation. ChatEval is a team of language-model
+referees, each given a different persona, who discuss candidate responses before scoring them.
+With GPT-4 and ChatGPT on FairEval (open-ended question answering) and Topical-Chat (dialogue
+response generation), ChatEval aligned with human judgments better than single-agent evaluators.
+The authors compare several communication strategies and find that diverse role prompts are
+essential: giving every agent the same role description degrades performance.
+FactAgent-Bench uses debate to produce outputs rather than to judge them. Its heterogeneous
+condition varies the underlying model family instead of the persona prompt, which tests a
+different source of diversity. ReConcile \citep{chen-etal-2024-reconcile} also draws its
+discussants from different model families (ChatGPT, Bard and Claude2, on seven reasoning
+benchmarks), and its authors report that ``the diversity originating from different models is
+critical to its superior performance''; H3 asks whether that holds for 7--8B models on factual
+consistency. Our debaters also share one prompt and take no personas, the setting in which
+ChatEval's referees did worse, so our results do not test persona-diverse debate
+(Section~\ref{sec:limitations}).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}ll>{\raggedright\arraybackslash}X@{}}
+\toprule
+Work & Intervention & Models evaluated \\
+\midrule
+\citet{madaan2023selfrefine} & Self-feedback and refinement & GPT-3.5, ChatGPT, GPT-4; Vicuna-13B could not follow the loop \\
+\citet{shinn2023reflexion} & Verbal reflection across trials & text-davinci-003, gpt-3.5-turbo, GPT-4; no gain on starchat-beta \\
+\citet{gou2024critic} & Tool-interactive critique & text-davinci-003, gpt-3.5-turbo; LLaMA-2 7B, 13B, 70B \\
+\citet{du2024debate} & Multi-agent debate & gpt-3.5-turbo \\
+\citet{chan2024chateval} & Multi-agent debate for evaluation & GPT-4, ChatGPT \\
+\citet{roit-etal-2023-factually} & RL with entailment reward & T5-Base, T5-Large, T5-XXL; T5-Base hacked the reward \\
+\citet{shao2024deepseekmath} & RL with GRPO & DeepSeekMath 7B (math reasoning) \\
+\midrule
+FactAgent-Bench & All of the above, compared & Llama-3.1-8B, Mistral-7B-v0.3, Qwen2.5-7B (quantized, one A10G) \\
+\bottomrule
+\end{tabularx}
+\caption{Model scale in the orchestration and training work reviewed here. The studies that tried
+smaller models report that self-correction or reward optimization broke down.}
+\label{tab:scale}
+\end{table}
+
+\subsection{Training for factual consistency}
+
+\paragraph{RL from entailment feedback.}
+\citet{roit-etal-2023-factually} train abstractive summarizers with reinforcement learning from
+textual entailment feedback (RLEF). The reward is the log-probability that an NLI classifier
+(T5-XXL, trained on ANLI) judges the source document to entail the generated summary, so no
+reference summary is needed. The policy is initialized from a supervised summarizer and
+regularized by a KL penalty toward that model, so that it keeps salience and coherence while
+becoming more consistent. On XSum, RLEF improved faithfulness, salience and conciseness under both
+automatic metrics and human evaluation. The authors also document the trade-off that higher
+consistency can come with less informative or more extractive summaries. With their smallest
+policy, the 220M-parameter T5-Base language model, training degenerated: the policy hacked the NLI
+reward by producing summaries half as long as the reference, which the authors read as evidence
+that higher-capacity models are needed to resist reward hacking.
+Our RL condition (topology T5) uses the same kind of reference-free entailment reward, but trains
+7--8B instruction-tuned models with GRPO and compares the result against orchestration on the
+same samples. T5 guards against the same hack: its loss gives a short output no larger update
+(Section~\ref{sec:topologies}), and Section~\ref{sec:discussion} checks for shorter or emptier
+outputs where the runs record them: summary length on the two Qwen models and supported claims on
+Llama-3.2-1B.
+
+\paragraph{GRPO.}
+\citet{shao2024deepseekmath} introduce Group Relative Policy Optimization (GRPO) while training
+DeepSeekMath, a 7B model for mathematical reasoning. GRPO is a variant of PPO that drops the
+learned value (critic) model. It estimates the baseline from the rewards of a group of outputs
+sampled for the same question, which substantially reduces training memory. It also regularizes
+by adding the KL divergence to a reference policy directly to the loss rather than to the reward.
+Applied to DeepSeekMath-Instruct 7B with only a subset of the instruction-tuning data, GRPO raised
+accuracy from 82.9\% to 88.2\% on GSM8K and from 46.8\% to 51.7\% on MATH.
+FactAgent-Bench applies GRPO to a different objective, reference-free factual consistency in
+summarization, under a single-GPU memory budget.
+
+\subsection{Hallucination in summarization and how it is measured}
+
+\paragraph{Faithfulness and factuality.}
+\citet{maynez-etal-2020-faithfulness} ran a large human evaluation of hallucination in abstractive
+summarization, annotating summaries from several systems for 500 randomly sampled XSum test
+articles. Intrinsic or extrinsic hallucinations occurred in more than 70\% of single-sentence
+summaries. Most were extrinsic, that is, content not found in the source, and over 90\% of those
+were erroneous. Pretrained models hallucinated less, and textual-entailment measures correlated
+better with human faithfulness judgments than standard metrics did.
+Their annotations, distributed as XSumFaith, are part of the human-labeled data we use to validate
+our metrics. Their sampling study is also the precedent for the size of our frozen evaluation
+samples.
+
+\paragraph{FactCC.}
+\citet{kryscinski-etal-2020-evaluating} propose FactCC, a weakly supervised BERT-based model that
+classifies whether a summary sentence is factually consistent with its source document. Training
+data is created automatically by applying rule-based transformations, such as entity, number and
+pronoun swaps, sentence negation and paraphrasing, to sentences of CNN/DailyMail news articles, which yields about one
+million labeled examples. The model is trained jointly to extract a supporting span from the
+source and an inconsistent span from the summary. Transferred to summaries from several
+state-of-the-art systems, it outperformed models trained on standard NLI and fact-checking data.
+FactCC is one of our five metrics. Because its training errors are synthetic edits of CNN/DailyMail
+sentences, it transfers poorly to the highly abstractive XSum: \citet{zha-etal-2023-alignscore}
+report a ROC-AUC of 55.1 for it on XSumFaith (their Table~2).
+
+\paragraph{SummaC.}
+\citet{laban-etal-2022-summac} revisit NLI models for inconsistency detection. They attribute
+earlier poor results to a granularity mismatch: NLI models are trained on sentence pairs, but
+inconsistency detection operates on whole documents. SummaC splits the document and the summary
+into sentences, scores every sentence pair with an NLI model, and aggregates the resulting matrix
+either zero-shot with max and mean operators (SummaC-ZS) or with one learned convolution layer over
+the score distribution (SummaC-Conv). On the SummaC benchmark, which standardizes six
+inconsistency-detection datasets, SummaC-Conv reached 74.4\% balanced accuracy, 5 points above prior
+work.
+We use both variants. The zero-shot variant separates faithful from unfaithful XSum summaries only
+slightly better than chance (ROC-AUC 58.0 on XSumFaith, against 70.3 for SummaC-Conv
+\citep[Table~2]{zha-etal-2023-alignscore}). That bears on which metrics FactAgent-Bench treats
+as primary for XSum.
+
+\paragraph{AlignScore.}
+\citet{zha-etal-2023-alignscore} propose AlignScore, a general information-alignment function
+between two texts, trained on 4.7M examples from seven tasks: NLI, question answering,
+paraphrasing, fact verification, information retrieval, semantic similarity and summarization. At
+inference time it splits the context into chunks, scores each claim sentence against every chunk,
+keeps the best-supporting chunk for each sentence, and averages over sentences. Built on RoBERTa
+(125M and 355M), it was evaluated on 22 datasets, 19 of them unseen in training, and the 355M
+model matched or outperformed metrics based on ChatGPT and GPT-4. On XSumFaith, AlignScore-large
+reaches a ROC-AUC of 75.8, the highest of the four metrics we use that appear in that
+comparison.
+We do not propose a metric. We use AlignScore as an instrument for scoring agent outputs, and it
+is a candidate basis for the RL reward because it discriminates well on XSum.
+
+\paragraph{MiniCheck and LLM-AggreFact.}
+\citet{tang-etal-2024-minicheck} build small fact-checking models that decide whether a claim is
+supported by a grounding document. They generate synthetic training data
+with GPT-4 through a structured procedure that produces realistic, hard factual errors requiring
+synthesis across sentences, and fine-tune Flan-T5 on it together with ANLI. They also unify ten
+human-labeled datasets of grounded and closed-book generations into the LLM-AggreFact benchmark.
+On LLM-AggreFact their best model, MiniCheck-FT5 (770M), reaches GPT-4-level accuracy at about
+400 times lower cost and outperforms AlignScore.
+We use MiniCheck as a metric and LLM-AggreFact's XSum portion to validate it. Unlike that
+benchmark, which labels individual sentences, we score whole outputs from orchestrated agents and
+relate each score to the tokens spent producing it.
+
+\subsection{Datasets and benchmarks}
+
+\paragraph{XSum.}
+\citet{narayan-etal-2018-dont} introduce extreme summarization: a single-sentence summary that
+answers ``What is the article about?''. Following the collection method of
+\citet{hermann2015teaching}, they gathered 226,711 BBC articles from 2010 to 2017. Each article
+comes with a professionally written introductory sentence, which serves as its summary. They also
+propose a topic-conditioned convolutional model. Because the task rewards abstraction over
+extraction, XSum has been used to study hallucination, for example in
+\citep{maynez-etal-2020-faithfulness,roit-etal-2023-factually}.
+XSum is our primary Tier~1 dataset, and the only Tier~1 dataset whose training split the RL
+condition may use.
+
+\paragraph{CNN/DailyMail.}
+\citet{hermann2015teaching} built CNN/DailyMail for machine reading comprehension. They collected
+93k CNN and 220k Daily Mail articles and turned each article's bullet-point highlights, which are
+abstractive rather than copied, into cloze-style questions. \citet{see-etal-2017-get} later used
+the articles and highlights as summarization data on the original, non-anonymized text, and
+proposed the pointer-generator network with coverage. They motivated it by the tendency of
+sequence-to-sequence models to reproduce factual details inaccurately and to repeat themselves.
+We use the non-anonymized version as a more extractive, lower-hallucination contrast to XSum,
+with the highlights kept verbatim as references.
+
+\paragraph{SAMSum.}
+\citet{gliwa-etal-2019-samsum} release SAMSum, over 16k messenger-style dialogues written by
+linguists fluent in English to resemble their own everyday chats, each with a manually written
+abstractive summary. Comparing models on SAMSum and on news, they find that model-generated
+dialogue summaries receive higher ROUGE scores than model-generated news summaries, the opposite of
+the human evaluators' judgment.
+They conclude that dialogue summarization needs dedicated models and non-standard quality
+measures.
+SAMSum is our third Tier~1 dataset and a different genre from news. This finding is one reason we
+do not use ROUGE as a factuality measure. It is also why our news-validated metrics need a manual
+check on dialogue before their SAMSum scores are reported.
+
+\paragraph{Faithfulness in LLM dialogue summarization.}
+\citet{ramprasad-etal-2024-analyzing} benchmark the faithfulness of LLM dialogue summaries using
+span-level human annotations of inconsistencies in zero-shot summaries from GPT-4 and Alpaca-13B
+on SAMSum and DialogSum. LLMs often produce plausible inferences that are supported only by
+circumstantial evidence in the conversation. The authors name this error category
+``Circumstantial Inference'' and find it less prevalent in older fine-tuned models. Existing
+automatic error detectors struggle with these errors, and two prompt-based detectors the authors
+introduce do better.
+Their summarizers are a frontier model and a 13B model. We summarize SAMSum with 7--8B models and
+ask whether critique and debate between agents change the rate of such errors.
+
+\paragraph{ASQA.}
+\citet{stelmakh-etal-2022-asqa} introduce ASQA, a long-form QA dataset built on ambiguous factoid
+questions from AmbigQA. A good answer must cover the question's different interpretations and
+resolve the ambiguity in a summary grounded in Wikipedia. Because each interpretation has a short
+answer, ASQA admits a clear notion of correctness. The authors turn it into the DR score, which
+combines ROUGE with a disambiguation-accuracy measure, show that it agrees with human judgments,
+and report a large gap between human and model performance.
+ASQA is our Tier~2 grounded QA task and, in the proposed design, the second RL training set.
+
+\paragraph{ALCE.}
+\citet{gao-etal-2023-enabling} propose ALCE, a benchmark for language models that answer questions
+with citations to retrieved passages. It uses ASQA and QAMPARI over Wikipedia and ELI5 over a web
+corpus. ALCE scores fluency, correctness and citation quality automatically, with citation recall
+and precision judged by an NLI model (TRUE), and these scores agree with human judgments. Even the
+best systems tested lacked complete citation support about half the time on ELI5.
+We use ALCE's citation-attribution metrics for ASQA. Our evidence passages are fixed for each
+question with no live retrieval, so differences between topologies are not confounded by
+retrieval.
+
+\paragraph{HaluEval.}
+\citet{li-etal-2023-halueval} build HaluEval, 35,000 hallucinated and normal samples. It includes
+5,000 general user queries with ChatGPT responses annotated by humans, and 30,000 task-specific
+examples for question answering, knowledge-grounded dialogue and summarization, generated with a
+ChatGPT sampling-then-filtering pipeline. ChatGPT fabricated unverifiable information in about
+19.5\% of its responses to the general queries. The LLMs tested struggled to recognize
+hallucinations, though external knowledge and added reasoning steps helped.
+HaluEval is one of our Tier~3 held-out sets. It is never used for tuning or training, so that it
+can reveal overfitting to our metrics and rewards.
+
+\paragraph{RAGTruth.}
+\citet{niu-etal-2024-ragtruth} present RAGTruth, nearly 18,000 responses generated with
+retrieval-augmented prompts by six LLMs, among them Mistral-7B-Instruct and Llama-2-chat at 7B, 13B
+and 70B, for question answering, data-to-text writing and news summarization. The responses are
+annotated by humans for hallucination at both the response and the word level. The authors
+benchmark hallucination rates across models, evaluate existing detection methods, and show that a
+relatively small LLM fine-tuned on RAGTruth detects hallucinations competitively with prompt-based
+detectors built on GPT-4.
+RAGTruth is our second Tier~3 held-out set. Its human span labels let us check whether topology
+gains measured by automatic metrics hold up against human-annotated hallucinations.
+
+\subsection{The gap}
+\label{sec:gap}
+
+The orchestration studies reviewed here evaluate GPT-3.5- and GPT-4-class models
+(Table~\ref{tab:scale}). The two that tried smaller models report that self-correction broke down:
+Vicuna-13B could not run Self-Refine's feedback loop \citep{madaan2023selfrefine}, and Reflexion
+gave no gain on starchat-beta \citep{shinn2023reflexion}. CRITIC finds that critique without
+external tools adds little or hurts \citep{gou2024critic}. \citet{du2024debate} cap agents and
+rounds because of computational expense. None of these studies measures the factual consistency
+gained per additional token or second of latency, so the cost side of orchestration remains
+unquantified. On the training side, entailment-reward RL improves summary faithfulness
+\citep{roit-etal-2023-factually}, and GRPO lowers the memory cost of RL
+\citep{shao2024deepseekmath}. Training and orchestration, however, have not been compared on the
+same samples, nor combined. Finally, the metrics that decide all of these comparisons differ
+sharply in how well they work on abstractive news \citep{zha-etal-2023-alignscore}, and existing
+detectors struggle with the errors LLMs make when summarizing dialogue
+\citep{ramprasad-etal-2024-analyzing}.
+
+FactAgent-Bench measures what none of these works does: the factual-consistency gain of each
+orchestration topology over a single-agent baseline at 7--8B scale, against the tokens and
+latency it costs. It runs on the same frozen samples with the same validated metrics, alongside an
+RL-trained single agent that pays for factuality once at training time instead of on every
+request.

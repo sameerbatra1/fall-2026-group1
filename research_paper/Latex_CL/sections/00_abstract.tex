@@ -1,0 +1,22 @@
+% CL asks for an informative abstract of about 150-250 words.
+\begin{abstract}
+Inference-time self-correction and multi-agent debate are reported to reduce hallucination, but
+the evidence comes almost entirely from GPT-3.5- and GPT-4-class models, and every extra round of
+critique is paid again on every request. We ask whether these gains transfer to small open-weight
+models, and whether training a single model once for factual consistency is a cheaper route to the
+same gain. We compare a single agent, Self-Refine, Critique-Revise with an entailment tool,
+multi-agent debate, a planner--executor--verifier pipeline, and a single agent fine-tuned with
+GRPO on a reference-free entailment reward, on three 7--8B instruction-tuned backbones and a 1.5B
+model, over frozen 500-item samples of six summarization and grounded question-answering datasets
+with three seeds. Every output is scored by a factual-consistency judge held out from training
+(MiniCheck), checked against human labels, and the token cost of every model call is recorded.
+The trained agent improves the judge's score in 21 of its 24 dataset--backbone cells at the
+untrained agent's cost per request; no orchestrated topology gains in more than 8 of 18 cells, at
+1.4 to 88 times the tokens. In pooled tests corrected for multiple comparisons, factual consistency
+does not rise as the topology grows more elaborate, debate never helps, the benefit of
+orchestration depends on the backbone, mixing backbones does not help, and extra tokens do not buy
+extra gain. Training helps the 1.5B model five times more than the 7B. An exploratory condition in
+which a frontier model edits a 1B model's weights raises the score further, but mostly by making
+summaries claim less. At this scale, training once is the better buy than orchestrating on every
+request.
+\end{abstract}

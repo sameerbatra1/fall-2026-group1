@@ -4,7 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .analysis import AnalysisConfig
+from .analysis import (
+    AnalysisConfig,
+    ClaimCheckConfig,
+    EditCostConfig,
+    ErrorTypeConfig,
+    FramingConfig,
+    HypothesisConfig,
+    LeadControlConfig,
+    PreambleConfig,
+)
 from .data import DataConfig
 from .measurement import MeasurementConfig
 from .metrics import MetricsConfig
@@ -14,6 +23,7 @@ from .serving import SamplingConfig, ServingConfig
 from .topology import TopologyConfig
 from .training import TrainingConfig
 from .validation import ConfigError
+from .weightedit import WeightEditConfig, WeightPartsConfig
 
 _LOG_LEVELS = ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL")
 
@@ -114,6 +124,15 @@ class ExperimentConfig:
         measurement: The GRPO memory measurement grid, or None outside that measurement.
         pool: The training pool's prompt-length filter, or None for runs that do not freeze one.
         analysis: The finished runs an analysis reads, or None for runs that are not analyses.
+        weightedit: T6 weight editing (D-200), or None for runs that do not edit weights.
+        framing: The T6 framing control (D-206), or None for any other run.
+        lead_control: The Lead-1 control (D-208), or None for any other run.
+        weight_parts: The parts of a T6 edit to build checkpoints from (D-209), or None.
+        claim_check: The claim-by-claim check's comparison (D-211), or None.
+        hypotheses: The pooled tests of H1 to H5a (D-244), or None.
+        error_types: The FRANK error analysis (D-245), or None.
+        edit_cost: The T6 cost comparison (D-205), or None for any other run.
+        preamble: The preamble check (D-248), or None.
     """
 
     run: RunConfig
@@ -130,3 +149,12 @@ class ExperimentConfig:
     measurement: MeasurementConfig | None = None
     pool: PoolConfig | None = None
     analysis: AnalysisConfig | None = None
+    weightedit: WeightEditConfig | None = None
+    framing: FramingConfig | None = None
+    lead_control: LeadControlConfig | None = None
+    weight_parts: WeightPartsConfig | None = None
+    claim_check: ClaimCheckConfig | None = None
+    hypotheses: HypothesisConfig | None = None
+    error_types: ErrorTypeConfig | None = None
+    edit_cost: EditCostConfig | None = None
+    preamble: PreambleConfig | None = None

@@ -1,0 +1,20 @@
+# Heterogeneous T4 (D-224). Merged by the runner for --topology t4_pev_hetero (D-100).
+# T4's Planner-Executor-Verifier loop with each role on its own backbone; a run is named by the
+# Executor's backbone. The runner serves one backbone at a time, stage by stage (D-174).
+topology:
+  name: t4_pev_hetero
+  # Same budget as homogeneous T4 (D-102, D-214). Safe range: >= 1.
+  max_rounds: 4
+  # role=backbone, one model per role, chosen on held-out XSum data (D-224, D-225). Verifier:
+  # Llama-3.1-8B (step 1, AggreFact-XSum; tied with Qwen, fewer tokens). Planner and Executor:
+  # Mistral and Qwen, the better of the two pairs that leave out the Verifier's backbone (step 2,
+  # 100 XSum validation articles; tied, higher MiniCheck and fewer tokens). The selection runs
+  # passed candidates with --set topology.role_backbones=planner=<a>,executor=<b>,verifier=<c>.
+  # The topology refuses two roles on one backbone.
+  role_backbones:
+    - planner=mistral-7b-instruct-v0.3
+    - executor=qwen2.5-7b-instruct
+    - verifier=llama-3.1-8b-instruct
+serving:
+  # As homogeneous T4 (D-216): the Verifier's NLI model shares the GPU with vLLM.
+  gpu_memory_utilization: 0.75

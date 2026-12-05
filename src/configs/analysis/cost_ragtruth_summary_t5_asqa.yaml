@@ -1,0 +1,97 @@
+# Cost, latency and break-even (H4, H5a) on tier3_ragtruth_summary: every topology against T0, read from results/.
+#
+#   python3 src/run_analysis.py --config src/configs/analysis/cost_ragtruth_summary_t5_asqa.yaml \
+#       --set run.owner=sameer
+#
+# CPU only; generates nothing. Runs: the latest clean run of each topology, backbone and seed.
+# T5 here is its ASQA adapter, trained once on ASQA; the cost is that fine-tune's.
+# Heterogeneous T3 and T4 are listed under the backbone their manifests name.
+defaults: [../base]
+name: cost_ragtruth_summary_t5_asqa
+
+analysis:
+  task: tier3_ragtruth_summary
+  baseline: t0_single_agent
+  metrics: [minicheck, alignscore]
+  bootstrap:
+    n_resamples: 10000
+    seed: 123
+    ci_level: 0.95
+  cost:
+    per_items: 500
+    gain_metric: minicheck
+    trained_topology: t5_rl_agent
+    # T5's one-off ASQA fine-tune, GPU-hours wall clock on one A10G.
+    training:
+      - {backbone: qwen2.5-7b-instruct, gpu_hours: 35.1, source: D-141}
+      - {backbone: llama-3.1-8b-instruct, gpu_hours: 39.6, source: D-142}
+      - {backbone: mistral-7b-instruct-v0.3, gpu_hours: 49.7, source: D-142}
+  runs:
+    # t0_single_agent
+    - 20261031_192817_t0_single_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261031_202218_t0_single_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261031_211554_t0_single_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    - 20261031_162518_t0_single_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261031_172307_t0_single_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261031_182153_t0_single_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    - 20261031_221937_t0_single_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0
+    - 20261031_230214_t0_single_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1
+    - 20261031_234346_t0_single_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2
+    # t1_self_refine
+    - 20261108_070216_t1_self_refine_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261108_071312_t1_self_refine_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261108_072409_t1_self_refine_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    - 20261108_025803_t1_self_refine_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261108_035325_t1_self_refine_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261108_044756_t1_self_refine_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    - 20261108_093956_t1_self_refine_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0
+    - 20261108_102247_t1_self_refine_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1
+    - 20261108_110605_t1_self_refine_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2
+    # t2_critique_revise
+    - 20261117_211948_t2_critique_revise_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261117_222527_t2_critique_revise_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261117_233008_t2_critique_revise_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    - 20261117_215241_t2_critique_revise_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261117_225700_t2_critique_revise_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261118_000124_t2_critique_revise_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    - 20261117_221633_t2_critique_revise_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0
+    - 20261118_001157_t2_critique_revise_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1
+    - 20261118_020848_t2_critique_revise_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2
+    # t3_debate
+    - 20261109_035751_t3_debate_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261109_045808_t3_debate_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261109_055740_t3_debate_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    # t3_debate_homo
+    - 20261121_072503_t3_debate_homo_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261121_073239_t3_debate_homo_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261121_073424_t3_debate_homo_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    - 20261121_080054_t3_debate_homo_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261121_080843_t3_debate_homo_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261121_081100_t3_debate_homo_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    - 20261121_084230_t3_debate_homo_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0
+    - 20261121_085000_t3_debate_homo_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1
+    - 20261121_085216_t3_debate_homo_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2
+    # t4_pev
+    - 20261118_003448_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261118_004012_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261118_152156_t4_pev_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    - 20261118_020941_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261118_152310_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261118_152332_t4_pev_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    - 20261118_042105_t4_pev_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0
+    - 20261118_041853_t4_pev_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1
+    - 20261118_040853_t4_pev_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2
+    # t4_pev_hetero
+    - 20261118_091916_t4_pev_hetero_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261118_090130_t4_pev_hetero_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261118_090330_t4_pev_hetero_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    # t5_rl_agent
+    - 20261031_194945_t5_rl_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed0
+    - 20261031_204331_t5_rl_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed1
+    - 20261031_213721_t5_rl_agent_tier3_ragtruth_summary_qwen2.5-7b-instruct_seed2
+    - 20261031_165242_t5_rl_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed0
+    - 20261031_175105_t5_rl_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed1
+    - 20261031_184943_t5_rl_agent_tier3_ragtruth_summary_llama-3.1-8b-instruct_seed2
+    - 20261101_135743_t5_rl_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed0
+    - 20261101_143239_t5_rl_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed1
+    - 20261101_150803_t5_rl_agent_tier3_ragtruth_summary_mistral-7b-instruct-v0.3_seed2

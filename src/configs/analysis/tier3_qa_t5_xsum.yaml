@@ -1,0 +1,45 @@
+# Tier 3 (D-165, D-166): T5's XSum adapters (D-111, D-114) against T0 on RAGTruth QA, read from results/.
+#
+#   python3 src/run_analysis.py --config src/configs/analysis/tier3_qa_t5_xsum.yaml \
+#       --set run.owner=sameer
+#
+# CPU only; generates nothing. One config per T5 adapter, because the analysis groups runs by
+# (topology, backbone) and both adapters run as t5_rl_agent (D-166 item 5).
+defaults: [../base]
+name: tier3_qa_t5_xsum
+
+analysis:
+  task: tier3_ragtruth_qa
+  baseline: t0_single_agent
+  # MiniCheck headline, AlignScore second (D-162); refusal rate.
+  metrics: [minicheck, alignscore, refusal]
+  # QA headline (D-162): also paired only where neither output refuses, seeds matched, as the
+  # T1 and T4 RAGTruth entries (D-193, D-232).
+  pair_exclude: refusal
+  # D-115's interval: 10,000 resamples, seed 123, 95%.
+  bootstrap:
+    n_resamples: 10000
+    seed: 123
+    ci_level: 0.95
+  # 3 backbones x seeds 0-2 for each topology (D-169).
+  runs:
+    # T0
+    - 20261031_190450_t0_single_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0
+    - 20261031_200109_t0_single_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed1
+    - 20261031_205446_t0_single_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2
+    - 20261031_160937_t0_single_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0
+    - 20261031_170739_t0_single_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed1
+    - 20261031_180603_t0_single_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2
+    - 20261031_214837_t0_single_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed0
+    - 20261031_223551_t0_single_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1
+    - 20261031_231758_t0_single_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed2
+    # T5, XSum adapter
+    - 20261031_191347_t5_rl_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed0
+    - 20261031_200742_t5_rl_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed1
+    - 20261031_210117_t5_rl_agent_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2
+    - 20261031_161414_t5_rl_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed0
+    - 20261031_171204_t5_rl_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed1
+    - 20261031_181044_t5_rl_agent_tier3_ragtruth_qa_llama-3.1-8b-instruct_seed2
+    - 20261031_215901_t5_rl_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed0
+    - 20261031_224350_t5_rl_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed1
+    - 20261031_232545_t5_rl_agent_tier3_ragtruth_qa_mistral-7b-instruct-v0.3_seed2

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Launch the T2 Critique-Revise sweep on ASQA (D-071) for Qwen and Mistral only, seeds 0-2.
+# Launch the T2 Critique-Revise sweep on ASQA (D-238) for Qwen and Mistral only, seeds 0-2.
 # Same as run_t2_asqa.sh minus Llama. Thin wrapper: every experiment decision lives in the
 # config and the package, none of it here.
 #

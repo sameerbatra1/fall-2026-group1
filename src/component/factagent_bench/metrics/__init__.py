@@ -9,6 +9,7 @@ from .base import Metric, MetricError, reference_texts
 from .bertscore import BertScore
 from .citation import CitationQuality
 from .citation_markers import remove_citations
+from .claude_judge import ClaudeJudge
 from .factcc import FactCC
 from .minicheck import MiniCheck
 from .refusal import Refusal
@@ -27,6 +28,7 @@ __all__ = [
     "AlignScore",
     "BertScore",
     "CitationQuality",
+    "ClaudeJudge",
     "FactCC",
     "Metric",
     "MetricError",

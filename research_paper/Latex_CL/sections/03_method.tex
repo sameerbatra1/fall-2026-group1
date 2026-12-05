@@ -1,0 +1,216 @@
+\section{Experimental Design}
+\label{sec:method}
+
+Figure~\ref{fig:overview} shows how every result is produced. The articles, backbones, decoding
+settings and evaluation are held fixed; only the topology changes.
+
+\begin{figure}[t]
+	\centering
+	\includegraphics[width=\textwidth]{fig_overview}
+	\caption{The FactAgent-Bench pipeline. Each dataset contributes one frozen 500-item test sample;
+	each of the three backbones runs every topology on it with three seeds; every output is scored by
+	the same metrics and compared with T0 article by article. T5 is the only topology trained
+	beforehand (bottom row).}
+	\label{fig:overview}
+\end{figure}
+
+\subsection{Hypotheses and decision rule}
+\label{sec:problem}
+
+A topology \emph{helps} on a backbone when its mean per-article gain over the single agent (T0),
+paired on the same article, backbone and seed, has a 95\% bootstrap confidence interval that
+excludes zero on the held-out headline metric, MiniCheck. Cost is a reported result, not
+telemetry: every run records the prompt and completion tokens and the wall-clock time of every
+model call.
+
+\paragraph{Hypotheses.} The proposal pre-registered five confirmatory questions:
+\begin{itemize}[nosep]
+	\item[\textbf{H1}] Does factual consistency improve as the topology grows more elaborate, from
+	T0 through T4, or does it plateau or reverse?
+	\item[\textbf{H2}] Does the benefit of orchestration depend on the backbone?
+	\item[\textbf{H3}] Does a heterogeneous configuration, each role on its own backbone, beat a
+	homogeneous one at the same number of agents?
+	\item[\textbf{H4}] Which topologies are worth their added cost in tokens and latency?
+	\item[\textbf{H5a}] Does training once (T5) beat orchestrating on every request, and after how
+	many requests does training become the cheaper choice?
+\end{itemize}
+\paragraph{Exploratory questions.} Two further questions were added after the proposal and are
+reported as exploratory, outside the confirmatory set: whether the gain from training depends on
+model size (the small-model arm, Section~\ref{sec:small}), and whether editing a model's weights
+directly, with no gradient step, can match training (T6, Section~\ref{sec:t6}).
+
+\subsection{Data}
+\label{sec:data}
+
+The benchmark has three tiers: Tier~1 summarization (XSum \citep{narayan-etal-2018-dont},
+CNN/DailyMail \citep{hermann2015teaching,see-etal-2017-get} and SAMSum
+\citep{gliwa-etal-2019-samsum}), Tier~2 long-form question answering (ASQA
+\citep{stelmakh-etal-2022-asqa}), and Tier~3 held-out hallucination benchmarks (HaluEval
+\citep{li-etal-2023-halueval} and RAGTruth \citep{niu-etal-2024-ragtruth}) that are never used for
+training. Results are reported on all three Tier~1 datasets; on ASQA, where answers must cite
+the passages they rely on; and on RAGTruth's QA and Summary tasks, which no topology or adapter was
+tuned or trained on. XSum's single-sentence reference summaries are highly abstractive
+(Section~\ref{sec:eda}) and its model summaries hallucinate often
+\citep{maynez-etal-2020-faithfulness}. HaluEval is used only to validate the judges.
+
+For each dataset we draw 500 test documents once and freeze them as an explicit list of IDs.
+Documents shorter than 20 words are removed; the sample is stratified into length terciles by
+whitespace word count, with equal draws from each, using seed 123. Word count rather than tokens
+keeps the sample identical across the three tokenizers. The same 500 documents are used by every
+topology, backbone and seed, so every comparison is paired.
+
+\subsection{Backbones and serving}
+
+The three backbones are Llama-3.1-8B-Instruct, Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3,
+each pinned to a model revision. They are quantized to 4-bit NF4 with double quantization through
+vLLM's bitsandbytes path \citep{kwon2023vllm,dettmers2023qlora} and served on one NVIDIA A10G
+(24\,GB). Each backbone decodes with its own shipped sampling defaults (for example temperature 0.6
+for Llama and 0.7 for Qwen), held fixed across topologies, with a 256-token cap per call; requests
+are sent one at a time. Each configuration is run with seeds 0, 1 and 2, which vary generation
+only, never the sample.
+
+\paragraph{Small-model arm.} To separate the effect of training from model size, T5 is also trained and evaluated on
+Qwen2.5-1.5B-Instruct, the same family, tokenizer and post-training as Qwen2.5-7B, so the two
+T5 arms differ only in size. It is quantized and trained exactly as the 7B, and decodes with its own
+shipped defaults (repetition penalty 1.1 against the 7B's 1.05).
+
+\subsection{Topologies}
+\label{sec:topologies}
+
+All topologies return the same result record: the final text, the token cost and latency of every
+model call, and the full message trace.
+
+\textbf{T0, single agent.} One call with the prompt ``Summarize the following article in one
+sentence:'' followed by the article.
+
+\textbf{T1, Self-Refine} \citep{madaan2023selfrefine}. The model drafts a summary as in T0, then a
+feedback call lists any statement the article does not support, or answers \texttt{NONE}. While the
+feedback is not \texttt{NONE}, a refine call rewrites the summary using the feedback history, up to
+four feedback--refine iterations; the last summary is the output. The feedback and refine prompts
+each carry three worked examples taken from XSum training articles of median length, sent as
+earlier chat turns, and the item under work is labelled explicitly
+(Section~\ref{sec:leak} explains why).
+
+\textbf{T2, Critique-Revise} \citep{gou2024critic}. A generator drafts the summary; a critic, given
+the draft and the sentences that an NLI fact-checking tool (DeBERTa-large fine-tuned on MNLI,
+\citealp{he2021deberta}) flags as unsupported, lists the factual problems or replies that there are
+none; the generator revises from the critique. The loop stops when the critic's reply opens with
+``No factual problems found'' (ignoring case, leading spaces and markdown marks) or after four
+revisions. An exact-match stop was tried first and dropped: Mistral often opened with the phrase
+and then explained it, so its loop almost never stopped. On ASQA the NLI premises are the
+sentences of each retrieved passage, so no premise spans two passages, and the critic also flags
+sentences that cite no passage or cite ones that do not support them; on RAGTruth the critic sees
+the released request.
+
+\textbf{T3, multi-agent debate} \citep{du2024debate}. Two debaters each write a summary with T0's
+prompt, then, over two further rounds, revise it after reading the other's previous summary
+(simultaneous talk; identical prompts, no personas, as in Du et al.'s main protocol). A judge then
+rates each final summary as faithful or not; if it rates both or neither faithful, it compares the
+two directly, shown in a seeded order, and only an unreadable reply falls back to a seeded coin
+flip. In the \emph{heterogeneous} configuration Qwen and Mistral debate and Llama, the most accurate
+of the three on AggreFact-XSum, judges. In the \emph{homogeneous} configuration all three roles run
+on one backbone; because each request carries a fixed sampling seed, the second debater's seed is
+offset by 100 so that the two do not write identical first summaries.
+
+\textbf{T4, planner--executor--verifier.} A planner answers SumCoT's four guiding questions about
+the article (entities, dates, events, result) \citep{wang-etal-2023-element}; an executor writes the
+summary from the article and the plan; a verifier splits each summary sentence into atomic facts
+with FActScore's prompt \citep{min-etal-2023-factscore} and checks every fact with the same NLI
+model as T2, against single article sentences and runs of two or three consecutive sentences. If a
+fact is unsupported, the executor revises from the verifier's report; the loop stops when every
+fact passes or after four revisions. In the heterogeneous configuration Mistral plans, Qwen
+executes and Llama verifies, an assignment chosen on 100 held-out XSum validation articles.
+
+\textbf{T5, RL-trained agent.} Each backbone is fine-tuned once with GRPO
+\citep{shao2024deepseekmath} using LoRA adapters \citep{hu2022lora} (rank 16, $\alpha = 32$) on
+10,000 XSum training articles that do not overlap the evaluation sample: 8 sampled summaries per
+article, 16 articles per step, 625 steps, learning rate $10^{-5}$ and KL coefficient 0.04. The
+loss is divided by a constant rather than by each output's own length (Dr.~GRPO
+\citep{liu2025understanding}), so a short output with a high reward gets no larger update than a
+long one, the route by which an entailment reward is most easily gamed
+\citep{roit-etal-2023-factually}; on XSum, advantages are not divided by the group's standard
+deviation. The reward is AlignScore \citep{zha-etal-2023-alignscore}, following entailment-reward training
+\citep{roit-etal-2023-factually}. At evaluation T5 is T0's single call served with the final
+adapter, so it costs what T0 costs per request; training is paid once.
+On ASQA the reward follows \citet{huang2024training}: exact-match recall of the gold short
+answers, plus citation recall and citation precision as ALCE defines them, with AlignScore judging
+whether the cited passages support each sentence. The three terms are weighted equally and
+normalised separately within each group (GDPO). Each ASQA adapter is one pass over 4,349 training
+questions, 16 per step, 4 samples per question.
+
+\textbf{T6, weight editing (exploratory).} Following \citet{takehi2026sparks}, a frontier model,
+Claude Opus 5, reads the weights of Llama-3.2-1B-Instruct in a sandboxed Python kernel and edits
+them directly, with no gradient step. It may check its edits with a fixed budget of forward passes
+(10, 25 or 50) on XSum training articles, scored with AlignScore; MiniCheck stays held out. The
+editor is told only the model, the task and the tools, never any other technique or result, and
+has no network access or view of the repository. The final edited model is evaluated as T0 is: one
+call with T0's prompt on the 500 XSum test articles. T6 runs on Llama-3.2-1B only, so it is compared
+with that model's T0 and T5 (Section~\ref{sec:t6}).
+
+\subsection{Metrics}
+
+Every output is scored by SummaC-ZS and SummaC-Conv \citep{laban-etal-2022-summac}, FactCC
+\citep{kryscinski-etal-2020-evaluating}, AlignScore, MiniCheck \citep{tang-etal-2024-minicheck},
+ROUGE-L \citep{lin-2004-rouge} and BERTScore \citep{zhang2020bertscore}. We validated each
+factuality metric on XSum human labels before using it (Table~\ref{tab:validation}). SummaC-ZS and
+FactCC are close to chance on XSum, so the two primary metrics are AlignScore and MiniCheck.
+Because AlignScore is T5's training reward, MiniCheck is the headline metric: it is held out from
+every topology, including T5. Each run also records a worked-example overlap check: the share of
+outputs that share an 8-word sequence with any T1 worked example.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Factuality metrics validated on XSum human labels: our reproduction against the
+	published value (chance = 50).}
+	\label{tab:validation}
+	\begin{tabular}{lllrr}
+		\toprule
+		Metric & Data & Statistic & Ours & Published \\
+		\midrule
+		AlignScore-large & XSumFaith test & ROC AUC & 78.1 & 75.8 \\
+		MiniCheck-FT5 & AggreFact-XSum test & balanced accuracy & 74.3 & 74.3 \\
+		SummaC-Conv & XSumFaith test & ROC AUC & 70.4 & 70.3 \\
+		FactCC & XSumFaith test & ROC AUC & 57.4 & 55.1 \\
+		SummaC-ZS & XSumFaith test & ROC AUC & 56.9 & 58.0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Aggregation and uncertainty}
+
+For a topology $T$ on one backbone, the gain on article $i$ is the mean over the three seeds of
+the score of $T$ minus the score of T0 on the same article and seed. The reported gain is the mean
+of these 500 per-article gains. Its 95\% confidence interval is the percentile bootstrap over
+articles \citep{efron1993bootstrap}, with 10,000 resamples and a fresh NumPy generator seeded 123
+for every topology, backbone and metric. Token cost is the mean over articles and seeds of the
+total prompt and completion tokens of every call for that article.
+
+\paragraph{Hypothesis tests.} Each comparison's p-value comes from the same paired bootstrap,
+two-sided: twice the smaller of the shares of resampled statistics at or below and at or above
+zero. The five confirmatory hypotheses are each tested once, pooled over datasets and
+backbones, and corrected together with Holm's step-down procedure \citep{holm1979simple} at
+family-wise $\alpha = 0.05$. The per-dataset, per-backbone cells in the result tables are corrected
+together with Benjamini--Hochberg \citep{benjamini1995controlling} at a false-discovery rate of
+0.05. Tables keep the raw gains and intervals; only the significance marks follow the corrected
+result. The pooled statistics are: for H1, the least-squares slope of a cell's gain on the
+topology's rank (T0 = 0 to T4 = 4), averaged over the 18 dataset--backbone cells, with every level
+on the cell's own backbone (homogeneous T3 and T4); for H2, a Wald test that the three backbones'
+mean gains of T1--T4 are equal, with its covariance from the bootstrap and its p-value from the
+chi-square distribution; for H3, a heterogeneous topology's gain minus the mean gain of its
+homogeneous counterpart over the three backbones, averaged over T3 and T4 on the six datasets; for
+H4, the Spearman correlation between log tokens per item relative to T0 and the gain, over the 72
+cells of T1--T4; and for H5a, T5's gain minus the mean gain of T1--T4, averaged over the 18 cells
+(on RAGTruth, T5's gain is the mean of its two adapters). Each bootstrap resample draws one set of
+items per dataset and uses it for every topology and backbone of that dataset, so every pooled
+statistic stays paired.
+
+\subsection{Run records}
+
+Every run writes a directory \texttt{results/<run\_id>/} with the resolved configuration, a
+manifest (git commit, whether the working tree was clean, library versions, GPU, the T5 adapter
+path and its SHA-256), per-article metrics, a summary, and the trace of every message. A result is
+reported only from a run that finished, on all 500 items, from a clean commit. Appendix~\ref{app:runs}
+lists the run IDs behind every number below.
+
+
+\todo{Code and data release statement (repository URL, licence) for the camera-ready version.}

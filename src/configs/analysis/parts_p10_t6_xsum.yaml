@@ -1,0 +1,48 @@
+# T6 p10 split into its parts (D-209, Decision 3): a 2 x 2 of T0 (neither part), each part alone,
+# and p10 (both). Reads recorded scores only; nothing is generated and no metric loads (no
+# comparison names lead1).
+#
+#   python3 src/score_lead_control.py --config src/configs/analysis/parts_p10_t6_xsum.yaml \
+#       --set run.owner=sameer
+#
+# The articles and metric settings come from the source runs, which must all match.
+defaults: [../base]
+name: parts_p10_t6_xsum
+
+lead_control:
+  arms:
+    # T0 on Llama-3.2-1B, XSum, seeds 0-2 (D-199): neither part.
+    - name: t0
+      runs:
+        - 20261108_213906_t0_single_agent_tier1_xsum_llama-3.2-1b-instruct_seed0
+        - 20261108_214626_t0_single_agent_tier1_xsum_llama-3.2-1b-instruct_seed1
+        - 20261108_215138_t0_single_agent_tier1_xsum_llama-3.2-1b-instruct_seed2
+    # Only the opening neurons of p10, built by 20261115_025658_parts_p10_xsum_seed0 (D-209).
+    - name: only_opening_neurons
+      runs:
+        - 20261115_025717_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed0
+        - 20261115_030251_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed1
+        - 20261115_030811_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed2
+    # Only the punctuation rows of p10, built by the same run (D-209).
+    - name: only_punctuation
+      runs:
+        - 20261115_031329_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed0
+        - 20261115_031839_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed1
+        - 20261115_032336_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed2
+    # T6 10-pass edit 20261112_203935 (D-206): both parts.
+    - name: t6_p10
+      runs:
+        - 20261113_020610_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed0
+        - 20261113_021229_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed1
+        - 20261113_021810_t6_weight_edit_tier1_xsum_llama-3.2-1b-instruct_seed2
+  # Read with D-209's rule: a part's share = MiniCheck <part>_minus_t0 / +0.202 (p10's total gain).
+  comparisons:
+    - {arm: only_opening_neurons, against: t0}
+    - {arm: only_punctuation, against: t0}
+    - {arm: t6_p10, against: only_punctuation}
+    - {arm: t6_p10, against: only_opening_neurons}
+  # p10 - only_opening_neurons - only_punctuation + t0; an interval containing 0: the parts add up.
+  interactions:
+    - {both: t6_p10, first: only_opening_neurons, second: only_punctuation, neither: t0}
+  # The source runs' suite; scores are read from their metrics.csv.
+  metrics: [minicheck, alignscore, summac, factcc, rouge_l, bertscore]

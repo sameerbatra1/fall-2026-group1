@@ -1,0 +1,79 @@
+{
+  "run_id": "20261117_232201_t2_critique_revise_tier3_ragtruth_qa_qwen2.5-7b-instruct_seed2",
+  "owner": "kartik",
+  "config_name": "t2_critique_revise_tier3_ragtruth_qa_qwen2.5-7b-instruct",
+  "started_at": "2026-11-17T23:22:01.791301+00:00",
+  "git": {
+    "sha": "c26d4be01fcff35356ae22e5bfadc97abaec44ba",
+    "branch": "T2_tier3runs",
+    "dirty": false,
+    "untracked_files": 9
+  },
+  "seeding": {
+    "seed": 2,
+    "python": true,
+    "numpy": "2.4.6",
+    "torch": "2.13.0+cu130",
+    "torch_cuda": true,
+    "deterministic": false
+  },
+  "gpu": {
+    "available": true,
+    "name": "NVIDIA A10G",
+    "total_vram_gib": 22.06,
+    "driver": "595.99.02",
+    "cuda": "13.0"
+  },
+  "libraries": {
+    "torch": "2.13.0",
+    "transformers": "5.17.0",
+    "vllm": "0.27.1",
+    "trl": "1.14.1",
+    "peft": "0.21.2",
+    "bitsandbytes": "0.50.2",
+    "datasets": "5.0.1",
+    "accelerate": "1.15.0",
+    "numpy": "2.4.6"
+  },
+  "python": "3.14.4",
+  "platform": "Linux-7.0.0-1017-aws-x86_64-with-glibc2.43",
+  "hostname": "ip-10-0-2-187",
+  "cell": {
+    "topology": "t2_critique_revise",
+    "backbone": "qwen2.5-7b-instruct",
+    "task": "tier3_ragtruth_qa"
+  },
+  "backbone": {
+    "name": "qwen2.5-7b-instruct",
+    "hf_path": "Qwen/Qwen2.5-7B-Instruct",
+    "hf_revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+    "gated": false,
+    "quantization": "bitsandbytes",
+    "max_model_len": 32768
+  },
+  "prompt_templates": {
+    "generator": {
+      "ragtruth_released_prompt": "ragtruth_released_prompt@v1",
+      "ragtruth_qa_self_refine": "ragtruth_qa_self_refine@v1",
+      "ragtruth_qa_critique_revise": "ragtruth_qa_critique_revise@v1"
+    },
+    "critic": {
+      "ragtruth_qa_critique": "ragtruth_qa_critique@v1"
+    }
+  },
+  "metric_suite": [
+    "alignscore",
+    "minicheck",
+    "refusal",
+    "ragtruth_qa_self_refine_example_overlap"
+  ],
+  "metric_keys": [
+    "alignscore",
+    "minicheck",
+    "refusal",
+    "refusal_mention",
+    "self_refine_example_overlap"
+  ],
+  "n_examples": 150,
+  "lora_adapter": null
+}

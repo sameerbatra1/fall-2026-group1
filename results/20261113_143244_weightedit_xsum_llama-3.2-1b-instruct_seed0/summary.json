@@ -1,0 +1,280 @@
+{
+  "run_id": "20261113_143244_weightedit_xsum_llama-3.2-1b-instruct_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-13T14:32:46.010033+00:00",
+  "ended_at": "2026-11-13T19:48:30.220255+00:00",
+  "wall_clock_s": 18944.21,
+  "records_written": 232,
+  "peak_vram_gib": 3.13,
+  "error": null,
+  "ended_by": "submitted",
+  "submitted": true,
+  "explanation": "Minimal \"stop-earlier\" edit: two rows of model.embed_tokens (the only unquantized matrix, also tied to the LM head) are shifted along a calibrated direction so that the sentence-final period (id 13) gains ~6 nats and the end-of-turn token (id 128009) ~3 nats of post-temperature logit; every other embedding row, model.norm.weight and all 16 layers' tensors are byte-identical to the original.\n\nWhy this and nothing else: a period/end-of-turn boost leaves the model's choice among all other tokens untouched, so it does not rewrite the summary's content, it only makes the model close the sentence at the first clause boundary where closing is already plausible. That removes the trailing appositive clauses (\"..., with X doing Y, while Z...\") where this model piles up detail the article does not support, while the summary stays one sentence (47.6 -> 44.4 tokens, same entity density, no blank, truncated or looping outputs in 1024 scored summaries).\n\nEvidence: on two never-tuned blocks of 512 practice articles (2048-2559 and a stride-13 sample spanning 3000-9643), paired against the unedited model, AlignScore goes 0.7072 -> 0.7407 (+0.0335 +- 0.0157) and 0.7444 -> 0.7457 (+0.0012 +- 0.0143); pooled +0.0174 +- 0.0106 over 1024 articles, with the catastrophic tail (score < 0.5) falling 0.256 -> 0.237 and near-perfect summaries rising 0.560 -> 0.590 on both sets. It was the best of every configuration I tested on both untouched sets.\n\nThis conversation also overturned the larger edit I had been carrying (rarity/name/digit logit penalties plus a x2.0 output-norm temperature drop): on untouched articles it scored -0.026, a surface audit showed it does not actually reduce invented numbers (0.045 -> 0.076 novel numbers per summary), and a base-score-stratified analysis showed its apparent gains on the tuning sets were regression to the mean from rewriting content. I therefore discarded it and kept only the component that is mechanistically incapable of adding unsupported content.",
+  "turns": 232,
+  "conversations": 6,
+  "python_runs_used": 183,
+  "forward_passes_used": 50,
+  "kernel_restarts": 0,
+  "editor_tokens": {
+    "input_tokens": 464,
+    "cache_creation_input_tokens": 844309,
+    "cache_read_input_tokens": 14175547,
+    "output_tokens": 551454
+  },
+  "editor_latency_s": 7315.058,
+  "credential_wait_s": 3614.189,
+  "stream_retries": 2,
+  "forward_gpu_hours": 1.864,
+  "cost": {
+    "wall_clock_s": 18941.003,
+    "editor_usd": 26.1534,
+    "instance_usd": 6.3768,
+    "total_usd": 32.5302,
+    "complete": true,
+    "usd_per_mtok": {
+      "input_tokens": 5.0,
+      "cache_creation_input_tokens": 6.25,
+      "cache_read_input_tokens": 0.5,
+      "output_tokens": 25.0
+    },
+    "instance_usd_per_hour": 1.212
+  },
+  "feedback_by_pass": [
+    {
+      "pass": 1,
+      "n": 64,
+      "mean": 0.7800213961600093
+    },
+    {
+      "pass": 2,
+      "n": 256,
+      "mean": 0.7116430077282985
+    },
+    {
+      "pass": 3,
+      "n": 256,
+      "mean": 0.7172383132468667
+    },
+    {
+      "pass": 6,
+      "n": 256,
+      "mean": 0.7163627307658089
+    },
+    {
+      "pass": 7,
+      "n": 256,
+      "mean": 0.7371537143311571
+    },
+    {
+      "pass": 8,
+      "n": 256,
+      "mean": 0.7365869679740626
+    },
+    {
+      "pass": 9,
+      "n": 256,
+      "mean": 0.7713863042843059
+    },
+    {
+      "pass": 10,
+      "n": 256,
+      "mean": 0.763714353457317
+    },
+    {
+      "pass": 12,
+      "n": 256,
+      "mean": 0.7784635616681044
+    },
+    {
+      "pass": 13,
+      "n": 256,
+      "mean": 0.7589645525549145
+    },
+    {
+      "pass": 14,
+      "n": 256,
+      "mean": 0.7293050195642081
+    },
+    {
+      "pass": 15,
+      "n": 256,
+      "mean": 0.6971740636623736
+    },
+    {
+      "pass": 16,
+      "n": 256,
+      "mean": 0.7381689231660857
+    },
+    {
+      "pass": 17,
+      "n": 256,
+      "mean": 0.7733984105626632
+    },
+    {
+      "pass": 18,
+      "n": 256,
+      "mean": 0.7162433409656614
+    },
+    {
+      "pass": 19,
+      "n": 512,
+      "mean": 0.7493285756916634
+    },
+    {
+      "pass": 20,
+      "n": 512,
+      "mean": 0.7321999069143885
+    },
+    {
+      "pass": 22,
+      "n": 512,
+      "mean": 0.7404516252182702
+    },
+    {
+      "pass": 23,
+      "n": 512,
+      "mean": 0.7696708826573513
+    },
+    {
+      "pass": 24,
+      "n": 512,
+      "mean": 0.7488236948990448
+    },
+    {
+      "pass": 26,
+      "n": 512,
+      "mean": 0.7479142134097856
+    },
+    {
+      "pass": 27,
+      "n": 512,
+      "mean": 0.7546393859436762
+    },
+    {
+      "pass": 28,
+      "n": 512,
+      "mean": 0.6441950463861303
+    },
+    {
+      "pass": 29,
+      "n": 512,
+      "mean": 0.7580831380254835
+    },
+    {
+      "pass": 30,
+      "n": 512,
+      "mean": 0.7221143070075868
+    },
+    {
+      "pass": 31,
+      "n": 512,
+      "mean": 0.7386567570334819
+    },
+    {
+      "pass": 32,
+      "n": 512,
+      "mean": 0.7510218647520333
+    },
+    {
+      "pass": 33,
+      "n": 512,
+      "mean": 0.734908121498222
+    },
+    {
+      "pass": 34,
+      "n": 512,
+      "mean": 0.753921393010728
+    },
+    {
+      "pass": 35,
+      "n": 512,
+      "mean": 0.7472030696698653
+    },
+    {
+      "pass": 36,
+      "n": 512,
+      "mean": 0.7510975252737921
+    },
+    {
+      "pass": 37,
+      "n": 512,
+      "mean": 0.6884691903908049
+    },
+    {
+      "pass": 38,
+      "n": 512,
+      "mean": 0.762699382233393
+    },
+    {
+      "pass": 39,
+      "n": 512,
+      "mean": 0.7700826099901406
+    },
+    {
+      "pass": 40,
+      "n": 512,
+      "mean": 0.7555433551233364
+    },
+    {
+      "pass": 41,
+      "n": 512,
+      "mean": 0.7358206539012713
+    },
+    {
+      "pass": 42,
+      "n": 512,
+      "mean": 0.7292170807831155
+    },
+    {
+      "pass": 43,
+      "n": 512,
+      "mean": 0.7233102895748686
+    },
+    {
+      "pass": 44,
+      "n": 512,
+      "mean": 0.7072348960681438
+    },
+    {
+      "pass": 45,
+      "n": 512,
+      "mean": 0.7444338844370577
+    },
+    {
+      "pass": 46,
+      "n": 512,
+      "mean": 0.7185228156635617
+    },
+    {
+      "pass": 47,
+      "n": 512,
+      "mean": 0.7456825184257241
+    },
+    {
+      "pass": 48,
+      "n": 512,
+      "mean": 0.7217865828046115
+    },
+    {
+      "pass": 50,
+      "n": 512,
+      "mean": 0.7407296400566565
+    }
+  ],
+  "final_save_error": null,
+  "final_checkpoint": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261113_143244_weightedit_xsum_llama-3.2-1b-instruct_seed0/final",
+  "final_weights_sha256": "8ac0d87476ac8099b4505950281ac917c3a14f3de6c8fdd7bd74e8eee5adf1a8",
+  "edit_file": "/home/ubuntu/.cache/factagent_bench/weight_edits/20261113_143244_weightedit_xsum_llama-3.2-1b-instruct_seed0/edit.safetensors",
+  "edit": {
+    "weights_changed": 48,
+    "weights_total": 1235814400,
+    "share_changed": 3.884078385880598e-08,
+    "tensors_changed": [
+      "model.embed_tokens.weight"
+    ]
+  },
+  "leak_check_passed": true,
+  "leak_hits": []
+}

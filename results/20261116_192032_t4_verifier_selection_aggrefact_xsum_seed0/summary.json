@@ -1,0 +1,44 @@
+{
+  "run_id": "20261116_192032_t4_verifier_selection_aggrefact_xsum_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-11-16T19:20:32.463739+00:00",
+  "ended_at": "2026-11-16T20:21:57.308111+00:00",
+  "wall_clock_s": 3684.844,
+  "records_written": 1614,
+  "peak_vram_gib": 2.96,
+  "error": null,
+  "n_items": 538,
+  "n_items_on_evaluation_articles": 20,
+  "verifiers": {
+    "qwen2.5-7b-instruct": {
+      "selection_score": 61.729982304799826,
+      "rated_faithful_rate": 0.19144981412639406,
+      "total_tokens": 559344
+    },
+    "mistral-7b-instruct-v0.3": {
+      "selection_score": 60.136031851360315,
+      "rated_faithful_rate": 0.14869888475836432,
+      "total_tokens": 608368
+    },
+    "llama-3.1-8b-instruct": {
+      "selection_score": 60.65582835655828,
+      "rated_faithful_rate": 0.1691449814126394,
+      "total_tokens": 556930
+    }
+  },
+  "ranking": [
+    "qwen2.5-7b-instruct",
+    "llama-3.1-8b-instruct",
+    "mistral-7b-instruct-v0.3"
+  ],
+  "top_two_difference": {
+    "estimate": 1.0741539482415448,
+    "low": -1.6934400077587448,
+    "high": 3.81850853548967
+  },
+  "tied": true,
+  "chosen": "llama-3.1-8b-instruct",
+  "chosen_by": "fewer_tokens"
+}

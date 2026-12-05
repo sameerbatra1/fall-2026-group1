@@ -127,6 +127,25 @@ metrics:
     # Reported citation scores are judged by MiniCheck (D-120); T5's ASQA reward sets alignscore
     # in its own config, so MiniCheck stays held out (D-135).
     judge: minicheck
+  # D-172, D-173. Claude on Bedrock labels the ground-truth sample; not in any suite. Model IDs are
+  # the inference profiles the account may call, primary labeler first; efforts align with them
+  # (none: no effort, no thinking). Credentials come from the AWS chain.
+  claude_judge:
+    models: [us.anthropic.claude-opus-5, us.anthropic.claude-sonnet-4-5-20250929-v1:0]
+    aws_region: us-east-1
+    efforts: [high, none]
+    # Per model: none sends no temperature (Opus 5 accepts none); Sonnet at 0 for repeatable labels (D-176).
+    temperatures: [none, "0"]
+    max_tokens: 16000
+    max_concurrent_requests: 8
+    sample_size: 100
+    sample_seed: 123
+    # Labelling instruction: v2, v1 (D-172) plus the well-known-fact exception (D-175); frozen by D-176.
+    prompt_version: xsum_claim_check@v2
+    # Pilot items: all, or heldout -- the half never read while writing a prompt (D-175).
+    pilot_items: all
+    # AggreFact-XSum positions read on 2026-11-02 while writing v2 (D-175); never held out.
+    pilot_read_items: [0, 1, 2, 54, 55, 73, 259, 260, 292, 320, 327, 334, 338, 362, 364, 366, 370, 505, 510, 525, 535]
   # Published data and numbers the ports are validated against (D-018, D-023 to D-025).
   validation:
     xsumfaith_url: https://raw.githubusercontent.com/google-research-datasets/xsum_hallucination_annotations/4abdbb2c807cb93c1df1188a1992d20a55cdcc34/hallucination_annotations_xsum_summaries.csv

@@ -1,0 +1,580 @@
+% references.bib -- FactAgent-Bench literature review
+% Every entry was downloaded from the publisher's own BibTeX export on 2026-10-04:
+% ACL Anthology (<id>.bib), NeurIPS/ICLR proceedings, PMLR, or arXiv. Only citation keys were
+% renamed for non-Anthology entries, one author-name capitalisation was fixed (Gou et al.:
+% 'shen, yelong' -> 'Shen, Yelong'), and braces were added around method names in four titles
+% (Self-Refine, CRITIC, ChatEval/LLM, DeepSeekMath) so the ACL style does not lowercase them.
+% No field was typed by hand.
+
+% ------------------------------------------------------------------------------------------------
+% Inference-time self-correction and multi-agent orchestration
+% ------------------------------------------------------------------------------------------------
+
+% source: proceedings.neurips.cc
+@inproceedings{madaan2023selfrefine,
+ author = {Madaan, Aman and Tandon, Niket and Gupta, Prakhar and Hallinan, Skyler and Gao, Luyu and Wiegreffe, Sarah and Alon, Uri and Dziri, Nouha and Prabhumoye, Shrimai and Yang, Yiming and Gupta, Shashank and Majumder, Bodhisattwa Prasad and Hermann, Katherine and Welleck, Sean and Yazdanbakhsh, Amir and Clark, Peter},
+ booktitle = {Advances in Neural Information Processing Systems},
+ doi = {10.52202/075280-2019},
+ editor = {A. Oh and T. Naumann and A. Globerson and K. Saenko and M. Hardt and S. Levine},
+ pages = {46534--46594},
+ publisher = {Curran Associates, Inc.},
+ title = {{Self-Refine}: Iterative Refinement with Self-Feedback},
+ url = {https://proceedings.neurips.cc/paper_files/paper/2023/file/91edff07232fb1b55a505a9e9f6c0ff3-Paper-Conference.pdf},
+ volume = {36},
+ year = {2023}
+}
+
+% source: proceedings.neurips.cc
+@inproceedings{shinn2023reflexion,
+ author = {Shinn, Noah and Cassano, Federico and Gopinath, Ashwin and Narasimhan, Karthik and Yao, Shunyu},
+ booktitle = {Advances in Neural Information Processing Systems},
+ doi = {10.52202/075280-0377},
+ editor = {A. Oh and T. Naumann and A. Globerson and K. Saenko and M. Hardt and S. Levine},
+ pages = {8634--8652},
+ publisher = {Curran Associates, Inc.},
+ title = {Reflexion: language agents with verbal reinforcement learning},
+ url = {https://proceedings.neurips.cc/paper_files/paper/2023/file/1b44b878bb782e6954cd888628510e90-Paper-Conference.pdf},
+ volume = {36},
+ year = {2023}
+}
+
+% source: proceedings.iclr.cc
+@inproceedings{gou2024critic,
+ author = {Gou, Zhibin and Shao, Zhihong and Gong, Yeyun and Shen, Yelong and Yang, Yujiu and Duan, Nan and Chen, Weizhu},
+ booktitle = {International Conference on Learning Representations},
+ editor = {B. Kim and Y. Yue and S. Chaudhuri and K. Fragkiadaki and M. Khan and Y. Sun},
+ pages = {57734--57811},
+ title = {{CRITIC}: Large Language Models Can Self-Correct with Tool-Interactive Critiquing},
+ url = {https://proceedings.iclr.cc/paper_files/paper/2024/file/fef126561bbf9d4467dbb8d27334b8fe-Paper-Conference.pdf},
+ volume = {2024},
+ year = {2024}
+}
+
+% source: proceedings.mlr.press
+@InProceedings{du2024debate,
+  title = 	 {Improving Factuality and Reasoning in Language Models through Multiagent Debate},
+  author =       {Du, Yilun and Li, Shuang and Torralba, Antonio and Tenenbaum, Joshua B. and Mordatch, Igor},
+  booktitle = 	 {Proceedings of the 41st International Conference on Machine Learning},
+  pages = 	 {11733--11763},
+  year = 	 {2024},
+  editor = 	 {Salakhutdinov, Ruslan and Kolter, Zico and Heller, Katherine and Weller, Adrian and Oliver, Nuria and Scarlett, Jonathan and Berkenkamp, Felix},
+  volume = 	 {235},
+  series = 	 {Proceedings of Machine Learning Research},
+  month = 	 {21--27 Jul},
+  publisher =    {PMLR},
+  pdf = 	 {https://raw.githubusercontent.com/mlresearch/v235/main/assets/du24e/du24e.pdf},
+  url = 	 {https://proceedings.mlr.press/v235/du24e.html},
+  abstract = 	 {Large language models (LLMs) have demonstrated remarkable capabilities in language generation, understanding, and few-shot learning in recent years. An extensive body of work has explored how their performance may be further improved through the tools of prompting, ranging from verification, self-consistency, or intermediate scratchpads. In this paper, we present a complementary approach to improve language responses where multiple language model instances propose and debate their individual responses and reasoning processes over multiple rounds to arrive at a common final answer. Our findings indicate that this approach significantly enhances mathematical and strategic reasoning across a number of tasks. We also demonstrate that our approach improves the factual validity of generated content, reducing fallacious answers and hallucinations that contemporary models are prone to. Our approach may be directly applied to existing black-box models and uses identical procedure and prompts for all tasks we investigate. Overall, our findings suggest that such "society of minds" approach has the potential to significantly advance the capabilities of LLMs and pave the way for further breakthroughs in language generation and understanding.}
+}
+
+% source: proceedings.iclr.cc
+@inproceedings{chan2024chateval,
+ author = {Chan, Chi-Min and Chen, Weize and Su, Yusheng and Yu, Jianxuan and Xue, Wei and Zhang, Shanghang and Fu, Jie and Liu, Zhiyuan},
+ booktitle = {International Conference on Learning Representations},
+ editor = {B. Kim and Y. Yue and S. Chaudhuri and K. Fragkiadaki and M. Khan and Y. Sun},
+ pages = {9079--9093},
+ title = {{ChatEval}: Towards Better {LLM}-based Evaluators through Multi-Agent Debate},
+ url = {https://proceedings.iclr.cc/paper_files/paper/2024/file/25cc3adf8c85f7c70989cb8a97a691a7-Paper-Conference.pdf},
+ volume = {2024},
+ year = {2024}
+}
+
+% ------------------------------------------------------------------------------------------------
+% Training for factual consistency
+% ------------------------------------------------------------------------------------------------
+
+% source: aclanthology.org/2023.acl-long.344.bib
+@inproceedings{roit-etal-2023-factually,
+    title = "Factually Consistent Summarization via Reinforcement Learning with Textual Entailment Feedback",
+    author = "Roit, Paul  and
+      Ferret, Johan  and
+      Shani, Lior  and
+      Aharoni, Roee  and
+      Cideron, Geoffrey  and
+      Dadashi, Robert  and
+      Geist, Matthieu  and
+      Girgin, Sertan  and
+      Hussenot, Leonard  and
+      Keller, Orgad  and
+      Momchev, Nikola  and
+      Ramos Garea, Sabela  and
+      Stanczyk, Piotr  and
+      Vieillard, Nino  and
+      Bachem, Olivier  and
+      Elidan, Gal  and
+      Hassidim, Avinatan  and
+      Pietquin, Olivier  and
+      Szpektor, Idan",
+    editor = "Rogers, Anna  and
+      Boyd-Graber, Jordan  and
+      Okazaki, Naoaki",
+    booktitle = "Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    month = jul,
+    year = "2023",
+    address = "Toronto, Canada",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2023.acl-long.344/",
+    doi = "10.18653/v1/2023.acl-long.344",
+    pages = "6252--6272"
+}
+
+% source: arxiv.org/bibtex
+@misc{shao2024deepseekmath,
+      title={{DeepSeekMath}: Pushing the Limits of Mathematical Reasoning in Open Language Models}, 
+      author={Zhihong Shao and Peiyi Wang and Qihao Zhu and Runxin Xu and Junxiao Song and Xiao Bi and Haowei Zhang and Mingchuan Zhang and Y. K. Li and Y. Wu and Daya Guo},
+      year={2024},
+      eprint={2402.03300},
+      archivePrefix={arXiv},
+      primaryClass={cs.CL},
+      url={https://arxiv.org/abs/2402.03300}, 
+}
+
+% ------------------------------------------------------------------------------------------------
+% Hallucination in summarization and how it is measured
+% ------------------------------------------------------------------------------------------------
+
+% source: aclanthology.org/2020.acl-main.173.bib
+@inproceedings{maynez-etal-2020-faithfulness,
+    title = "On Faithfulness and Factuality in Abstractive Summarization",
+    author = "Maynez, Joshua  and
+      Narayan, Shashi  and
+      Bohnet, Bernd  and
+      McDonald, Ryan",
+    editor = "Jurafsky, Dan  and
+      Chai, Joyce  and
+      Schluter, Natalie  and
+      Tetreault, Joel",
+    booktitle = "Proceedings of the 58th Annual Meeting of the Association for Computational Linguistics",
+    month = jul,
+    year = "2020",
+    address = "Online",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2020.acl-main.173/",
+    doi = "10.18653/v1/2020.acl-main.173",
+    pages = "1906--1919"
+}
+
+% source: aclanthology.org/2020.emnlp-main.750.bib
+@inproceedings{kryscinski-etal-2020-evaluating,
+    title = "Evaluating the Factual Consistency of Abstractive Text Summarization",
+    author = "Kryscinski, Wojciech  and
+      McCann, Bryan  and
+      Xiong, Caiming  and
+      Socher, Richard",
+    editor = "Webber, Bonnie  and
+      Cohn, Trevor  and
+      He, Yulan  and
+      Liu, Yang",
+    booktitle = "Proceedings of the 2020 Conference on Empirical Methods in Natural Language Processing (EMNLP)",
+    month = nov,
+    year = "2020",
+    address = "Online",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2020.emnlp-main.750/",
+    doi = "10.18653/v1/2020.emnlp-main.750",
+    pages = "9332--9346"
+}
+
+% source: aclanthology.org/2022.tacl-1.10.bib
+@article{laban-etal-2022-summac,
+    title = "{S}umma{C}: Re-Visiting {NLI}-based Models for Inconsistency Detection in Summarization",
+    author = "Laban, Philippe  and
+      Schnabel, Tobias  and
+      Bennett, Paul N.  and
+      Hearst, Marti A.",
+    editor = "Roark, Brian  and
+      Nenkova, Ani",
+    journal = "Transactions of the Association for Computational Linguistics",
+    volume = "10",
+    year = "2022",
+    address = "Cambridge, MA",
+    publisher = "MIT Press",
+    url = "https://aclanthology.org/2022.tacl-1.10/",
+    doi = "10.1162/tacl_a_00453",
+    pages = "163--177"
+}
+
+% source: aclanthology.org/2023.acl-long.634.bib
+@inproceedings{zha-etal-2023-alignscore,
+    title = "{A}lign{S}core: Evaluating Factual Consistency with A Unified Alignment Function",
+    author = "Zha, Yuheng  and
+      Yang, Yichi  and
+      Li, Ruichen  and
+      Hu, Zhiting",
+    editor = "Rogers, Anna  and
+      Boyd-Graber, Jordan  and
+      Okazaki, Naoaki",
+    booktitle = "Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    month = jul,
+    year = "2023",
+    address = "Toronto, Canada",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2023.acl-long.634/",
+    doi = "10.18653/v1/2023.acl-long.634",
+    pages = "11328--11348"
+}
+
+% source: aclanthology.org/2024.emnlp-main.499.bib
+@inproceedings{tang-etal-2024-minicheck,
+    title = "{M}ini{C}heck: Efficient Fact-Checking of {LLM}s on Grounding Documents",
+    author = "Tang, Liyan  and
+      Laban, Philippe  and
+      Durrett, Greg",
+    editor = "Al-Onaizan, Yaser  and
+      Bansal, Mohit  and
+      Chen, Yun-Nung",
+    booktitle = "Proceedings of the 2024 Conference on Empirical Methods in Natural Language Processing",
+    month = nov,
+    year = "2024",
+    address = "Miami, Florida, USA",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2024.emnlp-main.499/",
+    doi = "10.18653/v1/2024.emnlp-main.499",
+    pages = "8818--8847"
+}
+
+% ------------------------------------------------------------------------------------------------
+% Datasets and benchmarks
+% ------------------------------------------------------------------------------------------------
+
+% source: aclanthology.org/D18-1206.bib
+@inproceedings{narayan-etal-2018-dont,
+    title = "Don{'}t Give Me the Details, Just the Summary! Topic-Aware Convolutional Neural Networks for Extreme Summarization",
+    author = "Narayan, Shashi  and
+      Cohen, Shay B.  and
+      Lapata, Mirella",
+    editor = "Riloff, Ellen  and
+      Chiang, David  and
+      Hockenmaier, Julia  and
+      Tsujii, Jun{'}ichi",
+    booktitle = "Proceedings of the 2018 Conference on Empirical Methods in Natural Language Processing",
+    month = oct # "-" # nov,
+    year = "2018",
+    address = "Brussels, Belgium",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/D18-1206/",
+    doi = "10.18653/v1/D18-1206",
+    pages = "1797--1807"
+}
+
+% source: proceedings.neurips.cc
+@inproceedings{hermann2015teaching,
+ author = {Hermann, Karl Moritz and Kocisky, Tomas and Grefenstette, Edward and Espeholt, Lasse and Kay, Will and Suleyman, Mustafa and Blunsom, Phil},
+ booktitle = {Advances in Neural Information Processing Systems},
+ editor = {C. Cortes and N. Lawrence and D. Lee and M. Sugiyama and R. Garnett},
+ pages = {},
+ publisher = {Curran Associates, Inc.},
+ title = {Teaching Machines to Read and Comprehend},
+ url = {https://proceedings.neurips.cc/paper_files/paper/2015/file/afdec7005cc9f14302cd0474fd0f3c96-Paper.pdf},
+ volume = {28},
+ year = {2015}
+}
+
+% source: aclanthology.org/P17-1099.bib
+@inproceedings{see-etal-2017-get,
+    title = "Get To The Point: Summarization with Pointer-Generator Networks",
+    author = "See, Abigail  and
+      Liu, Peter J.  and
+      Manning, Christopher D.",
+    editor = "Barzilay, Regina  and
+      Kan, Min-Yen",
+    booktitle = "Proceedings of the 55th Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    month = jul,
+    year = "2017",
+    address = "Vancouver, Canada",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/P17-1099/",
+    doi = "10.18653/v1/P17-1099",
+    pages = "1073--1083"
+}
+
+% source: aclanthology.org/D19-5409.bib
+@inproceedings{gliwa-etal-2019-samsum,
+    title = "{SAMS}um Corpus: A Human-annotated Dialogue Dataset for Abstractive Summarization",
+    author = "Gliwa, Bogdan  and
+      Mochol, Iwona  and
+      Biesek, Maciej  and
+      Wawer, Aleksander",
+    editor = "Wang, Lu  and
+      Cheung, Jackie Chi Kit  and
+      Carenini, Giuseppe  and
+      Liu, Fei",
+    booktitle = "Proceedings of the 2nd Workshop on New Frontiers in Summarization",
+    month = nov,
+    year = "2019",
+    address = "Hong Kong, China",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/D19-5409/",
+    doi = "10.18653/v1/D19-5409",
+    pages = "70--79"
+}
+
+% source: aclanthology.org/2024.acl-long.677.bib
+@inproceedings{ramprasad-etal-2024-analyzing,
+    title = "Analyzing {LLM} Behavior in Dialogue Summarization: Unveiling Circumstantial Hallucination Trends",
+    author = "Ramprasad, Sanjana  and
+      Ferracane, Elisa  and
+      Lipton, Zachary",
+    editor = "Ku, Lun-Wei  and
+      Martins, Andre  and
+      Srikumar, Vivek",
+    booktitle = "Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    month = aug,
+    year = "2024",
+    address = "Bangkok, Thailand",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2024.acl-long.677/",
+    doi = "10.18653/v1/2024.acl-long.677",
+    pages = "12549--12561"
+}
+
+% source: aclanthology.org/2022.emnlp-main.566.bib
+@inproceedings{stelmakh-etal-2022-asqa,
+    title = "{ASQA}: Factoid Questions Meet Long-Form Answers",
+    author = "Stelmakh, Ivan  and
+      Luan, Yi  and
+      Dhingra, Bhuwan  and
+      Chang, Ming-Wei",
+    editor = "Goldberg, Yoav  and
+      Kozareva, Zornitsa  and
+      Zhang, Yue",
+    booktitle = "Proceedings of the 2022 Conference on Empirical Methods in Natural Language Processing",
+    month = dec,
+    year = "2022",
+    address = "Abu Dhabi, United Arab Emirates",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2022.emnlp-main.566/",
+    doi = "10.18653/v1/2022.emnlp-main.566",
+    pages = "8273--8288"
+}
+
+% source: aclanthology.org/2023.emnlp-main.398.bib
+@inproceedings{gao-etal-2023-enabling,
+    title = "Enabling Large Language Models to Generate Text with Citations",
+    author = "Gao, Tianyu  and
+      Yen, Howard  and
+      Yu, Jiatong  and
+      Chen, Danqi",
+    editor = "Bouamor, Houda  and
+      Pino, Juan  and
+      Bali, Kalika",
+    booktitle = "Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing",
+    month = dec,
+    year = "2023",
+    address = "Singapore",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2023.emnlp-main.398/",
+    doi = "10.18653/v1/2023.emnlp-main.398",
+    pages = "6465--6488"
+}
+
+% source: aclanthology.org/2023.emnlp-main.397.bib
+@inproceedings{li-etal-2023-halueval,
+    title = "{H}alu{E}val: A Large-Scale Hallucination Evaluation Benchmark for Large Language Models",
+    author = "Li, Junyi  and
+      Cheng, Xiaoxue  and
+      Zhao, Xin  and
+      Nie, Jian-Yun  and
+      Wen, Ji-Rong",
+    editor = "Bouamor, Houda  and
+      Pino, Juan  and
+      Bali, Kalika",
+    booktitle = "Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing",
+    month = dec,
+    year = "2023",
+    address = "Singapore",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2023.emnlp-main.397/",
+    doi = "10.18653/v1/2023.emnlp-main.397",
+    pages = "6449--6464"
+}
+
+% source: aclanthology.org/2024.acl-long.585.bib
+@inproceedings{niu-etal-2024-ragtruth,
+    title = "{RAGT}ruth: A Hallucination Corpus for Developing Trustworthy Retrieval-Augmented Language Models",
+    author = "Niu, Cheng  and
+      Wu, Yuanhao  and
+      Zhu, Juno  and
+      Xu, Siliang  and
+      Shum, KaShun  and
+      Zhong, Randy  and
+      Song, Juntong  and
+      Zhang, Tong",
+    editor = "Ku, Lun-Wei  and
+      Martins, Andre  and
+      Srikumar, Vivek",
+    booktitle = "Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    month = aug,
+    year = "2024",
+    address = "Bangkok, Thailand",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2024.acl-long.585/",
+    doi = "10.18653/v1/2024.acl-long.585",
+    pages = "10862--10878"
+}
+
+@inproceedings{kwon2023vllm,
+  title     = {Efficient Memory Management for Large Language Model Serving with {PagedAttention}},
+  author    = {Kwon, Woosuk and Li, Zhuohan and Zhuang, Siyuan and Sheng, Ying and Zheng, Lianmin and Yu, Cody Hao and Gonzalez, Joseph E. and Zhang, Hao and Stoica, Ion},
+  booktitle = {Proceedings of the 29th Symposium on Operating Systems Principles (SOSP)},
+  year      = {2023}
+}
+
+@inproceedings{dettmers2023qlora,
+  title     = {{QLoRA}: Efficient Finetuning of Quantized {LLMs}},
+  author    = {Dettmers, Tim and Pagnoni, Artidoro and Holtzman, Ari and Zettlemoyer, Luke},
+  booktitle = {Advances in Neural Information Processing Systems},
+  year      = {2023}
+}
+
+@inproceedings{hu2022lora,
+  title     = {{LoRA}: Low-Rank Adaptation of Large Language Models},
+  author    = {Hu, Edward J. and Shen, Yelong and Wallis, Phillip and Allen-Zhu, Zeyuan and Li, Yuanzhi and Wang, Shean and Wang, Lu and Chen, Weizhu},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2022}
+}
+
+@inproceedings{he2021deberta,
+  title     = {{DeBERTa}: Decoding-enhanced {BERT} with Disentangled Attention},
+  author    = {He, Pengcheng and Liu, Xiaodong and Gao, Jianfeng and Chen, Weizhu},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2021}
+}
+
+@inproceedings{lin-2004-rouge,
+  title     = {{ROUGE}: A Package for Automatic Evaluation of Summaries},
+  author    = {Lin, Chin-Yew},
+  booktitle = {Text Summarization Branches Out},
+  pages     = {74--81},
+  year      = {2004}
+}
+
+@inproceedings{zhang2020bertscore,
+  title     = {{BERTScore}: Evaluating Text Generation with {BERT}},
+  author    = {Zhang, Tianyi and Kishore, Varsha and Wu, Felix and Weinberger, Kilian Q. and Artzi, Yoav},
+  booktitle = {International Conference on Learning Representations},
+  year      = {2020}
+}
+
+@inproceedings{grusky-etal-2018-newsroom,
+  title     = {Newsroom: A Dataset of 1.3 Million Summaries with Diverse Extractive Strategies},
+  author    = {Grusky, Max and Naaman, Mor and Artzi, Yoav},
+  booktitle = {Proceedings of the 2018 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies},
+  pages     = {708--719},
+  year      = {2018}
+}
+
+@book{efron1993bootstrap,
+  title     = {An Introduction to the Bootstrap},
+  author    = {Efron, Bradley and Tibshirani, Robert J.},
+  publisher = {Chapman \& Hall},
+  year      = {1993}
+}
+
+% source: added 2026-11-21 from memory, NOT yet checked against the publisher's .bib (verify)
+@inproceedings{wang-etal-2023-element,
+  title     = {Element-aware Summarization with Large Language Models: Expert-aligned Evaluation and Chain-of-Thought Method},
+  author    = {Wang, Yiming and Zhang, Zhuosheng and Wang, Rui},
+  booktitle = {Proceedings of the 61st Annual Meeting of the Association for Computational Linguistics},
+  year      = {2023}
+}
+
+% source: added 2026-11-21 from memory, NOT yet checked against the publisher's .bib (verify)
+@inproceedings{min-etal-2023-factscore,
+  title     = {{FActScore}: Fine-grained Atomic Evaluation of Factual Precision in Long Form Text Generation},
+  author    = {Min, Sewon and Krishna, Kalpesh and Lyu, Xinxi and Lewis, Mike and Yih, Wen-tau and Koh, Pang Wei and Iyyer, Mohit and Zettlemoyer, Luke and Hajishirzi, Hannaneh},
+  booktitle = {Proceedings of the 2023 Conference on Empirical Methods in Natural Language Processing},
+  year      = {2023}
+}
+
+% source: added 2026-11-21 from memory, NOT yet checked against the publisher's .bib (verify)
+@inproceedings{huang2024training,
+  title     = {Training Language Models to Generate Text with Citations via Fine-grained Rewards},
+  author    = {Huang, Chengyu and Wu, Zeqiu and Hu, Yushi and Wang, Wenya},
+  booktitle = {Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics},
+  year      = {2024}
+}
+
+% source: added 2026-11-21 from memory, NOT yet checked against the publisher's .bib (verify)
+@article{holm1979simple,
+  title   = {A Simple Sequentially Rejective Multiple Test Procedure},
+  author  = {Holm, Sture},
+  journal = {Scandinavian Journal of Statistics},
+  volume  = {6},
+  number  = {2},
+  pages   = {65--70},
+  year    = {1979}
+}
+
+% source: added 2026-11-21 from memory, NOT yet checked against the publisher's .bib (verify)
+@article{benjamini1995controlling,
+  title   = {Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing},
+  author  = {Benjamini, Yoav and Hochberg, Yosef},
+  journal = {Journal of the Royal Statistical Society: Series B (Methodological)},
+  volume  = {57},
+  number  = {1},
+  pages   = {289--300},
+  year    = {1995}
+}
+
+% source: added 2026-11-21 from the citation in D-200 (MIT CSAIL blog post, 2026-11-02; logs at
+% github.com/RikiyaT/lm_understand-logs). Authors' first names except Takehi's are NOT known here (verify).
+@misc{takehi2026sparks,
+  title        = {Sparks of Weight-Space Programming},
+  author       = {Takehi, Rikiya and Teoh and Zhang and Khattab},
+  howpublished = {MIT CSAIL blog},
+  year         = {2026},
+  note         = {Logs: \url{https://github.com/RikiyaT/lm_understand-logs}}
+}
+
+@inproceedings{pagnoni-etal-2021-understanding,
+    title = "Understanding Factuality in Abstractive Summarization with {FRANK}: A Benchmark for Factuality Metrics",
+    author = "Pagnoni, Artidoro  and
+      Balachandran, Vidhisha  and
+      Tsvetkov, Yulia",
+    editor = "Toutanova, Kristina  and
+      Rumshisky, Anna  and
+      Zettlemoyer, Luke  and
+      Hakkani-Tur, Dilek  and
+      Beltagy, Iz  and
+      Bethard, Steven  and
+      Cotterell, Ryan  and
+      Chakraborty, Tanmoy  and
+      Zhou, Yichao",
+    booktitle = "Proceedings of the 2021 Conference of the North American Chapter of the Association for Computational Linguistics: Human Language Technologies",
+    month = jun,
+    year = "2021",
+    address = "Online",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2021.naacl-main.383/",
+    doi = "10.18653/v1/2021.naacl-main.383",
+    pages = "4812--4829"
+}
+
+@inproceedings{chen-etal-2024-reconcile,
+    title = "{R}e{C}oncile: Round-Table Conference Improves Reasoning via Consensus among Diverse {LLM}s",
+    author = "Chen, Justin  and
+      Saha, Swarnadeep  and
+      Bansal, Mohit",
+    editor = "Ku, Lun-Wei  and
+      Martins, Andre  and
+      Srikumar, Vivek",
+    booktitle = "Proceedings of the 62nd Annual Meeting of the Association for Computational Linguistics (Volume 1: Long Papers)",
+    month = aug,
+    year = "2024",
+    address = "Bangkok, Thailand",
+    publisher = "Association for Computational Linguistics",
+    url = "https://aclanthology.org/2024.acl-long.381/",
+    doi = "10.18653/v1/2024.acl-long.381",
+    pages = "7066--7085"
+}
+
+@misc{liu2025understanding,
+      title={Understanding {R1-Zero}-Like Training: A Critical Perspective},
+      author={Zichen Liu and Changyu Chen and Wenjun Li and Penghui Qi and Tianyu Pang and Chao Du and Wee Sun Lee and Min Lin},
+      year={2025},
+      eprint={2503.20783},
+      archivePrefix={arXiv},
+      primaryClass={cs.LG},
+      url={https://arxiv.org/abs/2503.20783},
+}

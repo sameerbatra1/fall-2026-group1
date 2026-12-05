@@ -239,6 +239,21 @@ class TestRunnerEndToEnd:
         }
         assert manifest["metric_keys"] == ["stub_chars"]
 
+    def test_a_named_prompt_template_is_sent_recorded_and_named_in_the_run(self, stubs):
+        topology = TopologyConfig(name="t0_single_agent", prompt_template="xsum_topic_phrase")
+        path = BenchmarkRunner(_cfg(topology=topology), stubs).run(CELL)
+        assert path.name.endswith(
+            "_t0_single_agent_xsum_topic_phrase_stub_task_stub-backbone_seed1"
+        )
+        assert all(
+            p.startswith("Describe in one phrase what the following article is about:\n\n")
+            for p, _, _ in StubClient.calls
+        )
+        manifest = json.loads((path / "manifest.json").read_text())
+        assert manifest["prompt_templates"] == {
+            "generator": {"xsum_topic_phrase": "xsum_topic_phrase@v1"}
+        }
+
     def test_summary_carries_totals_rates_and_metric_means(self, stubs):
         summary = json.loads(
             (BenchmarkRunner(_cfg(), stubs).run(CELL) / "summary.json").read_text()
@@ -414,7 +429,10 @@ class TestSelfRefineCell:
             "name": "t1_self_refine",
             "max_rounds": 4,
             "requires_adapter": False,
+            "requires_weight_edit": False,
             "role_backbones": [],
+            "prompt_template": None,
+            "role_seed_offsets": [],
         }
         manifest = json.loads((path / "manifest.json").read_text())
         assert manifest["prompt_templates"] == {
@@ -550,7 +568,10 @@ def test_main_merges_a_topology_group_file_only_into_its_own_cells(stubs):
             "name": "t1_self_refine",
             "max_rounds": 3,
             "requires_adapter": False,
+            "requires_weight_edit": False,
             "role_backbones": [],
+            "prompt_template": None,
+            "role_seed_offsets": [],
         },
         "t0_single_agent": None,
     }

@@ -23,6 +23,39 @@ Most evidence that multi-agent LLM pipelines (self-refine, critique-revise, deba
 - **Timeline**: 16 weeks, 3 students
 - **Deliverable**: open-source, config-driven benchmark repository + trained adapter weights + 8–10 page paper
 
+## Install and run
+
+Tested on Linux x86_64 with Python 3.14 (AWS g5.2xlarge, one A10G 24 GB; NVIDIA driver 595, CUDA 13.2).
+Generation and training need the GPU; analyses run on the CPU.
+
+```bash
+git clone https://github.com/sameerbatra1/fall-2026-group1.git
+cd fall-2026-group1
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt   # exact pins
+pip install -e .                  # the factagent_bench package (src/component/)
+python -m pytest src/tests -q     # CPU only, no network
+```
+
+Gated models (Llama) need a Hugging Face token in `HF_TOKEN`; the Claude labellers need AWS
+credentials for Amazon Bedrock in the standard AWS environment variables. Nothing secret is read
+from the repository.
+
+Every entrypoint writes one `results/<run_id>/` (config, manifest with git SHA and seeds,
+per-item `metrics.csv`, `summary.json`). Each is a thin wrapper; its docstring has the full usage.
+
+| What | Command |
+| --- | --- |
+| One benchmark cell (topology × backbone × task × seed) | `python3 src/run_benchmark.py --topology t0_single_agent --backbone qwen2.5-7b-instruct --task tier1_xsum --set run.owner=<name> --set run.seed=0` |
+| T5 GRPO training | `python3 src/run_training.py --config src/configs/rl/grpo_xsum.yaml --backbone qwen2.5-7b-instruct --set run.owner=<name> --set run.seed=0` |
+| Cost, break-even and gains for one dataset | `python3 src/run_analysis.py --config src/configs/analysis/cost_xsum.yaml --set run.owner=<name>` |
+| Hypothesis tests H1–H5a | `python3 src/run_hypothesis_tests.py --config src/configs/analysis/hypotheses.yaml --set run.owner=<name>` |
+| Error types of unsupported claims | `python3 src/run_error_types.py --config src/configs/analysis/error_types_xsum.yaml --set run.owner=<name>` |
+| Reproduce each metric's published number | `python3 src/validate_metrics.py` |
+
+Sweeps over seeds are in `src/shellscripts/`. Every run used in the paper is listed in
+`src/run_matrix.csv` with its `run_id`; every design decision is in `src/docs/decisions.md`.
+
 ## Progress
 
 Checkpoints below are grouped by proposal phase (see [`docs/proposal.md`](./docs/proposal.md), Section 4). A checkpoint is marked done once its deliverable is implemented, merged to `main`, and runnable end-to-end — not per-commit and not merely open as a PR.

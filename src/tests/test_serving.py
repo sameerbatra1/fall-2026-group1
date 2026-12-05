@@ -148,14 +148,16 @@ def _write_registry(tmp_path, rows):
 
 
 class TestModelRegistry:
-    def test_shipped_registry_holds_four_pinned_backbones(self):
+    def test_shipped_registry_holds_five_pinned_backbones(self):
         registry = load_model_registry(REGISTRY)
-        # D-170 adds Qwen2.5-1.5B-Instruct, T5's small-model arm.
+        # D-170 adds Qwen2.5-1.5B-Instruct, T5's small-model arm; D-195 adds Llama-3.2-1B-Instruct,
+        # its second family.
         assert tuple(registry) == (
             "qwen2.5-7b-instruct",
             "qwen2.5-1.5b-instruct",
             "mistral-7b-instruct-v0.3",
             "llama-3.1-8b-instruct",
+            "llama-3.2-1b-instruct",
         )
         assert all(len(spec.hf_revision) == 40 for spec in registry.values())
         # D-039/D-040: 32,768 for every backbone, verified on the real A10G -- leaves room for
@@ -164,7 +166,9 @@ class TestModelRegistry:
         assert registry["qwen2.5-1.5b-instruct"].max_model_len == 32768
         assert registry["mistral-7b-instruct-v0.3"].max_model_len == 32768
         assert registry["llama-3.1-8b-instruct"].max_model_len == 32768
+        assert registry["llama-3.2-1b-instruct"].max_model_len == 32768
         assert registry["llama-3.1-8b-instruct"].gated is True
+        assert registry["llama-3.2-1b-instruct"].gated is True
         assert registry["mistral-7b-instruct-v0.3"].gated is False
 
     def test_unknown_backbone_lists_what_is_available(self):
@@ -529,8 +533,12 @@ def _alive(pid):
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
-    with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
-        return handle.read().split()[2] != "Z"
+    # The process can exit between the signal check and the read; that is "not alive".
+    try:
+        with open(f"/proc/{pid}/stat", encoding="utf-8") as handle:
+            return handle.read().split()[2] != "Z"
+    except (ProcessLookupError, FileNotFoundError):
+        return False
 
 
 @pytest.mark.skipif(not hasattr(os, "killpg"), reason="process groups are POSIX only")

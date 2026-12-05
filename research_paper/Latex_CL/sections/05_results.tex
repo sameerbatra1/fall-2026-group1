@@ -1,0 +1,646 @@
+\section{Results}
+\label{sec:results}
+
+Every cell is 500 items (150 on RAGTruth) $\times$ 3 seeds, paired with T0 on the same item,
+backbone and seed. Gains are mean per-item gains with 95\% percentile bootstrap intervals. In the
+MiniCheck tables, bold marks a cell that stays significant after Benjamini--Hochberg correction
+over all 108 MiniCheck cells (Section~\ref{sec:method}); 78 do. Only one cell whose interval
+excludes zero loses its mark: T1 on Llama for RAGTruth Summary. Each T5 adapter is a single fine-tune, so its intervals measure
+sampling, not training.
+
+\subsection{Tier 1: XSum}
+
+Only T5 helps on all three backbones (Table~\ref{tab:gain-minicheck}). On Llama two orchestrated
+topologies gain more: Critique-Revise (T2, +0.097) and Planner-Executor-Verifier (T4, +0.076), at
+10 and 16 times T0's time per item (Section~\ref{sec:cost}). Self-Refine (T1) and T2 also help Qwen;
+on Mistral every prompted topology is level with T0 or worse. Heterogeneous debate loses on Llama
+($-$0.078). On Qwen, T1 leaves most summaries unchanged: its first feedback is usually
+\texttt{NONE}. The AlignScore gains (Table~\ref{tab:gain-alignscore}) agree for T5, but AlignScore
+is T5's training reward, so only MiniCheck is a held-out measurement. Debate on one backbone
+(homogeneous T3) does not help either: it is level with T0 on Qwen and loses on Llama ($-$0.039)
+and Mistral ($-$0.128). The debate is not idle: over all six datasets the two debaters' first
+summaries differ on 97.8\% of items. It simply does not raise MiniCheck.
+
+\begin{table}[htbp]
+	\centering
+	\caption{XSum: MiniCheck gain over T0 on the same backbone (95\% bootstrap CI); the first row is T0's score. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\label{tab:gain-minicheck}
+	\scriptsize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llll}
+		\toprule
+		 & Llama-3.1-8B & Qwen2.5-7B & Mistral-7B \\
+		\midrule
+		T0 single agent (score) & 0.679 & 0.647 & 0.683 \\ \midrule
+		T1 Self-Refine & \textbf{+0.039 [+0.021, +0.057]} & \textbf{+0.020 [+0.012, +0.029]} & $-$0.005 [$-$0.016, +0.005] \\
+		T2 Critique-Revise & \textbf{+0.097 [+0.073, +0.121]} & \textbf{+0.033 [+0.011, +0.055]} & $-$0.005 [$-$0.024, +0.013] \\
+		T3 Debate, homog. & \textbf{$-$0.039 [$-$0.056, $-$0.021]} & $-$0.000 [$-$0.017, +0.016] & \textbf{$-$0.128 [$-$0.146, $-$0.112]} \\
+		T3 Debate, het.$^\dagger$ & \textbf{$-$0.078 [$-$0.104, $-$0.053]} & -- & -- \\
+		T4 Plan-Exec-Verify & \textbf{+0.076 [+0.052, +0.099]} & $-$0.001 [$-$0.024, +0.025] & \textbf{$-$0.050 [$-$0.071, $-$0.031]} \\
+		T4 het.$^\ddagger$ & -- & +0.024 [$-$0.001, +0.049] & -- \\
+		T5 RL-trained & \textbf{+0.054 [+0.038, +0.069]} & \textbf{+0.030 [+0.017, +0.044]} & \textbf{+0.027 [+0.013, +0.041]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{XSum: AlignScore gain over T0 (95\% bootstrap CI). AlignScore is T5's training reward, so it is not a held-out measure for T5. Bold: the interval excludes 0 (uncorrected). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\label{tab:gain-alignscore}
+	\scriptsize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llll}
+		\toprule
+		 & Llama-3.1-8B & Qwen2.5-7B & Mistral-7B \\
+		\midrule
+		T0 single agent (score) & 0.876 & 0.856 & 0.886 \\ \midrule
+		T1 Self-Refine & +0.001 [$-$0.011, +0.013] & \textbf{+0.018 [+0.010, +0.027]} & \textbf{$-$0.011 [$-$0.019, $-$0.002]} \\
+		T2 Critique-Revise & +0.012 [$-$0.005, +0.028] & \textbf{+0.034 [+0.018, +0.051]} & \textbf{$-$0.023 [$-$0.035, $-$0.010]} \\
+		T3 Debate, homog. & \textbf{$-$0.016 [$-$0.028, $-$0.004]} & \textbf{+0.013 [+0.002, +0.025]} & \textbf{$-$0.054 [$-$0.068, $-$0.041]} \\
+		T3 Debate, het.$^\dagger$ & $-$0.015 [$-$0.032, +0.002] & -- & -- \\
+		T4 Plan-Exec-Verify & \textbf{+0.022 [+0.007, +0.038]} & +0.013 [$-$0.005, +0.031] & \textbf{$-$0.029 [$-$0.042, $-$0.017]} \\
+		T4 het.$^\ddagger$ & -- & \textbf{+0.029 [+0.011, +0.048]} & -- \\
+		T5 RL-trained & \textbf{+0.041 [+0.030, +0.053]} & \textbf{+0.038 [+0.025, +0.051]} & \textbf{+0.018 [+0.009, +0.027]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Tier 1: CNN/DailyMail and SAMSum}
+\label{sec:cnndm-samsum}
+
+The same pattern holds on the longer, more extractive CNN/DailyMail articles
+(Table~\ref{tab:cnndm}): T2 on Llama gives the largest gain (+0.088), T4 helps Llama and Mistral,
+and T5 helps all three backbones. On SAMSum's dialogues (Table~\ref{tab:samsum}) orchestration
+does worse: only T1 and T2 on Llama gain, T4 loses on Llama and Mistral, heterogeneous debate
+loses, and T5 gains on Llama
+and Mistral and is level on Qwen. On both datasets homogeneous debate loses on Llama and Mistral and
+is level on Qwen.
+
+\paragraph{Llama's preamble.} Every output is scored as written. On CNN/DailyMail, Llama opens 60\%
+of its T0 summaries and 68\% of its T5 summaries with a line such as ``Here is a three-sentence
+summary of the article:'', while T1 to T4 rarely or never do (9\%, 2\%, 0\% and 0\%). If MiniCheck
+marks that line down, part of T1--T4's gain over T0 on Llama is a change of format. We re-scored the
+18 Llama CNN/DailyMail runs (T0--T5, three seeds) with that first line removed, using the same
+article-paired bootstrap. Removing it raises T0's mean MiniCheck by 0.011 (0.772 to 0.784) and T5's
+by 0.015, so every Llama gain in Table~\ref{tab:cnndm} shrinks by about 0.01: T1 to +0.027
+[+0.020, +0.034], T2 to +0.077 [+0.066, +0.088] and T4 to +0.049 [+0.038, +0.060], while T5's grows
+to +0.033 [+0.025, +0.042]. Every gain keeps its sign. Two readings change: heterogeneous debate
+moves from level with T0 to below it ($-$0.016 [$-$0.030, $-$0.003]), and T1 and T5 swap order,
+with overlapping intervals either way. Homogeneous debate keeps the line in 10 of its 1,500 outputs
+and was not re-scored; its loss would grow by about the same 0.011. On SAMSum, Llama's T0 and T5
+open 8\% and 5\% of their summaries with ``Here's a summary of the dialogue snippet:'', and removing
+it changes no gain by as much as 0.001. No other backbone or dataset produces the line. The tables
+keep the scores as written.
+
+\begin{table}[htbp]
+	\centering
+	\caption{CNN/DailyMail: MiniCheck gain over T0 (95\% bootstrap CI); the first row is T0's score. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\label{tab:cnndm}
+	\scriptsize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llll}
+		\toprule
+		 & Llama-3.1-8B & Qwen2.5-7B & Mistral-7B \\
+		\midrule
+		T0 single agent (score) & 0.772 & 0.793 & 0.775 \\ \midrule
+		T1 Self-Refine & \textbf{+0.036 [+0.029, +0.043]} & +0.002 [$-$0.004, +0.008] & \textbf{+0.011 [+0.005, +0.018]} \\
+		T2 Critique-Revise & \textbf{+0.088 [+0.077, +0.099]} & \textbf{+0.017 [+0.008, +0.027]} & \textbf{$-$0.041 [$-$0.054, $-$0.029]} \\
+		T3 Debate, homog. & \textbf{$-$0.010 [$-$0.019, $-$0.001]} & +0.005 [$-$0.003, +0.014] & \textbf{$-$0.078 [$-$0.091, $-$0.065]} \\
+		T3 Debate, het.$^\dagger$ & $-$0.005 [$-$0.019, +0.009] & -- & -- \\
+		T4 Plan-Exec-Verify & \textbf{+0.060 [+0.049, +0.071]} & $-$0.014 [$-$0.029, +0.000] & \textbf{+0.033 [+0.020, +0.046]} \\
+		T4 het.$^\ddagger$ & -- & \textbf{$-$0.023 [$-$0.037, $-$0.009]} & -- \\
+		T5 RL-trained & \textbf{+0.029 [+0.021, +0.037]} & \textbf{+0.010 [+0.002, +0.018]} & \textbf{+0.030 [+0.022, +0.039]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{SAMSum: MiniCheck gain over T0 (95\% bootstrap CI); the first row is T0's score. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\label{tab:samsum}
+	\scriptsize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llll}
+		\toprule
+		 & Llama-3.1-8B & Qwen2.5-7B & Mistral-7B \\
+		\midrule
+		T0 single agent (score) & 0.582 & 0.625 & 0.603 \\ \midrule
+		T1 Self-Refine & \textbf{+0.047 [+0.037, +0.058]} & +0.005 [$-$0.001, +0.011] & +0.004 [$-$0.002, +0.010] \\
+		T2 Critique-Revise & \textbf{+0.049 [+0.034, +0.064]} & \textbf{$-$0.047 [$-$0.063, $-$0.030]} & \textbf{$-$0.016 [$-$0.030, $-$0.002]} \\
+		T3 Debate, homog. & \textbf{$-$0.067 [$-$0.080, $-$0.054]} & $-$0.008 [$-$0.017, +0.002] & \textbf{$-$0.093 [$-$0.106, $-$0.080]} \\
+		T3 Debate, het.$^\dagger$ & \textbf{$-$0.042 [$-$0.058, $-$0.026]} & -- & -- \\
+		T4 Plan-Exec-Verify & \textbf{$-$0.047 [$-$0.063, $-$0.032]} & $-$0.009 [$-$0.025, +0.007] & \textbf{$-$0.028 [$-$0.042, $-$0.014]} \\
+		T4 het.$^\ddagger$ & -- & $-$0.011 [$-$0.026, +0.005] & -- \\
+		T5 RL-trained & \textbf{+0.020 [+0.011, +0.029]} & +0.006 [$-$0.000, +0.013] & \textbf{+0.016 [+0.008, +0.023]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{The small-model arm}
+\label{sec:small}
+
+RL helps Qwen2.5-1.5B five times more than Qwen2.5-7B (Table~\ref{tab:small}). After
+training, the 1.5B scores 0.738 on MiniCheck, above the 7B both before (0.647) and after (0.677)
+its own training. Its summaries shorten by two tokens (31.5 to 29.5), too little to explain the
+gain, but it moves further from its base model (KL 0.052 against 0.008), which makes its outputs a
+priority for the human check (Section~\ref{sec:human}).
+
+\begin{table}[htbp]
+	\centering
+	\caption{XSum, T5 on Qwen2.5-1.5B against Qwen2.5-7B: paired gain over each model's own T0
+	(95\% bootstrap CI).}
+	\label{tab:small}
+	\small
+	\begin{tabular}{lll}
+		\toprule
+		& Qwen2.5-1.5B & Qwen2.5-7B \\
+		\midrule
+		MiniCheck, T0 $\to$ T5 & 0.575 $\to$ 0.738 & 0.647 $\to$ 0.677 \\
+		MiniCheck gain & \textbf{+0.162 [+0.141, +0.184]} & \textbf{+0.031 [+0.017, +0.044]} \\
+		AlignScore gain & \textbf{+0.150 [+0.130, +0.171]} & \textbf{+0.038 [+0.025, +0.051]} \\
+		ROUGE-L F1 gain & +0.001 & $-$0.002 \\
+		Mean summary, tokens, T0 $\to$ T5 & 31.5 $\to$ 29.5 & 47.0 $\to$ 47.5 \\
+		Training GPU-hours & 16.3 & 33.0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Variance across training runs}
+\label{sec:variance}
+
+Each 7--8B adapter is a single fine-tune, so its intervals measure sampling at inference, not
+variation across training runs. To check how much a second fine-tune would move the gain, the
+small models were each trained three times with different training seeds (Table~\ref{tab:train-variance}).
+The gain holds: the three fine-tunes span 0.017 MiniCheck for Qwen2.5-1.5B and 0.007 for
+Llama-3.2-1B, far less than the gain itself, and every small-model interval lies above its large
+model's. Llama-3.2-1B is a later generation than Llama-3.1-8B, so its row checks a second family
+rather than size alone.
+
+\begin{table}[htbp]
+	\centering
+	\caption{XSum: MiniCheck gain of T5 over T0 (95\% bootstrap CI) for each training seed. The
+	7--8B models have one fine-tune each.}
+	\label{tab:train-variance}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llll}
+		\toprule
+		Model & Training seed 0 & Training seed 1 & Training seed 2 \\
+		\midrule
+		Qwen2.5-1.5B & \textbf{+0.162 [+0.141, +0.183]} & \textbf{+0.158 [+0.137, +0.180]} & \textbf{+0.145 [+0.125, +0.166]} \\
+		Llama-3.2-1B & \textbf{+0.119 [+0.099, +0.139]} & \textbf{+0.122 [+0.102, +0.143]} & \textbf{+0.115 [+0.095, +0.135]} \\
+		Qwen2.5-7B & \textbf{+0.031 [+0.017, +0.044]} & -- & -- \\
+		Llama-3.1-8B & \textbf{+0.054 [+0.038, +0.069]} & -- & -- \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Tier 2: ASQA}
+\label{sec:asqa}
+
+On ASQA, T5 again improves MiniCheck on every backbone (Table~\ref{tab:asqa}), and citation recall
+and precision rise by 0.11 to 0.30. Correctness does not follow: exact-match recall is unchanged on
+Qwen, +0.018 on Mistral and $-$0.018 on Llama. T5 may have learned to cite rather than to answer
+better (Section~\ref{sec:discussion}). Self-Refine helps only Llama and hurts Mistral.
+Critique-Revise (T2), the strongest prompted topology on XSum for Llama, does not carry over: on
+ASQA it is level with T0 on Llama ($-$0.004 [$-$0.018, +0.011]) and Qwen ($-$0.007 [$-$0.020, +0.006])
+and loses on Mistral ($-$0.086 [$-$0.102, $-$0.069]), at 1.3 to 11.5 times T0's time per item.
+Mistral's Critic seldom accepts a draft (79 to 98 of 500 per seed), so most of its answers are
+rewritten four times. T4 helps only Llama (+0.019); heterogeneous debate and heterogeneous T4
+lose (Table~\ref{tab:asqa-all}), and so does homogeneous debate on Llama ($-$0.033) and Mistral
+($-$0.069), while it is level on Qwen. On ASQA no orchestrated topology comes near T5.
+
+\begin{table}[htbp]
+	\centering
+	\caption{ASQA: paired gain over T0 (95\% bootstrap CI). Citation scores are judged by MiniCheck;
+	\texttt{str\_em} is exact-match recall.}
+	\label{tab:asqa}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llrll}
+		\toprule
+		Backbone & Metric & T0 & T1 Self-Refine & T5 RL-trained \\
+		\midrule
+		Qwen2.5-7B & MiniCheck & 0.822 & +0.004 [$-$0.004, +0.012] & \textbf{+0.043 [+0.031, +0.054]} \\
+		& \texttt{str\_em} & 0.358 & \textbf{$-$0.005 [$-$0.009, $-$0.002]} & +0.000 [$-$0.009, +0.010] \\
+		& Citation recall & 0.676 & +0.006 [$-$0.003, +0.015] & \textbf{+0.110 [+0.088, +0.132]} \\
+		Mistral-7B & MiniCheck & 0.731 & \textbf{$-$0.031 [$-$0.042, $-$0.021]} & \textbf{+0.155 [+0.140, +0.171]} \\
+		& \texttt{str\_em} & 0.389 & \textbf{$-$0.016 [$-$0.025, $-$0.007]} & \textbf{+0.018 [+0.005, +0.031]} \\
+		& Citation recall & 0.519 & \textbf{$-$0.070 [$-$0.087, $-$0.055]} & \textbf{+0.287 [+0.266, +0.308]} \\
+		Llama-3.1-8B & MiniCheck & 0.768 & \textbf{+0.035 [+0.021, +0.049]} & \textbf{+0.141 [+0.124, +0.158]} \\
+		& \texttt{str\_em} & 0.388 & \textbf{$-$0.012 [$-$0.021, $-$0.004]} & \textbf{$-$0.018 [$-$0.030, $-$0.007]} \\
+		& Citation recall & 0.578 & \textbf{+0.027 [+0.004, +0.049]} & \textbf{+0.241 [+0.214, +0.267]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{ASQA: MiniCheck gain over T0 for every topology (95\% bootstrap CI); the first row is T0's score. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\label{tab:asqa-all}
+	\scriptsize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llll}
+		\toprule
+		 & Llama-3.1-8B & Qwen2.5-7B & Mistral-7B \\
+		\midrule
+		T0 single agent (score) & 0.768 & 0.822 & 0.731 \\ \midrule
+		T1 Self-Refine & \textbf{+0.035 [+0.021, +0.049]} & +0.004 [$-$0.004, +0.012] & \textbf{$-$0.031 [$-$0.042, $-$0.021]} \\
+		T2 Critique-Revise & $-$0.004 [$-$0.018, +0.011] & $-$0.007 [$-$0.020, +0.006] & \textbf{$-$0.086 [$-$0.102, $-$0.069]} \\
+		T3 Debate, homog. & \textbf{$-$0.033 [$-$0.047, $-$0.019]} & $-$0.006 [$-$0.014, +0.002] & \textbf{$-$0.069 [$-$0.083, $-$0.055]} \\
+		T3 Debate, het.$^\dagger$ & \textbf{$-$0.044 [$-$0.063, $-$0.026]} & -- & -- \\
+		T4 Plan-Exec-Verify & \textbf{+0.019 [+0.003, +0.035]} & \textbf{$-$0.035 [$-$0.052, $-$0.019]} & \textbf{$-$0.025 [$-$0.040, $-$0.009]} \\
+		T4 het.$^\ddagger$ & -- & \textbf{$-$0.040 [$-$0.057, $-$0.023]} & -- \\
+		T5 RL-trained & \textbf{+0.140 [+0.124, +0.158]} & \textbf{+0.043 [+0.031, +0.054]} & \textbf{+0.155 [+0.140, +0.170]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Tier 3: held-out hallucination benchmarks}
+
+RAGTruth is used for evaluation only: no topology or adapter was tuned or trained on it. Both T5
+adapters, trained on XSum and on ASQA, run on both tasks. On QA a model may decline to answer when
+the passages do not support an answer; the headline gain is on the questions that both T0 and the
+topology answer, with the number kept in brackets.
+
+T5 gains in 10 of its 12 cells (Tables~\ref{tab:ragtruth-qa} and~\ref{tab:ragtruth-sum}): every
+cell except QA Mistral with the XSum adapter and Summary Qwen with the ASQA adapter. Neither
+adapter was trained on news QA or on RAGTruth's summaries, so this is transfer. Among the prompted
+topologies T4 is strongest on RAGTruth: it gains on QA for Qwen and Mistral and on Summary for
+Llama and Qwen, and heterogeneous T4 gives the largest Summary gain (+0.062). Debate loses on both
+tasks: heterogeneous debate on Llama's baseline, and homogeneous debate on Llama and Mistral, while
+it is level on Qwen.
+
+T2 behaves differently. It gains on QA for Llama (+0.071) and Qwen (+0.063), but it also declines
+far more often than T0: Qwen from 15\% to 44\% of questions, Mistral from 5\% to 21\%. Counted over
+all 150 questions, T2 Qwen loses ($-$0.140 [$-$0.193, $-$0.091]). No other topology raises the
+refusal rate by more than four points, and most lower it. On Summary, T2 gains slightly on Qwen, is level on Llama and
+loses heavily on Mistral ($-$0.124). Mistral under T2 loses in every Tier~2 and Tier~3 cell.
+
+\begin{table}[htbp]
+	\centering
+	\caption{RAGTruth QA: MiniCheck gain over T0 on answered pairs (95\% bootstrap CI), with the number of questions kept of 150; the first row is T0's score over all 150. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\label{tab:ragtruth-qa}
+	\tiny\setlength{\tabcolsep}{2pt}
+	\begin{tabular}{llll}
+		\toprule
+		 & Llama-3.1-8B & Qwen2.5-7B & Mistral-7B \\
+		\midrule
+		T0 single agent (score) & 0.473 & 0.627 & 0.652 \\ \midrule
+		T1 Self-Refine & \textbf{+0.028 [+0.006, +0.051]} (96) & +0.007 [$-$0.000, +0.014] (129) & $-$0.005 [$-$0.017, +0.008] (145) \\
+		T2 Critique-Revise & \textbf{+0.071 [+0.025, +0.116]} (82) & \textbf{+0.063 [+0.026, +0.098]} (92) & $-$0.026 [$-$0.054, +0.002] (140) \\
+		T3 Debate, homog. & \textbf{$-$0.039 [$-$0.070, $-$0.012]} (94) & +0.000 [$-$0.013, +0.014] (129) & \textbf{$-$0.076 [$-$0.097, $-$0.055]} (145) \\
+		T3 Debate, het.$^\dagger$ & \textbf{$-$0.064 [$-$0.098, $-$0.030]} (98) & -- & -- \\
+		T4 Plan-Exec-Verify & +0.020 [$-$0.019, +0.055] (96) & \textbf{+0.057 [+0.029, +0.085]} (126) & \textbf{+0.049 [+0.020, +0.079]} (145) \\
+		T4 het.$^\ddagger$ & -- & \textbf{+0.039 [+0.012, +0.067]} (129) & -- \\
+		T5, XSum adapter & \textbf{+0.033 [+0.017, +0.050]} (97) & \textbf{+0.013 [+0.003, +0.023]} (129) & +0.013 [$-$0.002, +0.027] (145) \\
+		T5, ASQA adapter & \textbf{+0.034 [+0.012, +0.057]} (98) & \textbf{+0.021 [+0.008, +0.035]} (129) & \textbf{+0.051 [+0.032, +0.071]} (145) \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{RAGTruth Summary: MiniCheck gain over T0 (95\% bootstrap CI); the first row is T0's score. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\label{tab:ragtruth-sum}
+	\scriptsize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llll}
+		\toprule
+		 & Llama-3.1-8B & Qwen2.5-7B & Mistral-7B \\
+		\midrule
+		T0 single agent (score) & 0.895 & 0.833 & 0.850 \\ \midrule
+		T1 Self-Refine & +0.012 [+0.001, +0.026] & $-$0.003 [$-$0.013, +0.007] & \textbf{$-$0.022 [$-$0.033, $-$0.010]} \\
+		T2 Critique-Revise & +0.001 [$-$0.012, +0.016] & \textbf{+0.019 [+0.001, +0.035]} & \textbf{$-$0.124 [$-$0.147, $-$0.103]} \\
+		T3 Debate, homog. & \textbf{$-$0.029 [$-$0.039, $-$0.019]} & +0.006 [$-$0.008, +0.019] & \textbf{$-$0.080 [$-$0.096, $-$0.064]} \\
+		T3 Debate, het.$^\dagger$ & \textbf{$-$0.093 [$-$0.111, $-$0.074]} & -- & -- \\
+		T4 Plan-Exec-Verify & \textbf{+0.021 [+0.007, +0.037]} & \textbf{+0.042 [+0.024, +0.060]} & \textbf{$-$0.036 [$-$0.052, $-$0.020]} \\
+		T4 het.$^\ddagger$ & -- & \textbf{+0.062 [+0.046, +0.078]} & -- \\
+		T5, XSum adapter & \textbf{+0.012 [+0.002, +0.022]} & \textbf{+0.022 [+0.012, +0.033]} & \textbf{+0.021 [+0.011, +0.031]} \\
+		T5, ASQA adapter & \textbf{+0.021 [+0.012, +0.031]} & +0.002 [$-$0.010, +0.013] & \textbf{+0.038 [+0.027, +0.050]} \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Cost}
+\label{sec:cost}
+
+Every run records the tokens and wall-clock time of every model call. Items run one after another
+on one A10G, so an item's time is both its latency and its GPU time. Table~\ref{tab:cost} sets each
+topology's gains against what it adds per request. T5 answers at T0's speed (1.0 to 1.2 times,
+the adapter's overhead) and gains in 21 of its 24 cells. Every orchestrated topology is slower in
+every cell, from 0.9 times (T2 on Qwen for RAGTruth QA, where it often declines) to 27 times (T4
+on RAGTruth Summary), and none gains in more than half its cells. More orchestration does not buy
+more faithfulness: debate never gains, whether its roles share one backbone or use three.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Gain and cost by topology over the six datasets. A cell is one dataset and backbone
+	(RAGTruth counted once per task, and once per adapter for T5); a gain is a MiniCheck gain above
+	0 that stays significant after Benjamini--Hochberg correction. Time and tokens per item as
+	multiples of T0 on the same cell.}
+	\label{tab:cost}
+	\footnotesize
+	\begin{tabular}{llll}
+		\toprule
+		Topology & Cells with a gain & Time per item $\times$ T0 & Tokens per item $\times$ T0 \\
+		\midrule
+		T1 Self-Refine & 7 of 18 & 1.2--12.7 & 4.5--35.7 \\
+		T2 Critique-Revise & 8 of 18 & 0.9--11.5 & 1.4--15.8 \\
+		T3 Debate, homogeneous & 0 of 18 & 5.4--6.9 & 7.0--14.1 \\
+		T3 Debate, heterogeneous & 0 of 6 & 5.7--11.8 & 7.8--14.5 \\
+		T4 Planner-Executor-Verifier & 8 of 18 & 8.2--26.9 & 3.5--87.6 \\
+		T4 heterogeneous & 2 of 6 & 14.5--25.6 & 4.1--49.0 \\
+		T5 RL-trained & 21 of 24 & 1.0--1.2 & 1.0 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+T5's training is paid once: 33.0, 36.1 and 58.0 GPU-hours for the XSum adapters of Qwen, Llama and
+Mistral, and 35.1, 39.6 and 49.7 for the ASQA adapters. Spread over the gain for 500 items, that is
+2.8 GPU-hours per MiniCheck point (ASQA, Llama) to 37.2 (SAMSum, Mistral). Where T5 gains at least
+as much as a slower topology that also gains, its training is repaid once enough requests have
+been served without that topology's extra time per item (Table~\ref{tab:breakeven}): within 3,000
+to 50,000 items in 9 of 11 cases. The two exceptions are against topologies only 1.6 times slower
+than T0 on Qwen. Where T2 or T4 gains more than T5 (for example T2 and T4 on Llama for XSum and CNN/DM, T4
+and heterogeneous T4 on RAGTruth), training and orchestration are a trade-off, not a ranking: more
+faithfulness, paid again on every request.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Break-even: requests after which T5's one-off training costs less GPU time than a
+	slower topology that gains no more than T5 on the same cell.}
+	\label{tab:breakeven}
+	\footnotesize
+	\begin{tabular}{lllr}
+		\toprule
+		Dataset (T5 adapter) & Backbone & Against: T5 gain / other gain & Items \\
+		\midrule
+		XSum & Llama-3.1-8B & T1: +0.054 / +0.039 & 24,762 \\
+		XSum & Qwen2.5-7B & T1: +0.030 / +0.020 & 291,878 \\
+		CNN/DM & Mistral-7B & T1: +0.030 / +0.011 & 49,592 \\
+		ASQA & Llama-3.1-8B & T1: +0.140 / +0.035 & 9,988 \\
+		ASQA & Llama-3.1-8B & T4: +0.140 / +0.019 & 4,615 \\
+		RAGTruth QA (XSum) & Llama-3.1-8B & T1: +0.033 / +0.028 & 20,448 \\
+		RAGTruth QA (ASQA) & Llama-3.1-8B & T1: +0.034 / +0.028 & 22,588 \\
+		RAGTruth QA (ASQA) & Mistral-7B & T4: +0.051 / +0.049 & 8,586 \\
+		RAGTruth Summary (ASQA) & Llama-3.1-8B & T1: +0.021 / +0.012 & 8,671 \\
+		RAGTruth Summary (ASQA) & Llama-3.1-8B & T4: +0.021 / +0.021 & 3,153 \\
+		RAGTruth Summary (XSum) & Qwen2.5-7B & T2: +0.022 / +0.019 & 150,770 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+Figure~\ref{fig:frontier} sets every cell's gain against its token cost. T5 sits at T0's cost.
+The orchestrated topologies spread over 1.4 to 88 times T0's tokens with no trend: across the 72
+cells of T1--T4, the rank correlation between token cost and gain is +0.03 [$-$0.02, +0.08]
+(H4, Section~\ref{sec:hyptests}). Within the orchestrated topologies, the cells that gain most are
+not the most expensive ones.
+
+\begin{figure}[htbp]
+	\centering
+	\includegraphics[width=\textwidth]{fig_frontier}
+	\caption{Cost against gain for all 108 MiniCheck cells (six datasets, three backbones; T5 once
+	per adapter on RAGTruth). Tokens per item as a multiple of T0 on the same cell, log scale.
+	Filled: significant after Benjamini--Hochberg correction; hollow: not significant.}
+	\label{fig:frontier}
+\end{figure}
+
+\subsection{T6: editing the weights directly (exploratory)}
+\label{sec:t6}
+
+Is T6 better than T5? On the score, four of the five edits are: they raise MiniCheck more than T5
+does on the same model. As a way to make summaries more faithful, no. The gains come mostly from
+summaries that claim less, name a topic or copy the article; only T5 lowers the share of
+unsupported claims while keeping the supported ones; and every edit costs more than a fine-tune
+(Table~\ref{tab:t6-cost}). The rest of this section gives the evidence.
+
+Five edits were made, one each at 10 and 25 forward passes and three at 50
+(Table~\ref{tab:t6}). Each changes a small part of the model and costs \$19 to \$35 in editor
+calls and instance time, against about \$15 for a Llama-3.2-1B fine-tune priced at the same hourly
+rate (Table~\ref{tab:t6-cost}). Four of the five raise MiniCheck, by up
+to +0.314, more than T5's three fine-tunes (+0.115 to +0.122). The editor's own notes say what
+each edit does. The 10-pass edit (p10) rewires three layer-15 MLP neurons so that 94\% of summaries
+open ``The article discusses'' and then name a topic rather than state what happened, and scales the
+embedding rows of ``,'' and ``.'' so that sentences are shorter: 22,512 weights in all. The 25-pass
+edit and the first 50-pass edit mainly make summaries stop sooner; the 25-pass gain disappears when
+length is held fixed. The other two 50-pass edits rewrite the instruction's token embeddings so the
+model reads ``Quote exactly only the main sentence'' or ``Copy exactly from the following article'':
+53\% and 11\% of their summaries are an article sentence word for word, against none for T0.
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 on Llama-3.2-1B, XSum: MiniCheck gain of each edit over T0 (95\% bootstrap CI, eval
+	seeds 0--2), the gain with the per-article change in length held fixed, and the cost of each
+	edit (Table~\ref{tab:t6-cost}).
+	T0 scores 0.567; T5's three fine-tunes gain +0.115 to +0.122.}
+	\label{tab:t6}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{llllll}
+		\toprule
+		Edit & Passes used & MiniCheck & Gain over T0 & Length held fixed & Cost \\
+		\midrule
+		p10 & 9 of 10 & 0.769 & \textbf{+0.202 [+0.177, +0.226]} & +0.184 & \$19.15 \\
+		p25 & 15 of 25 & 0.693 & \textbf{+0.126 [+0.101, +0.152]} & $-$0.065 & \$34.79 \\
+		p50, seed 0 & 50 of 50 & 0.578 & +0.011 [$-$0.006, +0.028] & $-$0.011 & \$31.31 \\
+		p50, seed 1 & 29 of 50 & 0.881 & \textbf{+0.314 [+0.288, +0.340]} & +0.188 & \$24.05 \\
+		p50, seed 2 & 47 of 50 & 0.842 & \textbf{+0.276 [+0.246, +0.305]} & +0.092 & \$27.67 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+	\centering
+	\caption{What each T6 edit and each T5 fine-tune of Llama-3.2-1B cost. Editor calls are priced at
+	Claude Opus 5's list prices (\$5 per million input tokens and \$25 per million output tokens;
+	cache writes at 1.25 times and cache reads at 0.1 times the input price). Instance time is the
+	single-A10G AWS g5.2xlarge, on demand in us-east-1, at \$1.212 per hour, for the hours the editor
+	worked, forward passes included. A T5 fine-tune is its training GPU-hours at the same rate; it
+	needs no editor calls. Totals are summed before rounding, so a total can differ by a cent from the
+	sum of its rounded parts.}
+	\label{tab:t6-cost}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lllll}
+		\toprule
+		Edit & Editor calls & Instance hours & Instance cost & Total \\
+		\midrule
+		p10 & \$16.41 & 2.27 & \$2.75 & \$19.15 \\
+		p25 & \$28.77 & 4.97 & \$6.02 & \$34.79 \\
+		p50, seed 0 & \$26.15 & 4.26 & \$5.16 & \$31.31 \\
+		p50, seed 1 & \$20.71 & 2.76 & \$3.34 & \$24.05 \\
+		p50, seed 2 & \$23.31 & 3.59 & \$4.36 & \$27.67 \\
+		\midrule
+		T5, per fine-tune (3 seeds) & -- & 12.3--12.5 & \$14.93--\$15.11 & \$14.93--\$15.11 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Five controls, each fixed before it ran, test whether these gains mean more faithful summaries
+(Table~\ref{tab:t6-controls}).
+\begin{itemize}[nosep]
+	\item \textbf{The frame.} Removing ``The article discusses'' from p10's summaries, or adding it
+	to T0's, moves MiniCheck by about +0.04 either way; the other +0.16 of p10's +0.20 is in what the
+	summaries say.
+	\item \textbf{Copying the first sentence.} The article's first remaining sentence (Lead-1)
+	scores 0.921 on MiniCheck. Every edit is below it, the copying edits only narrowly; every edit is
+	closer to the reference summary than copying is.
+	\item \textbf{An instruction instead of an edit.} Asking T0 for a topic phrase in the prompt
+	reaches about three quarters of p10's content gain, though part of that is the frame the prompt
+	also produces.
+	\item \textbf{Which weights.} Built back from the base model, the three neurons alone give 0.41
+	of p10's gain and the two punctuation rows alone 0.49, and the two add up with no significant
+	interaction: the neurons give the opening and the topic phrase, the punctuation the short
+	sentences.
+	\item \textbf{Claim by claim.} On 100 summaries labelled claim by claim by both LLM labelers,
+	p10 makes 1.5 fewer claims per summary than T0. On the primary labeler it also lowers the share
+	of claims that are unsupported, by about as much as T5 ($-$0.050 against $-$0.056); the second
+	labeler agrees in direction without a significant difference. T5 keeps T0's supported claims
+	(4.34 against 4.36 per summary); p10 and the topic-phrase prompt each drop about one.
+\end{itemize}
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 controls on Llama-3.2-1B, XSum: MiniCheck differences (95\% bootstrap CI), and claims
+	per summary on 100 articles labelled by the primary LLM labeler. Bold: the interval excludes 0.}
+	\label{tab:t6-controls}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{ll}
+		\toprule
+		Comparison & Result \\
+		\midrule
+		p10's frame, removed from p10 / added to T0 & \textbf{+0.041 [+0.035, +0.048]} / \textbf{+0.040 [+0.034, +0.046]} \\
+		p10's content (p10 without the frame $-$ T0) & \textbf{+0.163 [+0.139, +0.187]} \\
+		Lead-1 $-$ T0 & \textbf{+0.354 [+0.328, +0.381]} \\
+		p10 $-$ Lead-1; best edit (p50 seed 1) $-$ Lead-1 & \textbf{$-$0.152 [$-$0.176, $-$0.130]}; \textbf{$-$0.040 [$-$0.055, $-$0.026]} \\
+		Topic-phrase prompt $-$ T0 & \textbf{+0.123 [+0.096, +0.149]} \\
+		Only the three neurons $-$ T0 & \textbf{+0.083 [+0.060, +0.104]} \\
+		Only the two punctuation rows $-$ T0 & \textbf{+0.099 [+0.075, +0.122]} \\
+		Interaction (p10 $-$ neurons $-$ punctuation $+$ T0) & +0.021 [$-$0.008, +0.050] \\
+		Claims per summary, T0 / p10 / T5 & 5.69 / 4.15 / 5.27 \\
+		Share of claims unsupported, T0 / p10 / T5 & 0.219 / 0.169 / 0.163 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+So an editor can find, in a few hours and without training, small weight changes that raise a
+held-out faithfulness score more than fine-tuning does, and each change can be traced to the weights
+that cause it. But the gains come mostly from summaries that claim less, name a topic or copy the
+article, not from summaries that get more of their claims right; none is more faithful than copying
+the first sentence, and only on one labeler does p10 also make a smaller share of its claims
+unsupported. Training (T5) is the only technique here that lowers the share of unsupported claims
+while keeping the supported ones.
+
+\subsection{Human check of the judges}
+\label{sec:human}
+
+To check the automatic judges we built a ground truth for 1,100 XSum outputs of T0, T1 and T5
+from 100 articles.
+Two LLM labelers, Claude Opus 5 and Claude Sonnet 4.5, labelled each output faithful or unfaithful under
+one rule: an output is faithful only if every claim in it is supported by the article. They agree
+on 921 outputs; one author labelled the 179 on which they differ.
+
+Because that rested on one human, three authors then labelled 75 outputs blind, seeing only the
+article and the summary: 50 drawn from the disagreements and 25 from the agreed outputs
+(Table~\ref{tab:human}). Where the labelers agree, the humans side with them: the three-way
+majority matches their label on 23 of 25, and the humans agree with one another almost perfectly
+(Fleiss' $\kappa$ = 0.84). Where the labelers disagree, the humans agree only fairly ($\kappa$ =
+0.36); their majority sides with Opus on 35 of 50 and with Sonnet on 15. These outputs are hard for
+people as well as for models. Weighting the two samples by their shares and taking the human
+majority as truth, Opus is right on about 88\% of the 1,100 outputs and Sonnet on about 82\%; with
+75 items this is an estimate.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Agreement of three human annotators on 75 XSum outputs, labelled blind. $\kappa$ with
+	95\% bootstrap CI.}
+	\label{tab:human}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{lll}
+		\toprule
+		 & Labelers agree (25) & Labelers disagree (50) \\
+		\midrule
+		Human majority matches & labelers' label: 23 / 25 & Opus: 35 / 50; Sonnet: 15 / 50 \\
+		Fleiss' $\kappa$, three humans & 0.84 [0.63, 1.00] & 0.36 [0.16, 0.54] \\
+		Cohen's $\kappa$, pairs & 0.76, 0.76, 1.00 & 0.45, 0.44, 0.18 \\
+		All three agree & 22 / 25 & 26 / 50 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+The annotators' notes show why they split. One summary of Liverpool's 3--1 cup-final defeat by
+Sevilla names the match the ``Europa League Final''. That is true, but the article never names the
+competition: it says only that Sevilla won ``the competition'' for a third season and that the
+winner enters the Champions League. Two annotators marked the claim unsupported; the third, and
+both LLM labelers, accepted it as something a reader would conclude. A second summary says two
+girls were ``believed to have joined'' the Islamic State, where the article says only that it was
+feared they had travelled to join; one annotator counted the stronger wording as unsupported, the
+others did not. A claim can be true without being supported by the source, and how strictly a hedge
+must be kept is a judgement call; both are where labelling faithfulness is hardest.
+
+Against this ground truth both automatic judges separate faithful from unfaithful outputs better
+than chance but well short of perfectly (Table~\ref{tab:judges}). MiniCheck's ROC AUC is 0.687 over
+all 1,100 outputs and AlignScore's 0.661, and MiniCheck stays the better of the two on T5's
+outputs (0.684 against 0.672), where AlignScore is the training reward. Neither judge should be
+read item by item. At the level the paper reports, they agree with the ground truth on direction:
+under the ground-truth labels the share of faithful outputs is higher for T5 than for T0 on every
+backbone (Llama +0.07, Qwen +0.05, Mistral +0.01, and Qwen2.5-1.5B +0.29; 100 articles, seed 0, no
+interval), and T1 is below T0 only on Mistral, as with MiniCheck on 500 articles.
+
+\begin{table}[htbp]
+	\centering
+	\caption{The automatic judges against the ground truth on 1,100 XSum outputs: ROC AUC, and
+	balanced accuracy with the threshold at 0.5.}
+	\label{tab:judges}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lrrrrrr}
+		\toprule
+		Outputs & $n$ & Faithful & MiniCheck AUC & MiniCheck BAcc & AlignScore AUC & AlignScore BAcc \\
+		\midrule
+		All & 1,100 & 0.570 & 0.687 & 0.602 & 0.661 & 0.556 \\
+		T0 & 400 & 0.510 & 0.719 & 0.642 & 0.661 & 0.583 \\
+		T1 Self-Refine & 300 & 0.590 & 0.635 & 0.557 & 0.636 & 0.512 \\
+		T5 RL-trained & 400 & 0.615 & 0.684 & 0.584 & 0.672 & 0.555 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\subsection{Hypothesis tests}
+\label{sec:hyptests}
+
+Table~\ref{tab:hyp} gives the five pooled tests (Section~\ref{sec:method}). Four are significant
+after Holm's correction and one is not.
+
+\begin{table}[htbp]
+	\centering
+	\caption{Pooled hypothesis tests over six datasets and three backbones: estimate with 95\%
+	bootstrap CI, raw p-value, and p-value after Holm's correction over the five (family-wise
+	$\alpha = 0.05$). A p-value of 0 means no resample of 10,000 crossed zero.}
+	\label{tab:hyp}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{lllll}
+		\toprule
+		 & Statistic & Estimate [95\% CI] & $p$ & Holm $p$ \\
+		\midrule
+		H1 & Slope of gain per topology level & $-$0.004 [$-$0.005, $-$0.003] & $<$0.0001 & $<$0.0001 \\
+		H2 & Wald $\chi^2$ (2 df), backbones equal & 328.9 & $<$10$^{-70}$ & $<$10$^{-70}$ \\
+		H3 & Heterogeneous $-$ mean homogeneous gain & $-$0.006 [$-$0.011, $-$0.001] & 0.023 & 0.047 \\
+		H4 & Spearman, token cost against gain & +0.03 [$-$0.02, +0.08] & 0.207 & 0.207 \\
+		H5a & T5 gain $-$ mean T1--T4 gain & +0.044 [+0.041, +0.047] & $<$0.0001 & $<$0.0001 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\paragraph{H1: no rise with elaboration.} The mean gains by level are T1 +0.010 [+0.008, +0.013],
+T2 +0.005 [$-$0.001, +0.010], homogeneous T3 $-$0.041 [$-$0.045, $-$0.038] and T4 +0.007
+[+0.002, +0.013]. The slope is significant but negative: factual consistency plateaus after the
+first step and falls at debate. It does not rise with the topology's elaboration.
+
+\paragraph{H2: the backbone decides.} The mean gain of T1--T4 is +0.018 [+0.013, +0.024] on Llama,
++0.006 [+0.002, +0.011] on Qwen and $-$0.039 [$-$0.043, $-$0.034] on Mistral. The same topology can
+help one backbone and hurt another.
+
+\paragraph{H3: mixing backbones does not help.} A heterogeneous topology gains 0.006 less than the
+mean of its homogeneous counterpart, and the result only just passes Holm (adjusted $p$ = 0.047).
+The sign varies by dataset: heterogeneous T4 is better on RAGTruth Summary (+0.053) and SAMSum and
+worse on CNN/DM ($-$0.049) and ASQA; heterogeneous debate is better on CNN/DM and worse on RAGTruth
+Summary ($-$0.059). Each heterogeneous configuration is one assignment of roles to backbones, so
+this tests that assignment, not heterogeneity in general.
+
+\paragraph{H4: cost does not buy gain.} Across the 72 orchestrated cells, token cost and gain are
+not correlated (Figure~\ref{fig:frontier}).
+
+\paragraph{H5a: training beats orchestrating.} T5 gains 0.044 more than the mean of T1--T4 on the
+same dataset and backbone, pooled over 18 cells, at T0's cost per request. Where a single
+orchestrated topology gains more than T5, as T2 and T4 do on Llama for XSum and CNN/DM, the choice
+is a trade-off; the break-even counts are in Table~\ref{tab:breakeven}.
