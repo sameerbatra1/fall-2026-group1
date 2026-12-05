@@ -2,9 +2,10 @@
 
 Computes the same metrics as the EDA_*_v2.ipynb notebooks (length distributions, length
 retention %, abstractiveness, extractive fragment coverage/density, data integrity checks,
-outlier examples, optional lead bias) and renders every result as a self-descriptive PNG
-under ``eda/fig/<dataset>/`` — histograms, one scatter plot, and tables rendered as images —
-so the whole report can be dropped into slides without re-running anything.
+outlier examples, optional lead bias) and renders every result as a self-descriptive vector
+figure under ``eda/fig/<dataset>/`` — histograms, one scatter plot, and tables rendered as
+figures — so the whole report can be dropped into slides or the paper without re-running
+anything. Every figure is written once per format in ``FIG_FORMATS`` (SVG and PDF).
 
 Usage:
     python eda/run_eda.py --dataset xsum
@@ -30,6 +31,8 @@ from datasets import Dataset, load_dataset
 from factagent_bench.config import DataConfig
 
 FIG_ROOT = Path(__file__).parent / "fig"
+# Every figure is saved once in each of these formats; the one place to change the output type.
+FIG_FORMATS = ("svg", "pdf")
 
 
 @dataclass(frozen=True)
@@ -72,6 +75,15 @@ DATASETS: dict[str, DatasetSpec] = {
 # ---------------------------------------------------------------------------
 
 
+def save_figure(fig: plt.Figure, path: Path, **savefig_kwargs) -> None:
+    """Save ``fig`` as ``path`` with each suffix in ``FIG_FORMATS``, then close it."""
+    for fmt in FIG_FORMATS:
+        out = path.with_suffix(f".{fmt}")
+        fig.savefig(out, format=fmt, **savefig_kwargs)
+        print(f"  wrote {out}")
+    plt.close(fig)
+
+
 def save_hist(series: pd.Series, title: str, xlabel: str, path: Path, bins: int = 50) -> None:
     fig, ax = plt.subplots(figsize=(7, 4.5))
     series.plot(kind="hist", bins=bins, ax=ax)
@@ -79,9 +91,7 @@ def save_hist(series: pd.Series, title: str, xlabel: str, path: Path, bins: int 
     ax.set_xlabel(xlabel)
     ax.set_ylabel("count")
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
-    print(f"  wrote {path}")
+    save_figure(fig, path, dpi=150)
 
 
 def save_scatter(df: pd.DataFrame, x: str, y: str, title: str, xlabel: str, ylabel: str, path: Path) -> None:
@@ -91,9 +101,7 @@ def save_scatter(df: pd.DataFrame, x: str, y: str, title: str, xlabel: str, ylab
     ax.set_xlabel(xlabel)
     ax.set_ylabel(ylabel)
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
-    plt.close(fig)
-    print(f"  wrote {path}")
+    save_figure(fig, path, dpi=150)
 
 
 def save_table(
@@ -181,9 +189,7 @@ def save_table(
         ax.plot([x, x], [0, table_top], color="gray", linewidth=0.6)
 
     fig.tight_layout()
-    fig.savefig(path, dpi=150, bbox_inches="tight", pad_inches=0.2)
-    plt.close(fig)
-    print(f"  wrote {path}")
+    save_figure(fig, path, dpi=150, bbox_inches="tight", pad_inches=0.2)
 
 
 def describe_table(series: pd.Series, value_label: str, percentiles=(0.05, 0.25, 0.5, 0.75, 0.95)) -> pd.DataFrame:
@@ -321,7 +327,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         integrity,
         f"{spec.key}: data quality & integrity (n={len(test_df):,} test rows)",
-        out_dir / "01_integrity_table.png",
+        out_dir / "01_integrity_table",
         col_widths=[0.7, 0.3],
     )
 
@@ -330,13 +336,13 @@ def run(spec: DatasetSpec) -> None:
         test_df[f"{SRC}_words"],
         f"{spec.key}: {src_name} length (words)",
         "words",
-        out_dir / "02_source_length_hist.png",
+        out_dir / "02_source_length_hist",
     )
     save_hist(
         test_df[f"{SUM}_words"],
         f"{spec.key}: summary length (words)",
         "words",
-        out_dir / "03_summary_length_hist.png",
+        out_dir / "03_summary_length_hist",
     )
     length_stats = pd.DataFrame(
         {
@@ -348,7 +354,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         length_stats,
         f"{spec.key}: length statistics (words)",
-        out_dir / "04_length_stats_table.png",
+        out_dir / "04_length_stats_table",
         col_widths=[0.34, 0.33, 0.33],
     )
 
@@ -359,12 +365,12 @@ def run(spec: DatasetSpec) -> None:
         test_df["retention_pct"],
         f"{spec.key}: summary length as % of {src_name} length",
         f"% of {src_name} retained",
-        out_dir / "05_retention_hist.png",
+        out_dir / "05_retention_hist",
     )
     save_table(
         describe_table(test_df["retention_pct"], "retention_%"),
         f"{spec.key}: length retention (%) statistics",
-        out_dir / "06_retention_stats_table.png",
+        out_dir / "06_retention_stats_table",
         col_widths=[0.5, 0.5],
         subtitle=(
             "retention_% = summary words ÷ source words × 100. Lower = more compression "
@@ -392,7 +398,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         abstractiveness_table,
         f"{spec.key}: abstractiveness (sample n={len(abstractiveness_sample):,})",
-        out_dir / "07_abstractiveness_table.png",
+        out_dir / "07_abstractiveness_table",
         col_widths=[0.6, 0.4],
         subtitle=(
             "new_words_% = share of summary words/word-pairs that don't appear anywhere in the "
@@ -411,14 +417,14 @@ def run(spec: DatasetSpec) -> None:
         frag_sample["coverage"],
         f"{spec.key}: extractive fragment coverage",
         "coverage (fraction of summary copied from source)",
-        out_dir / "08_coverage_hist.png",
+        out_dir / "08_coverage_hist",
         bins=30,
     )
     save_hist(
         frag_sample["density"],
         f"{spec.key}: extractive fragment density",
         "density (avg. squared fragment length)",
-        out_dir / "09_density_hist.png",
+        out_dir / "09_density_hist",
         bins=30,
     )
     cov_den_stats = pd.DataFrame(
@@ -431,7 +437,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         cov_den_stats,
         f"{spec.key}: extractive coverage/density statistics (sample n={len(frag_sample):,})",
-        out_dir / "10_coverage_density_stats_table.png",
+        out_dir / "10_coverage_density_stats_table",
         col_widths=[0.34, 0.33, 0.33],
         subtitle=(
             "coverage = share of the summary made of spans copied verbatim from the source. "
@@ -451,7 +457,7 @@ def run(spec: DatasetSpec) -> None:
         title=f"{spec.key}: length retention (%) vs. novel-unigram fraction",
         xlabel="length retention (%)",
         ylabel="novel unigrams in summary (fraction)",
-        path=out_dir / "11_retention_vs_novelty_scatter.png",
+        path=out_dir / "11_retention_vs_novelty_scatter",
     )
 
     # --- Outlier / pathological examples ---------------------------------------------------
@@ -478,7 +484,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         outlier_table(test_df, "retention_pct", 3, largest=False, fmt="{:.1f}%"),
         f"{spec.key}: lowest length retention (outliers)",
-        out_dir / "12_outliers_lowest_retention_table.png",
+        out_dir / "12_outliers_lowest_retention_table",
         col_widths=[0.15, 0.14, 0.37, 0.34],
         fig_width=13.0,
         subtitle=(
@@ -489,7 +495,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         outlier_table(test_df, "retention_pct", 3, largest=True, fmt="{:.1f}%"),
         f"{spec.key}: highest length retention (outliers)",
-        out_dir / "13_outliers_highest_retention_table.png",
+        out_dir / "13_outliers_highest_retention_table",
         col_widths=[0.15, 0.14, 0.37, 0.34],
         fig_width=13.0,
         subtitle=(
@@ -501,7 +507,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         outlier_table(abstractiveness_sample, "novel_unigram", 3, largest=True, fmt="{:.1%}"),
         f"{spec.key}: highest novelty (outliers)",
-        out_dir / "14_outliers_highest_novelty_table.png",
+        out_dir / "14_outliers_highest_novelty_table",
         col_widths=[0.15, 0.14, 0.37, 0.34],
         fig_width=13.0,
         subtitle=(
@@ -513,7 +519,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         outlier_table(frag_sample, "density", 3, largest=True, fmt="{:.1f}"),
         f"{spec.key}: highest extractive density (outliers)",
-        out_dir / "15_outliers_highest_density_table.png",
+        out_dir / "15_outliers_highest_density_table",
         col_widths=[0.15, 0.14, 0.37, 0.34],
         fig_width=13.0,
         subtitle=(
@@ -525,7 +531,7 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         outlier_table(frag_sample, "density", 3, largest=False, fmt="{:.1f}"),
         f"{spec.key}: lowest extractive density (outliers)",
-        out_dir / "16_outliers_lowest_density_table.png",
+        out_dir / "16_outliers_lowest_density_table",
         col_widths=[0.15, 0.14, 0.37, 0.34],
         fig_width=13.0,
         subtitle=(
@@ -553,11 +559,12 @@ def run(spec: DatasetSpec) -> None:
     save_table(
         lead_table,
         f"{spec.key}: lead bias (optional, secondary signal)",
-        out_dir / "17_lead_bias_table.png",
+        out_dir / "17_lead_bias_table",
         col_widths=[0.5, 0.5],
     )
 
-    print(f"  done: {len(list(out_dir.glob('*.png')))} figures written to {out_dir}")
+    n_figures = len(list(out_dir.glob(f"*.{FIG_FORMATS[0]}")))
+    print(f"  done: {n_figures} figures x {len(FIG_FORMATS)} formats written to {out_dir}")
 
 
 def main() -> None:
