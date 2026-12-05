@@ -1,0 +1,33 @@
+\refstepcounter{section}\section*{Appendix~\thesection: Prompts}
+\label{app:prompts}
+
+These are T0's prompts, one per dataset. T5 is trained and evaluated on the same prompts. Each is
+sent as one user message with no system message: the instruction, a blank line, then the item. The
+prompts of the T1--T4 roles (feedback, critique, debate, planning and verification) are in the
+repository, in \texttt{src/component/factagent\_bench/agents/}.
+
+\paragraph{XSum} \emph{Summarize the following article in one sentence:}
+
+\paragraph{CNN/DailyMail} \emph{Summarize the following article in three sentences:}
+
+\paragraph{SAMSum} \emph{Generate a summary of the following dialogue snippet:} (the zero-shot
+wording of \citealp{ramprasad-etal-2024-analyzing}).
+
+\paragraph{ASQA} ALCE's instruction \citep{gao-etal-2023-enabling}, verbatim, with two of its four
+worked examples drawn per run from the run seed and sent as earlier chat turns:
+\begin{quote}\small
+\emph{Instruction: Write an accurate, engaging, and concise answer for the given question using only
+the provided search results (some of which might be irrelevant) and cite them properly. Use an
+unbiased and journalistic tone. Always cite for any factual claim. When citing several search
+results, use [1][2][3]. Cite at least one document and at most three documents in each sentence. If
+multiple documents support the sentence, only cite a minimum sufficient subset of the documents.}
+\end{quote}
+The instruction is followed by \texttt{Question:} and the question, then the five passages, one per
+line, as \texttt{Document [$n$](Title: \ldots): \ldots}.
+
+\paragraph{RAGTruth} RAGTruth's released prompt for each item, sent unchanged; all 150 test items of
+each task follow one template. QA: \emph{Briefly answer the following question:} [question]
+\emph{Bear in mind that your response should be strictly based on the following} [number]
+\emph{passages:} [passages] \emph{In case the passages do not contain the necessary information to
+answer the question, please reply with: ``Unable to answer based on given passages.'' output:}
+Summary: \emph{Summarize the following news within} [$n$] \emph{words:} [article] \emph{output:}

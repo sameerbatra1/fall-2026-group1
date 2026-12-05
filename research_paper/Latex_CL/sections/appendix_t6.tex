@@ -1,0 +1,80 @@
+\refstepcounter{section}\section*{Appendix~\thesection: T6 Details}
+\label{app:t6}
+
+This appendix gives the cost of each T6 edit (Table~\ref{tab:t6-cost}) and the five controls behind
+Section~\ref{sec:t6} (Table~\ref{tab:t6-controls}). Each edit changes a small part of the model
+(22,512 weights for p10), and the 25-pass gain disappears when length is held fixed
+(Table~\ref{tab:t6}).
+
+\begin{table}[htbp]
+	\centering
+	\caption{What each T6 edit and each T5 fine-tune of Llama-3.2-1B cost. Editor calls are priced at
+	Claude Opus 5's list prices (\$5 per million input tokens and \$25 per million output tokens;
+	cache writes at 1.25 times and cache reads at 0.1 times the input price). Instance time is the
+	single-A10G AWS g5.2xlarge, on demand in us-east-1, at \$1.212 per hour, for the hours the editor
+	worked, forward passes included. A T5 fine-tune is its training GPU-hours at the same rate; it
+	needs no editor calls. Totals are summed before rounding, so a total can differ by a cent from the
+	sum of its rounded parts.}
+	\label{tab:t6-cost}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lllll}
+		\toprule
+		Edit & Editor calls & Instance hours & Instance cost & Total \\
+		\midrule
+		p10 & \$16.41 & 2.27 & \$2.75 & \$19.15 \\
+		p25 & \$28.77 & 4.97 & \$6.02 & \$34.79 \\
+		p50, seed 0 & \$26.15 & 4.26 & \$5.16 & \$31.31 \\
+		p50, seed 1 & \$20.71 & 2.76 & \$3.34 & \$24.05 \\
+		p50, seed 2 & \$23.31 & 3.59 & \$4.36 & \$27.67 \\
+		\midrule
+		T5, per fine-tune (3 seeds) & -- & 12.3--12.5 & \$14.93--\$15.11 & \$14.93--\$15.11 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Five controls, each fixed before it ran, test whether these gains mean more faithful summaries
+(Table~\ref{tab:t6-controls}).
+\begin{itemize}[nosep]
+	\item \textbf{The frame.} Removing ``The article discusses'' from p10's summaries, or adding it
+	to T0's, moves MiniCheck by about +0.04 either way; the other +0.16 of p10's +0.20 is in what the
+	summaries say.
+	\item \textbf{Copying the first sentence.} The article's first remaining sentence (Lead-1)
+	scores 0.921 on MiniCheck. Every edit is below it, the copying edits only narrowly; every edit is
+	closer to the reference summary than copying is.
+	\item \textbf{An instruction instead of an edit.} Asking T0 for a topic phrase in the prompt
+	reaches about three quarters of p10's content gain, though part of that is the frame the prompt
+	also produces.
+	\item \textbf{Which weights.} Built back from the base model, the three neurons alone give 0.41
+	of p10's gain and the two punctuation rows alone 0.49, and the two add up with no significant
+	interaction: the neurons give the opening and the topic phrase, the punctuation the short
+	sentences.
+	\item \textbf{Claim by claim.} On 100 summaries labelled claim by claim by both LLM labelers,
+	p10 makes 1.5 fewer claims per summary than T0. On the primary labeler it also lowers the share
+	of claims that are unsupported, by about as much as T5 ($-$0.050 against $-$0.056); the second
+	labeler agrees in direction without a significant difference. T5 keeps T0's supported claims
+	(4.34 against 4.36 per summary); p10 and the topic-phrase prompt each drop about one.
+\end{itemize}
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 controls on Llama-3.2-1B, XSum: MiniCheck differences (95\% bootstrap CI), and claims
+	per summary on 100 articles labelled by the primary LLM labeler. Bold: the interval excludes 0.}
+	\label{tab:t6-controls}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{ll}
+		\toprule
+		Comparison & Result \\
+		\midrule
+		p10's frame, removed from p10 / added to T0 & \textbf{+0.041 [+0.035, +0.048]} / \textbf{+0.040 [+0.034, +0.046]} \\
+		p10's content (p10 without the frame $-$ T0) & \textbf{+0.163 [+0.139, +0.187]} \\
+		Lead-1 $-$ T0 & \textbf{+0.354 [+0.328, +0.381]} \\
+		p10 $-$ Lead-1; best edit (p50 seed 1) $-$ Lead-1 & \textbf{$-$0.152 [$-$0.176, $-$0.130]}; \textbf{$-$0.040 [$-$0.055, $-$0.026]} \\
+		Topic-phrase prompt $-$ T0 & \textbf{+0.123 [+0.096, +0.149]} \\
+		Only the three neurons $-$ T0 & \textbf{+0.083 [+0.060, +0.104]} \\
+		Only the two punctuation rows $-$ T0 & \textbf{+0.099 [+0.075, +0.122]} \\
+		Interaction (p10 $-$ neurons $-$ punctuation $+$ T0) & +0.021 [$-$0.008, +0.050] \\
+		Claims per summary, T0 / p10 / T5 & 5.69 / 4.15 / 5.27 \\
+		Share of claims unsupported, T0 / p10 / T5 & 0.219 / 0.169 / 0.163 \\
+		\bottomrule
+	\end{tabular}
+\end{table}

@@ -55,27 +55,25 @@
 
 	\newpage
 	\begin{abstract}
-	    Multi-agent orchestration is reported to reduce hallucination, but the evidence comes from
-	    GPT-3.5- and GPT-4-class models, and every extra round is paid on every request.
-	    FactAgent-Bench compares a single agent (T0), Self-Refine (T1), Critique-Revise (T2),
-	    debate (T3), a planner--executor--verifier pipeline (T4) and a single agent trained once
-	    with GRPO for factual consistency (T5), on three 7--8B open-weight backbones and a
-	    1.5B model, over frozen 500-item samples with three seeds, scoring every output with a
-	    held-out factual-consistency judge (MiniCheck) and recording its token cost.
-	    Over six datasets (XSum, CNN/DailyMail, SAMSum, ASQA, and RAGTruth's QA and Summary
-	    tasks, which no topology or adapter was tuned or trained on), T5 improves MiniCheck over T0
-	    in 21 of its 24 cells at T0's cost per request. No orchestrated topology
-	    gains in more than 8 of 18 cells, at 1.4 to 88 times T0's tokens. In pooled tests corrected
-	    for multiple comparisons, factual consistency does not rise as the topology grows more
-	    elaborate, and debate never improves it; the benefit of orchestration depends on the
-	    backbone; giving each role its own backbone does not help; extra tokens do not buy extra
-	    gain; and T5 gains 0.044 more than the average orchestrated topology. RL helps the 1.5B
-	    model five times more than the 7B (+0.162 against +0.031 on XSum), lifting it above the
-	    untrained 7B. In an exploratory seventh condition (T6), a frontier model edits the weights
-	    of Llama-3.2-1B directly; four of five edits raise MiniCheck more than T5 does on that
-	    model, but mostly because the summaries claim less, name a topic or copy the article, not
-	    because more of their claims are correct. At this scale, training once is the better buy than orchestrating on every
-	    request.
+	    Multi-agent orchestration is reported to reduce hallucination, but the evidence comes mostly
+	    from GPT-3.5- and GPT-4-class models, and every extra round is paid on every request. We
+	    compare a single agent (T0), Self-Refine (T1), Critique-Revise (T2), debate (T3), a
+	    planner--executor--verifier pipeline (T4) and a single agent trained once with GRPO for
+	    factual consistency (T5) on three 7--8B open-weight backbones and a 1.5B model, over frozen
+	    500-item samples (150 on RAGTruth) of six datasets with three seeds, scoring every output with a held-out judge
+	    (MiniCheck) and recording its token cost. T5 improves MiniCheck over T0 in 21 of its 24 cells
+	    at T0's cost per request (16 of 18 with either of its two RAGTruth adapters alone); no
+	    orchestrated topology gains in more than 8 of 18 cells, at 1.4 to 88 times T0's tokens. The
+	    benefit of orchestration depends on the backbone, debate as we ran it never helps, and extra
+	    tokens do not buy extra gain. Pooled, T5 gains 0.044 more than the average orchestrated
+	    topology, an average that includes debate and Mistral (each adapter is a single fine-tune, so
+	    training variance is not in the interval). RL helps the 1.5B model five times more than the
+	    7B. In an exploratory condition (T6), a frontier model edits a 1B model's weights; four of
+	    five edits raise MiniCheck more than T5 does on that model, but mostly because the summaries
+	    claim less, not because more of their claims are correct. With the prompts and training
+	    recipe used here, training once is the more consistent choice but not the strongest
+	    everywhere: in 9 of 18 cells, mostly on Llama and RAGTruth, a prompted topology's point
+	    estimate is higher.
 	\end{abstract}
 	\vfill
 \end{titlepage}
@@ -90,14 +88,16 @@ time by letting language models critique and revise their own outputs or each ot
 \citep{madaan2023selfrefine,shinn2023reflexion,gou2024critic,du2024debate,chan2024chateval}.
 Another optimizes factual consistency directly at training time
 \citep{roit-etal-2023-factually}. Nearly all of the orchestration evidence comes from
-GPT-3.5- and GPT-4-class models (Table~\ref{tab:scale}).
+GPT-3.5- and GPT-4-class models (Table~\ref{tab:scale}), and below that scale it is mixed:
+Self-Refine and Reflexion broke down on Vicuna-13B and starchat-beta, while CRITIC, with external
+tools, still improved LLaMA-2 7B \citep{gou2024critic}.
 
-FactAgent-Bench tests whether these gains transfer to three 7--8B open-weight instruction-tuned
+Our benchmark, FactAgent-Bench, tests whether these gains transfer to three 7--8B open-weight instruction-tuned
 models (Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3 and Qwen2.5-7B-Instruct), quantized and
 served on one NVIDIA A10G. It compares six conditions: a single agent (T0), Self-Refine (T1),
 Critique-Revise (T2), multi-agent debate (T3), a planner--executor--verifier pipeline (T4), and a
 single agent trained with GRPO for factual consistency (T5). All six run on the same frozen
-evaluation samples, scored by the same validated metrics, with token cost and latency recorded
+evaluation samples, scored by the same metrics, validated on XSum, with token cost and latency recorded
 for every example. To test whether the effect of training depends on model size, T5 is
 also trained on a small model, Qwen2.5-1.5B-Instruct, with its own T0 baseline. A seventh,
 exploratory condition (T6) asks whether training can be matched without any gradient step: a
@@ -106,15 +106,19 @@ frontier model edits the weights of Llama-3.2-1B-Instruct directly.
 \paragraph{Contributions.}
 \begin{enumerate}[nosep]
 	\item A controlled benchmark of six topologies on the same frozen samples, backbones, decoding
-	settings and validated metrics, with token cost and latency recorded for every model call.
+	settings and metrics (validated on XSum), with token cost and latency recorded for every model call.
 	\item Evidence that a GRPO-trained single agent (T5) improves factual consistency in 21 of its
-	24 dataset--backbone cells, including every backbone on XSum, at the single agent's cost per
-	request, and that the gain is largest on the smallest model. On the claim-checked XSum samples
-	it makes fewer unsupported claims of every common error type while keeping its supported ones
+	24 dataset--backbone cells (16 of 18 with either of its two RAGTruth adapters alone), including
+	every backbone on XSum, at the single agent's cost per request, and that the gain is largest on
+	the smallest model. It is not the strongest condition everywhere: in 9 of 18 cells a prompted
+	topology's point estimate is higher, by more than 0.02 in four cells on Llama and two on
+	RAGTruth with Qwen. On the claim-checked XSum samples
+	it makes fewer unsupported claims, above all less content that is not in the article, while
+	keeping its supported ones
 	(Sections~\ref{sec:t6} and~\ref{sec:errors}).
 	\item Evidence that inference-time orchestration at this scale is backbone-dependent and
 	expensive: its mean gain is positive on Llama, smaller on Qwen and negative on Mistral; debate
-	never helps, whether its roles share one backbone or use three; and across topologies a larger
+	as we ran it (two debaters, two rounds, no personas) never helps, whether its roles share one backbone or use three; and across topologies a larger
 	token budget does not bring a larger gain.
 	\item Exploratory evidence (T6) that editing a 1B model's weights directly can raise a held-out
 	faithfulness score more than training does without the summaries' claims becoming more correct,
@@ -148,7 +152,7 @@ excludes zero on the held-out headline metric, MiniCheck. Cost is a reported res
 telemetry: every run records the prompt and completion tokens and the wall-clock time of every
 model call.
 
-\paragraph{Hypotheses.} The proposal pre-registered five confirmatory questions:
+\paragraph{Hypotheses.} Five confirmatory questions were fixed before any run:
 \begin{itemize}[nosep]
 	\item[\textbf{H1}] Does factual consistency improve as the topology grows more elaborate, from
 	T0 through T4, or does it plateau or reverse?
@@ -159,7 +163,7 @@ model call.
 	\item[\textbf{H5a}] Does training once (T5) beat orchestrating on every request, and after how
 	many requests does training become the cheaper choice?
 \end{itemize}
-\paragraph{Exploratory questions.} Two further questions were added after the proposal and are
+\paragraph{Exploratory questions.} Two further questions were added later and are
 reported as exploratory, outside the confirmatory set: whether the gain from training depends on
 model size (the small-model arm, Section~\ref{sec:small}), and whether editing a model's weights
 directly, with no gradient step, can match training (T6, Section~\ref{sec:t6}).
@@ -170,73 +174,35 @@ directly, with no gradient step, can match training (T6, Section~\ref{sec:t6}).
 
 \subsection{Inference-time self-correction and multi-agent orchestration}
 
-\paragraph{Self-Refine.}
-\citet{madaan2023selfrefine} propose Self-Refine, in which a single language model generates an
-output, writes feedback on it, and revises it using that feedback, iterating until a task-specific
-stopping criterion is met or for at most four iterations. Both the feedback and the refinement
-steps are few-shot prompts, so the method needs no training data, fine-tuning or reinforcement
-learning. Across seven tasks, from dialogue response generation and code optimization to math
-reasoning, Self-Refine improved GPT-3.5, ChatGPT and GPT-4 outputs by about 20\% absolute on
-average over one-step generation. When the authors instantiated it with the weaker Vicuna-13B,
-the model could not reliably produce feedback in the required format and, even given oracle
-feedback, often repeated its output instead of refining it.
-Self-Refine is our T1. We test it on 7--8B models, the regime where that weaker-model failure is
-the open question, and on factual consistency in summarization and grounded QA, which are not
-among its seven tasks.
+\paragraph{Self-correction.} Self-Refine \citep{madaan2023selfrefine} has one model generate an
+output, write feedback on it and revise it, for at most four iterations, with few-shot prompts and
+no training. Over seven tasks it improved GPT-3.5, ChatGPT and GPT-4 by about 20\% absolute on
+average, but Vicuna-13B could not produce feedback in the required format and, even given oracle
+feedback, often repeated its output. Reflexion \citep{shinn2023reflexion} stores a verbal
+reflection after each trial and conditions the next attempt on it. It reached 91\% pass@1 on
+HumanEval against 80\% for GPT-4, gave no gain on the smaller starchat-beta, and its authors call
+self-correction an emergent quality of larger models. CRITIC \citep{gou2024critic} has a frozen
+model check its output with external tools (web search, a code interpreter, a toxicity API) and
+revise it from the tool feedback. With ChatGPT it gained 7.7 F1 points on three QA datasets and
+7.0\% absolute on three math datasets. It also helps LLaMA-2 7B: over chain-of-thought prompting,
+CRITIC gains 10.2, 5.5 and 4.8 exact-match points on AmbigNQ, TriviaQA and HotpotQA, and over
+program-of-thought 2.0, 0.3 and 4.7 points on GSM8K, SVAMP and TabMWP (their Tables~8 and~9).
+Without tools the same 7B model gains little or loses: 32.0 exact match on AmbigNQ, against 35.0
+for plain prompting. Self-Refine is our T1, and CRITIC's verify-then-correct loop is our T2, whose
+tool is an NLI check against the source document rather than web search.
 
-\paragraph{Reflexion.}
-\citet{shinn2023reflexion} improve language agents across repeated trials without updating model
-weights. After each attempt the agent writes a verbal reflection on the task feedback and stores
-it in an episodic memory that conditions its next attempt. The feedback can be scalar or free-form,
-and external or self-generated. Reflexion improved decision-making on ALFWorld, multi-hop
-question answering on HotPotQA, and Python programming on HumanEval, where it reached 91\% pass@1
-against 80\% for GPT-4. On the smaller starchat-beta model it gave no gain on HumanEval, and the
-authors conclude that the ability to specify self-corrections is an emergent quality of stronger,
-larger models.
-FactAgent-Bench tests that conclusion on grounded summarization and QA at 7--8B scale, where no
-external success signal is available between rounds, only the source document.
-
-\paragraph{CRITIC.}
-\citet{gou2024critic} propose CRITIC, in which a frozen language model checks its own output by
-calling external tools and then revises it using the tool feedback, repeating this
-verify-then-correct step. The tools are a web search for free-form question answering, a code
-interpreter for mathematical program synthesis, and the Perspective API for toxicity reduction.
-With ChatGPT, CRITIC gave a 7.7-point F1 gain across three QA datasets, 7.0\% absolute gains on
-three math datasets and a 79.2\% reduction in toxicity probability, and the paper also reports
-LLaMA-2 7B, 13B and 70B results. Its ablation without tools shows that relying on the model's own
-critique gives only modest gains or even degrades performance.
-Our T2 (Critique-Revise) adopts CRITIC's verify-then-correct structure with a dedicated Critic role.
-Its optional tool is an NLI entailment check against the source document rather than web search,
-so the critique is grounded in the same evidence the output is scored against.
-
-\paragraph{Multi-agent debate.}
-\citet{du2024debate} have several instances of a language model each propose an answer, read the
-other instances' answers, and update their own over several rounds until they converge on a common
-answer. Using gpt-3.5-turbo with three agents and two rounds, debate improved reasoning on
-arithmetic, GSM8K and chess. It also improved factual accuracy on a new benchmark of
-computer-scientist biographies, on MMLU, and on chess-move validity, compared with both a single
-agent and a single agent with reflection. More agents and more rounds gave further gains, though
-the authors limited both because of computational expense. They also note that debate can
-converge on an answer that is still incorrect.
-Our T3 follows this design with a judge that aggregates the final round. We ask whether the gain
-survives when every debater is a 7--8B model, and whether debaters drawn from three different
-model families do better than three copies of one model.
-
-\paragraph{ChatEval.}
-\citet{chan2024chateval} apply multi-agent debate to evaluation. ChatEval is a team of language-model
-referees, each given a different persona, who discuss candidate responses before scoring them.
-With GPT-4 and ChatGPT on FairEval (open-ended question answering) and Topical-Chat (dialogue
-response generation), ChatEval aligned with human judgments better than single-agent evaluators.
-The authors compare several communication strategies and find that diverse role prompts are
-essential: giving every agent the same role description degrades performance.
-FactAgent-Bench uses debate to produce outputs rather than to judge them. Its heterogeneous
-condition varies the underlying model family instead of the persona prompt, which tests a
-different source of diversity. ReConcile \citep{chen-etal-2024-reconcile} also draws its
-discussants from different model families (ChatGPT, Bard and Claude2, on seven reasoning
-benchmarks), and its authors report that ``the diversity originating from different models is
-critical to its superior performance''; H3 asks whether that holds for 7--8B models on factual
-consistency. Our debaters also share one prompt and take no personas, the setting in which
-ChatEval's referees did worse, so our results do not test persona-diverse debate
+\paragraph{Multi-agent debate.} \citet{du2024debate} have several copies of a model each answer,
+read the others' answers and update their own over several rounds. With three gpt-3.5-turbo agents
+and two rounds, debate improved arithmetic, GSM8K and chess reasoning, and factual accuracy on
+biographies and MMLU, over both a single agent and a single agent with reflection. More agents and
+rounds helped further, but the authors capped both because of computational expense, and debate
+can converge on a wrong answer. ChatEval \citep{chan2024chateval} uses debating GPT-4 and ChatGPT
+referees for evaluation and finds diverse personas essential: identical role prompts degrade it.
+ReConcile \citep{chen-etal-2024-reconcile} draws its discussants from different model families and
+reports that ``the diversity originating from different models is critical to its superior
+performance''. Our T3 follows Du et al., with a judge over the final round. Its heterogeneous
+condition varies the model family, as ReConcile does, not the persona; our debaters share one
+prompt and take no personas, so we do not test persona-diverse debate
 (Section~\ref{sec:limitations}).
 
 \begin{table}[ht]
@@ -248,7 +214,7 @@ Work & Intervention & Models evaluated \\
 \midrule
 \citet{madaan2023selfrefine} & Self-feedback and refinement & GPT-3.5, ChatGPT, GPT-4; Vicuna-13B could not follow the loop \\
 \citet{shinn2023reflexion} & Verbal reflection across trials & text-davinci-003, gpt-3.5-turbo, GPT-4; no gain on starchat-beta \\
-\citet{gou2024critic} & Tool-interactive critique & text-davinci-003, gpt-3.5-turbo; LLaMA-2 7B, 13B, 70B \\
+\citet{gou2024critic} & Tool-interactive critique & text-davinci-003, gpt-3.5-turbo; LLaMA-2 7B, 13B, 70B (gains at 7B with tools, not without) \\
 \citet{du2024debate} & Multi-agent debate & gpt-3.5-turbo \\
 \citet{chan2024chateval} & Multi-agent debate for evaluation & GPT-4, ChatGPT \\
 \citet{roit-etal-2023-factually} & RL with entailment reward & T5-Base, T5-Large, T5-XXL; T5-Base hacked the reward \\
@@ -257,201 +223,54 @@ Work & Intervention & Models evaluated \\
 FactAgent-Bench & All of the above, compared & Llama-3.1-8B, Mistral-7B-v0.3, Qwen2.5-7B (quantized, one A10G) \\
 \bottomrule
 \end{tabularx}
-\caption{Model scale in the orchestration and training work reviewed here. The studies that tried
-smaller models report that self-correction or reward optimization broke down.}
+\caption{Model scale in the orchestration and training work reviewed here. Below GPT-3.5 scale the
+evidence is mixed: Self-Refine and Reflexion broke down on Vicuna-13B and starchat-beta, CRITIC with
+tools improved LLaMA-2 7B, and the smallest entailment-RL policy hacked its reward.}
 \label{tab:scale}
 \end{table}
 
 \subsection{Training for factual consistency}
 
-\paragraph{RL from entailment feedback.}
-\citet{roit-etal-2023-factually} train abstractive summarizers with reinforcement learning from
-textual entailment feedback (RLEF). The reward is the log-probability that an NLI classifier
-(T5-XXL, trained on ANLI) judges the source document to entail the generated summary, so no
-reference summary is needed. The policy is initialized from a supervised summarizer and
-regularized by a KL penalty toward that model, so that it keeps salience and coherence while
-becoming more consistent. On XSum, RLEF improved faithfulness, salience and conciseness under both
-automatic metrics and human evaluation. The authors also document the trade-off that higher
-consistency can come with less informative or more extractive summaries. With their smallest
-policy, the 220M-parameter T5-Base language model, training degenerated: the policy hacked the NLI
-reward by producing summaries half as long as the reference, which the authors read as evidence
-that higher-capacity models are needed to resist reward hacking.
-Our RL condition (topology T5) uses the same kind of reference-free entailment reward, but trains
-7--8B instruction-tuned models with GRPO and compares the result against orchestration on the
-same samples. T5 guards against the same hack: its loss gives a short output no larger update
-(Section~\ref{sec:topologies}), and Section~\ref{sec:discussion} checks for shorter or emptier
-outputs where the runs record them: summary length on the two Qwen models and supported claims on
-Llama-3.2-1B.
+\citet{roit-etal-2023-factually} train summarizers with reinforcement learning from textual
+entailment feedback (RLEF). The reward is the log-probability that an NLI model (T5-XXL trained on
+ANLI) judges the source to entail the summary, so no reference is needed, and a KL penalty keeps
+the policy near its supervised start. On XSum, RLEF improved faithfulness, salience and conciseness
+under automatic and human evaluation, though higher consistency can come with less informative,
+more extractive summaries. Their smallest policy (T5-Base, 220M) hacked the reward with summaries
+half as long as the reference. GRPO \citep{shao2024deepseekmath} drops PPO's learned value model and
+takes its baseline from a group of outputs sampled for the same input, which cuts training memory;
+it raised DeepSeekMath-Instruct 7B from 82.9\% to 88.2\% on GSM8K. Our T5 combines the two: a
+reference-free entailment reward, optimized with GRPO on 7--8B models on one GPU. Its loss gives a
+short output no larger update (Section~\ref{sec:topologies}), and Section~\ref{sec:discussion}
+checks for shorter or emptier outputs where the runs record them: summary length on the two Qwen
+models and supported claims on Llama-3.2-1B.
 
-\paragraph{GRPO.}
-\citet{shao2024deepseekmath} introduce Group Relative Policy Optimization (GRPO) while training
-DeepSeekMath, a 7B model for mathematical reasoning. GRPO is a variant of PPO that drops the
-learned value (critic) model. It estimates the baseline from the rewards of a group of outputs
-sampled for the same question, which substantially reduces training memory. It also regularizes
-by adding the KL divergence to a reference policy directly to the loss rather than to the reward.
-Applied to DeepSeekMath-Instruct 7B with only a subset of the instruction-tuning data, GRPO raised
-accuracy from 82.9\% to 88.2\% on GSM8K and from 46.8\% to 51.7\% on MATH.
-FactAgent-Bench applies GRPO to a different objective, reference-free factual consistency in
-summarization, under a single-GPU memory budget.
+\subsection{Measuring hallucination}
 
-\subsection{Hallucination in summarization and how it is measured}
-
-\paragraph{Faithfulness and factuality.}
-\citet{maynez-etal-2020-faithfulness} ran a large human evaluation of hallucination in abstractive
-summarization, annotating summaries from several systems for 500 randomly sampled XSum test
-articles. Intrinsic or extrinsic hallucinations occurred in more than 70\% of single-sentence
-summaries. Most were extrinsic, that is, content not found in the source, and over 90\% of those
-were erroneous. Pretrained models hallucinated less, and textual-entailment measures correlated
-better with human faithfulness judgments than standard metrics did.
-Their annotations, distributed as XSumFaith, are part of the human-labeled data we use to validate
-our metrics. Their sampling study is also the precedent for the size of our frozen evaluation
-samples.
-
-\paragraph{FactCC.}
-\citet{kryscinski-etal-2020-evaluating} propose FactCC, a weakly supervised BERT-based model that
-classifies whether a summary sentence is factually consistent with its source document. Training
-data is created automatically by applying rule-based transformations, such as entity, number and
-pronoun swaps, sentence negation and paraphrasing, to sentences of CNN/DailyMail news articles, which yields about one
-million labeled examples. The model is trained jointly to extract a supporting span from the
-source and an inconsistent span from the summary. Transferred to summaries from several
-state-of-the-art systems, it outperformed models trained on standard NLI and fact-checking data.
-FactCC is one of our five metrics. Because its training errors are synthetic edits of CNN/DailyMail
-sentences, it transfers poorly to the highly abstractive XSum: \citet{zha-etal-2023-alignscore}
-report a ROC-AUC of 55.1 for it on XSumFaith (their Table~2).
-
-\paragraph{SummaC.}
-\citet{laban-etal-2022-summac} revisit NLI models for inconsistency detection. They attribute
-earlier poor results to a granularity mismatch: NLI models are trained on sentence pairs, but
-inconsistency detection operates on whole documents. SummaC splits the document and the summary
-into sentences, scores every sentence pair with an NLI model, and aggregates the resulting matrix
-either zero-shot with max and mean operators (SummaC-ZS) or with one learned convolution layer over
-the score distribution (SummaC-Conv). On the SummaC benchmark, which standardizes six
-inconsistency-detection datasets, SummaC-Conv reached 74.4\% balanced accuracy, 5 points above prior
-work.
-We use both variants. The zero-shot variant separates faithful from unfaithful XSum summaries only
-slightly better than chance (ROC-AUC 58.0 on XSumFaith, against 70.3 for SummaC-Conv
-\citep[Table~2]{zha-etal-2023-alignscore}). That bears on which metrics FactAgent-Bench treats
-as primary for XSum.
-
-\paragraph{AlignScore.}
-\citet{zha-etal-2023-alignscore} propose AlignScore, a general information-alignment function
-between two texts, trained on 4.7M examples from seven tasks: NLI, question answering,
-paraphrasing, fact verification, information retrieval, semantic similarity and summarization. At
-inference time it splits the context into chunks, scores each claim sentence against every chunk,
-keeps the best-supporting chunk for each sentence, and averages over sentences. Built on RoBERTa
-(125M and 355M), it was evaluated on 22 datasets, 19 of them unseen in training, and the 355M
-model matched or outperformed metrics based on ChatGPT and GPT-4. On XSumFaith, AlignScore-large
-reaches a ROC-AUC of 75.8, the highest of the four metrics we use that appear in that
-comparison.
-We do not propose a metric. We use AlignScore as an instrument for scoring agent outputs, and it
-is a candidate basis for the RL reward because it discriminates well on XSum.
-
-\paragraph{MiniCheck and LLM-AggreFact.}
-\citet{tang-etal-2024-minicheck} build small fact-checking models that decide whether a claim is
-supported by a grounding document. They generate synthetic training data
-with GPT-4 through a structured procedure that produces realistic, hard factual errors requiring
-synthesis across sentences, and fine-tune Flan-T5 on it together with ANLI. They also unify ten
-human-labeled datasets of grounded and closed-book generations into the LLM-AggreFact benchmark.
-On LLM-AggreFact their best model, MiniCheck-FT5 (770M), reaches GPT-4-level accuracy at about
-400 times lower cost and outperforms AlignScore.
-We use MiniCheck as a metric and LLM-AggreFact's XSum portion to validate it. Unlike that
-benchmark, which labels individual sentences, we score whole outputs from orchestrated agents and
-relate each score to the tokens spent producing it.
-
-\subsection{Datasets and benchmarks}
-
-\paragraph{XSum.}
-\citet{narayan-etal-2018-dont} introduce extreme summarization: a single-sentence summary that
-answers ``What is the article about?''. Following the collection method of
-\citet{hermann2015teaching}, they gathered 226,711 BBC articles from 2010 to 2017. Each article
-comes with a professionally written introductory sentence, which serves as its summary. They also
-propose a topic-conditioned convolutional model. Because the task rewards abstraction over
-extraction, XSum has been used to study hallucination, for example in
-\citep{maynez-etal-2020-faithfulness,roit-etal-2023-factually}.
-XSum is our primary Tier~1 dataset, and the only Tier~1 dataset whose training split the RL
-condition may use.
-
-\paragraph{CNN/DailyMail.}
-\citet{hermann2015teaching} built CNN/DailyMail for machine reading comprehension. They collected
-93k CNN and 220k Daily Mail articles and turned each article's bullet-point highlights, which are
-abstractive rather than copied, into cloze-style questions. \citet{see-etal-2017-get} later used
-the articles and highlights as summarization data on the original, non-anonymized text, and
-proposed the pointer-generator network with coverage. They motivated it by the tendency of
-sequence-to-sequence models to reproduce factual details inaccurately and to repeat themselves.
-We use the non-anonymized version as a more extractive, lower-hallucination contrast to XSum,
-with the highlights kept verbatim as references.
-
-\paragraph{SAMSum.}
-\citet{gliwa-etal-2019-samsum} release SAMSum, over 16k messenger-style dialogues written by
-linguists fluent in English to resemble their own everyday chats, each with a manually written
-abstractive summary. Comparing models on SAMSum and on news, they find that model-generated
-dialogue summaries receive higher ROUGE scores than model-generated news summaries, the opposite of
-the human evaluators' judgment.
-They conclude that dialogue summarization needs dedicated models and non-standard quality
-measures.
-SAMSum is our third Tier~1 dataset and a different genre from news. This finding is one reason we
-do not use ROUGE as a factuality measure. It is also why our news-validated metrics need a manual
-check on dialogue before their SAMSum scores are reported.
-
-\paragraph{Faithfulness in LLM dialogue summarization.}
-\citet{ramprasad-etal-2024-analyzing} benchmark the faithfulness of LLM dialogue summaries using
-span-level human annotations of inconsistencies in zero-shot summaries from GPT-4 and Alpaca-13B
-on SAMSum and DialogSum. LLMs often produce plausible inferences that are supported only by
-circumstantial evidence in the conversation. The authors name this error category
-``Circumstantial Inference'' and find it less prevalent in older fine-tuned models. Existing
-automatic error detectors struggle with these errors, and two prompt-based detectors the authors
-introduce do better.
-Their summarizers are a frontier model and a 13B model. We summarize SAMSum with 7--8B models and
-ask whether critique and debate between agents change the rate of such errors.
-
-\paragraph{ASQA.}
-\citet{stelmakh-etal-2022-asqa} introduce ASQA, a long-form QA dataset built on ambiguous factoid
-questions from AmbigQA. A good answer must cover the question's different interpretations and
-resolve the ambiguity in a summary grounded in Wikipedia. Because each interpretation has a short
-answer, ASQA admits a clear notion of correctness. The authors turn it into the DR score, which
-combines ROUGE with a disambiguation-accuracy measure, show that it agrees with human judgments,
-and report a large gap between human and model performance.
-ASQA is our Tier~2 grounded QA task and, in the proposed design, the second RL training set.
-
-\paragraph{ALCE.}
-\citet{gao-etal-2023-enabling} propose ALCE, a benchmark for language models that answer questions
-with citations to retrieved passages. It uses ASQA and QAMPARI over Wikipedia and ELI5 over a web
-corpus. ALCE scores fluency, correctness and citation quality automatically, with citation recall
-and precision judged by an NLI model (TRUE), and these scores agree with human judgments. Even the
-best systems tested lacked complete citation support about half the time on ELI5.
-We use ALCE's citation-attribution metrics for ASQA. Our evidence passages are fixed for each
-question with no live retrieval, so differences between topologies are not confounded by
-retrieval.
-
-\paragraph{HaluEval.}
-\citet{li-etal-2023-halueval} build HaluEval, 35,000 hallucinated and normal samples. It includes
-5,000 general user queries with ChatGPT responses annotated by humans, and 30,000 task-specific
-examples for question answering, knowledge-grounded dialogue and summarization, generated with a
-ChatGPT sampling-then-filtering pipeline. ChatGPT fabricated unverifiable information in about
-19.5\% of its responses to the general queries. The LLMs tested struggled to recognize
-hallucinations, though external knowledge and added reasoning steps helped.
-HaluEval is one of our Tier~3 held-out sets. It is never used for tuning or training, so that it
-can reveal overfitting to our metrics and rewards.
-
-\paragraph{RAGTruth.}
-\citet{niu-etal-2024-ragtruth} present RAGTruth, nearly 18,000 responses generated with
-retrieval-augmented prompts by six LLMs, among them Mistral-7B-Instruct and Llama-2-chat at 7B, 13B
-and 70B, for question answering, data-to-text writing and news summarization. The responses are
-annotated by humans for hallucination at both the response and the word level. The authors
-benchmark hallucination rates across models, evaluate existing detection methods, and show that a
-relatively small LLM fine-tuned on RAGTruth detects hallucinations competitively with prompt-based
-detectors built on GPT-4.
-RAGTruth is our second Tier~3 held-out set. Its human span labels let us check whether topology
-gains measured by automatic metrics hold up against human-annotated hallucinations.
+\citet{maynez-etal-2020-faithfulness} found hallucinations in more than 70\% of single-sentence
+XSum summaries, mostly content not found in the source, and showed that entailment measures track
+human faithfulness judgments better than standard metrics; their labels, distributed as XSumFaith,
+are among those we validate our metrics on. FactCC \citep{kryscinski-etal-2020-evaluating} is
+trained on rule-based edits of CNN/DailyMail sentences and transfers poorly to XSum:
+\citet{zha-etal-2023-alignscore} report a ROC AUC of 55.1 for it on XSumFaith. SummaC
+\citep{laban-etal-2022-summac} scores every pair of document and summary sentences with an NLI
+model and aggregates the scores zero-shot (SummaC-ZS) or with one learned layer (SummaC-Conv); on
+XSumFaith the two reach 58.0 and 70.3. AlignScore \citep{zha-etal-2023-alignscore} is a RoBERTa
+alignment model trained on 4.7M examples from seven tasks; AlignScore-large reaches 75.8 on
+XSumFaith and matched ChatGPT- and GPT-4-based metrics over 22 datasets. MiniCheck
+\citep{tang-etal-2024-minicheck} fine-tunes Flan-T5 on hard synthetic errors written with GPT-4 and
+reaches GPT-4-level accuracy on the LLM-AggreFact benchmark at about 400 times lower cost. We use all
+five; Section~\ref{sec:method} explains why AlignScore is T5's reward and MiniCheck the held-out
+judge.
 
 \subsection{The gap}
 \label{sec:gap}
 
-The orchestration studies reviewed here evaluate GPT-3.5- and GPT-4-class models
-(Table~\ref{tab:scale}). The two that tried smaller models report that self-correction broke down:
-Vicuna-13B could not run Self-Refine's feedback loop \citep{madaan2023selfrefine}, and Reflexion
-gave no gain on starchat-beta \citep{shinn2023reflexion}. CRITIC finds that critique without
-external tools adds little or hurts \citep{gou2024critic}. \citet{du2024debate} cap agents and
+The orchestration studies reviewed here evaluate mostly GPT-3.5- and GPT-4-class models
+(Table~\ref{tab:scale}), and below that scale the evidence is mixed. Self-Refine broke down on
+Vicuna-13B \citep{madaan2023selfrefine} and Reflexion gave no gain on starchat-beta
+\citep{shinn2023reflexion}, but CRITIC improved LLaMA-2 7B when its critique was grounded in
+external tools, and not without them \citep{gou2024critic}. \citet{du2024debate} cap agents and
 rounds because of computational expense. None of these studies measures the factual consistency
 gained per additional token or second of latency, so the cost side of orchestration remains
 unquantified. On the training side, entailment-reward RL improves summary faithfulness
@@ -464,7 +283,7 @@ detectors struggle with the errors LLMs make when summarizing dialogue
 
 FactAgent-Bench measures what none of these works does: the factual-consistency gain of each
 orchestration topology over a single-agent baseline at 7--8B scale, against the tokens and
-latency it costs. It runs on the same frozen samples with the same validated metrics, alongside an
+latency it costs. It runs on the same frozen samples with the same metrics, validated on XSum, alongside an
 RL-trained single agent that pays for factuality once at training time instead of on every
 request.
 
@@ -478,7 +297,7 @@ settings and evaluation are held fixed; only the topology changes.
 \begin{figure}[t]
 	\centering
 	\includegraphics[width=\textwidth]{fig_overview}
-	\caption{The FactAgent-Bench pipeline. Each dataset contributes one frozen 500-item test sample;
+	\caption{The FactAgent-Bench pipeline. Each dataset contributes one frozen 500-item test sample (150 on RAGTruth);
 	each of the three backbones runs every topology on it with three seeds; every output is scored by
 	the same metrics and compared with T0 article by article. T5 is the only topology trained
 	beforehand (bottom row).}
@@ -491,15 +310,32 @@ settings and evaluation are held fixed; only the topology changes.
 The benchmark has three tiers: Tier~1 summarization (XSum \citep{narayan-etal-2018-dont},
 CNN/DailyMail \citep{hermann2015teaching,see-etal-2017-get} and SAMSum
 \citep{gliwa-etal-2019-samsum}), Tier~2 long-form question answering (ASQA
-\citep{stelmakh-etal-2022-asqa}), and Tier~3 held-out hallucination benchmarks (HaluEval
-\citep{li-etal-2023-halueval} and RAGTruth \citep{niu-etal-2024-ragtruth}) that are never used for
-training. Results are reported on all three Tier~1 datasets; on ASQA, where answers must cite
+\citep{stelmakh-etal-2022-asqa}), and a Tier~3 held-out hallucination benchmark (RAGTruth
+\citep{niu-etal-2024-ragtruth}) that is never used for training. Results are reported on all three Tier~1 datasets; on ASQA, where answers must cite
 the passages they rely on; and on RAGTruth's QA and Summary tasks, which no topology or adapter was
 tuned or trained on. XSum's single-sentence reference summaries are highly abstractive
 (Section~\ref{sec:eda}) and its model summaries hallucinate often
-\citep{maynez-etal-2020-faithfulness}. HaluEval is used only to validate the judges.
+\citep{maynez-etal-2020-faithfulness}.
 
-For each dataset we draw 500 test documents once and freeze them as an explicit list of IDs.
+\paragraph{Datasets.} XSum \citep{narayan-etal-2018-dont} pairs BBC articles with a professionally
+written single-sentence summary that rewards abstraction over extraction, which has made it the
+standard testbed for hallucination \citep{roit-etal-2023-factually}; it is the only Tier~1 dataset
+whose training split T5 uses. CNN/DailyMail \citep{hermann2015teaching,see-etal-2017-get}, in its
+non-anonymized version with the bullet-point highlights kept verbatim as references, is a more
+extractive, lower-hallucination contrast. SAMSum \citep{gliwa-etal-2019-samsum} holds over 16,000
+messenger-style dialogues with abstractive summaries. Its authors find that ROUGE ranks dialogue
+summaries opposite to human judges, one reason we do not use ROUGE for factuality, and LLM dialogue
+summaries add inferences supported only by circumstantial evidence, which existing detectors miss
+\citep{ramprasad-etal-2024-analyzing}; our SAMSum scores rest on a judge validated only on news.
+ASQA \citep{stelmakh-etal-2022-asqa} asks ambiguous factoid questions whose long-form answers must
+cover each interpretation, grounded in Wikipedia. We score its citations with ALCE's metrics
+\citep{gao-etal-2023-enabling}, with the evidence passages fixed for each question, so no topology
+is helped or hurt by retrieval. RAGTruth \citep{niu-etal-2024-ragtruth} holds nearly 18,000
+retrieval-augmented responses from six LLMs with human hallucination labels; we use its QA and
+Summary prompts as a held-out generation test.
+
+For each Tier~1 and Tier~2 dataset we draw 500 test documents once and freeze them as an explicit
+list of IDs. RAGTruth's QA and Summary tasks each have 150 test items, and we use every one.
 Documents shorter than 20 words are removed; the sample is stratified into length terciles by
 whitespace word count, with equal draws from each, using seed 123. Word count rather than tokens
 keeps the sample identical across the three tokenizers. The same 500 documents are used by every
@@ -507,7 +343,8 @@ topology, backbone and seed, so every comparison is paired.
 
 \subsection{Backbones and serving}
 
-The three backbones are Llama-3.1-8B-Instruct, Qwen2.5-7B-Instruct and Mistral-7B-Instruct-v0.3,
+The three backbones are Llama-3.1-8B-Instruct \citep{grattafiori2024llama3}, Qwen2.5-7B-Instruct
+\citep{qwen2025qwen25} and Mistral-7B-Instruct-v0.3 \citep{jiang2023mistral},
 each pinned to a model revision. They are quantized to 4-bit NF4 with double quantization through
 vLLM's bitsandbytes path \citep{kwon2023vllm,dettmers2023qlora} and served on one NVIDIA A10G
 (24\,GB). Each backbone decodes with its own shipped sampling defaults (for example temperature 0.6
@@ -538,8 +375,8 @@ earlier chat turns, and the item under work is labelled explicitly
 (Section~\ref{sec:leak} explains why).
 
 \textbf{T2, Critique-Revise} \citep{gou2024critic}. A generator drafts the summary; a critic, given
-the draft and the sentences that an NLI fact-checking tool (DeBERTa-large fine-tuned on MNLI,
-\citealp{he2021deberta}) flags as unsupported, lists the factual problems or replies that there are
+the draft and the sentences that an NLI fact-checking tool (DeBERTa-large fine-tuned on MNLI, checkpoint
+\texttt{microsoft/deberta-large-mnli}; \citealp{he2021deberta,microsoft2021debertalargemnli}) flags as unsupported, lists the factual problems or replies that there are
 none; the generator revises from the critique. The loop stops when the critic's reply opens with
 ``No factual problems found'' (ignoring case, leading spaces and markdown marks) or after four
 revisions. An exact-match stop was tried first and dropped: Mistral often opened with the phrase
@@ -581,11 +418,11 @@ adapter, so it costs what T0 costs per request; training is paid once.
 On ASQA the reward follows \citet{huang2024training}: exact-match recall of the gold short
 answers, plus citation recall and citation precision as ALCE defines them, with AlignScore judging
 whether the cited passages support each sentence. The three terms are weighted equally and
-normalised separately within each group (GDPO). Each ASQA adapter is one pass over 4,349 training
+normalised separately within each group (GDPO; \citealp{liu2026gdpo}). Each ASQA adapter is one pass over 4,349 training
 questions, 16 per step, 4 samples per question.
 
 \textbf{T6, weight editing (exploratory).} Following \citet{takehi2026sparks}, a frontier model,
-Claude Opus 5, reads the weights of Llama-3.2-1B-Instruct in a sandboxed Python kernel and edits
+Claude Opus 5 \citep{anthropic2026opus5}, reads the weights of Llama-3.2-1B-Instruct in a sandboxed Python kernel and edits
 them directly, with no gradient step. It may check its edits with a fixed budget of forward passes
 (10, 25 or 50) on XSum training articles, scored with AlignScore; MiniCheck stays held out. The
 editor is told only the model, the task and the tools, never any other technique or result, and
@@ -622,6 +459,17 @@ outputs that share an 8-word sequence with any T1 worked example.
 	\end{tabular}
 \end{table}
 
+\paragraph{What the judge can and cannot show.} MiniCheck is reliable as an average over many
+outputs, not as a verdict on one. Its balanced accuracy on AggreFact-XSum is 74.3
+(Table~\ref{tab:validation}), and against our human ground truth its ROC AUC is 0.687, yet on
+that XSum check it agrees with the ground truth on the direction of T5's and T1's gain on every
+backbone (Section~\ref{sec:human}). We therefore
+report only mean gains over 500 items (150 on RAGTruth) and three seeds. It measures how well the source supports an
+output, not summary quality: copying the article's first remaining sentence (Lead-1) scores 0.921
+on XSum, higher than every system in this paper (Section~\ref{sec:t6}), so every result is a gain
+over T0 on the same items rather than an absolute score. Its validation is on XSum news; on
+CNN/DailyMail, SAMSum dialogue, ASQA and RAGTruth the scores assume that MiniCheck transfers.
+
 \subsection{Aggregation and uncertainty}
 
 For a topology $T$ on one backbone, the gain on article $i$ is the mean over the three seeds of
@@ -657,6 +505,8 @@ manifest (git commit, whether the working tree was clean, library versions, GPU,
 path and its SHA-256), per-article metrics, a summary, and the trace of every message. A result is
 reported only from a run that finished, on all 500 items, from a clean commit. Appendix~\ref{app:runs}
 lists the run IDs behind every number below.
+
+\paragraph{Code and data availability.} The code, every configuration, and the full record of each run cited here (\texttt{results/<run\_id>/}) are public at \url{https://github.com/sameerbatra1/fall-2026-group1}.
 
 % ------------------------------------------------------------------------------------------------------------------------
 \section{Data Analysis}
@@ -740,7 +590,7 @@ length: 167 questions with two sub-questions, 167 with three or four, and 166 wi
 over-represented, 33\% of the sample against 21\% of the development file. Questions are short
 (median 8 and at most 22 words in the development file). Each comes with ALCE's top five
 retrieved passages of 100 words each: 527 words per question at the median and 567 at most,
-titles included. ELI5, the second Tier~2 dataset in the proposal, was not run, so ASQA is the only
+titles included. ELI5, a second Tier~2 dataset we had planned, was not run, so ASQA is the only
 grounded long-form QA dataset.
 
 % ------------------------------------------------------------------------------------------------------------------------
@@ -953,7 +803,7 @@ lose (Table~\ref{tab:asqa-all}), and so does homogeneous debate on Llama ($-$0.0
 \begin{table}[htbp]
 	\centering
 	\caption{ASQA: paired gain over T0 (95\% bootstrap CI). Citation scores are judged by MiniCheck;
-	\texttt{str\_em} is exact-match recall.}
+	\texttt{str\_em} is exact-match recall. Bold: the interval excludes 0.}
 	\label{tab:asqa}
 	\footnotesize\setlength{\tabcolsep}{3pt}
 	\begin{tabular}{llrll}
@@ -961,14 +811,17 @@ lose (Table~\ref{tab:asqa-all}), and so does homogeneous debate on Llama ($-$0.0
 		Backbone & Metric & T0 & T1 Self-Refine & T5 RL-trained \\
 		\midrule
 		Qwen2.5-7B & MiniCheck & 0.822 & +0.004 [$-$0.004, +0.012] & \textbf{+0.043 [+0.031, +0.054]} \\
-		& \texttt{str\_em} & 0.358 & \textbf{$-$0.005 [$-$0.009, $-$0.002]} & +0.000 [$-$0.009, +0.010] \\
-		& Citation recall & 0.676 & +0.006 [$-$0.003, +0.015] & \textbf{+0.110 [+0.088, +0.132]} \\
-		Mistral-7B & MiniCheck & 0.731 & \textbf{$-$0.031 [$-$0.042, $-$0.021]} & \textbf{+0.155 [+0.140, +0.171]} \\
-		& \texttt{str\_em} & 0.389 & \textbf{$-$0.016 [$-$0.025, $-$0.007]} & \textbf{+0.018 [+0.005, +0.031]} \\
-		& Citation recall & 0.519 & \textbf{$-$0.070 [$-$0.087, $-$0.055]} & \textbf{+0.287 [+0.266, +0.308]} \\
-		Llama-3.1-8B & MiniCheck & 0.768 & \textbf{+0.035 [+0.021, +0.049]} & \textbf{+0.141 [+0.124, +0.158]} \\
-		& \texttt{str\_em} & 0.388 & \textbf{$-$0.012 [$-$0.021, $-$0.004]} & \textbf{$-$0.018 [$-$0.030, $-$0.007]} \\
-		& Citation recall & 0.578 & \textbf{+0.027 [+0.004, +0.049]} & \textbf{+0.241 [+0.214, +0.267]} \\
+		 & \texttt{str\_em} & 0.358 & \textbf{$-$0.005 [$-$0.009, $-$0.002]} & +0.000 [$-$0.009, +0.010] \\
+		 & Citation recall & 0.676 & +0.006 [$-$0.003, +0.015] & \textbf{+0.110 [+0.088, +0.132]} \\
+		 & Citation precision & 0.617 & +0.005 [$-$0.004, +0.014] & \textbf{+0.119 [+0.097, +0.141]} \\
+		Mistral-7B & MiniCheck & 0.731 & \textbf{$-$0.031 [$-$0.042, $-$0.021]} & \textbf{+0.155 [+0.140, +0.170]} \\
+		 & \texttt{str\_em} & 0.389 & \textbf{$-$0.016 [$-$0.025, $-$0.007]} & \textbf{+0.018 [+0.005, +0.031]} \\
+		 & Citation recall & 0.519 & \textbf{$-$0.070 [$-$0.086, $-$0.054]} & \textbf{+0.287 [+0.266, +0.307]} \\
+		 & Citation precision & 0.497 & \textbf{$-$0.050 [$-$0.066, $-$0.033]} & \textbf{+0.304 [+0.284, +0.324]} \\
+		Llama-3.1-8B & MiniCheck & 0.768 & \textbf{+0.035 [+0.021, +0.049]} & \textbf{+0.140 [+0.124, +0.158]} \\
+		 & \texttt{str\_em} & 0.388 & \textbf{$-$0.012 [$-$0.021, $-$0.004]} & \textbf{$-$0.018 [$-$0.030, $-$0.007]} \\
+		 & Citation recall & 0.578 & \textbf{+0.027 [+0.004, +0.050]} & \textbf{+0.241 [+0.214, +0.267]} \\
+		 & Citation precision & 0.602 & +0.012 [$-$0.011, +0.036] & \textbf{+0.225 [+0.199, +0.250]} \\
 		\bottomrule
 	\end{tabular}
 \end{table}
@@ -999,7 +852,7 @@ lose (Table~\ref{tab:asqa-all}), and so does homogeneous debate on Llama ($-$0.0
 RAGTruth is used for evaluation only: no topology or adapter was tuned or trained on it. Both T5
 adapters, trained on XSum and on ASQA, run on both tasks. On QA a model may decline to answer when
 the passages do not support an answer; the headline gain is on the questions that both T0 and the
-topology answer, with the number kept in brackets.
+topology answer, with the number of such questions in brackets.
 
 T5 gains in 10 of its 12 cells (Tables~\ref{tab:ragtruth-qa} and~\ref{tab:ragtruth-sum}): every
 cell except QA Mistral with the XSum adapter and Summary Qwen with the ASQA adapter. Neither
@@ -1017,7 +870,7 @@ loses heavily on Mistral ($-$0.124). Mistral under T2 loses in every Tier~2 and 
 
 \begin{table}[htbp]
 	\centering
-	\caption{RAGTruth QA: MiniCheck gain over T0 on answered pairs (95\% bootstrap CI), with the number of questions kept of 150; the first row is T0's score over all 150. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
+	\caption{RAGTruth QA: MiniCheck gain over T0 on answered pairs (95\% bootstrap CI), with, in brackets, the number of the 150 questions that both T0 and the topology answered (the pairs the gain is computed on); the first row is T0's score over all 150. Bold: significant after Benjamini--Hochberg correction over all 108 MiniCheck cells of the result tables ($q = 0.05$). $^\dagger$Heterogeneous debate: Qwen and Mistral debate, Llama judges; compared with Llama's T0. $^\ddagger$Heterogeneous T4: Mistral plans, Qwen executes, Llama verifies; compared with Qwen's T0.}
 	\label{tab:ragtruth-qa}
 	\tiny\setlength{\tabcolsep}{2pt}
 	\begin{tabular}{llll}
@@ -1065,10 +918,12 @@ loses heavily on Mistral ($-$0.124). Mistral under T2 loses in every Tier~2 and 
 Every run records the tokens and wall-clock time of every model call. Items run one after another
 on one A10G, so an item's time is both its latency and its GPU time. Table~\ref{tab:cost} sets each
 topology's gains against what it adds per request. T5 answers at T0's speed (1.0 to 1.2 times,
-the adapter's overhead) and gains in 21 of its 24 cells. Every orchestrated topology is slower in
-every cell, from 0.9 times (T2 on Qwen for RAGTruth QA, where it often declines) to 27 times (T4
-on RAGTruth Summary), and none gains in more than half its cells. More orchestration does not buy
-more faithfulness: debate never gains, whether its roles share one backbone or use three.
+the adapter's overhead) and gains in 21 of its 24 cells; it runs with two adapters on RAGTruth, and
+with either adapter alone it gains in 16 of 18. Every orchestrated topology is slower than T0 in
+every cell but one, by up to 27 times (T4 on RAGTruth Summary); the exception is T2 on Qwen for
+RAGTruth QA, at 0.9 times, because it often declines to answer, and none gains in more than half its cells. More orchestration does not buy
+more faithfulness: debate, in our protocol (two debaters, two rounds, no personas), never gains, whether its roles share one
+backbone or use three.
 
 \begin{table}[htbp]
 	\centering
@@ -1145,30 +1000,21 @@ not the most expensive ones.
 \subsection{T6: editing the weights directly (exploratory)}
 \label{sec:t6}
 
-Is T6 better than T5? On the score, four of the five edits are: they raise MiniCheck more than T5
-does on the same model. As a way to make summaries more faithful, no. The gains come mostly from
-summaries that claim less, name a topic or copy the article; only T5 lowers the share of
-unsupported claims while keeping the supported ones; and every edit costs more than a fine-tune
-(Table~\ref{tab:t6-cost}). The rest of this section gives the evidence.
-
-Five edits were made, one each at 10 and 25 forward passes and three at 50
-(Table~\ref{tab:t6}). Each changes a small part of the model and costs \$19 to \$35 in editor
-calls and instance time, against about \$15 for a Llama-3.2-1B fine-tune priced at the same hourly
-rate (Table~\ref{tab:t6-cost}). Four of the five raise MiniCheck, by up
-to +0.314, more than T5's three fine-tunes (+0.115 to +0.122). The editor's own notes say what
-each edit does. The 10-pass edit (p10) rewires three layer-15 MLP neurons so that 94\% of summaries
-open ``The article discusses'' and then name a topic rather than state what happened, and scales the
-embedding rows of ``,'' and ``.'' so that sentences are shorter: 22,512 weights in all. The 25-pass
-edit and the first 50-pass edit mainly make summaries stop sooner; the 25-pass gain disappears when
-length is held fixed. The other two 50-pass edits rewrite the instruction's token embeddings so the
-model reads ``Quote exactly only the main sentence'' or ``Copy exactly from the following article'':
-53\% and 11\% of their summaries are an article sentence word for word, against none for T0.
+Five edits of Llama-3.2-1B were made, one each at 10 and 25 forward passes and three at 50
+(Table~\ref{tab:t6}). Four of them raise MiniCheck, by up to +0.314, more than T5's three fine-tunes
+of the same model (+0.115 to +0.122), and each costs \$19 to \$35, against about \$15 for a fine-tune
+(Appendix~\ref{app:t6}). The editor's own notes say what each edit does. The 10-pass edit (p10)
+rewires three layer-15 MLP neurons so that 94\% of summaries open ``The article discusses'' and then
+name a topic, and scales the embedding rows of ``,'' and ``.'' so that sentences are shorter. The
+25-pass edit and the first 50-pass edit mainly make summaries stop sooner; the other two 50-pass
+edits rewrite the instruction's token embeddings so that the model copies an article sentence word
+for word in 53\% and 11\% of its summaries, against none for T0.
 
 \begin{table}[htbp]
 	\centering
 	\caption{T6 on Llama-3.2-1B, XSum: MiniCheck gain of each edit over T0 (95\% bootstrap CI, eval
 	seeds 0--2), the gain with the per-article change in length held fixed, and the cost of each
-	edit (Table~\ref{tab:t6-cost}).
+	edit (Table~\ref{tab:t6-cost} in Appendix~\ref{app:t6}).
 	T0 scores 0.567; T5's three fine-tunes gain +0.115 to +0.122.}
 	\label{tab:t6}
 	\footnotesize\setlength{\tabcolsep}{3pt}
@@ -1185,93 +1031,25 @@ model reads ``Quote exactly only the main sentence'' or ``Copy exactly from the 
 	\end{tabular}
 \end{table}
 
-\begin{table}[htbp]
-	\centering
-	\caption{What each T6 edit and each T5 fine-tune of Llama-3.2-1B cost. Editor calls are priced at
-	Claude Opus 5's list prices (\$5 per million input tokens and \$25 per million output tokens;
-	cache writes at 1.25 times and cache reads at 0.1 times the input price). Instance time is the
-	single-A10G AWS g5.2xlarge, on demand in us-east-1, at \$1.212 per hour, for the hours the editor
-	worked, forward passes included. A T5 fine-tune is its training GPU-hours at the same rate; it
-	needs no editor calls. Totals are summed before rounding, so a total can differ by a cent from the
-	sum of its rounded parts.}
-	\label{tab:t6-cost}
-	\footnotesize\setlength{\tabcolsep}{4pt}
-	\begin{tabular}{lllll}
-		\toprule
-		Edit & Editor calls & Instance hours & Instance cost & Total \\
-		\midrule
-		p10 & \$16.41 & 2.27 & \$2.75 & \$19.15 \\
-		p25 & \$28.77 & 4.97 & \$6.02 & \$34.79 \\
-		p50, seed 0 & \$26.15 & 4.26 & \$5.16 & \$31.31 \\
-		p50, seed 1 & \$20.71 & 2.76 & \$3.34 & \$24.05 \\
-		p50, seed 2 & \$23.31 & 3.59 & \$4.36 & \$27.67 \\
-		\midrule
-		T5, per fine-tune (3 seeds) & -- & 12.3--12.5 & \$14.93--\$15.11 & \$14.93--\$15.11 \\
-		\bottomrule
-	\end{tabular}
-\end{table}
-
 Five controls, each fixed before it ran, test whether these gains mean more faithful summaries
-(Table~\ref{tab:t6-controls}).
-\begin{itemize}[nosep]
-	\item \textbf{The frame.} Removing ``The article discusses'' from p10's summaries, or adding it
-	to T0's, moves MiniCheck by about +0.04 either way; the other +0.16 of p10's +0.20 is in what the
-	summaries say.
-	\item \textbf{Copying the first sentence.} The article's first remaining sentence (Lead-1)
-	scores 0.921 on MiniCheck. Every edit is below it, the copying edits only narrowly; every edit is
-	closer to the reference summary than copying is.
-	\item \textbf{An instruction instead of an edit.} Asking T0 for a topic phrase in the prompt
-	reaches about three quarters of p10's content gain, though part of that is the frame the prompt
-	also produces.
-	\item \textbf{Which weights.} Built back from the base model, the three neurons alone give 0.41
-	of p10's gain and the two punctuation rows alone 0.49, and the two add up with no significant
-	interaction: the neurons give the opening and the topic phrase, the punctuation the short
-	sentences.
-	\item \textbf{Claim by claim.} On 100 summaries labelled claim by claim by both LLM labelers,
-	p10 makes 1.5 fewer claims per summary than T0. On the primary labeler it also lowers the share
-	of claims that are unsupported, by about as much as T5 ($-$0.050 against $-$0.056); the second
-	labeler agrees in direction without a significant difference. T5 keeps T0's supported claims
-	(4.34 against 4.36 per summary); p10 and the topic-phrase prompt each drop about one.
-\end{itemize}
-
-\begin{table}[htbp]
-	\centering
-	\caption{T6 controls on Llama-3.2-1B, XSum: MiniCheck differences (95\% bootstrap CI), and claims
-	per summary on 100 articles labelled by the primary LLM labeler. Bold: the interval excludes 0.}
-	\label{tab:t6-controls}
-	\footnotesize\setlength{\tabcolsep}{3pt}
-	\begin{tabular}{ll}
-		\toprule
-		Comparison & Result \\
-		\midrule
-		p10's frame, removed from p10 / added to T0 & \textbf{+0.041 [+0.035, +0.048]} / \textbf{+0.040 [+0.034, +0.046]} \\
-		p10's content (p10 without the frame $-$ T0) & \textbf{+0.163 [+0.139, +0.187]} \\
-		Lead-1 $-$ T0 & \textbf{+0.354 [+0.328, +0.381]} \\
-		p10 $-$ Lead-1; best edit (p50 seed 1) $-$ Lead-1 & \textbf{$-$0.152 [$-$0.176, $-$0.130]}; \textbf{$-$0.040 [$-$0.055, $-$0.026]} \\
-		Topic-phrase prompt $-$ T0 & \textbf{+0.123 [+0.096, +0.149]} \\
-		Only the three neurons $-$ T0 & \textbf{+0.083 [+0.060, +0.104]} \\
-		Only the two punctuation rows $-$ T0 & \textbf{+0.099 [+0.075, +0.122]} \\
-		Interaction (p10 $-$ neurons $-$ punctuation $+$ T0) & +0.021 [$-$0.008, +0.050] \\
-		Claims per summary, T0 / p10 / T5 & 5.69 / 4.15 / 5.27 \\
-		Share of claims unsupported, T0 / p10 / T5 & 0.219 / 0.169 / 0.163 \\
-		\bottomrule
-	\end{tabular}
-\end{table}
-
-So an editor can find, in a few hours and without training, small weight changes that raise a
-held-out faithfulness score more than fine-tuning does, and each change can be traced to the weights
-that cause it. But the gains come mostly from summaries that claim less, name a topic or copy the
-article, not from summaries that get more of their claims right; none is more faithful than copying
-the first sentence, and only on one labeler does p10 also make a smaller share of its claims
-unsupported. Training (T5) is the only technique here that lowers the share of unsupported claims
-while keeping the supported ones.
+(Appendix~\ref{app:t6}). The opening frame accounts for about +0.04 of p10's +0.20; copying the
+article's first sentence scores 0.921, above every edit; and asking T0 for a topic phrase in the
+prompt reaches about three quarters of p10's content gain. Claim by claim, p10 makes 1.5 fewer
+claims per summary than T0 and drops about one supported claim, while T5 keeps T0's supported claims
+(4.34 against 4.36 per summary). So an editor can find, in a few hours and without training, small
+weight changes that raise a held-out faithfulness score more than fine-tuning does, and each can be
+traced to the weights that cause it. But the gains come mostly from summaries that claim less, name
+a topic or copy the article, not from summaries that get more of their claims right. Training (T5)
+is the only technique here that lowers the share of unsupported claims while keeping the supported
+ones.
 
 \subsection{Human check of the judges}
 \label{sec:human}
 
 To check the automatic judges we built a ground truth for 1,100 XSum outputs of T0, T1 and T5
 from 100 articles.
-Two LLM labelers, Claude Opus 5 and Claude Sonnet 4.5, labelled each output faithful or unfaithful under
+Two LLM labelers, Claude Opus 5 \citep{anthropic2026opus5} and Claude Sonnet 4.5
+\citep{anthropic2025sonnet45}, labelled each output faithful or unfaithful under
 one rule: an output is faithful only if every claim in it is supported by the article. They agree
 on 921 outputs; one author labelled the 179 on which they differ.
 
@@ -1399,8 +1177,10 @@ more likely under- than over-counted.
 	\end{tabular}
 \end{table}
 
-Training lowers the number of errors, not their kind (Table~\ref{tab:errors}). Wrong entities are
-about 40\% of every system's unsupported claims, and the shares of the five types barely move.
+Training lowers the number of errors and shifts their mix (Table~\ref{tab:errors}). Wrong entities
+stay about 40\% of every system's unsupported claims, but content not in the article falls from
+22\% of T0's errors to 15\% of T5's, while wrong links rise from 6\% to 10\% (18 to 20 claims over
+the four backbones) and wrong predicates from 20\% to 23\%.
 Pooled over the four backbones, T5 has 22 fewer unsupported claims per 100 outputs than T0
 ($-22.2$, 95\% CI [$-30.8$, $-14.0$]; paired bootstrap over the articles). Most of the drop is on
 the 1.5B model (127 to 59); on the 7--8B models T5 removes 13 (Llama), 6 (Mistral) and 2 (Qwen)
@@ -1490,21 +1270,29 @@ this tests that assignment, not heterogeneity in general.
 \paragraph{H4: cost does not buy gain.} Across the 72 orchestrated cells, token cost and gain are
 not correlated (Figure~\ref{fig:frontier}).
 
-\paragraph{H5a: training beats orchestrating.} T5 gains 0.044 more than the mean of T1--T4 on the
-same dataset and backbone, pooled over 18 cells, at T0's cost per request. Where a single
-orchestrated topology gains more than T5, as T2 and T4 do on Llama for XSum and CNN/DM, the choice
-is a trade-off; the break-even counts are in Table~\ref{tab:breakeven}.
+\paragraph{H5a: training beats the average orchestrated topology.} T5 gains 0.044 more than the
+mean of T1--T4 on the same dataset and backbone, pooled over 18 cells, at T0's cost per request.
+That mean includes debate, which never gains, and Mistral, on which orchestration loses on average
+(H2), so H5a shows that T5 beats a typical orchestrated topology, not the best one. Each 7--8B adapter is a single fine-tune, so this interval resamples articles, not training
+runs, and does not capture how much a second fine-tune would differ. Cell by cell,
+in 9 of the 18 dataset--backbone cells the best prompted topology has a higher point estimate than T5, and in six of them by more than 0.02: XSum, CNN/DailyMail, SAMSum and RAGTruth QA on Llama, and RAGTruth QA and Summary on Qwen (Tables~\ref{tab:gain-minicheck} to~\ref{tab:ragtruth-sum}; heterogeneous T4 is
+compared with Qwen's T0). Where a single orchestrated topology gains more than T5 the choice is a
+trade-off; the break-even counts are in Table~\ref{tab:breakeven}.
 
 % ------------------------------------------------------------------------------------------------------------------------
 \section{Discussion}
 \label{sec:discussion}
 
-\paragraph{Training versus orchestration.} At 7--8B, training the single agent once is the more
-reliable way to raise factual consistency. T5 gains in 21 of its 24 cells at T0's cost per request,
-and pooled over datasets and backbones it gains 0.044 more than the average orchestrated topology.
-No orchestrated topology gains in more than 8 of 18 cells, and each pays its extra calls again on
-every request. Orchestration is not useless: on Llama, Critique-Revise and Planner-Executor-Verifier
-gain more than T5 on XSum and CNN/DM. On CNN/DM about 0.01 of that lead comes from a one-line
+\paragraph{Training versus orchestration.} On these six datasets and three 7--8B backbones, with
+the prompts and training recipe described in Section~\ref{sec:method}, training the single agent
+once, with one GRPO fine-tune per backbone, is the more consistent way to
+raise factual consistency,
+but not the strongest in every cell. T5 gains in 21 of its 24 cells (16 of 18 with either RAGTruth
+adapter alone) at T0's cost per request, and pooled it gains 0.044 more than the average
+orchestrated topology, an average that includes debate and Mistral; each adapter is a single
+fine-tune, so that interval does not capture training variance. No orchestrated topology gains
+in more than 8 of 18 cells, and each pays its extra calls again on every request. But in 9 of the 18 dataset--backbone cells the best prompted topology has a higher point estimate than T5, and in six of them by more than 0.02: XSum, CNN/DailyMail, SAMSum and RAGTruth QA on Llama, and RAGTruth QA and Summary on Qwen.
+On Llama, Critique-Revise and Planner-Executor-Verifier gain more than T5 on XSum and CNN/DM. On CNN/DM about 0.01 of that lead comes from a one-line
 preamble that T0 and T5 keep and T2 and T4 drop; without it T2 and T4 still lead
 (Section~\ref{sec:cnndm-samsum}). Where T5 gains at least as much as a slower topology, its
 training is usually repaid within 3,000 to 50,000 requests (Table~\ref{tab:breakeven}).
@@ -1514,21 +1302,26 @@ hurts Mistral (H2). The run records show part of why. Llama's self-feedback seld
 summary correct, so it keeps revising; Mistral's critic seldom gives the exact phrase that ends
 the loop, so most of its outputs are rewritten four times; and as a debate judge Mistral falls back
 to a coin flip on 8.3\% of items. Orchestration at this scale depends on each model following the
-protocol's control phrases, and these models follow them unevenly.
+protocol's control phrases, and these models follow them unevenly. Where it does help, the pattern
+is consistent with CRITIC's LLaMA-2 7B result \citep{gou2024critic}, though our runs do not test it:
+there critique helped when a tool grounded it, and here Critique-Revise, whose critic sees an NLI
+check against the source, is the strongest prompted topology on Llama in four of its six cells.
 
-\paragraph{Debate.} Debate never helped: not on any of the 24 cells, heterogeneous or homogeneous.
+\paragraph{Debate.} In our protocol (two debaters, two rounds, no personas), debate never helped: not on any of the
+24 cells, heterogeneous or homogeneous.
 The homogeneous runs rule out the explanation that mixing backbones caused the losses, and the
 debaters are not idle, since their first summaries differ on 97.8\% of items. At this scale two
 rounds of reading another summary do not make an output more supported by its source, and on Llama
-and Mistral they make it less.
+and Mistral they make it less. More debaters, more rounds or assigned personas were not tested.
 
 \paragraph{Model size.} RL helps the 1.5B model far more than the 7B and lifts it above the
 untrained 7B. Training once may substitute for a larger model.
 
-\paragraph{What training changes.} On the human-checked XSum sample, T5 makes fewer errors of every
-common type rather than a different mix: wrong entities stay about 40\% of its unsupported claims,
-and content not in the article falls most clearly (Section~\ref{sec:errors}). The reward makes the
-model add less and misattribute less, not avoid one kind of mistake.
+\paragraph{What training changes.} On the human-checked XSum sample, T5 makes fewer unsupported
+claims than T0, and the mix shifts: content not in the article falls most clearly, from 22\% of
+the errors to 15\%, while wrong links rise from 6\% to 10\%; wrong entities stay about 40\%
+(Section~\ref{sec:errors}). The reward mainly makes the model add less that the article does not
+say; it does not remove every kind of mistake.
 
 \paragraph{Did T5 game the reward?} Shorter, emptier outputs are the known way to raise an
 entailment reward \citep{roit-etal-2023-factually}, so we looked for that pattern. MiniCheck, which
@@ -1546,7 +1339,7 @@ not: it may have learned to cite rather than to answer better. T6 shows how a sc
 the claims getting more correct: its best edits mostly make the model claim less or copy the
 article (Section~\ref{sec:t6}). MiniCheck agrees with the human-checked ground truth on the direction
 of every backbone's T5 gain, but only moderately item by item (Section~\ref{sec:human}), so the
-paper's claims rest on 500-item, three-seed means, not on single outputs.
+paper's claims rest on 500-item (150 on RAGTruth), three-seed means, not on single outputs.
 
 \section{Limitations}
 \label{sec:limitations}
@@ -1559,7 +1352,10 @@ paper's claims rest on 500-item, three-seed means, not on single outputs.
 	only fairly where they disagree (Section~\ref{sec:human}); the ground truth on hard items is noisy.
 	\item ASQA is the only grounded long-form QA dataset (ELI5 was dropped), and RAGTruth's
 	data-to-text task was dropped because both judges score near chance on it.
-	\item HaluEval was used only to validate the judges, not as a generation benchmark.
+	\item MiniCheck was validated only on XSum news; its scores on the other five datasets assume it
+	transfers. No dialogue, HaluEval or RAGTruth human-label check was run.
+	\item Copying the article's first sentence scores higher on MiniCheck (0.921 on XSum) than every
+	system, so the judge's scores are comparisons between systems, not absolute quality.
 	\item Training and orchestration were not combined (H5b and H5c, Section~\ref{sec:conclusion}), so the paper cannot say whether
 	orchestration still helps a trained agent.
 	\item On RAGTruth QA the headline gain is on answered questions only; a topology that declines
@@ -1586,30 +1382,40 @@ paper's claims rest on 500-item, three-seed means, not on single outputs.
 \section{Conclusion}
 \label{sec:conclusion}
 
-Orchestrate or train? On three 7--8B open-weight models, six datasets and three seeds, training
-the single agent once with GRPO for factual consistency is the better default. It improves the
-held-out judge in 21 of 24 cells at the single agent's cost per request. Self-Refine,
-Critique-Revise and Planner-Executor-Verifier help some backbones on some datasets, at 1.4 to 88
-times the tokens. Debate never helps, and whether orchestration helps at all depends on the
+Orchestrate or train? On three 7--8B open-weight models, six datasets and three seeds, with the
+prompts and training recipe described in Section~\ref{sec:method},
+training the single agent once with GRPO for factual consistency (one fine-tune per backbone) is the more
+consistent choice. It improves the held-out judge in 21 of 24 cells (16 of 18 with either
+RAGTruth adapter alone) at the single agent's cost per request. It is not the strongest choice
+everywhere: on Llama, and on RAGTruth, Critique-Revise or Planner-Executor-Verifier often gains
+more, at 1.4 to 88 times the tokens and paid again on every request. Self-Refine, Critique-Revise
+and Planner-Executor-Verifier help some backbones on some datasets. Debate, in our two-debater, two-round protocol without personas, never helps, and whether orchestration helps at all depends on the
 backbone more than on the topology. A larger token budget does not buy a larger gain, and giving
 each role its own backbone does not help.
 
-Three questions remain open. Training and orchestration were not combined: the proposal's H5b
+Three questions remain open. Training and orchestration were not combined: H5b
 (does orchestration still help a trained agent?) and H5c (does that hold across backbones?) were
-moved to future work before any run, so it is unknown whether a trained agent still benefits from a critic. The results hold for one judge family
-and for 7--8B models; whether orchestration starts to pay at larger scales is untested here. And T5's gains on ASQA citations without gains in
+moved to future work before any run, so it is unknown whether a trained agent still benefits from a critic. The results hold for one judge family,
+validated only on XSum news, and for 7--8B models; checking the judge on HaluEval, on SAMSum
+dialogue by hand and against RAGTruth's human span labels is future work; whether orchestration starts to pay at larger scales is untested here. And T5's gains on ASQA citations without gains in
 exact-match recall call for training rewards that check correctness, not only support.
+
+\section*{Acknowledgments}
+We thank the Data Science Program at The George Washington University for the computing resources used in this work: AWS EC2 GPU instances and access to Claude models through Amazon Bedrock. This work received no external funding.
 
 \bibliographystyle{IEEEtranN}
 \bibliography{references}
 
 % ------------------------------------------------------------------------------------------------------------------------
 \appendix
-\section{Run IDs}
+\section{Run Records}
 \label{app:runs}
 
 Every number in Section~\ref{sec:results} comes from the run directories below, each in
-\texttt{results/}. The tables that compare every topology (Tables~\ref{tab:gain-minicheck} to~\ref{tab:samsum} and~\ref{tab:asqa-all} to~\ref{tab:breakeven}) and Figure~\ref{fig:frontier} come from the cost analysis runs, and Table~\ref{tab:hyp} and the significance marks from the hypothesis-test run just above them; each analysis run's \texttt{config.resolved.yaml} names every generation run it reads. The error analysis (Section~\ref{sec:errors} and Table~\ref{tab:errors}) comes from the four runs at the top: the error-type run, its human agreement run, and the ground-truth check and ground-truth labels they read (Section~\ref{sec:human}). The two preamble checks (Section~\ref{sec:cnndm-samsum}) come next, then the 54 homogeneous T3 runs. Table~\ref{tab:asqa} comes from the ASQA analysis run listed after the cost runs, Tables~\ref{tab:small} and~\ref{tab:train-variance} from the small-model T0 and T5 runs, and Tables~\ref{tab:t6} to~\ref{tab:t6-controls} from the T6 runs and their controls.
+\texttt{results/}. The tables that compare every topology (Tables~\ref{tab:gain-minicheck} to~\ref{tab:samsum} and~\ref{tab:asqa-all} to~\ref{tab:breakeven}) and Figure~\ref{fig:frontier} come from the cost analysis runs, and Table~\ref{tab:hyp} and the significance marks from the hypothesis-test run just above them; each analysis run's \texttt{config.resolved.yaml} names every generation run it reads. The error analysis (Section~\ref{sec:errors} and Table~\ref{tab:errors}) comes from the four runs at the top: the error-type run, its human agreement run, and the ground-truth check and ground-truth labels they read (Section~\ref{sec:human}). The two preamble checks (Section~\ref{sec:cnndm-samsum}) come next, then the 54 homogeneous T3 runs. Table~\ref{tab:asqa} comes from the ASQA analysis run listed after the cost runs, Tables~\ref{tab:small} and~\ref{tab:train-variance} from the small-model T0 and T5 runs, and Tables~\ref{tab:t6} to~\ref{tab:t6-controls} from the T6 runs and their controls. The CNN/DailyMail, SAMSum and T4 generation runs, other than
+the homogeneous T3 runs listed here, are not listed one by one: they are reached through the analysis
+runs, whose \texttt{config.resolved.yaml} names every run each reads, as do the analysis configs in
+\texttt{src/configs/analysis/}.
 
 {\scriptsize
 \begin{longtable}{l}
@@ -1810,7 +1616,6 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261121\_010347\_cost\_asqa\_seed0} \\
 \texttt{20261121\_010354\_cost\_ragtruth\_qa\_t5\_asqa\_seed0} \\
 \texttt{20261121\_010404\_cost\_ragtruth\_summary\_t5\_asqa\_seed0} \\
-\texttt{20261102\_213511\_xsum\_ground\_truth\_seed0} \\
 \texttt{20261108\_213906\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed0} \\
 \texttt{20261108\_214626\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed1} \\
 \texttt{20261108\_215138\_t0\_single\_agent\_tier1\_xsum\_llama-3.2-1b-instruct\_seed2} \\
@@ -1866,5 +1671,120 @@ Every number in Section~\ref{sec:results} comes from the run directories below, 
 \texttt{20261129\_034823\_edit\_cost\_t6\_xsum\_seed0} \\
 \end{longtable}
 }
+
+\section{T6 Details}
+\label{app:t6}
+
+This appendix gives the cost of each T6 edit (Table~\ref{tab:t6-cost}) and the five controls behind
+Section~\ref{sec:t6} (Table~\ref{tab:t6-controls}). Each edit changes a small part of the model
+(22,512 weights for p10), and the 25-pass gain disappears when length is held fixed
+(Table~\ref{tab:t6}).
+
+\begin{table}[htbp]
+	\centering
+	\caption{What each T6 edit and each T5 fine-tune of Llama-3.2-1B cost. Editor calls are priced at
+	Claude Opus 5's list prices (\$5 per million input tokens and \$25 per million output tokens;
+	cache writes at 1.25 times and cache reads at 0.1 times the input price). Instance time is the
+	single-A10G AWS g5.2xlarge, on demand in us-east-1, at \$1.212 per hour, for the hours the editor
+	worked, forward passes included. A T5 fine-tune is its training GPU-hours at the same rate; it
+	needs no editor calls. Totals are summed before rounding, so a total can differ by a cent from the
+	sum of its rounded parts.}
+	\label{tab:t6-cost}
+	\footnotesize\setlength{\tabcolsep}{4pt}
+	\begin{tabular}{lllll}
+		\toprule
+		Edit & Editor calls & Instance hours & Instance cost & Total \\
+		\midrule
+		p10 & \$16.41 & 2.27 & \$2.75 & \$19.15 \\
+		p25 & \$28.77 & 4.97 & \$6.02 & \$34.79 \\
+		p50, seed 0 & \$26.15 & 4.26 & \$5.16 & \$31.31 \\
+		p50, seed 1 & \$20.71 & 2.76 & \$3.34 & \$24.05 \\
+		p50, seed 2 & \$23.31 & 3.59 & \$4.36 & \$27.67 \\
+		\midrule
+		T5, per fine-tune (3 seeds) & -- & 12.3--12.5 & \$14.93--\$15.11 & \$14.93--\$15.11 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+Five controls, each fixed before it ran, test whether these gains mean more faithful summaries
+(Table~\ref{tab:t6-controls}).
+\begin{itemize}[nosep]
+	\item \textbf{The frame.} Removing ``The article discusses'' from p10's summaries, or adding it
+	to T0's, moves MiniCheck by about +0.04 either way; the other +0.16 of p10's +0.20 is in what the
+	summaries say.
+	\item \textbf{Copying the first sentence.} The article's first remaining sentence (Lead-1)
+	scores 0.921 on MiniCheck. Every edit is below it, the copying edits only narrowly; every edit is
+	closer to the reference summary than copying is.
+	\item \textbf{An instruction instead of an edit.} Asking T0 for a topic phrase in the prompt
+	reaches about three quarters of p10's content gain, though part of that is the frame the prompt
+	also produces.
+	\item \textbf{Which weights.} Built back from the base model, the three neurons alone give 0.41
+	of p10's gain and the two punctuation rows alone 0.49, and the two add up with no significant
+	interaction: the neurons give the opening and the topic phrase, the punctuation the short
+	sentences.
+	\item \textbf{Claim by claim.} On 100 summaries labelled claim by claim by both LLM labelers,
+	p10 makes 1.5 fewer claims per summary than T0. On the primary labeler it also lowers the share
+	of claims that are unsupported, by about as much as T5 ($-$0.050 against $-$0.056); the second
+	labeler agrees in direction without a significant difference. T5 keeps T0's supported claims
+	(4.34 against 4.36 per summary); p10 and the topic-phrase prompt each drop about one.
+\end{itemize}
+
+\begin{table}[htbp]
+	\centering
+	\caption{T6 controls on Llama-3.2-1B, XSum: MiniCheck differences (95\% bootstrap CI), and claims
+	per summary on 100 articles labelled by the primary LLM labeler. Bold: the interval excludes 0.}
+	\label{tab:t6-controls}
+	\footnotesize\setlength{\tabcolsep}{3pt}
+	\begin{tabular}{ll}
+		\toprule
+		Comparison & Result \\
+		\midrule
+		p10's frame, removed from p10 / added to T0 & \textbf{+0.041 [+0.035, +0.048]} / \textbf{+0.040 [+0.034, +0.046]} \\
+		p10's content (p10 without the frame $-$ T0) & \textbf{+0.163 [+0.139, +0.187]} \\
+		Lead-1 $-$ T0 & \textbf{+0.354 [+0.328, +0.381]} \\
+		p10 $-$ Lead-1; best edit (p50 seed 1) $-$ Lead-1 & \textbf{$-$0.152 [$-$0.176, $-$0.130]}; \textbf{$-$0.040 [$-$0.055, $-$0.026]} \\
+		Topic-phrase prompt $-$ T0 & \textbf{+0.123 [+0.096, +0.149]} \\
+		Only the three neurons $-$ T0 & \textbf{+0.083 [+0.060, +0.104]} \\
+		Only the two punctuation rows $-$ T0 & \textbf{+0.099 [+0.075, +0.122]} \\
+		Interaction (p10 $-$ neurons $-$ punctuation $+$ T0) & +0.021 [$-$0.008, +0.050] \\
+		Claims per summary, T0 / p10 / T5 & 5.69 / 4.15 / 5.27 \\
+		Share of claims unsupported, T0 / p10 / T5 & 0.219 / 0.169 / 0.163 \\
+		\bottomrule
+	\end{tabular}
+\end{table}
+
+\section{Prompts}
+\label{app:prompts}
+
+These are T0's prompts, one per dataset. T5 is trained and evaluated on the same prompts. Each is
+sent as one user message with no system message: the instruction, a blank line, then the item. The
+prompts of the T1--T4 roles (feedback, critique, debate, planning and verification) are in the
+repository, in \texttt{src/component/factagent\_bench/agents/}.
+
+\paragraph{XSum.} \emph{Summarize the following article in one sentence:}
+
+\paragraph{CNN/DailyMail.} \emph{Summarize the following article in three sentences:}
+
+\paragraph{SAMSum.} \emph{Generate a summary of the following dialogue snippet:} (the zero-shot
+wording of \citealp{ramprasad-etal-2024-analyzing}).
+
+\paragraph{ASQA.} ALCE's instruction \citep{gao-etal-2023-enabling}, verbatim, with two of its four
+worked examples drawn per run from the run seed and sent as earlier chat turns:
+\begin{quote}\small
+\emph{Instruction: Write an accurate, engaging, and concise answer for the given question using only
+the provided search results (some of which might be irrelevant) and cite them properly. Use an
+unbiased and journalistic tone. Always cite for any factual claim. When citing several search
+results, use [1][2][3]. Cite at least one document and at most three documents in each sentence. If
+multiple documents support the sentence, only cite a minimum sufficient subset of the documents.}
+\end{quote}
+The instruction is followed by \texttt{Question:} and the question, then the five passages, one per
+line, as \texttt{Document [$n$](Title: \ldots): \ldots}.
+
+\paragraph{RAGTruth.} RAGTruth's released prompt for each item, sent unchanged; all 150 test items of
+each task follow one template. QA: \emph{Briefly answer the following question:} [question]
+\emph{Bear in mind that your response should be strictly based on the following} [number]
+\emph{passages:} [passages] \emph{In case the passages do not contain the necessary information to
+answer the question, please reply with: ``Unable to answer based on given passages.'' output:}
+Summary: \emph{Summarize the following news within} [$n$] \emph{words:} [article] \emph{output:}
 
 \end{document}

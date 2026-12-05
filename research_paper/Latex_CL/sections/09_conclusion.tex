@@ -1,20 +1,24 @@
 \section{Conclusion}
 \label{sec:conclusion}
 
-Orchestrate or train? On three 7--8B open-weight models, six datasets and three seeds, training
-the single agent once with GRPO for factual consistency is the better default. It improves the
-held-out judge in 21 of 24 cells at the single agent's cost per request. Self-Refine,
-Critique-Revise and Planner-Executor-Verifier help some backbones on some datasets, at 1.4 to 88
-times the tokens. Debate never helps, and whether orchestration helps at all depends on the
+Orchestrate or train? On three 7--8B open-weight models, six datasets and three seeds, with the
+prompts and training recipe described in Section~\ref{sec:method},
+training the single agent once with GRPO for factual consistency (one fine-tune per backbone) is the more
+consistent choice. It improves the held-out judge in 21 of 24 cells (16 of 18 with either
+RAGTruth adapter alone) at the single agent's cost per request. It is not the strongest choice
+everywhere: on Llama, and on RAGTruth, Critique-Revise or Planner-Executor-Verifier often gains
+more, at 1.4 to 88 times the tokens and paid again on every request. Self-Refine, Critique-Revise
+and Planner-Executor-Verifier help some backbones on some datasets. Debate, in our two-debater, two-round protocol without personas, never helps, and whether orchestration helps at all depends on the
 backbone more than on the topology. A larger token budget does not buy a larger gain, and giving
 each role its own backbone does not help.
 
-Three questions remain open. Training and orchestration were not combined: the proposal's H5b
+Three questions remain open. Training and orchestration were not combined: H5b
 (does orchestration still help a trained agent?) and H5c (does that hold across backbones?) were
-moved to future work before any run, so it is unknown whether a trained agent still benefits from a critic. The results hold for one judge family
-and for 7--8B models; whether orchestration starts to pay at larger scales is untested here. And T5's gains on ASQA citations without gains in
+moved to future work before any run, so it is unknown whether a trained agent still benefits from a critic. The results hold for one judge family,
+validated only on XSum news, and for 7--8B models; checking the judge on HaluEval, on SAMSum
+dialogue by hand and against RAGTruth's human span labels is future work; whether orchestration starts to pay at larger scales is untested here. And T5's gains on ASQA citations without gains in
 exact-match recall call for training rewards that check correctness, not only support.
 
 \begin{acknowledgments}
-\todo{Compute and funding acknowledgements.}
+We thank the Data Science Program at The George Washington University for the computing resources used in this work: AWS EC2 GPU instances and access to Claude models through Amazon Bedrock. This work received no external funding.
 \end{acknowledgments}
