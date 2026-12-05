@@ -54,8 +54,8 @@ class VLLMChatClient(ChatClient):
         Args:
             prompt: The full user message.
             seed: Per-request sampling seed, or None for an unseeded call.
-            system: A system message to send before the user message (D-044), or None to send
-                none at all.
+            system: A system message to send before the user message, or None to send none at
+                all. No call sends one (D-253).
             turns: Earlier (user, assistant) message pairs, oldest first, sent before
                 ``prompt`` (D-110). Empty sends none.
 

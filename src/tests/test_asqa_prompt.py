@@ -65,7 +65,7 @@ def _example(question="Who won the fixture contest?"):
 def _act(seed=0, example=None):
     client = CannedClient()
     generator = Generator(AgentConfig(dataset="tier2_asqa", seed=seed), client)
-    # T0 sends no role preface (D-048), as SingleAgent does.
+    # T0 sends no role preface (D-253), as SingleAgent does.
     state = AgentState(
         example=example or _example(), history=(), round_index=0, include_role_preface=False
     )

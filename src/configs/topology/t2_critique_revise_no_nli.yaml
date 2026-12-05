@@ -1,4 +1,4 @@
-# T2 Critique-Revise, Critic without the NLI tool (D-049). Merged by the runner for
+# T2 Critique-Revise, Critic without the NLI tool (D-253). Merged by the runner for
 # --topology t2_critique_revise_no_nli (D-100).
 topology:
   name: t2_critique_revise_no_nli

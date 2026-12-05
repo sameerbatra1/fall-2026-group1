@@ -64,7 +64,7 @@ __all__ = [
 
 #: Role whose message the refine step answers (D-101).
 _SELF_FEEDBACK_ROLE = "self_feedback"
-#: Role whose message the critique-revise step answers (D-043); ``CriticNoNLI`` keeps it.
+#: Role whose message the critique-revise step answers (D-253); ``CriticNoNLI`` keeps it.
 _CRITIC_ROLE = "critic"
 
 
@@ -302,7 +302,7 @@ TEMPLATES_BY_NAME: dict[str, PromptTemplate | FewShotQAPromptTemplate | Verbatim
 
 @dataclass(frozen=True, slots=True)
 class CritiqueRevisePromptTemplate:
-    """A versioned instruction for T2's critique-informed revision turn (D-043).
+    """A versioned instruction for T2's critique-informed revision turn (D-253).
 
     Unlike :class:`PromptTemplate`, this also renders the article, the Generator's own prior
     summary, and the Critic's critique text, so the Generator revises against external feedback.
@@ -415,7 +415,7 @@ class ReleasedPromptQACritiqueRevisePromptTemplate(ReleasedPromptCritiqueReviseP
     DRAFT_LABEL: ClassVar[str] = "Answer"
 
 
-#: D-043: same one-sentence length as D-016/D-042, zero-shot, task-only wording.
+#: D-253: same one-sentence length as D-016/D-042, zero-shot, task-only wording.
 XSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     name="xsum_critique_revise",
     version="v1",
@@ -426,7 +426,7 @@ XSUM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     ),
 )
 
-#: D-043: same layout as XSUM_CRITIQUE_REVISE, with D-037's three-sentence count.
+#: D-253: same layout as XSUM_CRITIQUE_REVISE, with D-037's three-sentence count.
 CNNDM_CRITIQUE_REVISE = CritiqueRevisePromptTemplate(
     name="cnndm_critique_revise",
     version="v1",
@@ -511,7 +511,7 @@ class Generator(Agent):
     Which prompt is sent is decided by the history alone, never by ``round_index``: an empty
     history gets the initial template, unchanged from T0 (D-016); a history ending in
     self-feedback gets T1's refine template (D-101); a history ending in the Critic's message
-    gets T2's critique-revise template (D-043), reading the Generator's own prior summary from the
+    gets T2's critique-revise template (D-253), reading the Generator's own prior summary from the
     message before it. The Generator never branches on which topology is running it.
 
     Args:
@@ -526,10 +526,10 @@ class Generator(Agent):
 
     ROLE = "generator"
 
-    #: D-044/D-048: persona line folded into the user prompt for every call that asks for it
+    #: D-253: persona line folded into the user prompt for every call that asks for it
     #: (T2; T0 sets ``state.include_role_preface=False`` and keeps D-016's original zero-shot
-    #: baseline). No call ever sends this as a separate system message -- that's D-048,
-    #: superseding D-045's system-message delivery. Short and task-only, sized for small 7-8B
+    #: baseline). No call ever sends this as a separate system message (D-253, item 4).
+    #: Short and task-only, sized for small 7-8B
     #: models; task-specific instructions still come from the per-call templates above.
     SYSTEM_PROMPT = (
         "You are a summarization assistant. Follow the instruction exactly and reply with only "
@@ -585,7 +585,7 @@ class Generator(Agent):
         Args:
             state: The example, the history so far and the round. ``state.include_role_preface``
                 decides whether ``SYSTEM_PROMPT`` is prepended to this call's user prompt
-                (D-048); T0 and T1 set it False.
+                (D-253); T0 and T1 set it False.
 
         Returns:
             The generated text as a message, with cost, latency and finish reason.

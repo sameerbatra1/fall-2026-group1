@@ -205,7 +205,7 @@ class TestCritic:
 
 
 class TestCriticNoNLI:
-    """D-049: the no-tool Critic variant. Same wording and persona as Critic; the only
+    """D-253: the no-tool Critic variant. Same wording and persona as Critic; the only
     difference is that no tool ever runs, so ``flagged`` is always empty."""
 
     def test_builds_without_any_tool_no_transformers_import(self):
@@ -409,7 +409,7 @@ class TestCritiqueRevise:
 
 
 class TestCritiqueReviseNoNLI:
-    """D-049: CritiqueRevise with CriticNoNLI in the critic slot. Everything but which Critic
+    """D-253: CritiqueRevise with CriticNoNLI in the critic slot. Everything but which Critic
     gets built is identical to TestCritiqueRevise -- this class exists to confirm the swap
     actually works end to end, not to re-test CritiqueRevise's own logic."""
 
