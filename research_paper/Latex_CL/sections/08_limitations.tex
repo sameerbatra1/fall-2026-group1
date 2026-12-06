@@ -9,7 +9,10 @@
 	only fairly where they disagree (Section~\ref{sec:human}); the ground truth on hard items is noisy.
 	\item ASQA is the only grounded long-form QA dataset (ELI5 was dropped), and RAGTruth's
 	data-to-text task was dropped because both judges score near chance on it.
-	\item HaluEval was used only to validate the judges, not as a generation benchmark.
+	\item MiniCheck was validated only on XSum news; its scores on the other five datasets assume it
+	transfers. No dialogue, HaluEval or RAGTruth human-label check was run.
+	\item Copying the article's first sentence scores higher on MiniCheck (0.921 on XSum) than every
+	system, so the judge's scores are comparisons between systems, not absolute quality.
 	\item Training and orchestration were not combined (H5b and H5c, Section~\ref{sec:conclusion}), so the paper cannot say whether
 	orchestration still helps a trained agent.
 	\item On RAGTruth QA the headline gain is on answered questions only; a topology that declines

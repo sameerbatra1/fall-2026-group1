@@ -63,8 +63,10 @@ more likely under- than over-counted.
 	\end{tabular}
 \end{table}
 
-Training lowers the number of errors, not their kind (Table~\ref{tab:errors}). Wrong entities are
-about 40\% of every system's unsupported claims, and the shares of the five types barely move.
+Training lowers the number of errors and shifts their mix (Table~\ref{tab:errors}). Wrong entities
+stay about 40\% of every system's unsupported claims, but content not in the article falls from
+22\% of T0's errors to 15\% of T5's, while wrong links rise from 6\% to 10\% (18 to 20 claims over
+the four backbones) and wrong predicates from 20\% to 23\%.
 Pooled over the four backbones, T5 has 22 fewer unsupported claims per 100 outputs than T0
 ($-22.2$, 95\% CI [$-30.8$, $-14.0$]; paired bootstrap over the articles). Most of the drop is on
 the 1.5B model (127 to 59); on the 7--8B models T5 removes 13 (Llama), 6 (Mistral) and 2 (Qwen)

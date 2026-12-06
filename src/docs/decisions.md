@@ -10592,3 +10592,20 @@ use this design; SAMSum's prompts are D-227's.
 `src/configs/topology/t2_critique_revise_no_nli.yaml`; prompts and persona lines in
 `agents/critic.py` and `agents/generator.py`; NLI checker in `agents/tools.py`
 **Supersedes:** — (records a design that had no entry)
+
+### D-254 · 2026-12-05 · Small-model XSum gains (paper Tables 10 and 11) come from six recorded analyses, one per adapter
+
+**Decision:** T5's gain over T0 on XSum for Qwen2.5-1.5B and Llama-3.2-1B, at each of the three
+training seeds, is reported from six analysis runs, `src/configs/analysis/small_xsum_<model>_train<seed>.yaml`,
+each reading its adapter's three T5 evaluation runs and the model's three T0 runs, with D-115's
+interval (10,000 resamples, seed 123, 95%). Before this, the paper's Tables 10 and 11 were computed
+outside any recorded run, and some cells were 0.001 off what the repository's bootstrap gives (the
+same Qwen2.5-1.5B training-seed-0 upper bound was +0.184 in Table 10 and +0.183 in Table 11). One
+analysis per adapter is needed because the analysis groups runs by topology, backbone and seed.
+Metrics: MiniCheck, AlignScore, ROUGE-L F1 and completion tokens (the rows of Table 10).
+
+**Source:** paper review 2 (Tables 10 and 11); recomputation with `analysis/bootstrap.py`
+**Approved:** Sameer, 2026-12-05
+**Config:** `src/configs/analysis/small_xsum_qwen2.5-1.5b_train{0,1,2}.yaml`,
+`src/configs/analysis/small_xsum_llama-3.2-1b_train{0,1,2}.yaml`
+**Supersedes:** —

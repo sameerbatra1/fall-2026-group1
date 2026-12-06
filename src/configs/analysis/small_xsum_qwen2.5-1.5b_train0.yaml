@@ -1,0 +1,29 @@
+# T5 against T0 on tier1_xsum for one small-model adapter (D-254): Qwen2.5-1.5B, training seed 0,
+# adapter from run 20261101_203902_grpo_xsum_qwen2.5-1.5b-instruct_seed0. Paper Tables 10 and 11 read from this analysis's results/.
+#
+#   python3 src/run_analysis.py --config src/configs/analysis/small_xsum_qwen2.5-1.5b_train0.yaml \
+#       --set run.owner=sameer
+#
+# CPU only; generates nothing. Each adapter needs its own analysis: the runs are grouped by
+# topology, backbone and seed, so two adapters' T5 runs cannot share one.
+defaults: [../base]
+name: small_xsum_qwen2.5-1.5b_train0
+
+analysis:
+  task: tier1_xsum
+  baseline: t0_single_agent
+  metrics: [minicheck, alignscore, rouge_l_f1, completion_tokens]
+  # D-115's interval: 10,000 resamples, seed 123, 95%.
+  bootstrap:
+    n_resamples: 10000
+    seed: 123
+    ci_level: 0.95
+  runs:
+    # t0_single_agent
+    - 20261101_202236_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed0
+    - 20261101_202837_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed1
+    - 20261101_203339_t0_single_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed2
+    # t5_rl_agent, adapter 20261101_203902_grpo_xsum_qwen2.5-1.5b-instruct_seed0
+    - 20261102_125516_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed0
+    - 20261102_130127_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed1
+    - 20261102_130703_t5_rl_agent_tier1_xsum_qwen2.5-1.5b-instruct_seed2

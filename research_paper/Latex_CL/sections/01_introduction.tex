@@ -14,13 +14,15 @@ The two families make different bets about cost. Orchestration needs no training
 critique, revision or debate round is paid again on every request. Training is paid once, after
 which the model costs what an untrained single call costs. Which bet pays off has not been
 measured, for two reasons. First, nearly all of the orchestration evidence comes from GPT-3.5- and
-GPT-4-class models (Table~\ref{tab:scale}), and the studies that tried smaller models report that
-self-correction broke down \citep{madaan2023selfrefine,shinn2023reflexion}. Second, the two
+GPT-4-class models (Table~\ref{tab:scale}), and below that scale it is mixed: Self-Refine and
+Reflexion broke down on Vicuna-13B and starchat-beta \citep{madaan2023selfrefine,shinn2023reflexion},
+while CRITIC, with external tools, still improved LLaMA-2 7B \citep{gou2024critic}. Second, the two
 families have not been compared on the same inputs, with the same judge, and with their token cost
 recorded.
 
 This article makes that comparison at the scale many practitioners actually deploy: 7--8B
-open-weight instruction-tuned models, quantized and served on a single 24\,GB GPU. We ask:
+open-weight instruction-tuned models, quantized and served on a single 24\,GB GPU. We call this controlled comparison
+FactAgent-Bench. We ask:
 \begin{enumerate}[nosep]
 	\item Does factual consistency improve over a single agent when the topology adds
 	self-feedback, a critic with an entailment tool, debate, or a planner and verifier, and does
@@ -35,24 +37,28 @@ We study six conditions: a single agent (T0), Self-Refine (T1), Critique-Revise 
 (T2), multi-agent debate (T3), a planner--executor--verifier pipeline (T4), and a single agent
 fine-tuned with GRPO \citep{shao2024deepseekmath} on a reference-free entailment reward (T5). They
 run on Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3 and Qwen2.5-7B-Instruct, with T5 also
-trained on Qwen2.5-1.5B-Instruct, over frozen 500-item samples of six datasets with three seeds:
+trained on Qwen2.5-1.5B-Instruct, over frozen 500-item samples (150 items per task on RAGTruth) of six datasets with three seeds:
 XSum, CNN/DailyMail and SAMSum for summarization, ASQA for grounded long-form question answering,
 and RAGTruth's QA and Summary tasks, which no condition was tuned or trained on. In an exploratory
 seventh condition (T6), a frontier model edits the weights of Llama-3.2-1B-Instruct directly, with
 no gradient step.
 Every comparison is paired on the same item, backbone and seed, and every output is scored by a
 judge, MiniCheck \citep{tang-etal-2024-minicheck}, that is held out from all training and validated
-against human labels.
+against human labels on XSum news.
 
-\paragraph{Findings.}
+\paragraph{Findings}
 \begin{enumerate}[nosep]
 	\item The trained single agent improves held-out factual consistency in 21 of its 24
-	dataset--backbone cells, including every backbone on XSum, at the untrained agent's cost per
-	request; pooled over datasets and backbones it gains 0.044 more than the average orchestrated
-	topology (Sections~\ref{sec:results} and~\ref{sec:hyptests}).
+	dataset--backbone cells (16 of 18 with either of its two RAGTruth adapters alone), including
+	every backbone on XSum, at the untrained agent's cost per request; pooled over datasets and
+	backbones it gains 0.044 more than the average orchestrated topology, an average that includes
+	debate and Mistral (each adapter is a single fine-tune, so the interval does not include
+	training variance). It is not the strongest condition everywhere: in 11 of 18 cells a prompted
+	topology's point estimate is higher, by more than 0.02 in four cells on Llama and two on
+	RAGTruth with Qwen (Sections~\ref{sec:results} and~\ref{sec:hyptests}).
 	\item Inference-time orchestration at this scale is backbone-dependent and expensive: no
 	orchestrated topology gains in more than 8 of 18 cells, at 1.4 to 88 times the tokens; its mean
-	gain is positive on Llama, smaller on Qwen and negative on Mistral; debate never helps, whether
+	gain is positive on Llama, smaller on Qwen and negative on Mistral; debate as we ran it (two debaters, two rounds, no personas) never helps, whether
 	its roles share one backbone or use three; and a larger token budget does not bring a larger gain
 	(Section~\ref{sec:cost}).
 	\item Training helps the smallest model most: the 1.5B model gains five times more than the 7B
@@ -61,10 +67,10 @@ against human labels.
 	while exact-match recall does not (Section~\ref{sec:asqa}), and the weight edits of T6 raise the
 	judge's score mostly by making summaries claim less, name a topic or copy the article
 	(Section~\ref{sec:t6}).
-	\item A prompt-contamination failure of self-refinement with in-context examples, which silently
-	replaced up to half of the outputs, and the check that detects it (Section~\ref{sec:leak}).
-	\item A record of every run behind every number in this article (Appendix~\ref{app:runs}).
 \end{enumerate}
+We also contribute a check that detects prompt contamination in self-refinement with in-context
+examples, a failure that silently replaced up to half of the outputs (Section~\ref{sec:leak}), and a
+record of every run behind every number in this article (Appendix~\ref{app:runs}).
 
 Section~\ref{sec:related} reviews related work, Section~\ref{sec:method} describes the benchmark,
 Section~\ref{sec:eda} the data, Section~\ref{sec:results} the results,

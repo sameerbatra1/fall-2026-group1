@@ -17,7 +17,7 @@
 %
 %       1) Do not make any change in this file with out prior information
 %       2) Update History for the changes in the format given below
-%      
+%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -56,7 +56,7 @@
 %       Updated for     :
 %
 %       1) Change the \historydates function name to \pageonefooter
-%      
+%
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
 %       Version : V3.3
@@ -73,6 +73,31 @@
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
+%       Version : V3.4
+%
+%       Updated By      : Dan Gildea
+%       Date            : 29-Feb-2024
+%
+%       Updated for     :
+%
+%       1) fix broken compile with texlive 2022.
+%       remove redefinition of \numdef.
+%       2) use geometry package, avoid redefining \@outputpage
+%       3) fix warning from dcolumn
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+%
+%       Version : V2025
+%
+%       Updated By      : Calvin Tan, Wei Lu
+%       Date            : 01-Jan-2025
+%
+%       Updated for     :
+%
+%       1) updated the author block
+%       2) fixed issues with numbering of figures and tables in appendix
+%
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Fonts:
 %
 % Palatino
@@ -94,7 +119,7 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
 \NeedsTeXFormat{LaTeX2e}
-\ProvidesClass{clv3}[2016/06/15 v2 LaTeX document class for MIT - Computational Linguistics Journals]
+\ProvidesClass{clv2025}[2025/01/05 v2 LaTeX document class for MIT - Computational Linguistics Journals]
 %
 %\xdef\jobtag{MIT --- Computational Linguistics\qquad (Typeset by spi publisher services, Delhi)}%
 %
@@ -123,6 +148,11 @@
 %
 \@twosidetrue\@mparswitchtrue\ifshortpaper\@twocolumntrue\else\@twocolumnfalse\fi
 %
+
+\usepackage[paperheight=10in,paperwidth=6.75in,
+top=1.5cm,left=1in,right=1in
+]{geometry}
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Variable Declarations %%%%%%%%%%%%%%%%%%%%%
 %
 % \newlength Declarations
@@ -179,13 +209,6 @@
 %
 \setlength\typewidth{\textwidth}
 %
-\setlength\topmargin{26.7pt}%25.35pt}
-\setlength\oddsidemargin{54pt}
-%
-\setlength\evensidemargin\trimwidth
-\addtolength\evensidemargin{-\textwidth}
-\addtolength\evensidemargin{-\oddsidemargin}
-%\addtolength\oddsidemargin{4.5pc}
 \setlength\footskip{36pt}
 \setlength\maxdepth{4\p@}
 %
@@ -617,13 +640,54 @@
 %
 \newcount\aucount
 \newcount\tempcount
+
 %
 \def\author{\@dblarg{\@author}}
 \def\@author[#1]#2{\global\advance\aucount\@ne
-   \expandafter\gdef\csname author\romannumeral\aucount\endcsname{#2}}
-%
-\def\affil#1{\expandafter\gdef\csname affil\romannumeral\aucount\endcsname{#1}}
-%
+\expandafter\gdef\csname author\romannumeral\aucount\endcsname{#2\vspace{12pt}}}
+
+% Emails
+\usepackage{hyperref} % Ensure hyperref is loaded
+\newcommand{\email}[1]{\href{mailto:#1}{\texttt{#1}}}
+
+% Affliations
+% Automatically assign affiliation numbering
+\newcount\affiliationnumber
+\affiliationnumber=1
+
+% Define total affiliation count
+\newcount\totalaffiliations
+\totalaffiliations=0
+
+% Count affiliations in the block before rendering. Later on, if there's only 1 affiliation, we will not render the numbering.
+\newcommand{\countaffils}[1]{%
+    \begingroup
+    \def\oneaffil{\global\advance\totalaffiliations by 1}%
+    \def\affil##1{\oneaffil}%
+    #1 % This will process all \affil inside the block
+    \endgroup
+}
+
+% Affiliation block
+\def\affilblock#1{%
+    \countaffils{#1}% Count the number of \affil in the block
+    \expandafter\gdef\csname affilblock\romannumeral\aucount\endcsname{#1}%
+}
+
+% Render affiliations with/without numbering
+\newcommand{\affil}[1]{%
+    \par\vspace{3pt}%
+
+    % If we have more than 1 affiliation, include the numbering.
+    \ifnum\totalaffiliations>1
+        $^{\the\affiliationnumber}$\,#1 % Numbering if multiple affiliations
+        \advance\affiliationnumber by 1
+    % Else we exclude it.
+    \else
+        #1 % No numbering if only one affiliation
+    \fi
+}
+
 \def\printauthors{%
    \ifnum\aucount=\z@
       \gdef\@authors{}
@@ -634,15 +698,18 @@
          \do{%
             \ifbrief
                {\authorfont\csname author\romannumeral\tempcount\endcsname\vphantom{pl}\par}
-               {\reset@font\affilfont\csname affil\romannumeral\tempcount\endcsname\vphantom{pl}\par}%
+               {\reset@font\affilfont\csname affilblock\romannumeral\tempcount\endcsname\vphantom{pl}\par}%
             \else\ifbookreview
                {\authorfont\csname author\romannumeral\tempcount\endcsname\vphantom{pl}\par
-               {\reset@font\affilfont\csname affil\romannumeral\tempcount\endcsname\vphantom{pl}\par}}%
+               {\reset@font\affilfont\csname affilblock\romannumeral\tempcount\endcsname\vphantom{pl}\par}}%
             \else
-               \ifnum\tempcount=\@ne\noindent\else\ifodd\tempcount\vskip13.5pt\noindent\else\hskip2pc\fi\fi
-               \parbox[t]{15pc}{\authorfont
-               \csname author\romannumeral\tempcount\endcsname\vphantom{pl}\par
-               {\affilfont\setlength\baselineskip{13pt}\csname affil\romannumeral\tempcount\endcsname\vphantom{pl}\par}}%
+               \parbox[t]{\linewidth}{\authorfont
+                  \csname author\romannumeral\tempcount\endcsname\vphantom{pl}
+                  \par{
+                     \affilfont\setlength\baselineskip{13pt}
+                     \csname affilblock\romannumeral\tempcount\endcsname\par
+                  }
+               }%
             \fi\fi
             \advance\aucount\m@ne\advance\tempcount\@ne
          }%
@@ -1207,9 +1274,9 @@
 \def\remarkname{Remark}
 \newtheorem{remark}{\remarkname}%[section]
 %
-%\newif\ifdefinition
-%\def\numdefname{Definition}
-%\newtheorem{numdef}{\numdefname}%[section]
+\newif\ifdefinition
+\def\defname{Definition}
+\newtheorem{definition}{\defname}%[section]
 %
 \newtheorem{numtheorem}{Theorem}
 %
@@ -1332,7 +1399,6 @@
                {\end@dblfloat}
 %
 \def\@maketablecaption#1#2{%
-    \hrule height1pt\par\vskip12pt
     {\tablecaptionnumfont#1\par}%
     {\tablecaptionfont#2\vphantom{y}\par}}
 %
@@ -1599,6 +1665,8 @@
 \newcommand\appendix{%
    \setcounter{section}{0}
    \renewcommand{\theequation}{\Alph{section}.\arabic{equation}}
+   \renewcommand{\thefigure}{\Alph{section}.\arabic{figure}}
+   \renewcommand{\thetable}{\Alph{section}.\arabic{table}}
 }
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% End Appendix %%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -1647,69 +1715,6 @@
         \fbox{\vbox to \tempdimen
                     {\hsize\textwidth\hskip\textwidth}}}}}}%
 %
-%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Output Routine  %%%%%%%%%%%%%%%%%%%%%%%%%%
-%
-\def\@outputpage{%
-\begingroup%
-  \let \protect \noexpand
-  \@resetactivechars
-  \@parboxrestore
-  \shipout \vbox{%
-    \set@typeset@protect
-    \aftergroup \endgroup
-    \aftergroup \set@typeset@protect
-  \if@specialpage
-    \global\@specialpagefalse\@nameuse{ps@\@specialstyle}%
-  \fi
-  \if@twoside
-    \ifodd\count\z@ \let\@thehead\@oddhead \let\@thefoot\@oddfoot
-         \let\@themargin\oddsidemargin
-    \else \let\@thehead\@evenhead
-       \let\@thefoot\@evenfoot \let\@themargin\evensidemargin
-    \fi
-  \fi
-  \reset@font
-  \normalsize
-  \baselineskip\z@skip \lineskip\z@skip \lineskiplimit\z@
-    \@begindvi\trimmarks
-    \vskip \topmargin
-    \moveright\@themargin \vbox {%
-      \setbox\@tempboxa \vbox to\headheight{%
-        \vfil
-        \color@hbox
-          \normalcolor
-          \hb@xt@\textwidth {%
-            \let \label \@gobble
-            \let \index \@gobble
-            \let \glossary \@gobble
-            \@thehead
-            }%
-        \color@endbox
-        }%
-      \dp\@tempboxa \z@
-      \box\@tempboxa
-      \vskip \headsep
-      \box\@outputbox
-      \baselineskip \footskip
-      \color@hbox
-        \normalcolor
-        \hb@xt@\textwidth{%
-          \let \label \@gobble
-          \let \index \@gobble
-          \let \glossary \@gobble
-          \@thefoot
-          }%
-      \color@endbox
-      }%
-    }%
-\global \@colht \textheight
-\stepcounter{page}%
-\let\firstmark\botmark
-  \ifodd\c@page
-     \ifspreadlong\global\spreadlongfalse
-     \enlargethispage{\@spreadlong}\fi
-  \fi
-}
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%% Miscelleneous %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -1833,8 +1838,6 @@
 \let\tcaption\tbl
 \let\unenumerate\unnumlist
 \let\endunenumerate\endunnumlist
-%\let\definition\numdef
-%\let\enddefinition\endnumdef
 %
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 %
@@ -1912,7 +1915,6 @@
 %
 %
 \usepackage{dcolumn}
-%\newcolumntype{D}[3]{>{\DC@{#1}{#2}{#3}}l<{\DC@end}}
 %
 \AtBeginDocument{%
 \@ifpackageloaded{lingmacros}{%

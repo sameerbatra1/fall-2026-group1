@@ -1,0 +1,55 @@
+{
+  "run_id": "20261205_213607_small_xsum_llama-3.2-1b_train0_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-12-05T21:36:07.314914+00:00",
+  "ended_at": "2026-12-05T21:36:08.962528+00:00",
+  "wall_clock_s": 1.648,
+  "records_written": 3000,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "baseline": "t0_single_agent",
+  "n_seeds": {
+    "t0_single_agent": {
+      "llama-3.2-1b-instruct": 3
+    },
+    "t5_rl_agent": {
+      "llama-3.2-1b-instruct": 3
+    }
+  },
+  "paired": {
+    "t5_rl_agent": {
+      "llama-3.2-1b-instruct": {
+        "minicheck": {
+          "baseline": 0.5668018785857906,
+          "topology": 0.6858831098154187,
+          "gain": 0.11908123122962812,
+          "low": 0.09940848625451326,
+          "high": 0.1390314487431043
+        },
+        "alignscore": {
+          "baseline": 0.7347297973629707,
+          "topology": 0.8385872628748282,
+          "gain": 0.1038574655118573,
+          "low": 0.08508288393850841,
+          "high": 0.12253464968931248
+        },
+        "rouge_l_f1": {
+          "baseline": 0.17313524605516278,
+          "topology": 0.17318325067444096,
+          "gain": 4.8004619278162465e-05,
+          "low": -0.0028993214636986015,
+          "high": 0.0029131101805865527
+        },
+        "completion_tokens": {
+          "baseline": 48.282,
+          "topology": 46.959999999999994,
+          "gain": -1.322,
+          "low": -1.7793333333333334,
+          "high": -0.85065
+        }
+      }
+    }
+  }
+}

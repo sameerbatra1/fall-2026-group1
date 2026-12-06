@@ -1,0 +1,55 @@
+{
+  "run_id": "20261205_213623_small_xsum_qwen2.5-1.5b_train2_seed0",
+  "status": "success",
+  "owner": "sameer",
+  "seed": 0,
+  "started_at": "2026-12-05T21:36:23.161652+00:00",
+  "ended_at": "2026-12-05T21:36:24.793324+00:00",
+  "wall_clock_s": 1.632,
+  "records_written": 3000,
+  "peak_vram_gib": 0.0,
+  "error": null,
+  "baseline": "t0_single_agent",
+  "n_seeds": {
+    "t0_single_agent": {
+      "qwen2.5-1.5b-instruct": 3
+    },
+    "t5_rl_agent": {
+      "qwen2.5-1.5b-instruct": 3
+    }
+  },
+  "paired": {
+    "t5_rl_agent": {
+      "qwen2.5-1.5b-instruct": {
+        "minicheck": {
+          "baseline": 0.5753376418529078,
+          "topology": 0.7204758722001893,
+          "gain": 0.14513823034728154,
+          "low": 0.12440657131250484,
+          "high": 0.16544538380677498
+        },
+        "alignscore": {
+          "baseline": 0.7303203982087241,
+          "topology": 0.8797500042108779,
+          "gain": 0.149429606002154,
+          "low": 0.12855346433382125,
+          "high": 0.17049457264640416
+        },
+        "rouge_l_f1": {
+          "baseline": 0.17903056706226111,
+          "topology": 0.17978383272395643,
+          "gain": 0.000753265661695334,
+          "low": -0.0033136869441332487,
+          "high": 0.004903217052975208
+        },
+        "completion_tokens": {
+          "baseline": 31.53,
+          "topology": 29.753333333333337,
+          "gain": -1.7766666666666668,
+          "low": -2.3246666666666664,
+          "high": -1.2433333333333334
+        }
+      }
+    }
+  }
+}
