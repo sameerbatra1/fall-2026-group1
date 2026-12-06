@@ -456,6 +456,7 @@ def _rewrites(rows: list[dict[str, Any]]) -> dict[str, Any]:
     """First draft against final answer, over answers rewritten at least once."""
 
     def mean(key: str) -> float:
+        """Mean of one column over the rows where it is filled; NaN when none is."""
         values = [float(r[key]) for r in rows if r[key] != ""]
         return float(np.mean(values)) if values else float("nan")
 

@@ -268,6 +268,7 @@ def _pinned_reader(
     by_name = {entry.name: entry for entry in files}
 
     def read(name: str) -> bytes:
+        """The bytes of one pinned validation file, downloaded and checked on first use."""
         entry = by_name.get(name)
         if entry is None:
             raise MetricError(f"metrics.validation.{setting} has no file named {name!r}")
