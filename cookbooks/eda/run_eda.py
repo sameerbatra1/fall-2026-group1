@@ -3,14 +3,14 @@
 Computes the same metrics as the EDA_*_v2.ipynb notebooks (length distributions, length
 retention %, abstractiveness, extractive fragment coverage/density, data integrity checks,
 outlier examples, optional lead bias) and renders every result as a self-descriptive vector
-figure under ``eda/fig/<dataset>/`` — histograms, one scatter plot, and tables rendered as
+figure under ``cookbooks/eda/fig/<dataset>/`` — histograms, one scatter plot, and tables rendered as
 figures — so the whole report can be dropped into slides or the paper without re-running
 anything. Every figure is written once per format in ``FIG_FORMATS`` (SVG and PDF).
 
 Usage:
-    python eda/run_eda.py --dataset xsum
-    python eda/run_eda.py --dataset cnndm
-    python eda/run_eda.py --dataset all
+    python cookbooks/eda/run_eda.py --dataset xsum
+    python cookbooks/eda/run_eda.py --dataset cnndm
+    python cookbooks/eda/run_eda.py --dataset all
 """
 
 from __future__ import annotations

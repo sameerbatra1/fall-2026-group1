@@ -12,6 +12,7 @@
 \usepackage{longtable}
 \usepackage{xcolor}
 \usepackage[section]{placeins}  % keep each float inside its own section
+\usepackage{xurl}  % let long URLs break at any character
 \hypersetup{
    colorlinks   = true,
    urlcolor     = blue,
@@ -506,7 +507,7 @@ path and its SHA-256), per-article metrics, a summary, and the trace of every me
 reported only from a run that finished, on all 500 items, from a clean commit. Appendix~\ref{app:runs}
 lists the run IDs behind every number below.
 
-\paragraph{Code and data availability.} The code, every configuration, and the full record of each run cited here (\texttt{results/<run\_id>/}) are public at \url{https://github.com/sameerbatra1/fall-2026-group1}.
+\paragraph{Code and data availability.} The code, every configuration, and the full record of each run cited here (\texttt{results/<run\_id>/}) are public at \url{https://github.com/sameerbatra1/fall-2026-group1}. The trained T5 adapters and the five T6 edited models are at \url{https://huggingface.co/factagent-bench/t5-adapters} and \url{https://huggingface.co/factagent-bench/t6-weight-edits}.
 
 % ------------------------------------------------------------------------------------------------------------------------
 \section{Data Analysis}
