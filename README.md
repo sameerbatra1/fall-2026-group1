@@ -146,7 +146,7 @@ Read first:
 | `src/tests/` | Unit tests (CPU, no network) |
 | `src/*.py` | Thin entrypoints |
 | `results/` | One folder per run, cited by `run_id` |
-| `cookbooks/` | Exploratory data analysis (`cookbooks/eda/`) |
+| `cookbooks/` | Notebook rebuilding a paper table from `results/`, and exploratory data analysis (`cookbooks/eda/`) |
 | `demo/` | Interactive demo (`demo/index.html`) and the showcase video |
 | `presentation/` | Slides, PPTX and PDF |
 | `reports/` | Weekly progress reports |
