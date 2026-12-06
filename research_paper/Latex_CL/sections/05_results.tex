@@ -574,6 +574,6 @@ mean of T1--T4 on the same dataset and backbone, pooled over 18 cells, at T0's c
 That mean includes debate, which never gains, and Mistral, on which orchestration loses on average
 (H2), so H5a shows that T5 beats a typical orchestrated topology, not the best one. Each 7--8B adapter is a single fine-tune, so this interval resamples articles, not training
 runs, and does not capture how much a second fine-tune would differ. Cell by cell,
-in 9 of the 18 dataset--backbone cells the best prompted topology has a higher point estimate than T5, and in six of them by more than 0.02: XSum, CNN/DailyMail, SAMSum and RAGTruth QA on Llama, and RAGTruth QA and Summary on Qwen (Tables~\ref{tab:gain-minicheck} to~\ref{tab:ragtruth-sum}; heterogeneous T4 is
+in 11 of the 18 dataset--backbone cells the best prompted topology has a higher point estimate than T5, and in six of them by more than 0.02: XSum, CNN/DailyMail, SAMSum and RAGTruth QA on Llama, and RAGTruth QA and Summary on Qwen (Tables~\ref{tab:gain-minicheck} to~\ref{tab:ragtruth-sum}; heterogeneous T4 is
 compared with Qwen's T0). Where a single orchestrated topology gains more than T5 the choice is a
 trade-off; the break-even counts are in Table~\ref{tab:breakeven}.
