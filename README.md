@@ -1,32 +1,46 @@
-# FactAgent-Bench
+# FactAgent-Bench: Orchestrate or Train?
 
-A single-GPU benchmark studying whether multi-agent critique/debate pipelines improve factual consistency in small (7–8B) open-weight LLMs, and whether reinforcement learning (GRPO) is a better place to spend compute than orchestration.
+**Factual consistency of small open-weight language models under multi-agent topologies and
+reinforcement learning.** We ask whether self-correction and multi-agent debate, reported to reduce
+hallucination on GPT-3.5/GPT-4-class models, still help 7–8B open-weight models, and whether
+training one model once for factual consistency is a better route.
 
-**Team:** Sameer Batra, Kartik Pruthi, Siddhanth Saxena · **Advisor:** Dr. Amir Jafari · GWU Data Science Program
-**Contact:** [ajafari@gwu.edu](mailto:ajafari@gwu.edu) · **Repo:** [sameerbatra1/fall-2026-group1](https://github.com/sameerbatra1/fall-2026-group1)
+![FactAgent-Bench showcase](demo/fig/demo.gif)
 
-*This README tracks progress against the proposed scope. See [`docs/proposal.md`](./docs/proposal.md) for the full objectives, datasets, methodology, timeline, team roles, and risk mitigation.*
+**Team:** Sameer Batra, Kartik Pruthi, Siddhanth Saxena, Data Science Program, The George
+Washington University. **Advisor:** Professor Amir Jafari.
 
-## What this project does
+## Findings
 
-Most evidence that multi-agent LLM pipelines (self-refine, critique-revise, debate, planner-executor-verifier) reduce hallucination comes from GPT-3.5/4-scale agents. This project tests whether those gains hold for small open-weight models on a **single AWS g5.2xlarge (1× A10G, 24GB VRAM)** — realistic hardware for an individual or small team — and compares that inference-time approach against a training-time alternative (RL-tuned factuality).
+- **Training once is the most consistent choice.** The GRPO-trained single agent (T5) gains over
+  the untrained agent in 21 of its 24 dataset–backbone cells, at the untrained agent's cost per
+  request.
+- **But not the strongest everywhere.** In 11 of 18 cells, mostly on Llama and RAGTruth, a prompted
+  topology's point estimate is higher.
+- **Orchestration depends on the backbone and is expensive.** No orchestrated topology gains in more
+  than 8 of 18 cells, at 1.4 to 88 times the tokens, and extra tokens do not buy extra gain.
+- **Debate, as we ran it, never helps.**
+- **Small models gain most from training.** Training helps a 1.5B model five times more than the 7B.
 
-## Scope
+## What was compared
 
-- **5 agent topologies** (T0–T4): single-agent → self-refine → critique-revise → multi-agent debate → planner-executor-verifier
-- **1 RL-trained condition** (T5): GRPO fine-tuning for factuality, run standalone *and* re-inserted into T1–T4 to test whether training and orchestration compose
-- **3 backbones**: Llama-3.1-8B-Instruct, Mistral-7B-Instruct-v0.3, Qwen2.5-7B-Instruct (4-bit, homogeneous + heterogeneous agent configs)
-- **2 tasks**: abstractive summarization (XSum, CNN/DailyMail, SAMSum) and grounded long-form QA (ASQA, ELI5)
-- **1 held-out stress test**: HaluEval, RAGTruth (generalization check only, never trained on)
-- **Metrics**: factual-consistency scores, NLG quality, citation attribution, token cost, latency, human evaluation
-- **6 hypotheses (H1–H5c)** covering topology scaling, backbone dependence, homogeneous vs. heterogeneous agents, cost/quality trade-offs, and train-vs-orchestrate comparisons
-- **Timeline**: 16 weeks, 3 students
-- **Deliverable**: open-source, config-driven benchmark repository + trained adapter weights + 8–10 page paper
+| | |
+| --- | --- |
+| **Topologies** | T0 single agent · T1 Self-Refine · T2 Critique-Revise with an entailment tool · T3 multi-agent debate · T4 planner–executor–verifier · T5 single agent fine-tuned with GRPO on an entailment reward · T6 exploratory weight editing (Llama-3.2-1B) |
+| **Backbones** | Qwen2.5-7B-Instruct, Mistral-7B-Instruct-v0.3, Llama-3.1-8B-Instruct; Qwen2.5-1.5B and Llama-3.2-1B for the small-model study |
+| **Datasets** | XSum, CNN/DailyMail, SAMSum (summarization); ASQA (grounded QA); RAGTruth QA and Summary (held out, never trained on). Frozen 500-item test samples (150 on RAGTruth), three seeds |
+| **Judge** | MiniCheck, held out from every topology and from T5's reward; paired bootstrap CIs (10,000 resamples), Holm and Benjamini–Hochberg corrections |
 
-## Install and run
+## Paper
 
-Tested on Linux x86_64 with Python 3.14 (AWS g5.2xlarge, one A10G 24 GB; NVIDIA driver 595, CUDA 13.2).
-Generation and training need the GPU; analyses run on the CPU.
+- Capstone report: [`research_paper/Latex/FactAgent_Bench_Paper.pdf`](research_paper/Latex/FactAgent_Bench_Paper.pdf)
+- Journal version, under review at *Computational Linguistics*:
+  [`research_paper/Latex_CL/main.pdf`](research_paper/Latex_CL/main.pdf)
+
+## Setup
+
+Tested on Linux x86_64, Python 3.14, one NVIDIA A10G (24 GB). Generation and training need a GPU;
+every analysis runs on the CPU.
 
 ```bash
 git clone https://github.com/sameerbatra1/fall-2026-group1.git
@@ -37,73 +51,114 @@ pip install -e .                  # the factagent_bench package (src/component/)
 python -m pytest src/tests -q     # CPU only, no network
 ```
 
-Gated models (Llama) need a Hugging Face token in `HF_TOKEN`; the Claude labellers need AWS
-credentials for Amazon Bedrock in the standard AWS environment variables. Nothing secret is read
-from the repository.
+**Credentials.** Never commit them. Set them in your shell or in a local `.env` file (already in
+`.gitignore`):
 
-Every entrypoint writes one `results/<run_id>/` (config, manifest with git SHA and seeds,
-per-item `metrics.csv`, `summary.json`). Each is a thin wrapper; its docstring has the full usage.
+- `HF_TOKEN`: a Hugging Face token with access to the gated Llama models.
+- The standard AWS variables (`AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_REGION`), only
+  for the Claude labelling steps on Amazon Bedrock.
 
-| What | Command |
+Models and datasets download from Hugging Face at the pinned revisions in
+`src/model_registry.csv` and `src/configs/data/`. Scorer checkpoints are cached under
+`~/.cache/factagent_bench/`. All settings live in `src/configs/`; any key can be overridden on
+the command line with `--set key=value`.
+
+## Reproducing the results
+
+Every number in the paper comes from one run folder, `results/<run_id>/`, holding the resolved
+config, a manifest (git SHA, seeds, package versions), per-item `metrics.csv`, and `summary.json`.
+Appendix A of the paper lists the run IDs behind every table, and `src/run_matrix.csv` lists every
+run with its purpose and status. Each entrypoint's docstring has its full usage.
+
+**1. Rebuild the tables from the saved runs (CPU, no model calls).**
+
+| Paper result | Command |
 | --- | --- |
-| One benchmark cell (topology × backbone × task × seed) | `python3 src/run_benchmark.py --topology t0_single_agent --backbone qwen2.5-7b-instruct --task tier1_xsum --set run.owner=<name> --set run.seed=0` |
-| T5 GRPO training | `python3 src/run_training.py --config src/configs/rl/grpo_xsum.yaml --backbone qwen2.5-7b-instruct --set run.owner=<name> --set run.seed=0` |
-| Cost, break-even and gains for one dataset | `python3 src/run_analysis.py --config src/configs/analysis/cost_xsum.yaml --set run.owner=<name>` |
-| Hypothesis tests H1–H5a | `python3 src/run_hypothesis_tests.py --config src/configs/analysis/hypotheses.yaml --set run.owner=<name>` |
-| Error types of unsupported claims | `python3 src/run_error_types.py --config src/configs/analysis/error_types_xsum.yaml --set run.owner=<name>` |
-| Reproduce each metric's published number | `python3 src/validate_metrics.py` |
+| Per-dataset gains over T0, cost, latency, break-even | `python src/run_analysis.py --config src/configs/analysis/cost_<dataset>.yaml --set run.owner=<you>` |
+| Hypothesis tests H1–H5a, significance marks in every table | `python src/run_hypothesis_tests.py --config src/configs/analysis/hypotheses.yaml --set run.owner=<you>` |
+| ASQA diagnostics | `python src/run_analysis.py --config src/configs/analysis/asqa_diagnostics.yaml --set run.owner=<you>` |
+| RAGTruth (T5 adapters on held-out data) | `python src/run_analysis.py --config src/configs/analysis/tier3_<qa\|summary>_t5_<xsum\|asqa>.yaml --set run.owner=<you>` |
+| Small models (Qwen2.5-1.5B, Llama-3.2-1B) | `python src/run_analysis.py --config src/configs/analysis/small_xsum_<model>_train<0\|1\|2>.yaml --set run.owner=<you>` |
+| T6 controls and edit cost | `score_edit_cost.py`, `score_framing_control.py`, `score_lead_control.py`, `score_claim_check.py` with the matching `src/configs/analysis/*_t6_xsum.yaml` |
 
-Sweeps over seeds are in `src/shellscripts/`. Every run used in the paper is listed in
-`src/run_matrix.csv` with its `run_id`; every design decision is in `src/docs/decisions.md`.
+**2. Rerun the experiments (GPU).**
 
-## Progress
+| Step | Command |
+| --- | --- |
+| Check a backbone serves on your machine | `python src/check_backbone.py --backbone qwen2.5-7b-instruct` |
+| One benchmark cell (topology × backbone × dataset × seed) | `python src/run_benchmark.py --topology t0_single_agent --backbone qwen2.5-7b-instruct --task tier1_xsum --set run.owner=<you> --set run.seed=0` |
+| Train T5 (GRPO) | `python src/run_training.py --config src/configs/rl/grpo_xsum.yaml --backbone qwen2.5-7b-instruct --set run.owner=<you> --set run.seed=0` (ASQA: `grpo_asqa.yaml`) |
+| T6 weight edit | `python src/run_weightedit.py --config src/configs/weightedit/xsum_llama1b.yaml --backbone llama-3.2-1b-instruct --set run.owner=<you> --set run.seed=0` |
+| Reproduce each metric's published validation number | `python src/validate_metrics.py` |
 
-Checkpoints below are grouped by proposal phase (see [`docs/proposal.md`](./docs/proposal.md), Section 4). A checkpoint is marked done once its deliverable is implemented, merged to `main`, and runnable end-to-end — not per-commit and not merely open as a PR.
+Seed sweeps are in `src/shellscripts/`.
 
-### Phase 1 — Foundations & Infrastructure (Weeks 1–2)
+**Trained T5 adapters.** The 12 LoRA adapters used in the paper (XSum and ASQA for each 7–8B backbone, three training seeds for each small model) are on Hugging Face at
+[`factagent-bench/t5-adapters`](https://huggingface.co/factagent-bench/t5-adapters),
+so T5 can be evaluated without retraining:
 
-- [x] Repo scaffolding & `factagent_bench` package (config, registry, seeding, logging, pinned `requirements.txt`)
-- [x] Tier 1 dataset pipeline: `DatasetAdapter` base + XSum adapter, frozen 500-doc evaluation sample, stratification/trainability gate
-- [x] EDA for XSum and CNN/DailyMail (merged)
-- [ ] Tier 1 CNN/DailyMail dataset adapter, config, and tests (`datasets-tier1-cnndm` branch — implemented, not yet merged to `main`)
-- [x] Three backbones (Llama-3.1-8B, Mistral-7B-v0.3, Qwen2.5-7B) served locally via vLLM (4-bit/bitsandbytes) with `model_registry.csv`
-- [ ] `run_matrix.csv` experiment tracker
-- [ ] GRPO/RL feasibility gate — blocked on the T5/RL scope decision below before infra work starts
+```bash
+hf download factagent-bench/t5-adapters --local-dir ~/factagent-bench/t5-adapters
+```
 
-### Phase 2 — Single-Agent Baseline & Metric Validation (Weeks 3–4)
+Then set each backbone's entry under `serving.lora_adapters` in
+`src/configs/topology/t5_rl_agent.yaml` to its downloaded folder, for example
+`qwen2.5-7b-instruct=~/factagent-bench/t5-adapters/xsum/qwen2.5-7b-instruct`.
 
-- [x] Factuality/NLG metric pipeline implemented (FactCC, SummaC, BERTScore, ROUGE-L, AlignScore, MiniCheck) with reproduction checks against each metric's published numbers
-- [ ] Metric pipeline validated against AggreFact human labels
-- [x] T0 single-agent topology + `run_benchmark.py`, run across all 3 backbones on the frozen XSum 500 (3 seeds each)
-- [ ] T1 Self-Refine topology
-- [ ] GRPO reward function built from the metric pipeline
+**T6 edited models.** The five weight edits of Llama-3.2-1B in the paper are on Hugging Face at
+[`factagent-bench/t6-weight-edits`](https://huggingface.co/factagent-bench/t6-weight-edits), so T6
+can be evaluated without rerunning the editor:
 
-### Phase 3+ — Not yet started
+```bash
+hf download factagent-bench/t6-weight-edits --local-dir ~/factagent-bench/t6-weight-edits
+python src/run_benchmark.py --topology t6_weight_edit --backbone llama-3.2-1b-instruct --task tier1_xsum \
+    --set serving.weight_edits=llama-3.2-1b-instruct=$HOME/factagent-bench/t6-weight-edits/p10 \
+    --set run.owner=<you> --set run.seed=0
+```
 
-- [ ] T2 Critique-Revise with tool-augmented NLI fact-checking
-- [ ] Tier 2 grounded QA integration (ASQA, ELI5) with ALCE citation-attribution metrics
-- [ ] T5 RL track: GRPO fine-tuning (deep track + shallow track), standalone evaluation
-- [ ] T3 Multi-Agent Debate (homogeneous + heterogeneous)
-- [ ] T4 Planner-Executor-Verifier
-- [ ] Train+orchestrate re-integration (RL-tuned backbones run back through T1–T4)
-- [ ] Tier 3 held-out hallucination stress test (HaluEval, RAGTruth)
-- [ ] Master benchmarking DataFrame and hypothesis testing (H1–H5c)
-- [ ] Statistical analysis (bootstrapped CIs, regression, multiple-comparisons correction)
-- [ ] Human evaluation and inter-annotator agreement
-- [ ] Research paper draft
-- [ ] Public code release, adapter weights, and reproduction notebooks
+**Claude labels.** The ground-truth and error-analysis labels made with Claude on Amazon Bedrock are
+saved in `results/` and `src/docs/human_labels/`. Reuse them rather than relabelling; the
+ground-truth labels are read with `src/configs/metrics/xsum_ground_truth_labels.yaml`.
 
-## Process checklist (Instructor Review #1, 2026-09-20)
+## Continuing the project
 
-Course/process requirements are tracked separately from research progress above, since they're graded independently and on their own deadlines. Grouped by theme, not by individual review bullet.
+The code is organised around six registries in `src/component/factagent_bench/`: serving,
+datasets, agents, topologies, metrics and rewards. To add a topology, backbone, dataset or metric,
+register it behind the matching interface and add its config under `src/configs/`; nothing else
+changes. Every topology returns the same `TopologyResult`, with token cost and latency, so new
+topologies drop straight into the cost analysis.
 
-- [ ] **T5/RL scope decision** — decide this week whether T5 stays in scope as originally proposed or gets cut down (topology/backbone grid) to pay for it; write the decision into `docs/proposal.md`
-- [ ] **Governance** — branch protection ruleset on `main` (require PR + 1 approval, block force-push, restrict deletions); every PR reviewed by a teammate before merge (0/7 so far); PRs reference `Closes #N` so merges auto-close tickets
-- [ ] **Project management** — milestones created for 2026-10-20 and 2026-12-08 with open tickets attached; reviewer given board access so future reviews land as tickets, not issues
-- [ ] **Commit attribution** — `git config --global user.name/user.email` set on every machine (EC2 box included) so no more commits land under an unlinked `Ubuntu <ubuntu@ip-...>` identity
-- [ ] **CI** — GitHub Action running `pytest` on every PR; longer-term, `mypy`/`pyright` in strict mode over `src/component/`
-- [ ] **Figures & diagrams** — centralized `figure_format: svg` config + shared plotting helper (no more raster results figures); a `.drawio` + `.drawio.svg` pipeline diagram for the T0–T5 topology design
-- [ ] **Literature review & bibliography** — `references.bib` populated with the works already cited in the proposal (10+); formal report doc drafted in `reports/Latex_report/` or `reports/Word_Report/` with a written literature review (draft due 2026-10-06, complete by 2026-10-20)
-- [ ] **Progress reports** — one entry per working session going forward in `reports/Progress_Report/`
+Read first:
+- [`AGENTS.md`](AGENTS.md): the engineering rules (configs not literals, one `results/<run_id>/`
+  per run, RAGTruth never trained on).
+- [`src/docs/code_dictionary.md`](src/docs/code_dictionary.md): what each module does.
+- [`src/docs/decisions.md`](src/docs/decisions.md): every design decision (D-001 onward) with
+  its reason.
 
-See [`docs/proposal.md`](./docs/proposal.md) for the full proposal.
+## Repository layout
+
+| Folder | Contents |
+| --- | --- |
+| `src/component/` | The `factagent_bench` package |
+| `src/configs/` | Every setting: data, topologies, metrics, RL, weight editing, analyses |
+| `src/docs/` | Decision log, code dictionary, proposal, run-flow diagram, human labels |
+| `src/shellscripts/` | Seed sweeps and the eval-sample freezer |
+| `src/tests/` | Unit tests (CPU, no network) |
+| `src/*.py` | Thin entrypoints |
+| `results/` | One folder per run, cited by `run_id` |
+| `cookbooks/` | Notebook rebuilding a paper table from `results/`, and exploratory data analysis (`cookbooks/eda/`) |
+| `demo/` | Interactive demo (`demo/index.html`) and the showcase video |
+| `presentation/` | Slides, PPTX and PDF |
+| `reports/` | Weekly progress reports |
+| `research_paper/` | Capstone report (`Latex/`, `Word/`) and journal version (`Latex_CL/`) |
+
+## Licence
+
+The code is released under the [MIT licence](LICENSE). Datasets, model outputs in `results/`, and
+the base models keep their own licences: SAMSum is CC BY-NC-ND 4.0, and the Llama adapters are
+under the Llama 3.1 and 3.2 Community Licences.
+
+## Acknowledgements
+
+We thank the Data Science Program at The George Washington University for the computing resources
+used in this work: AWS EC2 GPU instances and access to Claude models through Amazon Bedrock.

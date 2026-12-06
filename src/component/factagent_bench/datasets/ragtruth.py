@@ -225,6 +225,7 @@ class RAGTruthQAAdapter(RAGTruthAdapter):
 
     @classmethod
     def evidence(cls, source_info: Any) -> str:
+        """The retrieved passages a QA answer is judged against."""
         return source_info["passages"]
 
     def _question(self, source_info: Any) -> str | None:
@@ -240,4 +241,5 @@ class RAGTruthSummaryAdapter(RAGTruthAdapter):
 
     @classmethod
     def evidence(cls, source_info: Any) -> str:
+        """The source document a summary is judged against."""
         return source_info

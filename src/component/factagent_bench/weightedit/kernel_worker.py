@@ -27,18 +27,22 @@ import os
 import signal
 import sys
 import traceback
+from types import FrameType
+from typing import IO, Any
 
 
-def _reply(stream, payload):
+def _reply(stream: IO[str], payload: dict[str, Any]) -> None:
+    """Write one JSON reply line to the protocol stream."""
     stream.write(json.dumps(payload) + "\n")
     stream.flush()
 
 
-def _on_alarm(signum, frame):
+def _on_alarm(signum: int, frame: FrameType | None) -> None:
+    """Interrupt a code run that has exceeded its time limit."""
     raise TimeoutError("the code run exceeded its time limit and was interrupted")
 
 
-def _check_weights(weights, base_handle, torch):
+def _check_weights(weights: Any, base_handle: Any, torch: Any) -> str | None:
     """Why ``weights`` cannot be served, or None when it can."""
     if not isinstance(weights, dict):
         return "W is no longer a dict of tensors"
@@ -63,12 +67,14 @@ def _check_weights(weights, base_handle, torch):
     return None
 
 
-def _dtype_name(safetensors_dtype):
+def _dtype_name(safetensors_dtype: str) -> str:
+    """The torch dtype name that matches a safetensors dtype code."""
     names = {"BF16": "bfloat16", "F16": "float16", "F32": "float32"}
     return names.get(safetensors_dtype, safetensors_dtype.lower())
 
 
-def main():
+def main() -> None:
+    """Serve run and save requests until stdin closes."""
     base_path, state_path = sys.argv[1], sys.argv[2]
     protocol = os.fdopen(os.dup(1), "w", buffering=1)
     devnull = os.open(os.devnull, os.O_WRONLY)
@@ -84,7 +90,7 @@ def main():
     weights = load_file(state_path if restored else base_path)
     base_handle = safe_open(base_path, framework="pt")
 
-    def base(name):
+    def base(name: str) -> Any:
         """A fresh copy of one tensor of the unedited model, read from the read-only base file."""
         return base_handle.get_tensor(name)
 

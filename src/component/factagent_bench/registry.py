@@ -70,6 +70,7 @@ class Registry(Generic[T]):
         """
 
         def decorator(cls: type[T]) -> type[T]:
+            """Add ``cls`` under ``name`` and return it unchanged."""
             if name in self._entries:
                 existing = self._entries[name].__name__
                 raise RegistryError(

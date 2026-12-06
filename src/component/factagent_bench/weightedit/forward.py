@@ -421,6 +421,8 @@ class _Capture:
         self._n_layers = n_layers
 
     def run(self, ids: list[list[int]], out: Path) -> list[str]:
+        """Run the forward pass on ``ids``, save the requested captures under ``out``, and
+        return one line per saved array (its sandbox path and shape) for the editor."""
         import numpy as np
         import torch
 

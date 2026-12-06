@@ -317,6 +317,7 @@ def as_trl_reward(reward: Reward) -> Callable[..., list[float]]:
     """
 
     def trl_reward(completions: Sequence[Any], **kwargs: Any) -> list[float]:
+        """Score a batch of completions with the wrapped reward, in TRL's calling convention."""
         return reward.score(completions, **kwargs)
 
     trl_reward.__name__ = reward.name

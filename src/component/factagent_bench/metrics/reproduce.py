@@ -147,6 +147,7 @@ def _reproduce_summac(
 
 def _auc_reproducer(key: str, target_field: str) -> Reproducer:
     def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        """Score XSumFaith's test split and compare its ROC AUC with the published number."""
         from . import AlignScore, FactCC
 
         data = _xsumfaith(cfg, cache)
@@ -280,6 +281,7 @@ def _aggrefact_reproducer(key: str, subsets_field: str, targets: str) -> Reprodu
     """
 
     def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        """Score each configured subset and compare balanced accuracy with the published target."""
         from .alignscore import AlignScore
         from .minicheck import MiniCheck
 
@@ -290,6 +292,7 @@ def _aggrefact_reproducer(key: str, subsets_field: str, targets: str) -> Reprodu
             threshold = cfg.minicheck.threshold
 
             def scores_of(docs: list, claims: list) -> list[float]:
+                """Support score of each claim against its document."""
                 return [checker.claim_support(d, c) for d, c in zip(docs, claims, strict=True)]
 
         else:
@@ -297,6 +300,7 @@ def _aggrefact_reproducer(key: str, subsets_field: str, targets: str) -> Reprodu
             threshold = validation.alignscore_threshold
 
             def scores_of(docs: list, claims: list) -> list[float]:
+                """Support score of each claim against its document."""
                 return [float(s) for s in aligner.pair_scores(docs, claims)]
 
         results, details = [], {}
@@ -355,6 +359,7 @@ def _ragtruth_reproducer(key: str) -> Reproducer:
     """
 
     def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        """Score each RAGTruth task type; balanced accuracy against the human labels."""
         validation = cfg.validation
         cache_dir = Path(cfg.cache_dir).expanduser()
         support, threshold = _judge(key, cfg)
@@ -401,6 +406,7 @@ def _halueval_reproducer(key: str) -> Reproducer:
     """
 
     def run(cfg: MetricsConfig, cache: dict[str, object]) -> tuple[list[Reproduction], Details]:
+        """Score each HaluEval subset; balanced accuracy, with each subset's length report."""
         validation = cfg.validation
         cache_dir = Path(cfg.cache_dir).expanduser()
         support, threshold = _judge(key, cfg)

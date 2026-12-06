@@ -492,6 +492,7 @@ def _analyse(
     tail = (1.0 - boot.ci_level) / 2.0
 
     def estimate(values: np.ndarray) -> dict[str, Any]:
+        """Rate per 100 outputs, with its bootstrap interval from the shared resample indices."""
         draws = 100.0 * values[indices].mean(axis=1)
         low, high = np.quantile(draws, [tail, 1.0 - tail])
         return {"point": 100.0 * float(values.mean()), "low": float(low), "high": float(high)}

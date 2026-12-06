@@ -306,6 +306,7 @@ def summarize(rows: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
         by_backbone[row["backbone"]].append(row)
 
     def block(group: Sequence[Mapping[str, Any]], per_backbone: bool) -> dict[str, Any]:
+        """MiniCheck-against-AlignScore agreement for one group of rows."""
         result: dict[str, Any] = {}
         for term in ("citation_recall", "citation_precision"):
             result[term] = agreement(
