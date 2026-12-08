@@ -1,17 +1,22 @@
 """Build demo/fig/demo_data.js for the walkthrough viewer (demo/index.html) from run records.
 
-Everything the viewer shows comes from results/<run_id>/ (manifest.json, summary.json,
-metrics.csv, trace.jsonl) and the pinned dataset split the runs used. Each T1 prompt is rebuilt
-with the package's own templates (the same code the runs executed). Under D-110 a feedback or
-refine call is several chat messages: each worked example is an earlier (user, assistant) turn,
-and the item under work is the final user message, opened by the template's target label. Each
-run's recorded template versions must match the package's. Topology, backbone and seed come from
-each manifest, never from the folder name.
+The viewer follows one XSum article through every topology and backbone. Everything it shows
+comes from results/<run_id>/ (manifest.json, config.resolved.yaml, summary.json, metrics.csv,
+trace.jsonl) and the pinned dataset split the runs used. T0 saves no trace, so its one prompt is
+rebuilt with the package's own template, the same code the runs executed.
+
+Each system is one topology on one backbone, or a mixed system whose roles run on different
+backbones (``topology.role_backbones``: heterogeneous T3 and T4). Topology, backbone, roles and
+seed come from each run's records, never from the folder name. The walkthrough shows the runs of
+``--seed``; the benchmark comparison averages every seed given: per article, the system's score
+averaged over seeds minus T0's on the same backbone, then the paired bootstrap of D-115. A mixed
+system is compared with each backbone's T0.
 
     HF_DATASETS_OFFLINE=1 HF_HUB_OFFLINE=1 .venv/bin/python -I demo/build_demo_data.py \
-        --out demo/fig/demo_data.js --articles 37409082 40834874 24735979 \
-        --extra-random 3 --random-seed 123 --sample-config src/configs/data/tier1_xsum_sample.yaml \
-        results/<run_id> [results/<run_id> ...]
+        --out demo/fig/demo_data.js --article 24796541 --seed 0 results/<run_id> [...]
+
+The runs are the 60 XSum generation runs that the cost analysis
+20261121_231102_cost_xsum_seed0 reads (its config.resolved.yaml lists them).
 """
 
 from __future__ import annotations
@@ -19,28 +24,30 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import random
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import yaml
 from datasets import load_dataset
-from factagent_bench.agents.generator import REFINE_TEMPLATES, TEMPLATES
-from factagent_bench.agents.self_feedback import FEEDBACK_TEMPLATES
-from factagent_bench.agents.self_refine_examples import XSUM_SELF_REFINE_EXAMPLES
+from factagent_bench.agents.generator import TEMPLATES
+from factagent_bench.analysis import PairedBootstrap
+from factagent_bench.config.analysis import BootstrapConfig
 
 _FLOAT_FIELDS = ("minicheck", "alignscore", "wall_clock_s")
-_INT_FIELDS = ("total_tokens", "prompt_tokens", "completion_tokens", "n_rounds")
+_INT_FIELDS = ("total_tokens", "prompt_tokens", "completion_tokens", "n_rounds", "source_words")
+_TRACE_FIELDS = ("role", "round_index", "content", "prompt_tokens", "completion_tokens",
+                 "latency_s", "finish_reason")
+BASELINE = "t0_single_agent"
+MIXED = "mixed"
 
 
-def _data_source(run_dir: Path) -> tuple[str, str, str]:
-    """The dataset path, revision and split the run read, from its resolved config."""
-    config = yaml.safe_load((run_dir / "config.resolved.yaml").read_text())
-    return config["data"]["hf_path"], config["data"]["hf_revision"], config["data"]["split"]
+def _config(run_dir: Path) -> dict:
+    return yaml.safe_load((run_dir / "config.resolved.yaml").read_text())
 
 
 def _row(raw: dict[str, str]) -> dict[str, object]:
-    row: dict[str, object] = {"output": raw["output"]}
+    row: dict[str, object] = {"output": raw["output"], "finish_reason": raw["finish_reason"]}
     for key in _FLOAT_FIELDS:
         row[key] = round(float(raw[key]), 4) if raw.get(key) else None
     for key in _INT_FIELDS:
@@ -49,162 +56,114 @@ def _row(raw: dict[str, str]) -> dict[str, object]:
     return row
 
 
-#: How a worked example's two chat messages are shown as one block in the viewer (display only).
-TURN_JOIN = "\n\n--- the model's earlier reply in this worked example ---\n\n"
+def _roles(config: dict, backbone: str) -> tuple[str, dict[str, str]]:
+    """The system's key (its backbone, or ``mixed``) and the backbone behind each named role."""
+    pairs = dict(item.split("=", 1) for item in (config.get("topology") or {}).get("role_backbones") or [])
+    return (MIXED, pairs) if pairs else (backbone, {})
 
 
-def _turn_parts(
-    turns: tuple[tuple[str, str], ...], final: str, example_blocks: list[str]
-) -> list[list[str]]:
-    """[kind, value] parts of a D-110 call: one "example" per earlier turn, then the "query"."""
-    parts: list[list[str]] = []
-    for user, assistant in turns:
-        piece = user + TURN_JOIN + assistant
-        if piece not in example_blocks:
-            example_blocks.append(piece)
-        parts.append(["example", str(example_blocks.index(piece))])
-    parts.append(["query", final])
-    return parts
-
-
-def _t1_calls(trace: list[dict], article: str, task: str, example_blocks: list[str]) -> list[dict]:
-    """Every call of one T1 example: which prompt, its parts, the reply and its token counts."""
-    item = SimpleNamespace(source=article)
-    calls = []
-    for i, message in enumerate(trace):
-        history = [SimpleNamespace(role=m["role"], content=m["content"]) for m in trace[:i]]
-        if message["role"] == "generator" and not history:
-            kind, template = "draft", TEMPLATES[task]
-            prompt = template.render(item)
-            parts = [["instruction", template.instruction], ["query", article]]
-            if template.instruction + "\n\n" + article != prompt:
-                raise SystemExit(f"draft prompt does not match T0's template (call {i})")
-        else:
-            if message["role"] == "generator":
-                kind, template = "refine", REFINE_TEMPLATES[task]
-                prompt = template.render(item, history)
-            else:
-                kind, template = "feedback", FEEDBACK_TEMPLATES[task]
-                prompt = template.render(item, history[-1].content)
-            parts = _turn_parts(template.turns(), prompt, example_blocks)
-            if article not in prompt or not prompt.startswith(template.instruction):
-                raise SystemExit(f"final message does not hold the article ({kind}, call {i})")
-        calls.append(
-            {
-                "kind": kind,
-                "template": template.label,
-                "round": message["round_index"],
-                "parts": parts,
-                "reply": message["content"],
-                "prompt_tokens": message["prompt_tokens"],
-                "completion_tokens": message["completion_tokens"],
-                "finish_reason": message["finish_reason"],
-            }
-        )
-    return calls
+def _interval(diffs: np.ndarray) -> dict[str, float]:
+    interval = PairedBootstrap(BootstrapConfig()).mean(diffs)
+    return {k: round(getattr(interval, k), 4) for k in ("estimate", "low", "high")}
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", required=True, type=Path)
-    parser.add_argument("--articles", nargs="+", required=True, help="example IDs shown first")
-    parser.add_argument(
-        "--extra-random", type=int, default=0, help="extra articles drawn at random"
-    )
-    parser.add_argument("--random-seed", type=int, help="seed for the extra random draw")
-    parser.add_argument(
-        "--sample-config", type=Path, help="the frozen sample the extras are drawn from"
-    )
+    parser.add_argument("--article", required=True, help="the one XSum test ID the demo follows")
+    parser.add_argument("--seed", type=int, default=0, help="the seed whose runs are walked through")
     parser.add_argument("runs", nargs="+", type=Path)
     args = parser.parse_args()
 
-    chosen = {article_id: "named" for article_id in args.articles}
-    if args.extra_random:
-        sample = yaml.safe_load(args.sample_config.read_text())["data"]["sample_ids"]
-        pool = sorted(set(sample) - set(chosen))
-        for article_id in random.Random(args.random_seed).sample(pool, args.extra_random):
-            chosen[article_id] = f"random.Random({args.random_seed}).sample of the frozen 500"
-
-    sources = {_data_source(run_dir) for run_dir in args.runs}
+    configs = {run_dir: _config(run_dir) for run_dir in args.runs}
+    sources = {(c["data"]["hf_path"], c["data"]["hf_revision"], c["data"]["split"]) for c in configs.values()}
     if len(sources) != 1:
         raise SystemExit(f"runs read different data sources: {sorted(sources)}")
     hf_path, revision, split = sources.pop()
-    dataset = load_dataset(hf_path, split=split, revision=revision)
-    articles = {
-        r["id"]: {"document": r["document"], "reference": r["summary"], "chosen": chosen[r["id"]]}
-        for r in dataset
-        if r["id"] in chosen
-    }
-    if articles.keys() != chosen.keys():
-        raise SystemExit(f"articles not found: {sorted(set(chosen) - articles.keys())}")
+    record = next((r for r in load_dataset(hf_path, split=split, revision=revision) if r["id"] == args.article), None)
+    if record is None:
+        raise SystemExit(f"article {args.article} is not in {hf_path}@{revision} {split}")
 
-    example_blocks: list[str] = []
-    runs = []
-    for run_dir in args.runs:
+    systems: dict[tuple[str, str], dict] = {}
+    for run_dir, config in configs.items():
         manifest = json.loads((run_dir / "manifest.json").read_text())
-        if manifest["cell"]["topology"] == "t1_self_refine":
-            recorded = {label for role in manifest["prompt_templates"].values() for label in role.values()}
-            expected = {FEEDBACK_TEMPLATES[manifest["cell"]["task"]].label, REFINE_TEMPLATES[manifest["cell"]["task"]].label}
-            if not expected <= recorded:
-                raise SystemExit(f"{run_dir.name}: templates {recorded} are not the package's {expected}")
         summary = json.loads((run_dir / "summary.json").read_text())
-        task = manifest["cell"]["task"]
+        if summary["status"] != "success":
+            raise SystemExit(f"{run_dir.name}: status {summary['status']}")
+        topology, backbone, task = (manifest["cell"][k] for k in ("topology", "backbone", "task"))
+        key, roles = _roles(config, backbone)
         with (run_dir / "metrics.csv").open() as handle:
-            rows = {
-                raw["example_id"]: _row(raw)
-                for raw in csv.DictReader(handle)
-                if raw["example_id"] in chosen
-            }
-        calls = {}
-        trace_path = run_dir / "trace.jsonl"
+            rows = {raw["example_id"]: raw for raw in csv.DictReader(handle)}
+        system = systems.setdefault((topology, key), {
+            "topology": topology, "backbone": key, "roles": roles, "task": task, "seeds": {},
+        })
+        seed = manifest["seeding"]["seed"]
+        if seed in system["seeds"]:
+            raise SystemExit(f"two runs of {topology} {key} seed {seed}: {system['seeds'][seed]['run_id']}, {manifest['run_id']}")
+        system["seeds"][seed] = {
+            "run_id": manifest["run_id"], "git_sha": manifest["git"]["sha"][:7],
+            "dirty": manifest["git"]["dirty"], "status": summary["status"], "rows": rows,
+            "templates": manifest["prompt_templates"], "dir": run_dir,
+        }
+
+    baselines = {key: s for (topology, key), s in systems.items() if topology == BASELINE}
+    articles = sorted(next(iter(baselines.values()))["seeds"][args.seed]["rows"])
+    payload_systems = []
+    for (topology, key), system in sorted(systems.items()):
+        if args.seed not in system["seeds"]:
+            raise SystemExit(f"{topology} {key} has no seed-{args.seed} run")
+        shown = system["seeds"][args.seed]
+        if args.article not in shown["rows"]:
+            raise SystemExit(f"{shown['run_id']} has no row for article {args.article}")
+        trace = []
+        trace_path = shown["dir"] / "trace.jsonl"
         if trace_path.exists():
-            by_example: dict[str, list[dict]] = {}
             with trace_path.open() as handle:
                 for line in handle:
                     message = json.loads(line)
-                    if message["example_id"] in chosen:
-                        by_example.setdefault(message["example_id"], []).append(message)
-            calls = {
-                eid: _t1_calls(trace, articles[eid]["document"], task, example_blocks)
-                for eid, trace in by_example.items()
-            }
-        runs.append(
-            {
-                "run_id": manifest["run_id"],
-                "topology": manifest["cell"]["topology"],
-                "backbone": manifest["cell"]["backbone"],
-                "seed": manifest["seeding"]["seed"],
-                "git_sha": manifest["git"]["sha"][:7],
-                "dirty": manifest["git"]["dirty"],
-                "status": summary["status"],
-                "templates": manifest["prompt_templates"],
-                "means": {
-                    k: round(summary["metric_means"][k], 4) for k in ("minicheck", "alignscore")
-                },
-                "rows": rows,
-                "calls": calls,
-            }
-        )
+                    if message["example_id"] == args.article:
+                        trace.append({k: message[k] for k in _TRACE_FIELDS})
 
-    worked = [
-        {"source_id": e.source_id, "article": e.article, "draft": e.draft, "revised": e.revised}
-        for e in XSUM_SELF_REFINE_EXAMPLES
-    ]
+        def per_article(field: str, s: dict = system) -> np.ndarray:
+            if any(sorted(run["rows"]) != articles for run in s["seeds"].values()):
+                raise SystemExit(f"{s['topology']} {s['backbone']}: runs cover different articles")
+            return np.array([np.mean([float(run["rows"][a][field]) for run in s["seeds"].values()]) for a in articles])
+
+        minicheck, tokens = per_article("minicheck"), per_article("total_tokens")
+        vs_t0 = {}
+        for base_key, base in baselines.items():
+            if key not in (MIXED, base_key):
+                continue
+            vs_t0[base_key] = {
+                "minicheck": _interval(minicheck - per_article("minicheck", base)),
+                "alignscore": _interval(per_article("alignscore") - per_article("alignscore", base)),
+                "tokens_x": round(float(tokens.mean() / per_article("total_tokens", base).mean()), 2),
+            }
+        payload_systems.append({
+            "topology": topology, "backbone": key, "roles": system["roles"],
+            "run_id": shown["run_id"], "seed": args.seed, "git_sha": shown["git_sha"],
+            "dirty": shown["dirty"], "status": shown["status"], "templates": shown["templates"],
+            "row": _row(shown["rows"][args.article]), "trace": trace,
+            "bench": {
+                "seeds": sorted(system["seeds"]), "run_ids": [system["seeds"][s]["run_id"] for s in sorted(system["seeds"])],
+                "n_articles": len(articles), "minicheck": round(float(minicheck.mean()), 4),
+                "tokens": round(float(tokens.mean()), 1), "vs_t0": vs_t0,
+            },
+        })
+
+    template = TEMPLATES[next(iter(baselines.values()))["task"]]
+    prompt = template.render(SimpleNamespace(source=record["document"]))
+    if prompt != template.instruction + "\n\n" + record["document"]:
+        raise SystemExit("T0's prompt is not the instruction, a blank line and the article")
     payload = {
         "source": {"hf_path": hf_path, "revision": revision, "split": split},
-        "articles": articles,
-        "order": list(chosen),
-        "example_blocks": example_blocks,
-        "turn_join": TURN_JOIN,
-        "worked_examples": worked,
-        "runs": runs,
+        "article": {"id": args.article, "document": record["document"], "reference": record["summary"]},
+        "prompt": {"template": template.label, "instruction": template.instruction},
+        "systems": payload_systems,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text("window.DEMO_DATA = " + json.dumps(payload, separators=(",", ":")) + ";\n")
-    print(
-        f"{len(articles)} articles, {len(runs)} runs, "
-        f"{len(example_blocks)} distinct example blocks -> {args.out}"
-    )
+    print(f"article {args.article}, {len(payload_systems)} systems from {len(args.runs)} runs -> {args.out}")
 
 
 if __name__ == "__main__":
